@@ -11,6 +11,8 @@ import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.onboarding.OnboardingLifecycleService;
+import com.example.english_app.dto.response.OnboardingStatusResponse;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -37,6 +39,7 @@ public class AuthService {
     private final TokenService tokenService;
     private final EmailService emailService;
     private final RedisTemplate<String, String> redisTemplate;
+    private final OnboardingLifecycleService onboardingLifecycleService;
 
     public UserResponse register(RegisterRequest request) {
 
@@ -88,6 +91,11 @@ public class AuthService {
                 user.getEmail(),
                 Duration.ofSeconds(refreshTokenExpiration));
 
+        OnboardingStatusResponse onboardingStatus = null;
+        if (Role.STUDENT.equals(user.getRole())) {
+            onboardingStatus = onboardingLifecycleService.getOnboardingStatus(user.getId());
+        }
+
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
@@ -99,6 +107,8 @@ public class AuthService {
                 .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole() != null ? user.getRole().name() : null)
                 .provider(user.getProvider() != null ? user.getProvider().name() : null)
+                .onboardingCompleted(onboardingStatus != null ? onboardingStatus.isOnboardingCompleted() : null)
+                .nextStep(onboardingStatus != null ? onboardingStatus.getNextStep() : null)
                 .build();
     }
 
@@ -228,6 +238,11 @@ public class AuthService {
         String newAccessToken = tokenService
                 .generateAccessToken(user);
 
+        OnboardingStatusResponse onboardingStatus = null;
+        if (Role.STUDENT.equals(user.getRole())) {
+            onboardingStatus = onboardingLifecycleService.getOnboardingStatus(user.getId());
+        }
+
         return AuthResponse.builder()
                 .accessToken(newAccessToken)
                 .refreshToken(refreshToken)
@@ -239,6 +254,8 @@ public class AuthService {
                 .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole() != null ? user.getRole().name() : null)
                 .provider(user.getProvider() != null ? user.getProvider().name() : null)
+                .onboardingCompleted(onboardingStatus != null ? onboardingStatus.isOnboardingCompleted() : null)
+                .nextStep(onboardingStatus != null ? onboardingStatus.getNextStep() : null)
                 .build();
     }
 
