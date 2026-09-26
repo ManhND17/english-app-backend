@@ -92,7 +92,7 @@ public class AuthService {
 
         OnboardingStatusResponse onboardingStatus = null;
         if (Role.STUDENT.equals(user.getRole())) {
-            onboardingStatus = onboardingLifecycleService.getOnboardingStatus(user.getId());
+            onboardingStatus = onboardingLifecycleService.getStatus(user.getId());
         }
 
         return AuthResponse.builder()
@@ -197,7 +197,7 @@ public class AuthService {
 
         OnboardingStatusResponse onboardingStatus = null;
         if (Role.STUDENT.equals(user.getRole())) {
-            onboardingStatus = onboardingLifecycleService.getOnboardingStatus(user.getId());
+            onboardingStatus = onboardingLifecycleService.getStatus(user.getId());
         }
 
         return AuthResponse.builder()
