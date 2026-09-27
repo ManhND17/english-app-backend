@@ -51,53 +51,109 @@ sequenceDiagram
 ---
 
 ## 2. Luồng Giao Bài Tập & Chấm Điểm (Assignment & Grading Flow)
-Quy trình Giáo viên giao bài tập (Assignment), Học viên nộp bài (Submission) và Giáo viên chấm điểm (Grade).
+Giáo viên giao bài tập gắn với một nội dung học có sẵn (từ vựng theo chủ đề, một từ luyện phát âm, hoặc kịch bản luyện nói AI). Học viên làm bài ngay trong app, nộp **id kết quả** của lần làm đó, giáo viên xem kết quả gốc rồi chấm điểm và nhận xét. Học viên xem lại điểm và nhận xét của mình.
 
 ```mermaid
 sequenceDiagram
     actor Teacher
     actor Student
     participant App as Web/App
-    participant BE as Backend (AssignmentController)
+    participant BE as Backend
     participant DB as Database
 
-    %% Teacher giao bài
-    Teacher->>App: Tạo bài tập mới
+    %% 1. Giáo viên giao bài
+    Teacher->>App: Giao bài tập (loại + nội dung + hạn nộp)
     App->>BE: POST /api/v1/teacher/courses/{courseId}/assignments
-    BE->>DB: Lưu Assignment (Tên, Deadline, Mô tả)
-    BE-->>App: Thành công
-    
-    %% Student làm và nộp
-    Student->>App: Mở danh sách Bài tập
-    App->>BE: GET /api/v1/student/courses/{courseId}/assignments
-    BE-->>App: Trả về danh sách (Kèm trạng thái)
-    Student->>App: Nộp bài (Upload file / Text)
-    App->>BE: POST /api/v1/student/courses/{courseId}/assignments/{id}/submit
-    BE->>DB: Lưu Submission
-    BE-->>App: Nộp bài thành công
-    
-    %% Teacher chấm điểm
-    Teacher->>App: Xem danh sách bài đã nộp
-    App->>BE: GET /api/v1/teacher/courses/{courseId}/assignments/{id}/submissions
-    BE-->>App: Danh sách Submission
-    Teacher->>App: Chấm điểm & Ghi nhận xét
+    BE->>DB: Lưu Assignment
+    BE-->>Student: Thông báo "Bài tập mới" (học viên ACTIVE)
+
+    %% 2. Học viên xem bài cần làm
+    Student->>App: Mở "Bài tập của tôi"
+    App->>BE: GET /api/v1/student/assignments?status=TODO
+    BE-->>App: Bài tập mọi khóa, kèm mySubmission, sắp theo hạn nộp
+
+    %% 3. Học viên làm bài → có id kết quả
+    alt VOCABULARY (một lượt mini-game của chủ đề)
+        App->>BE: POST /api/v1/vocabularies/minigames/rounds {topicId, gameType}
+        BE-->>App: roundId (IN_PROGRESS)
+        loop Mỗi câu hỏi
+            App->>BE: POST /api/v1/vocabularies/minigames/submit {..., roundId}
+        end
+        App->>BE: POST /api/v1/vocabularies/minigames/rounds/{roundId}/complete
+        BE-->>App: round COMPLETED, score 0–100 → resultRefId = roundId
+    else PRONUNCIATION
+        App->>BE: Chấm phát âm từ được giao
+        BE-->>App: id bản ghi luyện phát âm → resultRefId
+    else SPEAKING
+        App->>BE: Hoàn thành phiên hội thoại của kịch bản được giao
+        BE-->>App: sessionId (COMPLETED) → resultRefId
+    end
+
+    %% 4. Nộp bài
+    App->>BE: POST /api/v1/student/courses/{courseId}/assignments/{id}/submit {resultRefId}
+    BE->>DB: Lưu Submission (SUBMITTED, hoặc LATE nếu quá hạn)
+
+    %% 5. Giáo viên chấm
+    Teacher->>App: Mở "Chấm điểm bài nộp"
+    App->>BE: GET .../assignments/{id}/submissions, GET .../submissions/{submissionId}
+    BE-->>App: Bài nộp + kết quả bài làm gốc
+    Teacher->>App: Nhập điểm, nhận xét chữ / giọng nói
     App->>BE: PUT .../submissions/{submissionId}/grade
-    BE->>DB: Cập nhật Score & Feedback
-    BE-->>App: Hoàn tất
+    BE->>DB: GRADED, tăng gradingRevision
+    BE-->>Student: Thông báo "Đã có điểm"
+
+    %% 6. Học viên xem kết quả
+    Student->>App: Mở bài đã chấm
+    App->>BE: GET /api/v1/student/courses/{courseId}/assignments/{id}/my-submission
+    BE-->>App: Trạng thái, điểm, nhận xét, kết quả bài làm
 ```
+
+**Trạng thái bài nộp:** chưa nộp (không có bản ghi) → `SUBMITTED` / `LATE` (nộp sau `deadlineAt`) → `GRADED`. Học viên nộp lại được (thay kết quả mới) cho đến khi bài được chấm; bài `GRADED` không nộp lại được. Hạn nộp không chặn việc nộp, chỉ đánh dấu `LATE`.
 
 ### 📦 Đặc tả API tương ứng
 
 #### 2.1 Giáo viên Giao bài & Chấm điểm (TeacherAssignmentController)
-- **`POST /api/v1/teacher/courses/{courseId}/assignments`**:
-  - **Body (JSON):** `{"title": "Homework 1", "dueDate": "2023-12-31T23:59:59Z"}`
-- **`GET /api/v1/teacher/courses/{courseId}/assignments/{assignmentId}/submissions`**: Lấy bài nộp.
-- **`PUT /api/v1/teacher/courses/{courseId}/assignments/{assignmentId}/submissions/{submissionId}/grade`**:
-  - **Body (JSON):** `{"score": 9.5, "feedback": "Good job!", "audioFeedbackUrl": "..."}`
+Chỉ role `TEACHER` và là giáo viên phụ trách khóa học mới được gọi (ADMIN không giao/chấm bài). Các ID lồng nhau (`courseId`/`assignmentId`/`submissionId`) phải khớp, nếu không trả 404. Query `page` bắt đầu từ 0; response `currentPage` bắt đầu từ 1.
 
-#### 2.2 Học viên Nộp bài (StudentAssignmentController)
-- **`GET /api/v1/student/courses/{courseId}/assignments`**: Xem bài tập được giao.
-- **`POST /api/v1/student/courses/{courseId}/assignments/{id}/submit`**: (Có thể nhận JSON hoặc Multipart tùy theo cấu hình).
+- **`GET /api/v1/teacher/courses/{courseId}/assignments?keyword=&page=&size=`**: Danh sách bài tập. Mỗi phần tử có `submissionStats` = `{activeStudents, submittedCount, lateCount, gradedCount, notSubmittedCount}` (chỉ tính học viên ACTIVE; `lateCount` là bài nộp trễ chưa chấm).
+- **`POST /api/v1/teacher/courses/{courseId}/assignments`** / **`PUT .../assignments/{assignmentId}`**:
+  - **Body (JSON):** `{"title": "Homework 1", "description": "...", "moduleType": "VOCABULARY", "refId": 3, "deadlineAt": "2026-12-31T23:59:00"}`
+  - `moduleType`: `PRONUNCIATION` (`refId` = id từ ví dụ IPA), `VOCABULARY` (`refId` = topicId), `SPEAKING` (`refId` = scenarioId). `deadlineAt` là LocalDateTime không kèm múi giờ, có thể bỏ trống.
+  - Đổi `moduleType`/`refId` khi đã có bài nộp → `409` mã `9011 ASSIGNMENT_HAS_SUBMISSIONS`.
+- **`DELETE .../assignments/{assignmentId}`**: Xóa bài tập chưa có bài nộp; đã có bài nộp → `409` mã `9011`.
+- **`GET .../assignments/{assignmentId}/submissions?status=&page=&size=`**: Danh sách bài nộp, lọc tùy chọn theo `status` (`SUBMITTED`/`LATE`/`GRADED`). Mỗi bài nộp có `studentInfo` = `{id, fullName, email, avatarUrl}`.
+- **`GET .../assignments/{assignmentId}/submissions/{submissionId}`**: Chi tiết bài nộp `{submission, result}`; `result` tóm tắt kết quả bài làm gốc theo `moduleType` (điểm phát âm, điểm mini-game, điểm phiên speaking…), `null` nếu kết quả đã bị xóa.
+- **`PUT .../assignments/{assignmentId}/submissions/{submissionId}/grade`**: Chấm hoặc chấm lại (mỗi lần tăng `gradingRevision` và gửi thông báo cho học viên).
+  - **Body (JSON):** `{"score": 85.5, "status": "GRADED", "teacherCommentText": "Good job!", "teacherAudioCommentUrl": "https://..."}`
+  - `score` 0–100, tối đa 2 chữ số thập phân; `status` bắt buộc là `GRADED`; `teacherCommentText` tối đa 5000 ký tự; `teacherAudioCommentUrl` phải là URL HTTPS. Khi chấm lại cần gửi lại URL audio cũ nếu muốn giữ.
+- **`POST /api/v1/teacher/upload-audio`** (multipart, field `file`): Tải audio nhận xét (MP3, WAV, WEBM, M4A; tối đa 5 MB), trả `{"url": "https://..."}` để dùng cho `teacherAudioCommentUrl`. Lỗi định dạng/kích thước → `400` mã `4003 INVALID_AUDIO_FILE`.
+
+#### 2.2 Học viên xem, làm và nộp bài (StudentAssignmentListController, StudentAssignmentController)
+Chỉ role `STUDENT`. Các danh sách bài tập chỉ gồm khóa học đang mở mà học viên ở trạng thái `ACTIVE`. Mỗi bài tập có `mySubmission` = `{id, status, score, submittedAt, commentedAt, hasTeacherComment}` hoặc `null` nếu chưa nộp; `score` chỉ có khi `GRADED`.
+
+- **`GET /api/v1/student/assignments?status=ALL|TODO|SUBMITTED|GRADED&page=&size=`**: Bài tập của tôi ở mọi khóa. `TODO` = chưa nộp, `SUBMITTED` = chờ chấm (gồm `LATE`), `GRADED` = đã có điểm. Sắp theo `deadlineAt` gần nhất, bài không có hạn ở cuối. Mỗi phần tử có thêm `courseName`. `size` tối đa 100 (mặc định 20).
+- **`GET /api/v1/student/courses/{courseId}/assignments?keyword=&page=&size=`**: Bài tập của một khóa, kèm `mySubmission`.
+- **`POST /api/v1/student/courses/{courseId}/assignments/{assignmentId}/submit`**:
+  - **Body (JSON):** `{"resultRefId": 123}` — phải là kết quả của chính học viên và khớp `refId` của bài tập:
+
+    | `moduleType` | `resultRefId` là | Điều kiện |
+    |---|---|---|
+    | `VOCABULARY` | id lượt mini-game (`minigame_rounds`) | cùng chủ đề (`refId` = topicId), trạng thái `COMPLETED` |
+    | `PRONUNCIATION` | id bản ghi luyện phát âm | đúng từ ví dụ IPA (`refId`) |
+    | `SPEAKING` | id phiên hội thoại | đúng kịch bản (`refId`), trạng thái `COMPLETED` |
+
+  - Sai điều kiện → `400` mã `4001`. Nộp sau `deadlineAt` → `LATE`. Bài đã `GRADED` → `400` mã `4001`.
+- **`GET /api/v1/student/courses/{courseId}/assignments/{assignmentId}/my-submission`**: Bài nộp của tôi `{submission, result}` (cùng dạng với API chi tiết của giáo viên). `score`, `teacherCommentText`, `teacherAudioCommentUrl`, `commentedAt` chỉ trả về khi `GRADED`. Chưa nộp → `404` mã `9006`.
+
+#### 2.3 Lượt chơi mini-game từ vựng (MiniGameController)
+Bài tập `VOCABULARY` được tính trên **một lượt chơi hoàn chỉnh** của chủ đề, không phải một câu trả lời.
+
+- **`POST /api/v1/vocabularies/minigames/rounds`**: Bắt đầu lượt. **Body:** `{"topicId": 1, "gameType": "MATCHING_FLASH"}` → `{id, status: "IN_PROGRESS", totalQuestions: 0, ...}`. Chủ đề không tồn tại → `404` mã `8001`.
+- **`POST /api/v1/vocabularies/minigames/submit`**: Như cũ, thêm trường tùy chọn `roundId`. Khi có `roundId`, câu trả lời được gắn vào lượt (tăng `totalQuestions`, `correctCount`, `xpEarned`, `durationSeconds`) và response có `roundId`. Từ vựng khác chủ đề hoặc khác `gameType` → `400` mã `4001`; lượt đã kết thúc → `409` mã `8011`; lượt không tồn tại / không phải của mình → `404` mã `8010`. Idempotency theo `attemptId` giữ nguyên.
+- **`POST /api/v1/vocabularies/minigames/rounds/{roundId}/complete`**: Kết thúc lượt, `score = round(correctCount × 100 / totalQuestions)`, trạng thái `COMPLETED`. Gọi lại khi đã hoàn thành trả về kết quả cũ. Lượt chưa có câu nào → `400` mã `8012`.
+- **`GET /api/v1/vocabularies/minigames/rounds/{roundId}`**: Xem lượt của mình.
+
+> **Thay đổi so với trước (migration `V55__minigame_rounds.sql`):** `resultRefId` của bài `VOCABULARY` trước đây là id một dòng `minigame_results` (một câu, 100 hoặc 0 điểm), nay là id lượt chơi. Migration tự bọc mỗi bài nộp từ vựng cũ thành một lượt một câu đã `COMPLETED`, nên dữ liệu cũ vẫn hiển thị được. App mobile cần chuyển sang luồng lượt chơi ở trên trước khi nộp bài từ vựng.
 
 ---
 

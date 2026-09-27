@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.english_app.dto.request.classroom.AssignmentSubmissionRequest;
 import com.example.english_app.dto.request.classroom.GradeSubmissionRequest;
 import com.example.english_app.dto.response.PageResponse;
+import com.example.english_app.dto.response.classroom.AssignmentSubmissionDetailResponse;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
@@ -73,7 +74,15 @@ public class AssignmentSubmissionService {
                 : AssignmentSubmissionStatus.SUBMITTED);
         submission.setSubmittedAt(submittedAt);
 
-        return classroomMapper.toAssignmentSubmissionResponse(submissionRepository.save(submission));
+        AssignmentSubmission saved = submissionRepository.save(submission);
+        if (assignment.getTeacher() != null) {
+            boolean late = saved.getStatus() == AssignmentSubmissionStatus.LATE;
+            notificationOutboxService.enqueue(assignment.getTeacher().getId(), NotificationType.ASSIGNMENT,
+                    late ? "Bài nộp trễ" : "Bài nộp mới",
+                    student.getFullName() + " đã nộp bài \"" + assignment.getTitle() + "\"" + (late ? " (sau hạn nộp)." : "."),
+                    "submission-received:" + saved.getId() + ":" + submittedAt);
+        }
+        return classroomMapper.toAssignmentSubmissionResponse(saved);
     }
 
     @Transactional
@@ -87,7 +96,7 @@ public class AssignmentSubmissionService {
                 || !submission.getAssignment().getCourse().getId().equals(courseId)) {
             throw ErrorCode.SUBMISSION_NOT_FOUND.toException();
         }
-        courseAccessService.requireTeacherOrAdmin(teacherId, submission.getAssignment().getCourse());
+        courseAccessService.requireCourseTeacher(teacherId, submission.getAssignment().getCourse());
         if (request.getStatus() != AssignmentSubmissionStatus.GRADED || request.getScore() == null
                 || request.getScore().signum() < 0 || request.getScore().compareTo(BigDecimal.valueOf(100)) > 0) {
             throw ErrorCode.INVALID_REQUEST.toException();
@@ -111,14 +120,16 @@ public class AssignmentSubmissionService {
     }
 
     public PageResponse<AssignmentSubmissionResponse> getSubmissionsByAssignment(Long teacherId, Long courseId,
-            Long assignmentId, Pageable pageable) {
+            Long assignmentId, AssignmentSubmissionStatus status, Pageable pageable) {
         Assignment assignment = assignmentRepository.findById(assignmentId)
                 .orElseThrow(() -> ErrorCode.ASSIGNMENT_NOT_FOUND.toException());
         if (!assignment.getCourse().getId().equals(courseId)) {
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
         }
-        courseAccessService.requireTeacherOrAdmin(teacherId, assignment.getCourse());
-        Page<AssignmentSubmission> pageResult = submissionRepository.findAllByAssignmentId(assignmentId, pageable);
+        courseAccessService.requireCourseTeacher(teacherId, assignment.getCourse());
+        Page<AssignmentSubmission> pageResult = status == null
+                ? submissionRepository.findAllByAssignmentId(assignmentId, pageable)
+                : submissionRepository.findAllByAssignmentIdAndStatus(assignmentId, status, pageable);
         List<AssignmentSubmissionResponse> content = pageResult.getContent().stream()
                 .map(classroomMapper::toAssignmentSubmissionResponse)
                 .collect(Collectors.toList());
@@ -128,6 +139,45 @@ public class AssignmentSubmissionService {
                 .pageSize(pageResult.getSize())
                 .totalElements(pageResult.getTotalElements())
                 .totalPages(pageResult.getTotalPages())
+                .build();
+    }
+
+    public AssignmentSubmissionDetailResponse getSubmissionDetail(Long teacherId, Long courseId, Long assignmentId,
+            Long submissionId) {
+        AssignmentSubmission submission = submissionRepository.findById(submissionId)
+                .orElseThrow(() -> ErrorCode.SUBMISSION_NOT_FOUND.toException());
+        Assignment assignment = submission.getAssignment();
+        if (!assignment.getId().equals(assignmentId) || !assignment.getCourse().getId().equals(courseId)) {
+            throw ErrorCode.SUBMISSION_NOT_FOUND.toException();
+        }
+        courseAccessService.requireCourseTeacher(teacherId, assignment.getCourse());
+        return AssignmentSubmissionDetailResponse.builder()
+                .submission(classroomMapper.toAssignmentSubmissionResponse(submission))
+                .result(referenceService.describeResult(assignment.getModuleType(), submission.getResultRefId())
+                        .orElse(null))
+                .build();
+    }
+
+    /** The student's own submission with the learning result behind it; teacher score/comments only once GRADED. */
+    public AssignmentSubmissionDetailResponse getMySubmission(Long studentId, Long courseId, Long assignmentId) {
+        Assignment assignment = assignmentRepository.findById(assignmentId)
+                .orElseThrow(() -> ErrorCode.ASSIGNMENT_NOT_FOUND.toException());
+        if (!assignment.getCourse().getId().equals(courseId)) {
+            throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
+        }
+        AssignmentSubmission submission = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, studentId)
+                .orElseThrow(() -> ErrorCode.SUBMISSION_NOT_FOUND.toException());
+        AssignmentSubmissionResponse response = classroomMapper.toAssignmentSubmissionResponse(submission);
+        if (submission.getStatus() != AssignmentSubmissionStatus.GRADED) {
+            response.setScore(null);
+            response.setTeacherCommentText(null);
+            response.setTeacherAudioCommentUrl(null);
+            response.setCommentedAt(null);
+        }
+        return AssignmentSubmissionDetailResponse.builder()
+                .submission(response)
+                .result(referenceService.describeResult(assignment.getModuleType(), submission.getResultRefId())
+                        .orElse(null))
                 .build();
     }
 

@@ -24,10 +24,12 @@ public enum ErrorCode {
     // Google OAuth
     GOOGLE_LOGIN_RESTRICTED(3001, "Tài khoản này chỉ được đăng nhập bằng Google", HttpStatus.BAD_REQUEST),
     GOOGLE_PASSWORD_RESET_NOT_ALLOWED(3002, "Tài khoản Google không thể đặt lại mật khẩu", HttpStatus.BAD_REQUEST),
+    INVALID_OAUTH2_CODE(3003, "Mã xác thực OAuth2 không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
 
     // Validation
     INVALID_REQUEST(4001, "Dữ liệu không hợp lệ", HttpStatus.BAD_REQUEST),
     INVALID_IMAGE_FILE(4002, "File tải lên phải là ảnh hợp lệ và không vượt quá 5 MB", HttpStatus.BAD_REQUEST),
+    INVALID_AUDIO_FILE(4003, "File âm thanh phải là MP3, WAV, WEBM hoặc M4A hợp lệ và không vượt quá 5 MB", HttpStatus.BAD_REQUEST),
 
     // Onboarding
     ONBOARDING_ALREADY_COMPLETED(5001, "Bạn đã hoàn thành quá trình Onboarding", HttpStatus.BAD_REQUEST),
@@ -70,6 +72,9 @@ public enum ErrorCode {
     /** attemptId đã được xử lý – trả 200 với cached result thay vì 409 để Mobile retry an toàn */
     DUPLICATE_ATTEMPT(8008, "Attempt này đã được xử lý", HttpStatus.OK),
     DUPLICATE_ATTEMPT_CONFLICT(8009, "AttemptId đã được dùng cho payload khác", HttpStatus.CONFLICT),
+    MINIGAME_ROUND_NOT_FOUND(8010, "Lượt chơi mini-game không tồn tại", HttpStatus.NOT_FOUND),
+    MINIGAME_ROUND_CLOSED(8011, "Lượt chơi mini-game đã kết thúc", HttpStatus.CONFLICT),
+    MINIGAME_ROUND_EMPTY(8012, "Lượt chơi chưa có câu trả lời nào", HttpStatus.BAD_REQUEST),
 
     // Speaking Coach
     SCENARIO_NOT_FOUND(8101, "Kịch bản giao tiếp không tồn tại", HttpStatus.NOT_FOUND),
@@ -96,6 +101,8 @@ public enum ErrorCode {
     STUDENT_NOT_IN_COURSE(9007, "Học viên không thuộc khóa học này", HttpStatus.FORBIDDEN),
     COURSE_ACCESS_DENIED(9008, "Bạn không có quyền truy cập vào khóa học này", HttpStatus.FORBIDDEN),
     COURSE_HAS_STUDENTS(9010, "Không thể hủy kích hoạt khóa học đang có học viên đăng ký", HttpStatus.BAD_REQUEST),
+    MATERIAL_CONTENT_UNAVAILABLE(9012, "Không thể tải nội dung tài liệu từ kho lưu trữ. Vui lòng tải lại tài liệu", HttpStatus.BAD_GATEWAY),
+    ASSIGNMENT_HAS_SUBMISSIONS(9011, "Bài tập đã có bài nộp nên không thể xóa hoặc đổi nội dung được giao", HttpStatus.CONFLICT),
 
     // IPA Module
     PHONEME_NOT_FOUND(9101, "Không tìm thấy âm IPA với id đã cho", HttpStatus.NOT_FOUND),
