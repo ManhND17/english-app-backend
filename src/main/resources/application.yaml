@@ -36,6 +36,11 @@ spring:
       ssl:
         enabled: ${REDIS_SSL:false}
 
+  session:
+    timeout: ${OAUTH2_SESSION_TIMEOUT:10m}
+    redis:
+      namespace: english-app:oauth2-session
+
   ai:
     openai:
       api-key: ${SPRING_AI_OPENAI_API_KEY:${OPENAI_API_KEY:dummy-openai-key}}
@@ -62,6 +67,23 @@ spring:
           google:
             client-id: ${GOOGLE_CLIENT_ID}
             client-secret: ${GOOGLE_CLIENT_SECRET}
+            provider: google
+            scope:
+              - email
+              - profile
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+          google-admin:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            provider: google
+            scope:
+              - email
+              - profile
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
+          google-flutter:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            provider: google
             scope:
               - email
               - profile
@@ -89,6 +111,12 @@ jwt:
 server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${SESSION_COOKIE_SECURE:false}
 
 onboarding:
   placement:
@@ -112,6 +140,12 @@ vnpay:
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
+  oauth2:
+    # Fixed allowlist targets. Never accept a redirect URI from a request parameter.
+    legacy-post-login-uri: ${SPRING_SECURITY_OAUTH2_REDIRECT_URI:${app.frontend-url}/oauth2/redirect}
+    admin-post-login-uri: ${OAUTH2_ADMIN_POST_LOGIN_URI:${app.frontend-url}/oauth2/redirect}
+    flutter-post-login-uri: ${OAUTH2_FLUTTER_POST_LOGIN_URI:englishapp://oauth2/redirect}
+    exchange-code-ttl: ${OAUTH2_EXCHANGE_CODE_TTL:2m}
   cors:
     # Danh sách origin được phép gọi API. Thêm domain production vào đây.
     # VD: https://yourdomain.com,http://localhost:3000
