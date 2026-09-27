@@ -34,6 +34,7 @@ class AuthControllerOAuth2ContractTest {
                 .accessToken("access")
                 .refreshToken("refresh")
                 .loginClient("FLUTTER")
+                .onboardingCompleted(false)
                 .build();
         when(authService.exchangeOAuth2Code("one-time-code"))
                 .thenReturn(response);
@@ -45,7 +46,9 @@ class AuthControllerOAuth2ContractTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.data.loginClient").value("FLUTTER"));
+                .andExpect(jsonPath("$.data.loginClient").value("FLUTTER"))
+                .andExpect(jsonPath("$.data.onboardingCompleted").value(false))
+                .andExpect(jsonPath("$.data.nextStep").doesNotExist());
 
         verify(authService).exchangeOAuth2Code("one-time-code");
     }

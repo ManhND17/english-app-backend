@@ -33,7 +33,7 @@ import java.util.UUID;
 @RequestMapping("/api/v1/onboarding")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("hasRole('STUDENT')")
 @Tag(name = "Onboarding", description = "Module 0: Onboarding & Placement Test")
 public class OnboardingController {
 
@@ -44,7 +44,6 @@ public class OnboardingController {
     // Onboarding Status
     @Operation(summary = "Lấy trạng thái onboarding hiện tại")
     @GetMapping("/status")
-    @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ApiResponse<OnboardingStatusResponse>> getStatus(Authentication auth) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
@@ -196,15 +195,6 @@ public class OnboardingController {
     public ResponseEntity<ApiResponse<Void>> completeOnboarding(Authentication auth) {
         lifecycleService.completeOnboarding(userId(auth));
         return ResponseEntity.ok(ApiResponse.success("Chúc mừng bạn đã hoàn thành onboarding!"));
-    }
-
-    @Operation(summary = "Reset Onboarding (Chỉ dành cho ADMIN)")
-    @PreAuthorize("hasRole('ADMIN')")
-    @PostMapping("/reset")
-    public ResponseEntity<ApiResponse<Void>> resetOnboarding(
-            @RequestParam Long targetUserId) {
-        lifecycleService.resetOnboarding(targetUserId);
-        return ResponseEntity.ok(ApiResponse.success("Reset onboarding cho userId=" + targetUserId + " thành công."));
     }
 
     // Helper

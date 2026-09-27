@@ -22,6 +22,8 @@ import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.question.Question;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.event.PronunciationCompletedEvent;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.gamification.DailyGoalRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.ipa.IpaMinimalPairRepository;
@@ -63,6 +65,7 @@ import java.time.LocalTime;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
@@ -214,6 +217,7 @@ class Module0And1FlowTest {
         @DisplayName("Luồng 0.5: Lưu Cài đặt & Hoàn tất Onboarding")
         void testSaveSettingsAndCompleteOnboarding() {
             given(userRepository.findById(1L)).willReturn(Optional.of(mockUser));
+            given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(mockUser));
             StudentOnboarding ob = StudentOnboarding.builder()
                     .student(mockUser)
                     .goalSurveyJson("{}")
@@ -237,6 +241,39 @@ class Module0And1FlowTest {
             lifecycleService.completeOnboarding(1L);
             assertThat(ob.getOnboardingCompleted()).isTrue();
             assertThat(ob.getOnboardingCompletedAt()).isNotNull();
+            assertThat(mockUser.getOnboardingCompleted()).isTrue();
+            verify(userRepository).save(mockUser);
+        }
+
+        @Test
+        void completeOnboardingDoesNotSetUserSummaryBeforeAllStepsAreDone() {
+            StudentOnboarding incomplete = StudentOnboarding.builder()
+                    .student(mockUser)
+                    .goalSurveyJson("{}")
+                    .onboardingCompleted(false)
+                    .build();
+            given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(mockUser));
+            given(onboardingRepository.findByStudentId(1L)).willReturn(Optional.of(incomplete));
+
+            assertThatThrownBy(() -> lifecycleService.completeOnboarding(1L))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_REQUEST);
+
+            assertThat(mockUser.getOnboardingCompleted()).isFalse();
+            verify(userRepository, never()).save(mockUser);
+        }
+
+        @Test
+        void resetOnboardingRejectsNonStudentTarget() {
+            mockUser.setRole(Role.ADMIN);
+            given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(mockUser));
+
+            assertThatThrownBy(() -> lifecycleService.resetOnboarding(1L))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_REQUEST);
+
+            verifyNoInteractions(onboardingRepository);
+            verify(sessionRepository, never()).findActiveByStudentIdForUpdate(anyLong());
         }
 
         @Test
@@ -264,6 +301,7 @@ class Module0And1FlowTest {
         @Test
         @DisplayName("Luồng 0.7: resetOnboarding phải reset cả goalSurveyJson và isPlacementSkipped")
         void testResetOnboarding_ShouldResetGoalSurveyAndSkippedState() {
+            mockUser.setOnboardingCompleted(true);
             StudentOnboarding ob = StudentOnboarding.builder()
                     .student(mockUser)
                     .goalSurveyJson("{\"learningPurpose\":\"WORK\"}")
@@ -288,7 +326,9 @@ class Module0And1FlowTest {
             assertThat(ob.getRoadmapJson()).isNull();
             assertThat(ob.getRoadmapGenerationVersion()).isEqualTo(4);
             assertThat(ob.getOnboardingCompleted()).isFalse();
+            assertThat(mockUser.getOnboardingCompleted()).isFalse();
             verify(onboardingRepository).save(ob);
+            verify(userRepository).save(mockUser);
         }
     }
 

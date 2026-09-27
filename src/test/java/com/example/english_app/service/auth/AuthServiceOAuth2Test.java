@@ -8,7 +8,6 @@ import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.security.oauth2.OAuth2ClientType;
 import com.example.english_app.security.oauth2.OAuth2ExchangeTicket;
 import com.example.english_app.security.oauth2.OAuth2ExchangeTicketService;
-import com.example.english_app.service.onboarding.OnboardingLifecycleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,7 +32,6 @@ class AuthServiceOAuth2Test {
     @Mock private TokenService tokenService;
     @Mock private EmailService emailService;
     @Mock private RedisTemplate<String, String> redisTemplate;
-    @Mock private OnboardingLifecycleService onboardingLifecycleService;
     @Mock private OAuth2ExchangeTicketService ticketService;
 
     private AuthService authService;
@@ -46,7 +44,6 @@ class AuthServiceOAuth2Test {
                 tokenService,
                 emailService,
                 redisTemplate,
-                onboardingLifecycleService,
                 ticketService);
     }
 

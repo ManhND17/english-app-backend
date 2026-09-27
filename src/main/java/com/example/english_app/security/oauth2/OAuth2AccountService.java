@@ -64,6 +64,7 @@ public class OAuth2AccountService {
         user.setProviderId(googleId);
         user.setRole(Role.STUDENT);
         user.setIsActive(true);
+        user.setOnboardingCompleted(false);
         user.setPassword(null);
         return userRepository.save(user);
     }

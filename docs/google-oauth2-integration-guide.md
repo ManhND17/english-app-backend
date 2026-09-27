@@ -27,7 +27,10 @@ Content-Type: application/json
 {"code":"{ONE_TIME_CODE}"}
 ```
 
-Request không còn field `client`. Response thành công chứa JWT và thông tin user. Flutter lưu token trong Keychain/Keystore, sau đó gọi `GET /api/v1/onboarding/status` để điều hướng.
+Request không còn field `client`. Response thành công chứa JWT, thông tin user và cờ `onboardingCompleted`. Flutter lưu token trong Keychain/Keystore:
+
+- Nếu `onboardingCompleted=true`, điều hướng thẳng vào Home.
+- Nếu `onboardingCompleted=false`, gọi `GET /api/v1/onboarding/status` để lấy `nextStep` và tiếp tục đúng bước.
 
 Nếu deep link có `error`, app kết thúc phiên browser và hiển thị thông báo phù hợp. Nếu exchange trả `INVALID_OAUTH2_CODE`, app phải bắt đầu lại luồng đăng nhập; không retry cùng code.
 

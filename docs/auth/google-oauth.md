@@ -37,13 +37,16 @@
    {"code":"{ONE_TIME_CODE}"}
    ```
 
-6. Sau khi lưu token trong Keychain/Keystore, Flutter gọi:
+6. Response exchange trả thêm `onboardingCompleted` đọc trực tiếp từ bảng `users`:
+
+   - `true`: onboarding đã hoàn tất, Flutter có thể vào Home ngay.
+   - `false`: Flutter gọi API status để biết bước cần tiếp tục:
 
    ```text
    GET /api/v1/onboarding/status
    ```
 
-   Đây là nguồn dữ liệu chuẩn để quyết định màn hình onboarding tiếp theo.
+   `users.onboarding_completed` là cờ đọc nhanh cho auth; `student_onboarding` vẫn lưu tiến trình chi tiết. Backend cập nhật hai giá trị trong cùng transaction khi complete/reset.
 
 ## Các invariant bảo mật
 

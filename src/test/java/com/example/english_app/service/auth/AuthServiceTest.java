@@ -11,7 +11,6 @@ import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.security.oauth2.OAuth2ClientType;
 import com.example.english_app.security.oauth2.OAuth2ExchangeTicket;
 import com.example.english_app.security.oauth2.OAuth2ExchangeTicketService;
-import com.example.english_app.service.onboarding.OnboardingLifecycleService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -44,7 +43,6 @@ class AuthServiceTest {
     @Mock private EmailService emailService;
     @Mock private RedisTemplate<String, String> redisTemplate;
     @Mock private ValueOperations<String, String> valueOperations;
-    @Mock private OnboardingLifecycleService onboardingLifecycleService;
     @Mock private OAuth2ExchangeTicketService ticketService;
 
     @InjectMocks
@@ -75,6 +73,7 @@ class AuthServiceTest {
         assertThat(response.getRole()).isEqualTo("STUDENT");
         assertThat(response.getProvider()).isEqualTo("GOOGLE");
         assertThat(response.getLoginClient()).isEqualTo("FLUTTER");
+        assertThat(response.getOnboardingCompleted()).isFalse();
         verify(valueOperations).set(
                 eq("refresh_token:mock-refresh-token"),
                 eq(user.getEmail()),
@@ -127,7 +126,31 @@ class AuthServiceTest {
 
         assertThat(response.getRole()).isEqualTo("ADMIN");
         assertThat(response.getLoginClient()).isEqualTo("LOCAL");
-        verify(onboardingLifecycleService, never()).getStatus(any());
+        assertThat(response.getOnboardingCompleted()).isNull();
+    }
+
+    @Test
+    void returnsPersistedOnboardingSummaryForStudentLogin() {
+        User student = User.builder()
+                .id(22L)
+                .email("completed-student@example.com")
+                .password("encoded-password")
+                .role(Role.STUDENT)
+                .provider(AuthProvider.LOCAL)
+                .isActive(true)
+                .onboardingCompleted(true)
+                .build();
+        when(userRepository.findByEmail("completed-student@example.com"))
+                .thenReturn(Optional.of(student));
+        when(passwordEncoder.matches("password", "encoded-password")).thenReturn(true);
+        when(tokenService.generateAccessToken(student)).thenReturn("access");
+        when(tokenService.generateRefreshToken(student)).thenReturn("refresh");
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        AuthResponse response = authService.login(
+                new LoginRequest("completed-student@example.com", "password"));
+
+        assertThat(response.getOnboardingCompleted()).isTrue();
     }
 
     @Test

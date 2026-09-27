@@ -1,6 +1,7 @@
 package com.example.english_app.service.user;
 
 import java.util.stream.Collectors;
+import java.util.Locale;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,7 @@ import com.example.english_app.dto.request.UserCreateRequest;
 import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
@@ -37,17 +39,20 @@ public class AdminUserService {
     }
 
     public UserResponse create(UserCreateRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String normalizedEmail = request.getEmail().toLowerCase(Locale.ROOT).trim();
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw ErrorCode.EMAIL_ALREADY_EXISTS.toException();
         }
 
         User user = User.builder()
-                .email(request.getEmail())
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
                 .phone(request.getPhone())
                 .role(request.getRole())
+                .provider(AuthProvider.LOCAL)
                 .isActive(true)
+                .onboardingCompleted(false)
                 .build();
 
         return toUserResponse(userRepository.save(user));
