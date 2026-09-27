@@ -24,25 +24,23 @@ class OAuth2FailureHandlerTest {
     @BeforeEach
     void setUp() {
         OAuth2ClientProperties properties = new OAuth2ClientProperties();
-        properties.setLegacyPostLoginUri("https://legacy.example.com/oauth2/redirect");
-        properties.setAdminPostLoginUri("https://admin.example.com/oauth2/redirect");
-        properties.setFlutterPostLoginUri("englishapp://oauth2/redirect");
+        properties.setPostLoginUri("englishapp://oauth2/redirect");
         handler = new OAuth2FailureHandler(properties, metrics);
     }
 
     @Test
-    void knownAdminFailureRedirectsToAdminOnly() throws Exception {
+    void knownStudentRoleFailureRedirectsToFlutter() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest(
-                "GET", "/login/oauth2/code/google-admin");
+                "GET", "/login/oauth2/code/google-flutter");
         MockHttpServletResponse response = new MockHttpServletResponse();
         OAuth2AuthenticationException exception = new OAuth2AuthenticationException(
-                new OAuth2Error("admin_role_required"));
+                new OAuth2Error("student_role_required"));
 
         handler.onAuthenticationFailure(request, response, exception);
 
         assertThat(response.getRedirectedUrl())
-                .isEqualTo("https://admin.example.com/oauth2/redirect?error=admin_role_required");
-        verify(metrics).loginFailed(OAuth2ClientType.ADMIN_WEB, "admin_role_required");
+                .isEqualTo("englishapp://oauth2/redirect?error=student_role_required");
+        verify(metrics).loginFailed(OAuth2ClientType.FLUTTER, "student_role_required");
     }
 
     @Test

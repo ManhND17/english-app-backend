@@ -1,7 +1,6 @@
 package com.example.english_app.controller;
 
 import com.example.english_app.dto.response.AuthResponse;
-import com.example.english_app.security.oauth2.OAuth2ClientType;
 import com.example.english_app.service.auth.AuthService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,6 +10,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -29,47 +29,46 @@ class AuthControllerOAuth2ContractTest {
     }
 
     @Test
-    void jsonExchangeRequiresAndBindsClientType() throws Exception {
+    void jsonExchangeRequiresOnlyOneTimeCode() throws Exception {
         AuthResponse response = AuthResponse.builder()
                 .accessToken("access")
                 .refreshToken("refresh")
                 .loginClient("FLUTTER")
+                .onboardingCompleted(false)
                 .build();
-        when(authService.exchangeOauth2Code("one-time-code", OAuth2ClientType.FLUTTER))
+        when(authService.exchangeOAuth2Code("one-time-code"))
                 .thenReturn(response);
 
         mockMvc.perform(post("/api/v1/auth/oauth2/exchange")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"code":"one-time-code","client":"FLUTTER"}
+                                {"code":"one-time-code"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.data.loginClient").value("FLUTTER"));
+                .andExpect(jsonPath("$.data.loginClient").value("FLUTTER"))
+                .andExpect(jsonPath("$.data.onboardingCompleted").value(false))
+                .andExpect(jsonPath("$.data.nextStep").doesNotExist());
 
-        verify(authService).exchangeOauth2Code("one-time-code", OAuth2ClientType.FLUTTER);
+        verify(authService).exchangeOAuth2Code("one-time-code");
     }
 
     @Test
-    void legacyQueryExchangeRemainsAvailableDuringMigration() throws Exception {
-        when(authService.exchangeOauth2Code("legacy-code", OAuth2ClientType.LEGACY))
-                .thenReturn(AuthResponse.builder().accessToken("access").build());
-
+    void queryParameterExchangeIsNoLongerAccepted() throws Exception {
         mockMvc.perform(post("/api/v1/auth/oauth2/exchange")
-                        .queryParam("code", "legacy-code"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"));
+                        .queryParam("code", "legacy-code")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
 
-        verify(authService).exchangeOauth2Code("legacy-code", OAuth2ClientType.LEGACY);
+        verifyNoMoreInteractions(authService);
     }
 
     @Test
-    void modernExchangeRejectsMissingClient() throws Exception {
+    void exchangeRejectsMissingCode() throws Exception {
         mockMvc.perform(post("/api/v1/auth/oauth2/exchange")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {"code":"one-time-code"}
-                                """))
+                        .content("{}"))
                 .andExpect(status().isBadRequest());
     }
 }

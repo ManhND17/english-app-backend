@@ -2,7 +2,6 @@ package com.example.english_app.service.auth;
 
 import com.example.english_app.dto.request.ChangePasswordRequest;
 import com.example.english_app.dto.request.LoginRequest;
-import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
 import com.example.english_app.dto.response.AuthResponse;
 import com.example.english_app.dto.response.UserResponse;
@@ -11,8 +10,6 @@ import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.onboarding.OnboardingLifecycleService;
-import com.example.english_app.dto.response.OnboardingStatusResponse;
 import com.example.english_app.security.oauth2.OAuth2ExchangeTicket;
 import com.example.english_app.security.oauth2.OAuth2ExchangeTicketService;
 import com.example.english_app.security.oauth2.OAuth2ClientType;
@@ -42,7 +39,6 @@ public class AuthService {
     private final TokenService tokenService;
     private final EmailService emailService;
     private final RedisTemplate<String, String> redisTemplate;
-    private final OnboardingLifecycleService onboardingLifecycleService;
     private final OAuth2ExchangeTicketService oAuth2ExchangeTicketService;
 
     public UserResponse register(RegisterRequest request) {
@@ -61,6 +57,7 @@ public class AuthService {
         user.setRole(Role.STUDENT);
         user.setProvider(AuthProvider.LOCAL);
         user.setIsActive(true);
+        user.setOnboardingCompleted(false);
 
         userRepository.save(user);
 
@@ -74,11 +71,11 @@ public class AuthService {
         User user = userRepository.findByEmail(request.getEmail().toLowerCase().trim())
                 .orElseThrow(() -> ErrorCode.INVALID_CREDENTIALS.toException());
 
-        if (AuthProvider.GOOGLE.equals(user.getProvider())) {
+        if (!AuthProvider.LOCAL.equals(user.getProvider())) {
             throw ErrorCode.GOOGLE_LOGIN_RESTRICTED.toException();
         }
 
-        if(!user.getIsActive()) {
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw ErrorCode.ACCOUNT_LOCKED.toException();
         }
 
@@ -103,11 +100,6 @@ public class AuthService {
             String accessToken,
             String refreshToken,
             String loginClient) {
-        OnboardingStatusResponse onboardingStatus = null;
-        if (Role.STUDENT.equals(user.getRole())) {
-            onboardingStatus = onboardingLifecycleService.getStatus(user.getId());
-        }
-
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
@@ -119,51 +111,10 @@ public class AuthService {
                 .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole() != null ? user.getRole().name() : null)
                 .provider(user.getProvider() != null ? user.getProvider().name() : null)
-                .onboardingCompleted(onboardingStatus != null ? onboardingStatus.isOnboardingCompleted() : null)
-                .nextStep(onboardingStatus != null ? onboardingStatus.getNextStep() : null)
+                .onboardingCompleted(Role.STUDENT.equals(user.getRole())
+                        ? Boolean.TRUE.equals(user.getOnboardingCompleted())
+                        : null)
                 .loginClient(loginClient)
-                .build();
-    }
-
-    public AuthResponse exchangeOAuth2Code(OAuth2ExchangeRequest request) {
-        String key = "oauth2_code:" + request.code().trim();
-        String userIdStr = redisTemplate.opsForValue().get(key);
-        if (userIdStr == null) {
-            throw ErrorCode.INVALID_OAUTH2_CODE.toException();
-        }
-
-        Boolean deleted = redisTemplate.delete(key);
-        if (Boolean.FALSE.equals(deleted)) {
-            throw ErrorCode.INVALID_OAUTH2_CODE.toException();
-        }
-
-        Long userId = Long.valueOf(userIdStr);
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-
-        if (!user.getIsActive()) {
-            throw ErrorCode.ACCOUNT_LOCKED.toException();
-        }
-
-        String accessToken = tokenService.generateAccessToken(user);
-        String refreshToken = tokenService.generateRefreshToken(user);
-
-        redisTemplate.opsForValue().set(
-                "refresh_token:" + refreshToken,
-                user.getEmail(),
-                Duration.ofSeconds(refreshTokenExpiration));
-
-        return AuthResponse.builder()
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
-                .tokenType("Bearer")
-                .expiresIn(accessTokenExpiration)
-                .userId(user.getId())
-                .email(user.getEmail())
-                .fullName(user.getFullName())
-                .avatarUrl(user.getAvatarUrl())
-                .role(user.getRole() != null ? user.getRole().name() : null)
-                .provider(user.getProvider() != null ? user.getProvider().name() : null)
                 .build();
     }
 
@@ -244,7 +195,7 @@ public class AuthService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
-        if (!user.getIsActive()) {
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw ErrorCode.ACCOUNT_LOCKED.toException();
         }
 
@@ -275,22 +226,19 @@ public class AuthService {
                 .createdAt(user.getCreatedAt())
                 .build();
     }
-    public AuthResponse exchangeOauth2Code(String code, OAuth2ClientType expectedClient) {
+    public AuthResponse exchangeOAuth2Code(String code) {
         OAuth2ExchangeTicket ticket = oAuth2ExchangeTicketService.consume(code);
-        if (expectedClient == null || !expectedClient.equals(ticket.clientType())) {
-            throw ErrorCode.INVALID_TOKEN.toException();
+        if (!OAuth2ClientType.FLUTTER.equals(ticket.clientType())) {
+            throw ErrorCode.INVALID_OAUTH2_CODE.toException();
         }
 
         User user = userRepository.findById(ticket.userId())
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
-        if (!user.getIsActive()) {
+        if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw ErrorCode.ACCOUNT_LOCKED.toException();
         }
-        if (OAuth2ClientType.ADMIN_WEB.equals(ticket.clientType()) && !Role.ADMIN.equals(user.getRole())) {
-            throw ErrorCode.ACCESS_DENIED.toException();
-        }
-        if (OAuth2ClientType.FLUTTER.equals(ticket.clientType()) && !Role.STUDENT.equals(user.getRole())) {
+        if (!Role.STUDENT.equals(user.getRole())) {
             throw ErrorCode.ACCESS_DENIED.toException();
         }
 
@@ -302,6 +250,6 @@ public class AuthService {
                 user.getEmail(),
                 Duration.ofSeconds(refreshTokenExpiration));
 
-        return buildAuthResponse(user, accessToken, refreshToken, ticket.clientType().name());
+        return buildAuthResponse(user, accessToken, refreshToken, OAuth2ClientType.FLUTTER.name());
     }
 }

@@ -61,25 +61,8 @@ spring:
 
   security:
     oauth2:
-      redirect-uri: ${SPRING_SECURITY_OAUTH2_REDIRECT_URI:${app.frontend-url}/oauth2/redirect}
       client:
         registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
-            provider: google
-            scope:
-              - email
-              - profile
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
-          google-admin:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
-            provider: google
-            scope:
-              - email
-              - profile
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
           google-flutter:
             client-id: ${GOOGLE_CLIENT_ID}
             client-secret: ${GOOGLE_CLIENT_SECRET}
@@ -141,10 +124,8 @@ vnpay:
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   oauth2:
-    # Fixed allowlist targets. Never accept a redirect URI from a request parameter.
-    legacy-post-login-uri: ${SPRING_SECURITY_OAUTH2_REDIRECT_URI:${app.frontend-url}/oauth2/redirect}
-    admin-post-login-uri: ${OAUTH2_ADMIN_POST_LOGIN_URI:${app.frontend-url}/oauth2/redirect}
-    flutter-post-login-uri: ${OAUTH2_FLUTTER_POST_LOGIN_URI:englishapp://oauth2/redirect}
+    # Fixed app deep link. Never accept a redirect URI from a request parameter.
+    post-login-uri: ${OAUTH2_FLUTTER_POST_LOGIN_URI:englishapp://oauth2/redirect}
     exchange-code-ttl: ${OAUTH2_EXCHANGE_CODE_TTL:2m}
   cors:
     # Danh sách origin được phép gọi API. Thêm domain production vào đây.

@@ -33,9 +33,7 @@ class OAuth2SuccessHandlerTest {
     @BeforeEach
     void setUp() {
         OAuth2ClientProperties properties = new OAuth2ClientProperties();
-        properties.setLegacyPostLoginUri("https://legacy.example.com/oauth2/redirect");
-        properties.setAdminPostLoginUri("https://admin.example.com/oauth2/redirect");
-        properties.setFlutterPostLoginUri("englishapp://oauth2/redirect");
+        properties.setPostLoginUri("englishapp://oauth2/redirect");
         handler = new OAuth2SuccessHandler(ticketService, properties, metrics);
     }
 
@@ -50,7 +48,7 @@ class OAuth2SuccessHandlerTest {
         CustomOAuth2User principal = new CustomOAuth2User(user, Map.of("sub", "google-1"));
         OAuth2AuthenticationToken authentication = new OAuth2AuthenticationToken(
                 principal, principal.getAuthorities(), "google-flutter");
-        when(ticketService.issue(7L, OAuth2ClientType.FLUTTER)).thenReturn("one-time-code");
+        when(ticketService.issue(7L)).thenReturn("one-time-code");
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpSession oauthSession = (MockHttpSession) request.getSession();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -60,7 +58,7 @@ class OAuth2SuccessHandlerTest {
         assertThat(response.getRedirectedUrl())
                 .isEqualTo("englishapp://oauth2/redirect?code=one-time-code");
         assertThat(oauthSession.isInvalid()).isTrue();
-        verify(ticketService).issue(7L, OAuth2ClientType.FLUTTER);
+        verify(ticketService).issue(7L);
     }
 
     @Test
@@ -74,7 +72,7 @@ class OAuth2SuccessHandlerTest {
         CustomOAuth2User principal = new CustomOAuth2User(user, Map.of("sub", "google-1"));
         OAuth2AuthenticationToken authentication = new OAuth2AuthenticationToken(
                 principal, principal.getAuthorities(), "google-flutter");
-        when(ticketService.issue(7L, OAuth2ClientType.FLUTTER))
+        when(ticketService.issue(7L))
                 .thenThrow(new IllegalStateException("Redis unavailable"));
         MockHttpServletResponse response = new MockHttpServletResponse();
 

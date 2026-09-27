@@ -22,10 +22,6 @@ public class AuthResponse {
     private Long userId;
     private String avatarUrl;
     private String loginClient;
-    @Deprecated(since = "1.2", forRemoval = false)
-    @Schema(deprecated = true, description = "Compatibility snapshot. Use GET /api/v1/onboarding/status after authentication.")
+    @Schema(description = "Student onboarding summary. Null when onboarding does not apply to the authenticated role.")
     private Boolean onboardingCompleted;
-    @Deprecated(since = "1.2", forRemoval = false)
-    @Schema(deprecated = true, description = "Compatibility snapshot. Use GET /api/v1/onboarding/status after authentication.")
-    private String nextStep;
 }

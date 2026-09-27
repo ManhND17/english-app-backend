@@ -4,9 +4,7 @@ import java.util.Arrays;
 import java.util.Optional;
 
 public enum OAuth2ClientType {
-    ADMIN_WEB("google-admin"),
-    FLUTTER("google-flutter"),
-    LEGACY("google");
+    FLUTTER("google-flutter");
 
     private final String registrationId;
 
@@ -22,9 +20,5 @@ public enum OAuth2ClientType {
         return Arrays.stream(values())
                 .filter(client -> client.registrationId.equals(registrationId))
                 .findFirst();
-    }
-
-    public static OAuth2ClientType fromRegistrationIdOrLegacy(String registrationId) {
-        return fromRegistrationId(registrationId).orElse(LEGACY);
     }
 }

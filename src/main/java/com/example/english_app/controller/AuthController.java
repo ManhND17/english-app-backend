@@ -4,12 +4,10 @@ import com.example.english_app.dto.request.ChangePasswordRequest;
 import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
-import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.AuthResponse;
 import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.service.auth.AuthService;
-import com.example.english_app.security.oauth2.OAuth2ClientType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -39,12 +37,6 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<ApiResponse<AuthResponse>> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(ApiResponse.success(authService.login(request)));
-    }
-
-    @Operation(summary = "Đổi mã xác thực OAuth2 lấy token")
-    @PostMapping("/oauth2/exchange")
-    public ResponseEntity<ApiResponse<AuthResponse>> exchangeOAuth2Code(@Valid @RequestBody OAuth2ExchangeRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(authService.exchangeOAuth2Code(request)));
     }
 
     @Operation(summary = "Quên mật khẩu (Yêu cầu gửi email)")
@@ -89,22 +81,10 @@ public class AuthController {
 
     @Operation(summary = "Đổi one-time code lấy Token (OAuth2)")
     @PostMapping(value = "/oauth2/exchange", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<ApiResponse<AuthResponse>> exchangeOauth2Code(
+    public ResponseEntity<ApiResponse<AuthResponse>> exchangeOAuth2Code(
             @Valid @RequestBody OAuth2ExchangeRequest request) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(ApiResponse.success(authService.exchangeOauth2Code(request.code(), request.client())));
-    }
-
-    @Deprecated(since = "1.2", forRemoval = false)
-    @Operation(
-            summary = "[DEPRECATED] Exchange OAuth2 code using query parameter",
-            description = "Use the JSON contract with code and client. This compatibility endpoint will be removed.",
-            deprecated = true)
-    @PostMapping(value = "/oauth2/exchange", params = "code")
-    public ResponseEntity<ApiResponse<AuthResponse>> exchangeOauth2CodeLegacy(@RequestParam String code) {
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(ApiResponse.success(authService.exchangeOauth2Code(code, OAuth2ClientType.LEGACY)));
+                .body(ApiResponse.success(authService.exchangeOAuth2Code(request.code())));
     }
 }

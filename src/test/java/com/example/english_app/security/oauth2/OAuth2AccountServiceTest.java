@@ -37,22 +37,12 @@ class OAuth2AccountServiceTest {
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.empty());
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        User user = service.resolve(OAuth2ClientType.FLUTTER, attributes);
+        User user = service.resolve(attributes);
 
         assertThat(user.getRole()).isEqualTo(Role.STUDENT);
         assertThat(user.getProvider()).isEqualTo(AuthProvider.GOOGLE);
         assertThat(user.getProviderId()).isEqualTo("google-1");
         assertThat(user.getPassword()).isNull();
-    }
-
-    @Test
-    void adminLoginNeverAutoProvisionsAccount() {
-        when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.empty());
-
-        assertOauthError(
-                () -> service.resolve(OAuth2ClientType.ADMIN_WEB, googleProfile("admin@example.com", "google-2")),
-                "admin_account_not_provisioned");
-        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -66,7 +56,7 @@ class OAuth2AccountServiceTest {
         when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.of(admin));
 
         assertOauthError(
-                () -> service.resolve(OAuth2ClientType.FLUTTER, googleProfile("admin@example.com", "google-2")),
+                () -> service.resolve(googleProfile("admin@example.com", "google-2")),
                 "student_role_required");
     }
 
@@ -82,7 +72,7 @@ class OAuth2AccountServiceTest {
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
 
         assertOauthError(
-                () -> service.resolve(OAuth2ClientType.FLUTTER, googleProfile("student@example.com", "other-subject")),
+                () -> service.resolve(googleProfile("student@example.com", "other-subject")),
                 "provider_identity_mismatch");
     }
 
@@ -92,7 +82,7 @@ class OAuth2AccountServiceTest {
         attributes.put("email_verified", false);
 
         assertOauthError(
-                () -> service.resolve(OAuth2ClientType.FLUTTER, attributes),
+                () -> service.resolve(attributes),
                 "email_not_verified");
         verify(userRepository, never()).findByEmail(any());
     }
