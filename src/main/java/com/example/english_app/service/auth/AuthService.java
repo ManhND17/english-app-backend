@@ -237,5 +237,49 @@ public class AuthService {
                 .createdAt(user.getCreatedAt())
                 .build();
     }
-}
+    public AuthResponse exchangeOauth2Code(String code) {
+        String email = redisTemplate.opsForValue().get("oauth2_code:" + code);
 
+        if (email == null) {
+            throw ErrorCode.INVALID_TOKEN.toException();
+        }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+
+        if (!user.getIsActive()) {
+            throw ErrorCode.ACCOUNT_LOCKED.toException();
+        }
+
+        // Delete the one-time code to prevent reuse
+        redisTemplate.delete("oauth2_code:" + code);
+
+        String accessToken = tokenService.generateAccessToken(user);
+        String refreshToken = tokenService.generateRefreshToken(user);
+
+        redisTemplate.opsForValue().set(
+                "refresh_token:" + refreshToken,
+                user.getEmail(),
+                Duration.ofSeconds(refreshTokenExpiration));
+
+        OnboardingStatusResponse onboardingStatus = null;
+        if (Role.STUDENT.equals(user.getRole())) {
+            onboardingStatus = onboardingLifecycleService.getStatus(user.getId());
+        }
+
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .tokenType("Bearer")
+                .expiresIn(accessTokenExpiration)
+                .userId(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
+                .role(user.getRole() != null ? user.getRole().name() : null)
+                .provider(user.getProvider() != null ? user.getProvider().name() : null)
+                .onboardingCompleted(onboardingStatus != null ? onboardingStatus.isOnboardingCompleted() : null)
+                .nextStep(onboardingStatus != null ? onboardingStatus.getNextStep() : null)
+                .build();
+    }
+}

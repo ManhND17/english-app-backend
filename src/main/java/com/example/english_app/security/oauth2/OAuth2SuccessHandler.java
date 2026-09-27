@@ -50,27 +50,16 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             return;
         }
 
-        String accessToken = tokenService.generateAccessToken(user);
-        String refreshToken = tokenService.generateRefreshToken(user);
-
+        String oneTimeCode = java.util.UUID.randomUUID().toString();
         redisTemplate.opsForValue().set(
-                "refresh_token:" + refreshToken,
+                "oauth2_code:" + oneTimeCode,
                 user.getEmail(),
-                Duration.ofSeconds(refreshTokenExpiration)
+                Duration.ofMinutes(5)
         );
 
         String redirectUrl = UriComponentsBuilder
                 .fromUriString(redirectUri)
-                .queryParam("accessToken", accessToken)
-                .queryParam("refreshToken", refreshToken)
-                .queryParam("expiresIn", accessTokenExpiration)
-                .queryParam("userId", user.getId())
-                .queryParam("email", user.getEmail())
-                .queryParam("fullName", user.getFullName())
-                .queryParam("phone", user.getPhone())
-                .queryParam("avatarUrl", user.getAvatarUrl())
-                .queryParam("provider", user.getProvider().name())
-                .queryParam("role", user.getRole().name())
+                .queryParam("code", oneTimeCode)
                 .build()
                 .encode(java.nio.charset.StandardCharsets.UTF_8)
                 .toUriString();

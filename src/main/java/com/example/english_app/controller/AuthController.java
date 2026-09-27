@@ -76,4 +76,9 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success("Đăng xuất thành công"));
     }
 
+    @Operation(summary = "Đổi one-time code lấy Token (OAuth2)")
+    @PostMapping("/oauth2/exchange")
+    public ResponseEntity<ApiResponse<AuthResponse>> exchangeOauth2Code(@RequestParam String code) {
+        return ResponseEntity.ok(ApiResponse.success(authService.exchangeOauth2Code(code)));
+    }
 }
