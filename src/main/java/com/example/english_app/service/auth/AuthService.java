@@ -10,6 +10,11 @@ import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.onboarding.OnboardingLifecycleService;
+import com.example.english_app.dto.response.OnboardingStatusResponse;
+import com.example.english_app.security.oauth2.OAuth2ExchangeTicket;
+import com.example.english_app.security.oauth2.OAuth2ExchangeTicketService;
+import com.example.english_app.security.oauth2.OAuth2ClientType;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +41,8 @@ public class AuthService {
     private final TokenService tokenService;
     private final EmailService emailService;
     private final RedisTemplate<String, String> redisTemplate;
+    private final OnboardingLifecycleService onboardingLifecycleService;
+    private final OAuth2ExchangeTicketService oAuth2ExchangeTicketService;
 
     public UserResponse register(RegisterRequest request) {
 
@@ -87,6 +94,19 @@ public class AuthService {
                 user.getEmail(),
                 Duration.ofSeconds(refreshTokenExpiration));
 
+        return buildAuthResponse(user, accessToken, refreshToken, "LOCAL");
+    }
+
+    private AuthResponse buildAuthResponse(
+            User user,
+            String accessToken,
+            String refreshToken,
+            String loginClient) {
+        OnboardingStatusResponse onboardingStatus = null;
+        if (Role.STUDENT.equals(user.getRole())) {
+            onboardingStatus = onboardingLifecycleService.getStatus(user.getId());
+        }
+
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
@@ -98,6 +118,9 @@ public class AuthService {
                 .avatarUrl(user.getAvatarUrl())
                 .role(user.getRole() != null ? user.getRole().name() : null)
                 .provider(user.getProvider() != null ? user.getProvider().name() : null)
+                .onboardingCompleted(onboardingStatus != null ? onboardingStatus.isOnboardingCompleted() : null)
+                .nextStep(onboardingStatus != null ? onboardingStatus.getNextStep() : null)
+                .loginClient(loginClient)
                 .build();
     }
 
@@ -185,18 +208,7 @@ public class AuthService {
         String newAccessToken = tokenService
                 .generateAccessToken(user);
 
-        return AuthResponse.builder()
-                .accessToken(newAccessToken)
-                .refreshToken(refreshToken)
-                .tokenType("Bearer")
-                .expiresIn(accessTokenExpiration)
-                .userId(user.getId())
-                .email(user.getEmail())
-                .fullName(user.getFullName())
-                .avatarUrl(user.getAvatarUrl())
-                .role(user.getRole() != null ? user.getRole().name() : null)
-                .provider(user.getProvider() != null ? user.getProvider().name() : null)
-                .build();
+        return buildAuthResponse(user, newAccessToken, refreshToken, null);
     }
 
     public void logout(String refreshToken) {
@@ -220,5 +232,33 @@ public class AuthService {
                 .createdAt(user.getCreatedAt())
                 .build();
     }
-}
+    public AuthResponse exchangeOauth2Code(String code, OAuth2ClientType expectedClient) {
+        OAuth2ExchangeTicket ticket = oAuth2ExchangeTicketService.consume(code);
+        if (expectedClient == null || !expectedClient.equals(ticket.clientType())) {
+            throw ErrorCode.INVALID_TOKEN.toException();
+        }
 
+        User user = userRepository.findById(ticket.userId())
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+
+        if (!user.getIsActive()) {
+            throw ErrorCode.ACCOUNT_LOCKED.toException();
+        }
+        if (OAuth2ClientType.ADMIN_WEB.equals(ticket.clientType()) && !Role.ADMIN.equals(user.getRole())) {
+            throw ErrorCode.ACCESS_DENIED.toException();
+        }
+        if (OAuth2ClientType.FLUTTER.equals(ticket.clientType()) && !Role.STUDENT.equals(user.getRole())) {
+            throw ErrorCode.ACCESS_DENIED.toException();
+        }
+
+        String accessToken = tokenService.generateAccessToken(user);
+        String refreshToken = tokenService.generateRefreshToken(user);
+
+        redisTemplate.opsForValue().set(
+                "refresh_token:" + refreshToken,
+                user.getEmail(),
+                Duration.ofSeconds(refreshTokenExpiration));
+
+        return buildAuthResponse(user, accessToken, refreshToken, ticket.clientType().name());
+    }
+}

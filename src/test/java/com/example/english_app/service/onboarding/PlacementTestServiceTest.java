@@ -286,7 +286,7 @@ class PlacementTestServiceTest {
         when(resultFactory.calculateFinalCefrMedian(anyMap())).thenReturn(CefrLevel.B1);
         when(onboardingRepository.findByStudentId(1L)).thenReturn(Optional.of(onboarding));
         when(resultFactory.buildResponse(eq(CefrLevel.B1), anyMap(), eq(scores), anyList(),
-                isNull(), eq(false))).thenReturn(result);
+                isNull(), eq(false), org.mockito.ArgumentMatchers.anyBoolean())).thenReturn(result);
 
         PlacementPronunciationAnswerResponse response = service.recordPronunciationAssessment(
                 1L, 100L, 50L, UUID.randomUUID(), "request-hash", score);

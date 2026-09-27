@@ -11,6 +11,8 @@ import com.example.english_app.entity.question.Question;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.question.QuestionRepository;
+import com.example.english_app.service.audio.AzureTtsService;
+import com.example.english_app.service.storage.AzureBlobStorageService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -32,6 +34,8 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     private final QuestionRepository questionRepository;
     private final ObjectMapper objectMapper;
+    private final AzureTtsService azureTtsService;
+    private final AzureBlobStorageService azureBlobStorageService;
 
     // ─── List / Detail ─────────────────────────────────────────────────────────
 
