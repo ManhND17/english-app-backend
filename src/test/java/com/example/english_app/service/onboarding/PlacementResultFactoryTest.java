@@ -190,7 +190,7 @@ class PlacementResultFactoryTest {
                     .build();
 
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.B1, scores, answers, null, false);
+                    CefrLevel.B1, scores, answers, null, false, false);
 
             assertThat(resp.getTotalQuestions()).isEqualTo(3);
             assertThat(resp.getCorrectAnswers()).isEqualTo(2);
@@ -200,7 +200,7 @@ class PlacementResultFactoryTest {
         @DisplayName("cefrLevel khớp với enum name")
         void cefrLevelMapped() {
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.A2, emptyScores(), List.of(), null, false);
+                    CefrLevel.A2, emptyScores(), List.of(), null, false, false);
 
             assertThat(resp.getCefrLevel()).isEqualTo("A2");
         }
@@ -209,7 +209,7 @@ class PlacementResultFactoryTest {
         @DisplayName("roadmapGenerated = false khi roadmapJson = null")
         void roadmapGeneratedFalse_whenNull() {
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.B1, emptyScores(), List.of(), null, false);
+                    CefrLevel.B1, emptyScores(), List.of(), null, false, false);
 
             assertThat(resp.isRoadmapGenerated()).isFalse();
             assertThat(resp.getSuggestedModules()).isNotEmpty(); // fallback modules
@@ -224,7 +224,7 @@ class PlacementResultFactoryTest {
                     .build();
 
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.B2, scores, List.of(), null, false);
+                    CefrLevel.B2, scores, List.of(), null, false, false);
 
             assertThat(resp.getStrengths()).hasSize(3);
             assertThat(resp.getStrengths().get(0)).isEqualTo("Từ vựng"); // highest
@@ -239,7 +239,7 @@ class PlacementResultFactoryTest {
                     .build();
 
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.B2, scores, List.of(), null, false);
+                    CefrLevel.B2, scores, List.of(), null, false, false);
 
             assertThat(resp.getWeaknesses()).hasSize(3);
             assertThat(resp.getWeaknesses().get(0)).isEqualTo("Phát âm"); // lowest
@@ -250,7 +250,7 @@ class PlacementResultFactoryTest {
         void messageNotNullForAllLevels() {
             for (CefrLevel level : CefrLevel.values()) {
                 PlacementResultResponse resp = factory.buildResponse(
-                        level, emptyScores(), List.of(), null, false);
+                        level, emptyScores(), List.of(), null, false, false);
                 assertThat(resp.getMessage())
                         .as("message for level %s", level)
                         .isNotBlank();
@@ -264,7 +264,7 @@ class PlacementResultFactoryTest {
         @DisplayName("suggestedModules fallback đúng theo level A1/A2")
         void suggestedModules_A1Fallback() {
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.A1, emptyScores(), List.of(), null, false);
+                    CefrLevel.A1, emptyScores(), List.of(), null, false, false);
 
             assertThat(resp.getSuggestedModules())
                     .containsExactly("Từ vựng cơ bản", "Phát âm IPA nền", "Speaking cơ bản");
@@ -274,7 +274,7 @@ class PlacementResultFactoryTest {
         @DisplayName("radarChartData chứa đủ 5 key tiếng Việt")
         void radarChartHasFiveVietnameseKeys() {
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.B1, emptyScores(), List.of(), null, false);
+                    CefrLevel.B1, emptyScores(), List.of(), null, false, false);
 
             Map<String, Short> radar = resp.getRadarChartData();
             assertThat(radar).containsKeys("Từ vựng", "Ngữ pháp", "Đọc hiểu", "Nghe", "Phát âm");
@@ -296,7 +296,7 @@ class PlacementResultFactoryTest {
                     .build();
 
             PlacementResultResponse resp = factory.buildResponse(
-                    CefrLevel.B1, skillCefrs, scores, List.of(), null, false);
+                    CefrLevel.B1, skillCefrs, scores, List.of(), null, false, false);
 
             assertThat(resp.getSkills()).hasSize(5);
             assertThat(resp.getSkills().get("VOCABULARY").getCefr()).isEqualTo("B2");
