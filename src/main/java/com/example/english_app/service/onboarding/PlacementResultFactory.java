@@ -115,12 +115,17 @@ public class PlacementResultFactory {
             SkillScores scores,
             List<PlacementTestAnswer> answers,
             String roadmapJson,
-            boolean roadmapGenerated) {
+            boolean roadmapGenerated,
+            boolean isSkipped) {
 
         Map<String, Short> radarData = buildSkillScoreMap(scores);
         Map<String, PlacementResultResponse.SkillResult> skillsMap = buildSkillsMap(skillCefrs, scores);
         List<String> suggestedModules = extractSuggestedModules(roadmapJson, cefrLevel);
-        List<String> diagnosticTips = buildDiagnosticTips(scores, cefrLevel);
+        List<String> strengths = isSkipped ? Collections.emptyList() : getTopSkills(radarData, true);
+        List<String> weaknesses = isSkipped ? Collections.emptyList() : getTopSkills(radarData, false);
+        List<String> diagnosticTips = isSkipped
+                ? List.of("Bạn đã chọn bắt đầu lộ trình dành cho người mới. Hệ thống sẽ xây dựng nền tảng tiếng Anh vững chắc từ những bước cơ bản nhất!")
+                : buildDiagnosticTips(scores, cefrLevel);
 
         int totalCorrect = answers != null
                 ? (int) answers.stream().filter(PlacementTestAnswer::getIsCorrect).count()
@@ -129,8 +134,10 @@ public class PlacementResultFactory {
 
         return PlacementResultResponse.builder()
                 .cefrLevel(cefrLevel.name())
-                .assessmentType("ESTIMATED_PLACEMENT")
-                .assessmentDisclaimer("Ước lượng trình độ đầu vào để cá nhân hóa lộ trình; không phải chứng chỉ CEFR chính thức.")
+                .assessmentType(isSkipped ? "SKIPPED_PLACEMENT" : "ESTIMATED_PLACEMENT")
+                .assessmentDisclaimer(isSkipped
+                        ? "Học viên chọn bắt đầu lại từ đầu. Lộ trình được thiết kế dành cho người mất gốc."
+                        : "Ước lượng trình độ đầu vào để cá nhân hóa lộ trình; không phải chứng chỉ CEFR chính thức.")
                 .totalQuestions(totalQuestions)
                 .correctAnswers(totalCorrect)
                 .vocabScore(scores.getVocab())
@@ -142,8 +149,8 @@ public class PlacementResultFactory {
                 .skills(skillsMap)
                 .message(buildResultMessage(cefrLevel))
                 .cefrDescription(buildCefrDescription(cefrLevel))
-                .strengths(getTopSkills(radarData, true))
-                .weaknesses(getTopSkills(radarData, false))
+                .strengths(strengths)
+                .weaknesses(weaknesses)
                 .roadmapGenerated(roadmapGenerated)
                 .suggestedModules(suggestedModules)
                 .diagnosticTips(diagnosticTips)
@@ -156,8 +163,9 @@ public class PlacementResultFactory {
             SkillScores scores,
             List<PlacementTestAnswer> answers,
             String roadmapJson,
-            boolean roadmapGenerated) {
-        return buildResponse(cefrLevel, Collections.emptyMap(), scores, answers, roadmapJson, roadmapGenerated);
+            boolean roadmapGenerated,
+            boolean isSkipped) {
+        return buildResponse(cefrLevel, Collections.emptyMap(), scores, answers, roadmapJson, roadmapGenerated, false);
     }
 
     // ─── Private Helpers ──────────────────────────────────────────────────────

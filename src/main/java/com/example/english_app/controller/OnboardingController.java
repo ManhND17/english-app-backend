@@ -19,6 +19,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -43,9 +44,11 @@ public class OnboardingController {
     // Onboarding Status
     @Operation(summary = "Lấy trạng thái onboarding hiện tại")
     @GetMapping("/status")
+    @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ApiResponse<OnboardingStatusResponse>> getStatus(Authentication auth) {
-        return ResponseEntity.ok(ApiResponse.success(
-                lifecycleService.getStatus(userId(auth))));
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(lifecycleService.getStatus(userId(auth))));
     }
 
     // Goal Survey
