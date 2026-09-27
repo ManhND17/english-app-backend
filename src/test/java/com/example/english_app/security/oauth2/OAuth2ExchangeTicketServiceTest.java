@@ -47,7 +47,7 @@ class OAuth2ExchangeTicketServiceTest {
 
     @Test
     void issueStoresShortLivedTicketWithoutEmail() {
-        String code = service.issue(42L, OAuth2ClientType.FLUTTER);
+        String code = service.issue(42L);
 
         assertThat(code).isNotBlank();
         verify(valueOperations).set(
@@ -59,14 +59,14 @@ class OAuth2ExchangeTicketServiceTest {
     @Test
     void consumeAtomicallyGetsAndDeletesTicket() throws Exception {
         OAuth2ExchangeTicket stored = new OAuth2ExchangeTicket(
-                42L, OAuth2ClientType.ADMIN_WEB, Instant.parse("2026-09-27T00:00:00Z"));
+                42L, OAuth2ClientType.FLUTTER, Instant.parse("2026-09-27T00:00:00Z"));
         when(valueOperations.getAndDelete(OAuth2ExchangeTicketService.KEY_PREFIX + "once"))
                 .thenReturn(objectMapper.writeValueAsString(stored));
 
         OAuth2ExchangeTicket consumed = service.consume("once");
 
         assertThat(consumed.userId()).isEqualTo(42L);
-        assertThat(consumed.clientType()).isEqualTo(OAuth2ClientType.ADMIN_WEB);
+        assertThat(consumed.clientType()).isEqualTo(OAuth2ClientType.FLUTTER);
         verify(valueOperations).getAndDelete(OAuth2ExchangeTicketService.KEY_PREFIX + "once");
     }
 
@@ -77,6 +77,6 @@ class OAuth2ExchangeTicketServiceTest {
 
         assertThatThrownBy(() -> service.consume("replayed"))
                 .isInstanceOf(AppException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_TOKEN);
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_OAUTH2_CODE);
     }
 }

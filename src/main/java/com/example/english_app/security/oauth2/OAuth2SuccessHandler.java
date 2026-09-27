@@ -33,10 +33,16 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             Authentication authentication) throws IOException, ServletException {
         CustomOAuth2User oAuth2User = (CustomOAuth2User) authentication.getPrincipal();
         User user = oAuth2User.getUser();
-        OAuth2ClientType clientType = authentication instanceof OAuth2AuthenticationToken token
-                ? OAuth2ClientType.fromRegistrationIdOrLegacy(token.getAuthorizedClientRegistrationId())
-                : OAuth2ClientType.LEGACY;
-        String redirectUri = properties.postLoginUri(clientType);
+        OAuth2ClientType clientType = resolveClientType(authentication);
+        String redirectUri = properties.getPostLoginUri();
+
+        if (clientType == null) {
+            metrics.loginFailed(OAuth2ClientType.FLUTTER, "unsupported_oauth2_client");
+            log.error("OAuth2 success received from an unsupported client registration");
+            clearServerSideSession(request);
+            redirect(request, response, redirectUri, "error", "oauth2_authentication_failed");
+            return;
+        }
 
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             clearServerSideSession(request);
@@ -46,7 +52,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
 
         String oneTimeCode;
         try {
-            oneTimeCode = exchangeTicketService.issue(user.getId(), clientType);
+            oneTimeCode = exchangeTicketService.issue(user.getId());
         } catch (RuntimeException exception) {
             metrics.loginFailed(clientType, "exchange_ticket_unavailable");
             log.error("OAuth2 exchange ticket could not be issued: client={}, userId={}",
@@ -59,6 +65,14 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         log.info("OAuth2 login succeeded: client={}, userId={}", clientType, user.getId());
         clearServerSideSession(request);
         redirect(request, response, redirectUri, "code", oneTimeCode);
+    }
+
+    private OAuth2ClientType resolveClientType(Authentication authentication) {
+        if (!(authentication instanceof OAuth2AuthenticationToken token)) {
+            return null;
+        }
+        return OAuth2ClientType.fromRegistrationId(token.getAuthorizedClientRegistrationId())
+                .orElse(null);
     }
 
     private void clearServerSideSession(HttpServletRequest request) {

@@ -1,89 +1,98 @@
-# Google OAuth cho Admin Web và Flutter
+# Google OAuth cho Flutter Student
 
-Backend dùng **Google Web-server OAuth flow** cho cả hai client. Flutter mở browser đến backend; Flutter không cần Android/iOS OAuth client và không gọi native Google Sign-In SDK trong flow này.
+## Quyết định kiến trúc
 
-## Endpoint theo client
+- Chỉ ứng dụng Flutter dành cho `STUDENT` được đăng nhập bằng Google.
+- Flutter dùng web-server OAuth flow: mở system browser đến backend, không dùng native Google Sign-In SDK và không dùng WebView nhúng.
+- `ADMIN` và `TEACHER` chỉ đăng nhập bằng email/mật khẩu của tài khoản do hệ thống cấp.
+- Backend không nhận role, client type hoặc redirect URI từ Flutter.
 
-| Client | Bắt đầu đăng nhập | Callback đăng ký tại Google | Redirect cuối |
-|---|---|---|---|
-| Admin web | `GET /oauth2/authorization/google-admin` | `{BACKEND_BASE_URL}/login/oauth2/code/google-admin` | `OAUTH2_ADMIN_POST_LOGIN_URI` |
-| Flutter | `GET /oauth2/authorization/google-flutter` | `{BACKEND_BASE_URL}/login/oauth2/code/google-flutter` | `englishapp://oauth2/redirect` hoặc universal/app link đã cấu hình |
-| Legacy (tạm thời) | `GET /oauth2/authorization/google` | `{BACKEND_BASE_URL}/login/oauth2/code/google` | `SPRING_SECURITY_OAUTH2_REDIRECT_URI` |
+## Luồng đăng nhập
 
-Ba registration dùng chung một Google OAuth client loại **Web application** (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`). Không truyền redirect URI từ client vào backend; các đích redirect là allowlist cấu hình tĩnh.
+1. Flutter mở system browser tại:
 
-## Luồng thành công
+   ```text
+   GET {PUBLIC_AUTH_BASE_URL}/oauth2/authorization/google-flutter
+   ```
 
-1. Client mở URL bắt đầu đăng nhập tương ứng trong browser.
-2. Google callback về backend. OAuth authorization request được lưu bằng Spring Session Redis nên hoạt động khi backend chạy nhiều instance.
-3. Backend kiểm tra email Google đã verify, account đang active, provider identity và role phù hợp.
-4. Backend tạo one-time code TTL 2 phút rồi redirect:
-   - Admin: `https://admin.example.com/oauth2/redirect?code=...`
-   - Flutter: `englishapp://oauth2/redirect?code=...`
-5. Client exchange code đúng một lần:
+2. Google callback về URL đã đăng ký trong Google Cloud Console:
 
-```http
-POST /api/v1/auth/oauth2/exchange
-Content-Type: application/json
+   ```text
+   {PUBLIC_AUTH_BASE_URL}/login/oauth2/code/google-flutter
+   ```
 
-{
-  "code": "one-time-code",
-  "client": "FLUTTER"
-}
-```
+3. Backend xác minh Google profile và chỉ chấp nhận user có role `STUDENT`. User mới luôn được tạo với role `STUDENT`.
+4. Backend tạo one-time code trong Redis rồi redirect về deep link cố định:
 
-Admin gửi `"client": "ADMIN_WEB"`. Ticket Redis được consume atomic; code hết hạn hoặc dùng lại trả lỗi `INVALID_TOKEN`. Response có `Cache-Control: no-store`.
+   ```text
+   englishapp://oauth2/redirect?code={ONE_TIME_CODE}
+   ```
 
-Endpoint query-param cũ `POST /api/v1/auth/oauth2/exchange?code=...` chỉ được giữ trong thời gian migration, chỉ nhận ticket từ registration `google` legacy; không dùng cho tích hợp mới.
+5. Flutter đổi code lấy JWT:
 
-## Chính sách account
+   ```http
+   POST /api/v1/auth/oauth2/exchange
+   Content-Type: application/json
 
-- `google-admin`: chỉ account `ADMIN` đã tồn tại và active; không tự tạo admin.
-- `google-flutter`: chỉ account `STUDENT`; account mới được tạo với role `STUDENT`.
-- Email chưa verify, account bị khóa hoặc Google `sub` không khớp `providerId` đều bị từ chối.
-- Registration `google` giữ hành vi tương thích trong rollout, sau đó cần xóa khi cả hai client đã migration.
+   {"code":"{ONE_TIME_CODE}"}
+   ```
 
-## Source of truth cho onboarding
+6. Sau khi lưu token trong Keychain/Keystore, Flutter gọi:
 
-Sau khi exchange thành công, Flutter phải gọi:
+   ```text
+   GET /api/v1/onboarding/status
+   ```
 
-```http
-GET /api/v1/onboarding/status
-Authorization: Bearer {accessToken}
-```
+   Đây là nguồn dữ liệu chuẩn để quyết định màn hình onboarding tiếp theo.
 
-`nextStep` và `onboardingCompleted` trong `AuthResponse` chỉ là snapshot deprecated để tương thích. Không điều hướng từ các field này. `/onboarding/status` là nguồn duy nhất để resume và điều hướng onboarding; response cũng có `Cache-Control: no-store`.
+## Các invariant bảo mật
 
-## Lỗi redirect
+- Exchange ticket chỉ lưu `userId`, loại client nội bộ và thời điểm phát hành; không chứa access token, refresh token hoặc email.
+- Ticket có TTL ngắn, mặc định 2 phút, và được consume bằng thao tác Redis `GETDEL`; retry hoặc replay sẽ thất bại với `INVALID_OAUTH2_CODE`.
+- Backend kiểm tra lại trạng thái active và role `STUDENT` ngay trước khi phát JWT.
+- Tài khoản `ADMIN` hoặc `TEACHER` trùng email Google vẫn bị từ chối với `student_role_required`.
+- Redirect sau đăng nhập lấy từ cấu hình backend; request không được phép truyền redirect URI.
+- OAuth session phía server bị hủy sau khi phát ticket.
+- Response exchange có `Cache-Control: no-store`.
 
-Backend chỉ trả error code đã chuẩn hóa, ví dụ:
+## Contract lỗi redirect
+
+Backend chỉ công khai các mã lỗi ổn định:
+
+- `account_locked`
+- `email_not_verified`
+- `student_role_required`
+- `provider_identity_mismatch`
+- `invalid_google_profile`
+- `exchange_ticket_unavailable`
+- `oauth2_authentication_failed`
+
+Ví dụ:
 
 ```text
 englishapp://oauth2/redirect?error=student_role_required
 ```
 
-Các code công khai: `account_locked`, `email_not_verified`, `admin_account_not_provisioned`, `admin_role_required`, `student_role_required`, `provider_identity_mismatch`, `invalid_google_profile`, `exchange_ticket_unavailable`, `oauth2_authentication_failed`.
-
-## Biến môi trường production
+## Cấu hình production
 
 ```text
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-OAUTH2_ADMIN_POST_LOGIN_URI=https://admin.example.com/oauth2/redirect
 OAUTH2_FLUTTER_POST_LOGIN_URI=englishapp://oauth2/redirect
 OAUTH2_EXCHANGE_CODE_TTL=2m
 OAUTH2_SESSION_TIMEOUT=10m
 SESSION_COOKIE_SECURE=true
-CORS_ALLOWED_ORIGINS=https://admin.example.com
 ```
 
-Khi đi qua reverse proxy/load balancer, phải forward đúng `X-Forwarded-Proto` và `X-Forwarded-Host` để `{baseUrl}` sinh callback HTTPS chính xác.
+Không còn sử dụng `OAUTH2_ADMIN_POST_LOGIN_URI` hoặc `SPRING_SECURITY_OAUTH2_REDIRECT_URI`.
+
+Nếu callback đi qua Vercel/reverse proxy, Flutter phải bắt đầu login bằng cùng public host và proxy phải forward chính xác `X-Forwarded-Proto` cùng `X-Forwarded-Host`. URI trong Google Cloud Console phải khớp tuyệt đối URI callback mà Spring tạo ra, bao gồm scheme, host và path.
 
 ## Checklist rollout
 
-1. Thêm đủ ba callback backend vào Google Cloud Console trước khi deploy.
-2. Deploy backend và kiểm tra Redis dùng chung giữa mọi instance.
-3. Chuyển Admin sang `google-admin`, exchange JSON với `ADMIN_WEB`.
-4. Chuyển Flutter sang `google-flutter`, exchange JSON với `FLUTTER`, rồi luôn gọi `/onboarding/status`.
-5. Theo dõi lỗi OAuth và exchange/replay trong giai đoạn rollout.
-6. Khi không còn traffic legacy, xóa registration `google`, query-param exchange cũ và hai field onboarding deprecated trong một breaking release.
+1. Đăng ký đúng một callback `.../login/oauth2/code/google-flutter` trong Google Cloud Console.
+2. Deploy backend với Redis dùng chung giữa các instance.
+3. Xóa biến môi trường dành cho `google-admin` và legacy redirect.
+4. Flutter đổi request exchange thành JSON chỉ có field `code`.
+5. Gỡ nút Google Login khỏi trang quản trị.
+6. Kiểm tra Student login thành công; Admin/Teacher Google login bị từ chối; code không thể dùng lần hai.

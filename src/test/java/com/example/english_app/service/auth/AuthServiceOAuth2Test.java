@@ -51,33 +51,21 @@ class AuthServiceOAuth2Test {
     }
 
     @Test
-    void rejectsTicketIssuedForAnotherClient() {
+    void rechecksStudentRoleAtExchangeTime() {
         OAuth2ExchangeTicket ticket = new OAuth2ExchangeTicket(
-                10L, OAuth2ClientType.ADMIN_WEB, Instant.now());
-        when(ticketService.consume("code")).thenReturn(ticket);
-
-        assertThatThrownBy(() -> authService.exchangeOauth2Code("code", OAuth2ClientType.FLUTTER))
-                .isInstanceOf(AppException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_TOKEN);
-        verify(userRepository, never()).findById(10L);
-    }
-
-    @Test
-    void rechecksAdminRoleAtExchangeTime() {
-        OAuth2ExchangeTicket ticket = new OAuth2ExchangeTicket(
-                10L, OAuth2ClientType.ADMIN_WEB, Instant.now());
-        User demotedUser = User.builder()
+                10L, OAuth2ClientType.FLUTTER, Instant.now());
+        User staffUser = User.builder()
                 .id(10L)
-                .email("former-admin@example.com")
-                .role(Role.STUDENT)
+                .email("admin@example.com")
+                .role(Role.ADMIN)
                 .isActive(true)
                 .build();
         when(ticketService.consume("code")).thenReturn(ticket);
-        when(userRepository.findById(10L)).thenReturn(Optional.of(demotedUser));
+        when(userRepository.findById(10L)).thenReturn(Optional.of(staffUser));
 
-        assertThatThrownBy(() -> authService.exchangeOauth2Code("code", OAuth2ClientType.ADMIN_WEB))
+        assertThatThrownBy(() -> authService.exchangeOAuth2Code("code"))
                 .isInstanceOf(AppException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ACCESS_DENIED);
-        verify(tokenService, never()).generateAccessToken(demotedUser);
+        verify(tokenService, never()).generateAccessToken(staffUser);
     }
 }

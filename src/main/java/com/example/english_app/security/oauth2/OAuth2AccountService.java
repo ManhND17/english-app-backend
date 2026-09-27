@@ -20,7 +20,7 @@ public class OAuth2AccountService {
     private final UserRepository userRepository;
 
     @Transactional
-    public User resolve(OAuth2ClientType clientType, Map<String, Object> attributes) {
+    public User resolve(Map<String, Object> attributes) {
         String email = requiredString(attributes, "email").toLowerCase(Locale.ROOT).trim();
         String googleId = requiredString(attributes, "sub");
 
@@ -29,16 +29,16 @@ public class OAuth2AccountService {
         }
 
         return userRepository.findByEmail(email)
-                .map(user -> validateExistingUser(user, googleId, clientType))
-                .orElseGet(() -> createUser(email, googleId, attributes, clientType));
+                .map(user -> validateExistingUser(user, googleId))
+                .orElseGet(() -> createUser(email, googleId, attributes));
     }
 
-    private User validateExistingUser(User user, String googleId, OAuth2ClientType clientType) {
+    private User validateExistingUser(User user, String googleId) {
         if (!Boolean.TRUE.equals(user.getIsActive())) {
             throw authenticationError("account_locked");
         }
 
-        enforceRole(user.getRole(), clientType);
+        enforceStudentRole(user.getRole());
 
         if (AuthProvider.GOOGLE.equals(user.getProvider())) {
             if (user.getProviderId() != null && !user.getProviderId().equals(googleId)) {
@@ -55,12 +55,7 @@ public class OAuth2AccountService {
     private User createUser(
             String email,
             String googleId,
-            Map<String, Object> attributes,
-            OAuth2ClientType clientType) {
-        if (OAuth2ClientType.ADMIN_WEB.equals(clientType)) {
-            throw authenticationError("admin_account_not_provisioned");
-        }
-
+            Map<String, Object> attributes) {
         User user = new User();
         user.setEmail(email);
         user.setFullName(optionalString(attributes, "name", email));
@@ -73,11 +68,8 @@ public class OAuth2AccountService {
         return userRepository.save(user);
     }
 
-    private void enforceRole(Role role, OAuth2ClientType clientType) {
-        if (OAuth2ClientType.ADMIN_WEB.equals(clientType) && !Role.ADMIN.equals(role)) {
-            throw authenticationError("admin_role_required");
-        }
-        if (OAuth2ClientType.FLUTTER.equals(clientType) && !Role.STUDENT.equals(role)) {
+    private void enforceStudentRole(Role role) {
+        if (!Role.STUDENT.equals(role)) {
             throw authenticationError("student_role_required");
         }
     }

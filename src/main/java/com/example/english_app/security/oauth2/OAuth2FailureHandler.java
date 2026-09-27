@@ -25,8 +25,6 @@ public class OAuth2FailureHandler extends SimpleUrlAuthenticationFailureHandler 
     private static final Set<String> PUBLIC_ERROR_CODES = Set.of(
             "account_locked",
             "email_not_verified",
-            "admin_account_not_provisioned",
-            "admin_role_required",
             "student_role_required",
             "provider_identity_mismatch",
             "invalid_google_profile");
@@ -39,13 +37,12 @@ public class OAuth2FailureHandler extends SimpleUrlAuthenticationFailureHandler 
             HttpServletRequest request,
             HttpServletResponse response,
             AuthenticationException exception) throws IOException, ServletException {
-        OAuth2ClientType clientType = resolveClientType(request.getRequestURI());
         String errorCode = publicErrorCode(exception);
-        metrics.loginFailed(clientType, errorCode);
-        log.warn("OAuth2 login failed: client={}, error={}", clientType, errorCode);
+        metrics.loginFailed(OAuth2ClientType.FLUTTER, errorCode);
+        log.warn("OAuth2 login failed: client={}, error={}", OAuth2ClientType.FLUTTER, errorCode);
         clearServerSideSession(request);
         String redirectUrl = UriComponentsBuilder
-                .fromUriString(properties.postLoginUri(clientType))
+                .fromUriString(properties.getPostLoginUri())
                 .queryParam("error", errorCode)
                 .build()
                 .encode(StandardCharsets.UTF_8)
@@ -60,15 +57,6 @@ public class OAuth2FailureHandler extends SimpleUrlAuthenticationFailureHandler 
         if (session != null) {
             session.invalidate();
         }
-    }
-
-    private OAuth2ClientType resolveClientType(String requestUri) {
-        for (OAuth2ClientType clientType : OAuth2ClientType.values()) {
-            if (requestUri != null && requestUri.endsWith("/" + clientType.getRegistrationId())) {
-                return clientType;
-            }
-        }
-        return OAuth2ClientType.LEGACY;
     }
 
     private String publicErrorCode(AuthenticationException exception) {

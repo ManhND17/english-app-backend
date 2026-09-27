@@ -21,16 +21,16 @@ public class OAuth2ExchangeTicketService {
     private final OAuth2ClientProperties properties;
     private final OAuth2Metrics metrics;
 
-    public String issue(Long userId, OAuth2ClientType clientType) {
+    public String issue(Long userId) {
         String code = UUID.randomUUID().toString();
-        OAuth2ExchangeTicket ticket = new OAuth2ExchangeTicket(userId, clientType, Instant.now());
+        OAuth2ExchangeTicket ticket = new OAuth2ExchangeTicket(userId, OAuth2ClientType.FLUTTER, Instant.now());
 
         try {
             redisTemplate.opsForValue().set(
                     KEY_PREFIX + code,
                     objectMapper.writeValueAsString(ticket),
                     properties.getExchangeCodeTtl());
-            metrics.ticketIssued(clientType);
+            metrics.ticketIssued(OAuth2ClientType.FLUTTER);
             return code;
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Cannot serialize OAuth2 exchange ticket", exception);
@@ -40,26 +40,26 @@ public class OAuth2ExchangeTicketService {
     public OAuth2ExchangeTicket consume(String code) {
         if (code == null || code.isBlank()) {
             metrics.ticketRejected();
-            throw ErrorCode.INVALID_TOKEN.toException();
+            throw ErrorCode.INVALID_OAUTH2_CODE.toException();
         }
 
         String serializedTicket = redisTemplate.opsForValue().getAndDelete(KEY_PREFIX + code);
         if (serializedTicket == null) {
             metrics.ticketRejected();
-            throw ErrorCode.INVALID_TOKEN.toException();
+            throw ErrorCode.INVALID_OAUTH2_CODE.toException();
         }
 
         try {
             OAuth2ExchangeTicket ticket = objectMapper.readValue(serializedTicket, OAuth2ExchangeTicket.class);
             if (ticket.userId() == null || ticket.clientType() == null) {
                 metrics.ticketRejected();
-                throw ErrorCode.INVALID_TOKEN.toException();
+                throw ErrorCode.INVALID_OAUTH2_CODE.toException();
             }
             metrics.ticketConsumed(ticket.clientType());
             return ticket;
         } catch (JsonProcessingException exception) {
             metrics.ticketRejected();
-            throw ErrorCode.INVALID_TOKEN.toException();
+            throw ErrorCode.INVALID_OAUTH2_CODE.toException();
         }
     }
 }
