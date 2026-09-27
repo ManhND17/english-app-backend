@@ -43,9 +43,9 @@ public class RoadmapGenerationScheduler {
         }
     }
 
-    @EventListener(com.example.english_app.service.onboarding.RoadmapJobCreatedEvent.class)
+    @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
     @Async
-    public void triggerOnNewJob() {
+    public void triggerOnNewJob(com.example.english_app.service.onboarding.RoadmapJobCreatedEvent event) {
         generatePendingRoadmaps();
     }
 }
