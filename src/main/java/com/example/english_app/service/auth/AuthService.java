@@ -126,7 +126,7 @@ public class AuthService {
     }
 
     public AuthResponse exchangeOAuth2Code(OAuth2ExchangeRequest request) {
-        String key = "oauth2_code:" + request.getCode().trim();
+        String key = "oauth2_code:" + request.code().trim();
         String userIdStr = redisTemplate.opsForValue().get(key);
         if (userIdStr == null) {
             throw ErrorCode.INVALID_OAUTH2_CODE.toException();

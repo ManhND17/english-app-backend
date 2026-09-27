@@ -81,7 +81,7 @@ class AuthServiceTest {
         when(tokenService.generateAccessToken(user)).thenReturn("mock-access-token");
         when(tokenService.generateRefreshToken(user)).thenReturn("mock-refresh-token");
 
-        OAuth2ExchangeRequest request = OAuth2ExchangeRequest.builder().code(code).build();
+        OAuth2ExchangeRequest request = new OAuth2ExchangeRequest(code, com.example.english_app.security.oauth2.OAuth2ClientType.FLUTTER);
         AuthResponse response = authService.exchangeOAuth2Code(request);
 
         assertThat(response).isNotNull();
@@ -105,7 +105,7 @@ class AuthServiceTest {
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(key)).thenReturn(null);
 
-        OAuth2ExchangeRequest request = OAuth2ExchangeRequest.builder().code(code).build();
+        OAuth2ExchangeRequest request = new OAuth2ExchangeRequest(code, com.example.english_app.security.oauth2.OAuth2ClientType.FLUTTER);
 
         assertThatThrownBy(() -> authService.exchangeOAuth2Code(request))
                 .isInstanceOf(AppException.class)
@@ -125,7 +125,7 @@ class AuthServiceTest {
         when(valueOperations.get(key)).thenReturn("10");
         when(redisTemplate.delete(key)).thenReturn(false);
 
-        OAuth2ExchangeRequest request = OAuth2ExchangeRequest.builder().code(code).build();
+        OAuth2ExchangeRequest request = new OAuth2ExchangeRequest(code, com.example.english_app.security.oauth2.OAuth2ClientType.FLUTTER);
 
         assertThatThrownBy(() -> authService.exchangeOAuth2Code(request))
                 .isInstanceOf(AppException.class)
@@ -151,7 +151,7 @@ class AuthServiceTest {
         when(redisTemplate.delete(key)).thenReturn(true);
         when(userRepository.findById(userId)).thenReturn(Optional.of(user));
 
-        OAuth2ExchangeRequest request = OAuth2ExchangeRequest.builder().code(code).build();
+        OAuth2ExchangeRequest request = new OAuth2ExchangeRequest(code, com.example.english_app.security.oauth2.OAuth2ClientType.FLUTTER);
 
         assertThatThrownBy(() -> authService.exchangeOAuth2Code(request))
                 .isInstanceOf(AppException.class)
