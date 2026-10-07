@@ -122,7 +122,7 @@ public class NotificationService {
         pushDeliveryRepository.createDeliveries(event.getId(), tokens);
     }
 
-    private Long getCurrentUserId() {
+    public Long getCurrentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
             return null;
