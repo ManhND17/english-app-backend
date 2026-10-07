@@ -72,7 +72,7 @@ public class NotificationController {
         // Gửi thử thông báo tới chính user đang đăng nhập
         Long currentUserId = notificationService.getCurrentUserId();
         if (currentUserId == null) {
-            return ResponseEntity.status(401).body(ApiResponse.error("Unauthorized", "Vui lòng đăng nhập để test"));
+            return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập để test"));
         }
         notificationService.sendToUser(currentUserId, title, message, type);
         return ResponseEntity.ok(ApiResponse.success("Đã đưa thông báo vào hàng đợi (Outbox), chuẩn bị bắn Push Notification tới app!"));
