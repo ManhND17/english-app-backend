@@ -2,8 +2,10 @@ package com.example.english_app.controller;
 
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.adaptive.LearnerProfileResponse;
+import com.example.english_app.dto.response.adaptive.StudyTimeResponse;
 import com.example.english_app.dto.response.adaptive.TodayPlanResponse;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.adaptive.activity.StudyTimeService;
 import com.example.english_app.service.adaptive.learner.LearnerProfileService;
 import com.example.english_app.service.adaptive.recommendation.TodayPlanService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +30,7 @@ public class AdaptiveLearningController {
 
     private final TodayPlanService todayPlanService;
     private final LearnerProfileService learnerProfileService;
+    private final StudyTimeService studyTimeService;
 
     @GetMapping("/recommendations/today")
     @Operation(summary = "Get today's persisted adaptive learning plan")
@@ -46,6 +49,16 @@ public class AdaptiveLearningController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(learnerProfileService.getProfile(userId(authentication))));
+    }
+
+    @GetMapping("/learner/study-time")
+    @Operation(summary = "Get study minutes of today and the last N days (1-30, default 7)")
+    public ResponseEntity<ApiResponse<StudyTimeResponse>> studyTime(
+            Authentication authentication,
+            @RequestParam(required = false) Integer days) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(studyTimeService.getStudyTime(userId(authentication), days)));
     }
 
     private Long userId(Authentication authentication) {

@@ -90,6 +90,7 @@ class Module0And1FlowTest {
     @Mock private RoadmapProgressService roadmapProgressService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Mock private LearningActivityEvents learningActivityEvents;
+    @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
 
     @InjectMocks private OnboardingLifecycleService lifecycleService;
     @InjectMocks private PlacementTestService placementTestService;

@@ -5,6 +5,7 @@ import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.TodayPlan;
+import com.example.english_app.entity.adaptive.TodayPlanItem;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
@@ -33,6 +34,9 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,6 +53,7 @@ class TodayPlanServiceTest {
     @Mock private StudentStatRepository statRepository;
     @Mock private StudentDailyActivityRepository dailyActivityRepository;
     @Mock private GoalSurveyParser goalSurveyParser;
+    @Mock private TodayPlanFreshness freshness;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TodayPlanService service;
@@ -91,6 +96,7 @@ class TodayPlanServiceTest {
                 statRepository,
                 dailyActivityRepository,
                 goalSurveyParser,
+                freshness,
                 properties,
                 objectMapper);
     }
@@ -144,5 +150,45 @@ class TodayPlanServiceTest {
             assertThat(item.getProgressPercent()).isEqualByComparingTo("0.00");
             assertThat(item.getNavigation().path("route").asText()).isEqualTo("IPA_PHONEME");
         });
+    }
+
+    @Test
+    void unchangedStoredPlanIsServedWithoutLockingOrRebuilding() {
+        StudentOnboarding onboarding = StudentOnboarding.builder().student(User.builder().id(1L).build()).build();
+        TodayPlan stored = TodayPlan.builder().id(99L).studentId(1L).revision(4).budgetMinutes(15)
+                .estimatedMinutes(3).completedMinutes(0).build();
+        TodayPlanItem item = TodayPlanItem.builder().recommendationId("r1").type(TodayPlanItemType.PRONUNCIATION)
+                .status(TodayPlanItemStatus.TODO).position(0).estimatedMinutes(3).completedUnits(0).totalUnits(1)
+                .build();
+        when(onboardingRepository.findByStudentIdWithUser(1L)).thenReturn(Optional.of(onboarding));
+        when(goalSurveyParser.parse(any())).thenReturn(new GoalSurveyParser.ParsedGoalSurvey(
+                com.example.english_app.entity.enums.LearningGoal.GENERAL, List.of(), List.of(), 15));
+        when(planRepository.findByStudentIdAndPlanDateAndTimezone(any(), any(), any()))
+                .thenReturn(Optional.of(stored));
+        when(freshness.isFresh(any(), org.mockito.ArgumentMatchers.eq(15), any())).thenReturn(true);
+        when(itemRepository.findByPlanIdOrderByPositionAsc(99L)).thenReturn(new java.util.ArrayList<>(List.of(item)));
+        when(completionService.reconcileWithRoadmapDone(any(), any(), anyMap(), any())).thenReturn(false);
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getRevision()).isEqualTo(4);
+        assertThat(response.getActivities()).singleElement()
+                .satisfies(activity -> assertThat(activity.getRecommendationId()).isEqualTo("r1"));
+        verify(userRepository, never()).findByIdForUpdate(any());
+        verify(roadmapProgressService, never()).recalculateAll(any(StudentOnboarding.class));
+        verify(planRepository, never()).save(any());
+    }
+
+    @Test
+    void stalePlanTakesTheLockingRebuild() {
+        StudentOnboarding onboarding = StudentOnboarding.builder().student(User.builder().id(1L).build()).build();
+        when(onboardingRepository.findByStudentIdWithUser(1L)).thenReturn(Optional.of(onboarding));
+        when(goalSurveyParser.parse(any())).thenReturn(new GoalSurveyParser.ParsedGoalSurvey(
+                com.example.english_app.entity.enums.LearningGoal.GENERAL, List.of(), List.of(), 15));
+        when(freshness.isFresh(any(), org.mockito.ArgumentMatchers.anyInt(), any())).thenReturn(false);
+        when(userRepository.findByIdForUpdate(1L)).thenThrow(new IllegalStateException("rebuild reached"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.getTodayPlan(1L, null))
+                .hasMessage("rebuild reached");
     }
 }

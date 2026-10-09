@@ -14,6 +14,9 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
 
     Optional<StudentDailyActivity> findByStudentIdAndActivityDate(Long studentId, LocalDate activityDate);
 
+    java.util.List<StudentDailyActivity> findByStudentIdAndActivityDateBetween(
+            Long studentId, LocalDate from, LocalDate to);
+
     @Modifying
     @Query(value = """
             INSERT INTO student_daily_activity (

@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -31,10 +33,19 @@ public class TodayPlanCompletionService {
             List<TodayPlanItem> items,
             RoadmapProgressResponse roadmapProgress,
             LocalDateTime now) {
+        return reconcileWithRoadmapDone(studentId, items, roadmapDoneCounts(roadmapProgress), now);
+    }
+
+    /** Same as above with the roadmap done counts already known (moduleKey -> done); null keeps stored units. */
+    public boolean reconcileWithRoadmapDone(
+            Long studentId,
+            List<TodayPlanItem> items,
+            Map<String, Integer> roadmapDone,
+            LocalDateTime now) {
         boolean changed = false;
         for (TodayPlanItem item : items) {
             if (item.getStatus() == TodayPlanItemStatus.REMOVED) continue;
-            int completedUnits = completedUnits(studentId, item, roadmapProgress);
+            int completedUnits = completedUnits(studentId, item, roadmapDone);
             completedUnits = Math.max(0, Math.min(completedUnits, item.getTotalUnits()));
             TodayPlanItemStatus status = status(completedUnits, item.getTotalUnits());
             if (item.getCompletedUnits() != completedUnits || item.getStatus() != status) {
@@ -62,12 +73,14 @@ public class TodayPlanCompletionService {
     private int completedUnits(
             Long studentId,
             TodayPlanItem item,
-            RoadmapProgressResponse roadmapProgress) {
+            Map<String, Integer> roadmapDone) {
         LocalDateTime since = firstNonNull(item.getCreatedAt(), LocalDateTime.of(1970, 1, 1, 0, 0));
         return switch (item.getType()) {
             case VOCABULARY_REVIEW, VOCABULARY_TOPIC -> vocabularyCompletedUnits(
                     studentId, item, since);
-            case ROADMAP_MODULE -> roadmapCompletedUnits(item, roadmapProgress);
+            case ROADMAP_MODULE -> roadmapDone == null
+                    ? item.getCompletedUnits()
+                    : roadmapDone.getOrDefault(textValue(item.getTarget(), "moduleKey"), item.getCompletedUnits());
             case PRONUNCIATION -> Math.toIntExact(Math.min(1,
                     pronunciationPracticeRepository.countPhonemePracticesSince(
                             studentId, shortValue(item.getTarget(), "phonemeId"), since)));
@@ -85,18 +98,16 @@ public class TodayPlanCompletionService {
         return Math.toIntExact(Math.min(Integer.MAX_VALUE, count));
     }
 
-    private int roadmapCompletedUnits(TodayPlanItem item, RoadmapProgressResponse progress) {
-        if (progress == null || progress.getMilestones() == null) return item.getCompletedUnits();
-        String moduleKey = textValue(item.getTarget(), "moduleKey");
+    private Map<String, Integer> roadmapDoneCounts(RoadmapProgressResponse progress) {
+        if (progress == null || progress.getMilestones() == null) return null;
+        Map<String, Integer> done = new HashMap<>();
         for (RoadmapMilestone milestone : progress.getMilestones()) {
             if (milestone.getModules() == null) continue;
             for (RoadmapModule module : milestone.getModules()) {
-                if (moduleKey.equals(module.getModuleKey())) {
-                    return module.getDoneCount() == null ? 0 : module.getDoneCount();
-                }
+                done.putIfAbsent(module.getModuleKey(), module.getDoneCount() == null ? 0 : module.getDoneCount());
             }
         }
-        return item.getCompletedUnits();
+        return done;
     }
 
     private List<Long> longArray(JsonNode root, String field) {

@@ -49,6 +49,7 @@ class PlacementTestServiceIntegrationTest {
     @Mock private PlacementSessionExpiryService expiryService;
     @Mock private RoadmapJobService roadmapJobService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
+    @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks

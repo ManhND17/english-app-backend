@@ -63,6 +63,7 @@ public class PlacementTestService {
     private final UserRepository userRepository;
     private final RoadmapJobService roadmapJobService;
     private final LearningEventOutboxService learningEventOutboxService;
+    private final com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
     private final ObjectMapper objectMapper;
 
     public PlacementQuestionResponse startTest(Long userId) {
@@ -453,6 +454,10 @@ public class PlacementTestService {
             Long userId,
             CefrLevel level) {
         int nextVersion = Optional.ofNullable(onboarding.getRoadmapGenerationVersion()).orElse(0) + 1;
+        // The current roadmap stays readable in roadmap_versions; it just stops being the current one.
+        LocalDateTime supersededAt = LocalDateTime.now();
+        roadmapVersionRepository.findByStudentIdAndSupersededAtIsNull(userId)
+                .forEach(version -> version.setSupersededAt(supersededAt));
         onboarding.setRoadmapJson(null);
         onboarding.setRoadmapStatus(com.example.english_app.entity.enums.RoadmapGenerationStatus.PENDING);
         onboarding.setRoadmapGenerationVersion(nextVersion);

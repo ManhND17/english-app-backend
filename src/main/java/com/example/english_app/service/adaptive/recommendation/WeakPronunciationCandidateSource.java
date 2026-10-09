@@ -23,12 +23,17 @@ public class WeakPronunciationCandidateSource implements TodayPlanCandidateSourc
 
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
+        java.time.LocalDateTime recent = context.now().minusMinutes(properties.getRecentPracticeMinutes());
         return practiceRepository.findPhonemeStatsByStudentId(context.studentId()).stream()
                 .filter(stat -> stat.getAvgScore() != null
                         && stat.getAvgScore() < properties.getWeakPhonemeThreshold())
                 .sorted(Comparator.comparingDouble(PhonemeStatProjection::getAvgScore)
                         .thenComparing(PhonemeStatProjection::getPhonemeId))
-                .limit(2)
+                // Freshness: a phoneme the learner just practiced waits until later instead of repeating at once.
+                .filter(stat -> properties.getRecentPracticeMinutes() == 0
+                        || practiceRepository.countPhonemePracticesSince(
+                                context.studentId(), stat.getPhonemeId(), recent) == 0)
+                .limit(properties.getMaxWeakPhonemes())
                 .map(stat -> candidate(context, stat))
                 .toList();
     }

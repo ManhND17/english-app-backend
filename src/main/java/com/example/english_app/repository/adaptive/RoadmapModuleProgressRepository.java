@@ -9,4 +9,6 @@ public interface RoadmapModuleProgressRepository extends JpaRepository<RoadmapMo
     List<RoadmapModuleProgress> findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
             Long studentId, Integer roadmapVersion);
 
+    List<RoadmapModuleProgress> findByStudentId(Long studentId);
+
 }

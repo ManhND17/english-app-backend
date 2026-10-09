@@ -113,6 +113,22 @@ class LearnerProfileServiceTest {
     }
 
     @Test
+    void practiceAfterPlacementNeverLowersConfidence() {
+        LearnerSkillState state = LearnerSkillState.builder().studentId(STUDENT).skill(LearnerSkill.PRONUNCIATION)
+                .source(LearnerEvidenceSource.PLACEMENT).confidence(BigDecimal.ZERO).evidenceWeight(BigDecimal.ZERO)
+                .evidenceCount(0).trend(MasteryTrend.STABLE).updatedAt(LocalDateTime.now()).build();
+        stubState(state);
+        ObjectNode payload = new ObjectMapper().createObjectNode().put("overallCefr", "A2");
+        payload.putObject("skills").putObject("PRONUNCIATION").put("score", 50).put("cefr", "A2");
+        service.applyPlacement(event(LearningEventType.PLACEMENT_COMPLETED, null, payload));
+        assertThat(state.getConfidence()).isEqualByComparingTo("0.300");
+
+        service.applyPractice(event(LearningEventType.PRONUNCIATION_PRACTICED, (short) 90, null));
+
+        assertThat(state.getConfidence()).isGreaterThan(new BigDecimal("0.300"));
+    }
+
+    @Test
     void practiceBeforePlacementIsSkippedInsteadOfFailingTheEvent() {
         when(profileRepository.findById(STUDENT)).thenReturn(Optional.empty());
         when(onboardingRepository.findByStudentId(STUDENT)).thenReturn(Optional.empty());

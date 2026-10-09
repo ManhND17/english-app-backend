@@ -25,17 +25,24 @@ public class AssignmentCandidateSource implements TodayPlanCandidateSource {
     private final AdaptiveRecommendationProperties properties;
     private final ObjectMapper objectMapper;
 
+    /** Upcoming assignments considered per day; nearest deadline first, so the ones due within 24 h come first. */
+    private static final int UPCOMING_LIMIT = 10;
+
+    /**
+     * Overdue (P0) and upcoming assignments are fetched separately: overdue ones are capped so a backlog of old
+     * assignments cannot fill the plan, and they can never push an assignment due within 24 h (P1) out of the list.
+     */
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
-        List<Assignment> assignments = assignmentRepository
-                .findNotSubmittedForStudent(context.studentId(), PageRequest.of(0, 30)).getContent();
+        List<Assignment> assignments = new ArrayList<>();
+        if (properties.getMaxOverdueAssignments() > 0) {
+            assignments.addAll(assignmentRepository.findNotSubmittedOverdue(context.studentId(), context.now(),
+                    PageRequest.of(0, properties.getMaxOverdueAssignments())));
+        }
+        assignments.addAll(assignmentRepository.findNotSubmittedDueBetween(context.studentId(), context.now(),
+                context.now().plusDays(properties.getAssignmentHorizonDays()), PageRequest.of(0, UPCOMING_LIMIT)));
         List<TodayPlanCandidate> candidates = new ArrayList<>();
         for (Assignment assignment : assignments) {
-            if (assignment.getDeadlineAt() == null
-                    || assignment.getDeadlineAt().isAfter(
-                            context.now().plusDays(properties.getAssignmentHorizonDays()))) {
-                continue;
-            }
             candidates.add(candidate(context, assignment));
         }
         return candidates;

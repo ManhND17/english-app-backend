@@ -50,6 +50,26 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
                     "WHERE s.assignment = a AND s.student.id = :studentId)")
     Page<Assignment> findNotSubmittedForStudent(@Param("studentId") Long studentId, Pageable pageable);
 
+    String NOT_SUBMITTED = "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s "
+            + "WHERE s.assignment = a AND s.student.id = :studentId) ";
+
+    /** Not-submitted assignments due in [from, until), nearest deadline first (read-only, used by Today Plan). */
+    @Query("SELECT a " + STUDENT_SCOPE + NOT_SUBMITTED
+            + "AND a.deadlineAt >= :from AND a.deadlineAt < :until ORDER BY a.deadlineAt ASC, a.id ASC")
+    List<Assignment> findNotSubmittedDueBetween(@Param("studentId") Long studentId,
+            @Param("from") java.time.LocalDateTime from, @Param("until") java.time.LocalDateTime until,
+            Pageable pageable);
+
+    /** Not-submitted assignments already past their deadline, most recently overdue first (read-only). */
+    @Query("SELECT a " + STUDENT_SCOPE + NOT_SUBMITTED
+            + "AND a.deadlineAt < :now ORDER BY a.deadlineAt DESC, a.id DESC")
+    List<Assignment> findNotSubmittedOverdue(@Param("studentId") Long studentId,
+            @Param("now") java.time.LocalDateTime now, Pageable pageable);
+
+    /** Latest create/update time among assignments of the student's active courses (read-only). */
+    @Query("SELECT MAX(COALESCE(a.updatedAt, a.createdAt)) " + STUDENT_SCOPE)
+    java.time.LocalDateTime findLatestChangeForStudent(@Param("studentId") Long studentId);
+
     /** Same scope, only assignments whose submission by the student has one of the given statuses. */
     @Query(value = "SELECT a " + STUDENT_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
             "WHERE s.assignment = a AND s.student.id = :studentId AND s.status IN :statuses)" + NEAREST_DEADLINE_FIRST,

@@ -19,7 +19,7 @@ import org.springframework.validation.annotation.Validated;
 public class AdaptiveRecommendationProperties {
 
     @NotBlank
-    private String rulesVersion = "2026-10-06.1";
+    private String rulesVersion = "2026-10-09.2";
 
     @Min(5)
     @Max(120)
@@ -31,6 +31,22 @@ public class AdaptiveRecommendationProperties {
 
     @Min(1)
     private int assignmentHorizonDays = 3;
+
+    /** Weak phonemes suggested per day (design §6.1). */
+    @Min(1)
+    private int maxWeakPhonemes = 3;
+
+    /** A weak phoneme practiced within this many minutes is not suggested again yet (freshness). */
+    @Min(0)
+    private int recentPracticeMinutes = 120;
+
+    /** A stored plan older than this is rebuilt even without a learning event (e.g. syllabus edits). */
+    @Min(1)
+    private int refreshAfterMinutes = 30;
+
+    /** Overdue assignments shown per day (P0, most recently overdue first); the rest wait for later days. */
+    @Min(0)
+    private int maxOverdueAssignments = 2;
 
     @Valid
     private Weights weights = new Weights();

@@ -41,6 +41,7 @@ class RoadmapJobServiceTest {
     @Mock private OnboardingRepository onboardingRepository;
     @Mock private org.springframework.context.ApplicationEventPublisher publisher;
     @Mock private LearningEventOutboxService learningEventOutboxService;
+    @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
     private RoadmapJobService service;
 
     @BeforeEach
@@ -50,7 +51,8 @@ class RoadmapJobServiceTest {
                 onboardingRepository,
                 new ObjectMapper(),
                 publisher,
-                learningEventOutboxService);
+                learningEventOutboxService,
+                roadmapVersionRepository);
     }
 
     @Test
@@ -113,6 +115,8 @@ class RoadmapJobServiceTest {
         ArgumentCaptor<LearningEventRequest> eventCaptor =
                 ArgumentCaptor.forClass(LearningEventRequest.class);
         verify(learningEventOutboxService).saveOutbox(eventCaptor.capture());
+        verify(roadmapVersionRepository).save(org.mockito.ArgumentMatchers.argThat(version ->
+                version.getStudentId().equals(7L) && version.getRoadmapVersion() == 1));
         assertThat(eventCaptor.getValue().getEventType())
                 .isEqualTo(LearningEventType.ROADMAP_GENERATED);
         assertThat(eventCaptor.getValue().getSourceReference()).isEqualTo("7:1");

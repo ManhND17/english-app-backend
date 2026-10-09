@@ -38,6 +38,7 @@ public class RoadmapJobService {
     private final ObjectMapper objectMapper;
     private final org.springframework.context.ApplicationEventPublisher publisher;
     private final LearningEventOutboxService learningEventOutboxService;
+    private final com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
 
     @Transactional
     public void enqueue(
@@ -99,6 +100,18 @@ public class RoadmapJobService {
             if (!Objects.equals(onboarding.getRoadmapGenerationVersion(), job.getGenerationVersion())) return;
 
             onboarding.setRoadmapJson(roadmapJson);
+            // Only the current claim gets here (completeClaim above), so one row per version.
+            if (!roadmapVersionRepository.existsByStudentIdAndRoadmapVersion(
+                    job.getStudentId(), job.getGenerationVersion())) {
+                roadmapVersionRepository.save(com.example.english_app.entity.adaptive.RoadmapVersion.builder()
+                        .studentId(job.getStudentId())
+                        .roadmapVersion(job.getGenerationVersion())
+                        .roadmapJson(roadmapJson)
+                        .cefrLevel(onboarding.getPlacementCefrLevel() == null
+                                ? null : onboarding.getPlacementCefrLevel().name())
+                        .generatedAt(LocalDateTime.now())
+                        .build());
+            }
             onboarding.setRoadmapStatus(RoadmapGenerationStatus.READY);
             onboarding.setRoadmapLastError(null);
             onboarding.setRoadmapUpdatedAt(LocalDateTime.now());

@@ -183,7 +183,7 @@ public class LearnerProfileService {
             state.setMastery(decimal(score, 2));
             state.setRecentScore(decimal(score, 2));
             state.setConfidence(decimal(properties.getPlacementConfidence(), 3));
-            state.setEvidenceWeight(BigDecimal.ZERO.setScale(3));
+            state.setEvidenceWeight(scaled(placementEvidenceWeight(), 3));
             state.setEvidenceCount(0);
             state.setTrend(MasteryTrend.STABLE);
         }
@@ -268,6 +268,15 @@ public class LearnerProfileService {
             throw new IllegalArgumentException(event.getEventType() + " is missing score");
         }
         return event.getScore();
+    }
+
+    /**
+     * Evidence weight that the confidence formula 1 − e^(−w/5) maps to the placement confidence, so the first
+     * practice after placement adds evidence instead of resetting confidence to that single observation.
+     */
+    private double placementEvidenceWeight() {
+        double confidence = Math.min(properties.getPlacementConfidence(), 0.99);
+        return -5.0 * Math.log(1.0 - confidence);
     }
 
     private MasteryTrend trend(double recent, double mastery) {

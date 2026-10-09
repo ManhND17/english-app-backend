@@ -63,20 +63,26 @@ public class TodayPlanService {
     private final StudentStatRepository studentStatRepository;
     private final StudentDailyActivityRepository dailyActivityRepository;
     private final GoalSurveyParser goalSurveyParser;
+    private final TodayPlanFreshness freshness;
     private final AdaptiveRecommendationProperties properties;
     private final ObjectMapper objectMapper;
 
     @Transactional
     public TodayPlanResponse getTodayPlan(Long studentId, Integer requestedBudgetMinutes) {
-        userRepository.findByIdForUpdate(studentId)
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-
         LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
         LocalDate today = now.toLocalDate();
         StudentOnboarding onboarding = onboardingRepository.findByStudentIdWithUser(studentId)
                 .orElseThrow(() -> ErrorCode.ROADMAP_NOT_GENERATED.toException());
         GoalSurveyParser.ParsedGoalSurvey survey = goalSurveyParser.parse(onboarding.getGoalSurveyJson());
         int budget = resolveBudget(requestedBudgetMinutes, survey.dailyStudyMinutes());
+
+        TodayPlanResponse stored = storedPlanIfUnchanged(studentId, today, now, budget, onboarding);
+        if (stored != null) {
+            return stored;
+        }
+
+        userRepository.findByIdForUpdate(studentId)
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
         LearnerProfile profile = learnerProfileService.ensureProfile(studentId);
         RoadmapProgressService.RoadmapProgressResult roadmap = roadmapProgressService
@@ -140,14 +146,37 @@ public class TodayPlanService {
             plan.setUpdatedAt(now);
         }
 
-        List<TodayPlanItem> active = items.stream()
-                .filter(item -> item.getStatus() != TodayPlanItemStatus.REMOVED)
-                .sorted(Comparator.comparingInt(TodayPlanItem::getPosition))
-                .toList();
+        List<TodayPlanItem> active = activeItems(items);
         updateSummary(plan, active);
         planRepository.save(plan);
         if (!items.isEmpty()) itemRepository.saveAll(items);
         return response(plan, active);
+    }
+
+    /**
+     * Read-only fast path: serves today's stored plan when nothing that feeds it has changed. Any change, including
+     * an item completed since the last build, falls through to the locking rebuild, so this path never writes.
+     */
+    private TodayPlanResponse storedPlanIfUnchanged(
+            Long studentId, LocalDate today, LocalDateTime now, int budget, StudentOnboarding onboarding) {
+        TodayPlan plan = planRepository.findByStudentIdAndPlanDateAndTimezone(studentId, today, AppTimeZone.ID)
+                .orElse(null);
+        if (!freshness.isFresh(plan, budget, now)) {
+            return null;
+        }
+        List<TodayPlanItem> items = itemRepository.findByPlanIdOrderByPositionAsc(plan.getId());
+        if (completionService.reconcileWithRoadmapDone(
+                studentId, items, freshness.storedRoadmapProgress(onboarding), now)) {
+            return null;
+        }
+        return response(plan, activeItems(items));
+    }
+
+    private List<TodayPlanItem> activeItems(List<TodayPlanItem> items) {
+        return items.stream()
+                .filter(item -> item.getStatus() != TodayPlanItemStatus.REMOVED)
+                .sorted(Comparator.comparingInt(TodayPlanItem::getPosition))
+                .toList();
     }
 
     private TodayPlan createPlan(
