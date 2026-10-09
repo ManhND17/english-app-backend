@@ -1,5 +1,8 @@
 # Today Plan - Flutter integration contract
 
+> Superseded by [mobile_integration_guide.md](mobile_integration_guide.md) (2026-10-09), which covers every Module 5
+> API, including study time and roadmap history. The Today Plan format below is unchanged.
+
 ## 1. Purpose
 
 - Weekly Roadmap remains the stable learning path.
