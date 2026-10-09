@@ -169,7 +169,8 @@ speaking:
   provider: ${SPEAKING_PROVIDER:gemini}
   worker:
     pool-size: ${SPEAKING_WORKER_POOL_SIZE:4}
-    poll-ms: 1800000 # 30 phút
+    # Quét dự phòng; job mới được đánh thức ngay sau commit.
+    poll-ms: ${SPEAKING_WORKER_POLL_MS:5000}
   openai:
     api-key: ${OPENAI_API_KEY:}
     base-url: ${SPEAKING_OPENAI_BASE_URL:https://api.openai.com/v1}

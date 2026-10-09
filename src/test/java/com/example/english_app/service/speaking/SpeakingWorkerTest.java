@@ -7,6 +7,9 @@ import com.example.english_app.service.integration.CloudinaryService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.List;
 
@@ -83,5 +86,26 @@ class SpeakingWorkerTest {
         verify(store).reportDone(eq(job), argThat(r ->
                 r.path("fluency").path("scoreStatus").asText().equals("INSUFFICIENT_DATA")
                         && r.path("intonationStatus").asText().equals("NOT_ASSESSED")), isNull(), isNull());
+    }
+
+    @Test void finishedJobPullsNextQueuedJobWithoutWaitingForScheduledPoll() {
+        ReflectionTestUtils.setField(worker, "poolSize", 1);
+        worker.initialize();
+        var first = new SpeakingStore.Job(1, 1, 2L, "INPUT", 1, "a");
+        var second = new SpeakingStore.Job(2, 1, 3L, "INPUT", 1, "b");
+        when(store.claim()).thenReturn(first, second, null);
+        when(store.exhausted(any())).thenReturn(true);
+
+        worker.poll();
+
+        verify(store, timeout(2000)).failed(eq(second), any());
+        verify(store).failed(eq(first), any());
+    }
+
+    @Test void newJobWakesWorkerOnlyAfterCommit() throws Exception {
+        var listener = SpeakingWorker.class.getMethod("triggerOnNewJob", SpeakingJobCreatedEvent.class)
+                .getAnnotation(TransactionalEventListener.class);
+        assertThat(listener).isNotNull();
+        assertThat(listener.phase()).isEqualTo(TransactionPhase.AFTER_COMMIT);
     }
 }

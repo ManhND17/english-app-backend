@@ -13,8 +13,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -43,8 +44,9 @@ public class SpeakingWorker {
         workers = Executors.newFixedThreadPool(poolSize);
     }
 
-    @Scheduled(fixedDelayString = "${speaking.worker.poll-ms:1800000}")
-    public void poll() {
+    // Fallback only: new jobs wake the worker after commit, and a finished job pulls the next one.
+    @Scheduled(fixedDelayString = "${speaking.worker.poll-ms:5000}")
+    public synchronized void poll() {
         while (active.get() < poolSize) {
             SpeakingStore.Job job = store.claim();
             if (job == null) {
@@ -68,15 +70,26 @@ public class SpeakingWorker {
                     }
                 } finally {
                     active.decrementAndGet();
+                    pollNext();
                 }
             });
         }
     }
 
-    @EventListener(SpeakingJobCreatedEvent.class)
+    // AFTER_COMMIT: the job row is only visible to claim() once the enqueuing transaction commits.
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async
-    public void triggerOnNewJob() {
+    public void triggerOnNewJob(SpeakingJobCreatedEvent ignored) {
         poll();
+    }
+
+    private void pollNext() {
+        try {
+            poll();
+        } catch (Exception e) {
+            log.warn("Speaking worker could not claim the next job error={}; scheduled poll will retry",
+                    e.getClass().getSimpleName());
+        }
     }
 
     void process(SpeakingStore.Job job) throws Exception {

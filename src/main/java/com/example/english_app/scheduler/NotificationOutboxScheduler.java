@@ -10,8 +10,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Value;
 import java.util.List;
-import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import com.example.english_app.service.notification.NotificationOutboxEventCreatedEvent;
 
 @Component
 @RequiredArgsConstructor
@@ -40,9 +42,10 @@ public class NotificationOutboxScheduler {
         }
     }
 
-    @EventListener(com.example.english_app.service.notification.NotificationOutboxEventCreatedEvent.class)
+    // AFTER_COMMIT: the outbox row is only claimable once the enqueuing transaction commits.
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Async
-    public void triggerOnNewJob() {
+    public void triggerOnNewJob(NotificationOutboxEventCreatedEvent ignored) {
         dispatchPendingNotifications();
     }
 }
