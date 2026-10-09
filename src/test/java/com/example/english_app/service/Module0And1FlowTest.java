@@ -1,5 +1,6 @@
 package com.example.english_app.service;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.request.GoalSurveyRequest;
 import com.example.english_app.dto.request.OnboardingSettingsRequest;
 import com.example.english_app.dto.request.PlacementAnswerRequest;
@@ -88,6 +89,7 @@ class Module0And1FlowTest {
     @Mock private RoadmapJobService roadmapJobService;
     @Mock private RoadmapProgressService roadmapProgressService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
+    @Mock private LearningActivityEvents learningActivityEvents;
 
     @InjectMocks private OnboardingLifecycleService lifecycleService;
     @InjectMocks private PlacementTestService placementTestService;

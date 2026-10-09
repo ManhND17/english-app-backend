@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import java.util.List;
@@ -40,6 +41,7 @@ public class AssignmentSubmissionService {
     private final NotificationOutboxService notificationOutboxService;
     private final CourseAccessService courseAccessService;
     private final AssignmentReferenceService referenceService;
+    private final LearningActivityEvents learningActivityEvents;
 
     @Transactional
     public AssignmentSubmissionResponse submitAssignment(Long studentId, Long courseId, Long assignmentId,
@@ -110,6 +112,7 @@ public class AssignmentSubmissionService {
         submission.setCommentedAt(LocalDateTime.now());
 
         AssignmentSubmission savedSubmission = submissionRepository.save(submission);
+        learningActivityEvents.assignmentGraded(savedSubmission);
 
         notificationOutboxService.enqueue(savedSubmission.getStudent().getId(), NotificationType.GRADE,
             "Đã có điểm", 

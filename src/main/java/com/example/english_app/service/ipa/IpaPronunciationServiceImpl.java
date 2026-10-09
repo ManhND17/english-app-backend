@@ -1,5 +1,6 @@
 package com.example.english_app.service.ipa;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.response.PronunciationScoreResult;
 import com.example.english_app.dto.response.ipa.PhonemeScoreDto;
 import com.example.english_app.dto.response.ipa.PronunciationResultResponse;
@@ -49,6 +50,7 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
     private final UserRepository               userRepository;
     private final ApplicationEventPublisher    eventPublisher;
     private final ObjectMapper                 objectMapper;
+    private final LearningActivityEvents       learningActivityEvents;
 
     @Override
     @Transactional
@@ -110,6 +112,8 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
 
         // 10. Build và trả về Response (kèm stable IDs phục vụ đối chiếu mobile và logging)
         Short phonemeId = exampleWord.getPhoneme() != null ? exampleWord.getPhoneme().getId() : null;
+        learningActivityEvents.pronunciationPracticed(studentId, savedLog.getId(), exampleWord.getId(),
+                phonemeId, azureResult.getOverallScore());
         String scoreLevel = azureResult.getScoreLevel() != null ? azureResult.getScoreLevel() : "GOOD";
 
         return new PronunciationResultResponse(

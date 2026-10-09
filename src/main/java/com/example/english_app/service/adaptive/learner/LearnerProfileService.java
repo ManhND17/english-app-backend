@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -41,12 +42,16 @@ public class LearnerProfileService {
 
     @Transactional
     public LearnerProfile ensureProfile(Long studentId) {
-        return profileRepository.findById(studentId).orElseGet(() -> {
-            StudentOnboarding onboarding = onboardingRepository.findByStudentId(studentId)
-                    .filter(value -> value.getPlacementCefrLevel() != null)
-                    .orElseThrow(() -> ErrorCode.PLACEMENT_TEST_INCOMPLETE.toException());
-            return bootstrapFromOnboarding(onboarding, false);
-        });
+        return findOrBootstrapProfile(studentId)
+                .orElseThrow(() -> ErrorCode.PLACEMENT_TEST_INCOMPLETE.toException());
+    }
+
+    /** Empty when the student has no placement yet: there is no CEFR baseline to build a profile from. */
+    private Optional<LearnerProfile> findOrBootstrapProfile(Long studentId) {
+        return profileRepository.findById(studentId)
+                .or(() -> onboardingRepository.findByStudentId(studentId)
+                        .filter(value -> value.getPlacementCefrLevel() != null)
+                        .map(onboarding -> bootstrapFromOnboarding(onboarding, false)));
     }
 
     @Transactional
@@ -89,7 +94,13 @@ public class LearnerProfileService {
     @Transactional
     public void applyPractice(LearningEvent event) {
         PracticeObservation observation = observation(event);
-        LearnerProfile profile = ensureProfile(event.getStudentId());
+        // Practice before placement still counts for study time and roadmap progress (other consumers of the
+        // same event); failing here would roll those back and retry the event until FAILED.
+        Optional<LearnerProfile> existing = findOrBootstrapProfile(event.getStudentId());
+        if (existing.isEmpty()) {
+            return;
+        }
+        LearnerProfile profile = existing.get();
         LocalDateTime now = LocalDateTime.now();
         LearnerSkillState state = skillRepository
                 .findByStudentIdAndSkill(event.getStudentId(), observation.skill())

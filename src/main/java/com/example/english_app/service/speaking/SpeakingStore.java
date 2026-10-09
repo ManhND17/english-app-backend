@@ -1,5 +1,6 @@
 package com.example.english_app.service.speaking;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import java.time.LocalDate;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.enums.SpeakerRole;
@@ -48,6 +49,7 @@ public class SpeakingStore {
     private final SpeakingRewardRepository rewards;
     private final SpeakingJson json;
     private final org.springframework.context.ApplicationEventPublisher publisher;
+    private final LearningActivityEvents learningActivityEvents;
 
     public SpeakingSession owned(Long id, Long userId) {
         SpeakingSession s = sessions.findById(id).orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException);
@@ -428,6 +430,7 @@ public class SpeakingStore {
 
         s.setXpEarned(xp);
         s.setStatus("COMPLETED");
+        learningActivityEvents.speakingSessionEvaluated(s);
         done(j);
     }
 

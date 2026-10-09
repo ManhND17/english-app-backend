@@ -1,5 +1,6 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.request.MinigameRoundStartRequest;
 import com.example.english_app.dto.response.MinigameRoundResponse;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
@@ -30,6 +31,7 @@ public class MinigameRoundService {
     private final MinigameRoundRepository roundRepository;
     private final TopicRepository topicRepository;
     private final UserRepository userRepository;
+    private final LearningActivityEvents learningActivityEvents;
 
     @Transactional
     public MinigameRoundResponse startRound(MinigameRoundStartRequest request) {
@@ -65,7 +67,9 @@ public class MinigameRoundService {
         round.setScore((short) Math.round(round.getCorrectCount() * 100.0 / round.getTotalQuestions()));
         round.setStatus(MinigameRoundStatus.COMPLETED);
         round.setCompletedAt(LocalDateTime.now());
-        return toResponse(roundRepository.save(round));
+        MinigameRound completed = roundRepository.save(round);
+        learningActivityEvents.minigameRoundCompleted(completed);
+        return toResponse(completed);
     }
 
     /**

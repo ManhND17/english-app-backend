@@ -1,5 +1,6 @@
 package com.example.english_app.service.ipa;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.response.PronunciationScoreResult;
 import com.example.english_app.dto.response.ipa.PronunciationResultResponse;
 import com.example.english_app.entity.ipa.IpaExampleWord;
@@ -47,6 +48,7 @@ class IpaPronunciationServiceImplTest {
     @Mock private ApplicationEventPublisher          eventPublisher;
     @Mock private ObjectMapper                       objectMapper;
     @Mock private MultipartFile                      audioFile;
+    @Mock private LearningActivityEvents             learningActivityEvents;
 
     @InjectMocks
     private IpaPronunciationServiceImpl pronunciationService;
@@ -98,6 +100,7 @@ class IpaPronunciationServiceImplTest {
         verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
         // verify event được publish với đúng Object type (không phải ApplicationEvent overload)
         verify(eventPublisher).publishEvent(any(Object.class));
+        verify(learningActivityEvents).pronunciationPracticed(eq(1L), any(), any(), any(), eq((short) 85));
     }
 
     @Test

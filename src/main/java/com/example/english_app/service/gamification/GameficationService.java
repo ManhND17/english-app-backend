@@ -1,5 +1,6 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -78,6 +79,7 @@ public class GameficationService {
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final VocabularyService vocabularyService;
     private final MinigameRoundService minigameRoundService;
+    private final LearningActivityEvents learningActivityEvents;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -203,6 +205,9 @@ public class GameficationService {
         // Áp dụng SM-2 với 4-mức rating
         applySmTwoAlgorithm(progress, request.getRating());
         studentVocabularyProgressRepository.save(progress);
+        // attemptId is the idempotency key of this review, so a retried request maps to the same event.
+        learningActivityEvents.vocabularyReviewed(user.getId(), request.getAttemptId(), vocab.getId(),
+                vocab.getTopic() == null ? null : vocab.getTopic().getId(), request.getRating());
 
         // XP theo mức: AGAIN=0, HARD=3, GOOD=5, EASY=8
         short xpEarned = switch (request.getRating()) {

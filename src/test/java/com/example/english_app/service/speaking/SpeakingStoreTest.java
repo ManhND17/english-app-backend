@@ -1,5 +1,6 @@
 package com.example.english_app.service.speaking;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.entity.speaking.*;
 import com.example.english_app.entity.user.User;
@@ -26,8 +27,9 @@ class SpeakingStoreTest {
     final SpeakingJobRepository jobs = mock(SpeakingJobRepository.class);
     final SpeakingRewardRepository rewards = mock(SpeakingRewardRepository.class);
     final org.springframework.context.ApplicationEventPublisher publisher = mock(org.springframework.context.ApplicationEventPublisher.class);
+    final LearningActivityEvents learningActivityEvents = mock(LearningActivityEvents.class);
     final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards,
-            new SpeakingJson(new ObjectMapper()), publisher);
+            new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents);
     SpeakingSession session;
 
     @BeforeEach void setup() {
@@ -137,5 +139,15 @@ class SpeakingStoreTest {
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
         verify(rewards).incrementXp(7L, (short) 30);
         verify(rewards).recordActivityDay(7L, java.time.LocalDate.now(com.example.english_app.config.AppTimeZone.ZONE));
+        verify(learningActivityEvents).speakingSessionEvaluated(session);
+    }
+
+    @Test void alreadyCompletedReportDoesNotEmitASecondLearningEvent() {
+        var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
+        session.setStatus("COMPLETED");
+        when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
+        store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
+        verify(learningActivityEvents, never()).speakingSessionEvaluated(any());
+        verify(jobs).complete(11L);
     }
 }

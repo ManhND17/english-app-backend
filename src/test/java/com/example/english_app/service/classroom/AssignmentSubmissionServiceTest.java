@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.request.classroom.AssignmentSubmissionRequest;
 import com.example.english_app.dto.request.classroom.GradeSubmissionRequest;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionDetailResponse;
@@ -46,6 +47,7 @@ class AssignmentSubmissionServiceTest {
     @Mock private NotificationOutboxService notificationOutboxService;
     @Mock private CourseAccessService courseAccessService;
     @Mock private AssignmentReferenceService referenceService;
+    @Mock private LearningActivityEvents learningActivityEvents;
     @InjectMocks private AssignmentSubmissionService service;
 
     @Test
@@ -116,6 +118,7 @@ class AssignmentSubmissionServiceTest {
         assertEquals("https://audio.test/comment.mp3", submission.getTeacherAudioCommentUrl());
         assertEquals(AssignmentSubmissionStatus.GRADED, submission.getStatus());
         verify(notificationOutboxService).enqueue(eq(7L), any(), any(), any(), eq("submission-graded:4:1"));
+        verify(learningActivityEvents).assignmentGraded(submission);
     }
 
     @Test

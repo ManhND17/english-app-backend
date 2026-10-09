@@ -1,5 +1,6 @@
 package com.example.english_app.service.speaking;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.entity.speaking.*;
 import com.example.english_app.repository.speaking.*;
 import com.example.english_app.repository.user.UserRepository;
@@ -53,7 +54,8 @@ class SpeakingStorePostgresTest {
                                   UserRepository users, SpeakingJobRepository jobs,
                                   SpeakingRewardRepository rewards, SpeakingJson json,
                                   org.springframework.context.ApplicationEventPublisher publisher) {
-            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,json, publisher);
+            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,json, publisher,
+                    org.mockito.Mockito.mock(LearningActivityEvents.class));
         }
     }
     @BeforeAll void initialize() throws Exception {

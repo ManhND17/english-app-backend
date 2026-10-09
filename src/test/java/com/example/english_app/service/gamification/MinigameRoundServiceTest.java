@@ -1,5 +1,6 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.response.MinigameRoundResponse;
 import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
@@ -34,6 +35,7 @@ class MinigameRoundServiceTest {
     @Mock private MinigameRoundRepository roundRepository;
     @Mock private TopicRepository topicRepository;
     @Mock private UserRepository userRepository;
+    @Mock private LearningActivityEvents learningActivityEvents;
     @InjectMocks private MinigameRoundService service;
 
     private final User student = User.builder().id(7L).email("student@example.com").build();
@@ -61,6 +63,7 @@ class MinigameRoundServiceTest {
         assertEquals(MinigameRoundStatus.COMPLETED, response.getStatus());
         assertEquals((short) 67, response.getScore());
         assertNotNull(response.getCompletedAt());
+        verify(learningActivityEvents).minigameRoundCompleted(round);
     }
 
     @Test
@@ -84,6 +87,7 @@ class MinigameRoundServiceTest {
 
         assertEquals((short) 100, service.completeRound(11L).getScore());
         verify(roundRepository, never()).save(any());
+        verify(learningActivityEvents, never()).minigameRoundCompleted(any());
     }
 
     @Test

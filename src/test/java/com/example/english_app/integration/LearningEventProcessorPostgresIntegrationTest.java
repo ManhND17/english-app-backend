@@ -1,6 +1,15 @@
 package com.example.english_app.integration;
 
+import com.example.english_app.config.AdaptiveLearnerProperties;
+import com.example.english_app.config.AdaptiveStudyTimeProperties;
+import com.example.english_app.entity.enums.ReviewRating;
 import com.example.english_app.repository.adaptive.LearningEventQueueStore;
+import com.example.english_app.service.adaptive.activity.StudyTimeConsumer;
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
+import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
+import com.example.english_app.service.adaptive.learner.LearnerModelConsumer;
+import com.example.english_app.service.adaptive.learner.LearnerProfileService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.english_app.service.adaptive.event.LearningEventProcessor;
 import com.example.english_app.service.adaptive.event.LearningEventRouter;
 import com.example.english_app.service.adaptive.recommendation.TodayPlanInvalidationConsumer;
@@ -10,7 +19,10 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -30,7 +42,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @Import({LearningEventProcessor.class, LearningEventRouter.class, TodayPlanInvalidationConsumer.class,
-        LearningEventQueueStore.class})
+        LearningEventQueueStore.class, LearningEventOutboxService.class, LearningActivityEvents.class,
+        StudyTimeConsumer.class, AdaptiveStudyTimeProperties.class, LearnerModelConsumer.class,
+        LearnerProfileService.class, AdaptiveLearnerProperties.class,
+        LearningEventProcessorPostgresIntegrationTest.Json.class})
 @EnabledIfEnvironmentVariable(
         named = "ONBOARDING_TEST_JDBC_URL",
         matches = "jdbc:postgresql://127\\.0\\.0\\.1:55440/postgres")
@@ -45,7 +60,16 @@ class LearningEventProcessorPostgresIntegrationTest {
                 () -> System.getenv().getOrDefault("ONBOARDING_TEST_DB_PASSWORD", "postgres"));
     }
 
+    @TestConfiguration
+    static class Json {
+        @Bean ObjectMapper objectMapper() {
+            return new ObjectMapper().findAndRegisterModules();
+        }
+    }
+
     @Autowired private LearningEventProcessor processor;
+    @Autowired private LearningActivityEvents activityEvents;
+    @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private LearningEventQueueStore queueStore;
     @Autowired private JdbcTemplate jdbc;
 
@@ -87,6 +111,29 @@ class LearningEventProcessorPostgresIntegrationTest {
         assertThat(status(eventId)).isEqualTo("DONE");
     }
 
+    @Test
+    void retriedReviewIsRecordedOnceAndReprocessingDoesNotCountStudyTimeTwice() {
+        String attemptId = UUID.randomUUID().toString();
+        for (int request = 0; request < 2; request++) { // the client retries the same review
+            transactionTemplate.executeWithoutResult(status -> activityEvents.vocabularyReviewed(
+                    studentId, attemptId, 1L, null, ReviewRating.GOOD));
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM learning_events WHERE student_id=?",
+                Integer.class, studentId)).isEqualTo(1);
+        UUID eventId = jdbc.queryForObject("SELECT event_id FROM learning_events WHERE student_id=?",
+                UUID.class, studentId);
+
+        assertThat(queueStore.claimPending("claim-1", 10, LocalDateTime.now())).contains(eventId);
+        processor.process(eventId, "claim-1", LocalDateTime.now());
+        processor.process(eventId, "claim-1", LocalDateTime.now()); // replayed after completion
+
+        assertThat(status(eventId)).isEqualTo("DONE");
+        // No placement yet: the learner model is skipped, study time still counts (10 s estimate) exactly once.
+        assertThat(jdbc.queryForObject(
+                "SELECT estimated_seconds FROM student_daily_activity WHERE student_id=?",
+                Integer.class, studentId)).isEqualTo(10);
+    }
+
     private UUID insertPending(Long studentId, String sourceReference) {
         UUID eventId = UUID.randomUUID();
         jdbc.update("""
@@ -94,7 +141,7 @@ class LearningEventProcessorPostgresIntegrationTest {
                     event_id, student_id, event_type, source, source_reference,
                     payload, occurred_at, next_retry_at)
                 VALUES (?, ?, 'VOCAB_REVIEWED', 'VOCAB_REVIEW', ?,
-                    '{}'::jsonb, now(), now())
+                    '{"rating":"GOOD"}'::jsonb, now(), now())
                 """, eventId, studentId, sourceReference);
         return eventId;
     }
