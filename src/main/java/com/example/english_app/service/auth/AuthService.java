@@ -86,10 +86,7 @@ public class AuthService {
         String accessToken = tokenService.generateAccessToken(user);
         String refreshToken = tokenService.generateRefreshToken(user);
 
-        redisTemplate.opsForValue().set(
-                "refresh_token:" + refreshToken,
-                user.getEmail(),
-                Duration.ofSeconds(refreshTokenExpiration));
+        storeRefreshToken(user, refreshToken);
 
         return buildAuthResponse(user, accessToken, refreshToken);
     }
@@ -105,10 +102,7 @@ public class AuthService {
         String accessToken = tokenService.generateAccessToken(user);
         String refreshToken = tokenService.generateRefreshToken(user);
 
-        redisTemplate.opsForValue().set(
-                "refresh_token:" + refreshToken,
-                user.getEmail(),
-                Duration.ofSeconds(refreshTokenExpiration));
+        storeRefreshToken(user, refreshToken);
 
         return buildAuthResponse(user, accessToken, refreshToken);
     }
@@ -179,16 +173,27 @@ public class AuthService {
             throw ErrorCode.INVALID_TOKEN.toException();
         }
 
-        Boolean hasKey = redisTemplate.hasKey("refresh_token:" + refreshToken);
-        if (hasKey == null || !hasKey) {
+        String tokenBinding = redisTemplate.opsForValue().get("refresh_token:" + refreshToken);
+        if (tokenBinding == null) {
             throw ErrorCode.TOKEN_REVOKED.toException();
         }
 
-        String email = tokenService
-                .getEmailFromToken(refreshToken);
+        Long userId = tokenService.getUserId(refreshToken);
+        if (userId == null) {
+            throw ErrorCode.INVALID_TOKEN.toException();
+        }
 
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findById(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+
+        // New tokens are bound to the immutable user id. Accept the old email binding
+        // during rollout, but still resolve the account by user id to prevent a deleted
+        // user's token from authenticating a newly registered account with the same email.
+        String tokenEmail = tokenService.getEmailFromToken(refreshToken);
+        if (!userId.toString().equals(tokenBinding)
+                && (tokenEmail == null || !tokenEmail.equals(tokenBinding))) {
+            throw ErrorCode.TOKEN_REVOKED.toException();
+        }
 
         if (!user.getIsActive()) {
             throw ErrorCode.ACCOUNT_LOCKED.toException();
@@ -206,6 +211,13 @@ public class AuthService {
         }
 
         redisTemplate.delete("refresh_token:" + refreshToken);
+    }
+
+    private void storeRefreshToken(User user, String refreshToken) {
+        redisTemplate.opsForValue().set(
+                "refresh_token:" + refreshToken,
+                user.getId().toString(),
+                Duration.ofSeconds(refreshTokenExpiration));
     }
 
     private AuthResponse buildAuthResponse(User user, String accessToken, String refreshToken) {

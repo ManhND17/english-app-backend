@@ -16,6 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -38,6 +39,10 @@ class AccountDeletionServiceTest {
     private UserDeviceTokenRepository deviceTokenRepository;
     @Mock
     private RedisTemplate<String, String> redisTemplate;
+    @Mock
+    private AccountIdentityAnonymizer identityAnonymizer;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private AccountDeletionService service;
@@ -45,7 +50,7 @@ class AccountDeletionServiceTest {
     @Test
     void requestFromApp_disablesAccountAndEnqueuesDurableRequest() {
         User user = student(42L, true);
-        when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(requestRepository.findByUserId(user.getId())).thenReturn(Optional.empty());
         when(requestRepository.save(any(AccountDeletionRequest.class))).thenAnswer(invocation -> {
             AccountDeletionRequest request = invocation.getArgument(0);
@@ -53,14 +58,16 @@ class AccountDeletionServiceTest {
             return request;
         });
 
-        AccountDeletionResponse response = service.requestFromApp(user.getEmail(), "refresh-token");
+        AccountDeletionResponse response = service.requestFromApp(user.getId(), "refresh-token");
 
-        assertThat(user.getIsActive()).isFalse();
         assertThat(response.getRequestId()).isEqualTo(7L);
         assertThat(response.getStatus()).isEqualTo(AccountDeletionStatus.PENDING);
+        assertThat(response.getIdentityReleased()).isTrue();
         assertThat(response.getRequestedAt()).isNotNull();
+        verify(identityAnonymizer).anonymize(user);
         verify(deviceTokenRepository).deleteAllByUserId(42L);
         verify(redisTemplate).delete("refresh_token:refresh-token");
+        verify(eventPublisher).publishEvent(any(AccountDeletionWakeupEvent.class));
     }
 
     @Test
@@ -72,24 +79,49 @@ class AccountDeletionServiceTest {
                 .status(AccountDeletionStatus.PROCESSING)
                 .availableAt(LocalDateTime.now())
                 .build();
-        when(userRepository.findByEmailForUpdate(user.getEmail())).thenReturn(Optional.of(user));
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
         when(requestRepository.findByUserId(42L)).thenReturn(Optional.of(existing));
 
-        AccountDeletionResponse response = service.requestFromApp(user.getEmail(), null);
+        AccountDeletionResponse response = service.requestFromApp(user.getId(), null);
 
         assertThat(response.getRequestId()).isEqualTo(7L);
         assertThat(response.getStatus()).isEqualTo(AccountDeletionStatus.PROCESSING);
         verify(requestRepository, never()).save(any());
-        verify(deviceTokenRepository, never()).deleteAllByUserId(42L);
+        verify(identityAnonymizer).anonymize(user);
+        verify(deviceTokenRepository).deleteAllByUserId(42L);
+        verify(eventPublisher).publishEvent(any(AccountDeletionWakeupEvent.class));
+    }
+
+    @Test
+    void requestFromApp_requeuesTerminalFailure() {
+        User user = student(42L, false);
+        AccountDeletionRequest failed = AccountDeletionRequest.builder()
+                .id(7L)
+                .userId(42L)
+                .status(AccountDeletionStatus.FAILED)
+                .attemptCount(5)
+                .lastError("DataIntegrityViolationException")
+                .availableAt(LocalDateTime.now().minusMinutes(1))
+                .build();
+        when(userRepository.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(requestRepository.findByUserId(42L)).thenReturn(Optional.of(failed));
+
+        AccountDeletionResponse response = service.requestFromApp(user.getId(), null);
+
+        assertThat(response.getStatus()).isEqualTo(AccountDeletionStatus.PENDING);
+        assertThat(failed.getAttemptCount()).isZero();
+        assertThat(failed.getLastError()).isNull();
+        assertThat(failed.getClaimToken()).isNull();
+        verify(eventPublisher).publishEvent(any(AccountDeletionWakeupEvent.class));
     }
 
     @Test
     void requestFromApp_rejectsManagedTeacherAccount() {
         User teacher = student(9L, true);
         teacher.setRole(Role.TEACHER);
-        when(userRepository.findByEmailForUpdate(teacher.getEmail())).thenReturn(Optional.of(teacher));
+        when(userRepository.findByIdForUpdate(teacher.getId())).thenReturn(Optional.of(teacher));
 
-        assertThatThrownBy(() -> service.requestFromApp(teacher.getEmail(), null))
+        assertThatThrownBy(() -> service.requestFromApp(teacher.getId(), null))
                 .isInstanceOf(AppException.class)
                 .satisfies(error -> assertThat(((AppException) error).getErrorCode())
                         .isEqualTo(ErrorCode.ACCESS_DENIED));

@@ -134,9 +134,9 @@ adaptive:
 
 account:
   deletion:
-    # Access is disabled immediately. The durable purge starts after this grace period.
+    # Login identity is released immediately. Polling is only recovery for the after-commit wake-up.
     grace-period-hours: ${ACCOUNT_DELETION_GRACE_PERIOD_HOURS:0}
-    poll-ms: ${ACCOUNT_DELETION_POLL_MS:5000}
+    poll-ms: ${ACCOUNT_DELETION_POLL_MS:1800000}
     max-jobs-per-poll: ${ACCOUNT_DELETION_MAX_JOBS_PER_POLL:10}
 
 management:

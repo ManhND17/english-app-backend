@@ -107,7 +107,7 @@ class AuthServiceTest {
         assertThat(response.getOnboardingCompleted()).isFalse();
         verify(valueOperations).set(
                 eq("refresh_token:refresh"),
-                eq(student.getEmail()),
+                eq(student.getId().toString()),
                 any(Duration.class));
     }
 
@@ -142,6 +142,29 @@ class AuthServiceTest {
                 .isInstanceOf(AppException.class)
                 .satisfies(error -> assertThat(((AppException) error).getErrorCode())
                         .isEqualTo(ErrorCode.ACCOUNT_LOCKED));
+    }
+
+    @Test
+    void refreshTokenResolvesImmutableUserIdInsteadOfReusedEmail() {
+        User deletedUser = student(AuthProvider.LOCAL);
+        deletedUser.setEmail("deleted+old@deleted.invalid");
+        deletedUser.setIsActive(false);
+
+        when(tokenService.isTokenValid("old-refresh")).thenReturn(true);
+        when(tokenService.isRefreshToken("old-refresh")).thenReturn(true);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("refresh_token:old-refresh"))
+                .thenReturn("student@example.com"); // legacy Redis binding
+        when(tokenService.getUserId("old-refresh")).thenReturn(deletedUser.getId());
+        when(userRepository.findById(deletedUser.getId())).thenReturn(Optional.of(deletedUser));
+        when(tokenService.getEmailFromToken("old-refresh")).thenReturn("student@example.com");
+
+        assertThatThrownBy(() -> authService.refreshToken("old-refresh"))
+                .isInstanceOf(AppException.class)
+                .satisfies(error -> assertThat(((AppException) error).getErrorCode())
+                        .isEqualTo(ErrorCode.ACCOUNT_LOCKED));
+
+        verify(userRepository, never()).findByEmail("student@example.com");
     }
 
     private User student(AuthProvider provider) {

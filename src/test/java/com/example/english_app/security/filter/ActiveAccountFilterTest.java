@@ -63,6 +63,20 @@ class ActiveAccountFilterTest {
         verify(filterChain, never()).doFilter(request, response);
     }
 
+    @Test
+    void inactiveAccountMayRetryOnlyTheDeletionEndpoint() throws Exception {
+        authenticate(42L);
+        ActiveAccountFilter filter = filter();
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("POST", "/api/v1/users/me/deletion-request");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(request, response, filterChain);
+
+        verify(filterChain).doFilter(request, response);
+        verify(userRepository, never()).existsByIdAndIsActiveTrue(42L);
+    }
+
     private ActiveAccountFilter filter() {
         return new ActiveAccountFilter(userRepository, new ObjectMapper().findAndRegisterModules());
     }

@@ -1,6 +1,5 @@
 package com.example.english_app.service.user;
 
-import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
@@ -9,13 +8,11 @@ import com.example.english_app.service.storage.StoredFileStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +49,12 @@ public class AccountDataPurgeService {
             "DELETE FROM roadmap_module_progress WHERE student_id = ?",
             "DELETE FROM student_onboarding WHERE student_id = ?",
 
+            "DELETE FROM today_plans WHERE student_id = ?",
+            "DELETE FROM student_daily_activity WHERE student_id = ?",
+            "DELETE FROM learner_skill_states WHERE student_id = ?",
+            "DELETE FROM learner_profiles WHERE student_id = ?",
+            "DELETE FROM learning_events WHERE student_id = ?",
+
             "DELETE FROM minigame_results WHERE student_id = ?",
             "DELETE FROM minigame_rounds WHERE student_id = ?",
             "DELETE FROM student_vocabulary_progress WHERE student_id = ?",
@@ -66,8 +69,8 @@ public class AccountDataPurgeService {
 
     private final UserRepository userRepository;
     private final JdbcTemplate jdbcTemplate;
-    private final PasswordEncoder passwordEncoder;
     private final StoredFileStore storedFileStore;
+    private final AccountIdentityAnonymizer identityAnonymizer;
 
     @Transactional
     public void purge(Long userId) {
@@ -94,17 +97,8 @@ public class AccountDataPurgeService {
                  WHERE user_id = ? AND status IN ('PENDING_PAYMENT', 'ACTIVE')
                 """, userId);
 
-        String tombstoneId = UUID.randomUUID().toString();
-        user.setEmail("deleted+" + tombstoneId + "@deleted.invalid");
-        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-        user.setPhone(null);
-        user.setFullName("Deleted User");
-        user.setAvatarUrl(null);
-        user.setProvider(AuthProvider.LOCAL);
-        user.setProviderId(null);
-        user.setLocale("vi");
-        user.setIsActive(false);
-        user.setOnboardingCompleted(false);
+        // Supports legacy requests created before identity release moved to request time.
+        identityAnonymizer.anonymize(user);
         user.setDeletedAt(LocalDateTime.now());
 
         log.info("Account data purge completed: userId={}, deletedRows={}", userId, deletedRows);

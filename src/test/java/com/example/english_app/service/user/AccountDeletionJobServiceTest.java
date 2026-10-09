@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -22,12 +23,14 @@ class AccountDeletionJobServiceTest {
 
     @Mock
     private AccountDeletionRequestRepository repository;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Test
     void claimBatch_assignsUniqueClaimAndIncrementsAttempt() {
         AccountDeletionRequest request = requestWithAttempts(0);
         when(repository.lockDispatchable(1)).thenReturn(List.of(request));
-        AccountDeletionJobService service = new AccountDeletionJobService(repository);
+        AccountDeletionJobService service = new AccountDeletionJobService(repository, eventPublisher);
 
         List<AccountDeletionRequest> claimed = service.claimBatch(1);
 
@@ -43,7 +46,11 @@ class AccountDeletionJobServiceTest {
         AccountDeletionRequest request = requestWithAttempts(1);
         request.setStatus(AccountDeletionStatus.PROCESSING);
         request.setClaimToken("claim");
-        AccountDeletionJobService service = new AccountDeletionJobService(repository);
+        when(repository.completeClaim(
+                eq(7L), eq("claim"), eq(AccountDeletionStatus.PENDING),
+                eq("IllegalStateException: provider unavailable"),
+                any(LocalDateTime.class), eq(null))).thenReturn(1);
+        AccountDeletionJobService service = new AccountDeletionJobService(repository, eventPublisher);
 
         service.markFailed(request, new IllegalStateException("provider unavailable"));
 
@@ -51,9 +58,10 @@ class AccountDeletionJobServiceTest {
                 eq(7L),
                 eq("claim"),
                 eq(AccountDeletionStatus.PENDING),
-                eq("IllegalStateException"),
+                eq("IllegalStateException: provider unavailable"),
                 any(LocalDateTime.class),
                 eq(null));
+        verify(eventPublisher).publishEvent(any(AccountDeletionWakeupEvent.class));
     }
 
     @Test
@@ -61,7 +69,7 @@ class AccountDeletionJobServiceTest {
         AccountDeletionRequest request = requestWithAttempts(5);
         request.setStatus(AccountDeletionStatus.PROCESSING);
         request.setClaimToken("claim");
-        AccountDeletionJobService service = new AccountDeletionJobService(repository);
+        AccountDeletionJobService service = new AccountDeletionJobService(repository, eventPublisher);
 
         service.markFailed(request, new IllegalStateException("persistent failure"));
 
@@ -69,7 +77,7 @@ class AccountDeletionJobServiceTest {
                 eq(7L),
                 eq("claim"),
                 eq(AccountDeletionStatus.FAILED),
-                eq("IllegalStateException"),
+                eq("IllegalStateException: persistent failure"),
                 any(LocalDateTime.class),
                 eq(null));
     }
