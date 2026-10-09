@@ -39,6 +39,7 @@ public class PublicAccountDeletionController {
             @Valid @RequestBody WebAccountDeletionConfirmation request) {
         service.confirm(request.getToken());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(ApiResponse.success("Yêu cầu xóa tài khoản đã được xác nhận."));
+                .body(ApiResponse.success(
+                        "Quyền truy cập đã được thu hồi; dữ liệu tài khoản đang được xóa."));
     }
 }

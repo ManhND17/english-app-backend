@@ -15,6 +15,8 @@ import java.time.LocalDateTime;
 public class AccountDeletionResponse {
     private Long requestId;
     private AccountDeletionStatus status;
+    /** True once the old login identity and email have been released for reuse. */
+    private Boolean identityReleased;
     private LocalDateTime requestedAt;
     private LocalDateTime scheduledAt;
     private LocalDateTime completedAt;

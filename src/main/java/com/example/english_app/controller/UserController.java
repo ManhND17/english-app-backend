@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -49,9 +50,10 @@ public class UserController {
             Authentication authentication,
             @Valid @RequestBody AccountDeletionRequestDto request) {
         AccountDeletionResponse response = accountDeletionService.requestFromApp(
-                authentication.getName(), request.getRefreshToken());
+                authenticatedUserId(authentication), request.getRefreshToken());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(ApiResponse.success(response, "Yêu cầu xóa tài khoản đã được tiếp nhận"));
+                .body(ApiResponse.success(response,
+                        "Quyền truy cập đã được thu hồi; dữ liệu tài khoản đang được xóa"));
     }
 
     /** Compatibility endpoint for mobile builds released before the durable workflow. */
@@ -62,8 +64,19 @@ public class UserController {
     public ResponseEntity<ApiResponse<Void>> deleteAccountLegacy(
             Authentication authentication,
             @RequestParam(required = false) String refreshToken) {
-        accountDeletionService.requestFromApp(authentication.getName(), refreshToken);
+        accountDeletionService.requestFromApp(authenticatedUserId(authentication), refreshToken);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
-                .body(ApiResponse.success("Yêu cầu xóa tài khoản đã được tiếp nhận"));
+                .body(ApiResponse.success(
+                        "Quyền truy cập đã được thu hồi; dữ liệu tài khoản đang được xóa"));
+    }
+
+    private Long authenticatedUserId(Authentication authentication) {
+        if (authentication instanceof JwtAuthenticationToken jwtAuthentication) {
+            Number userId = jwtAuthentication.getToken().getClaim("userId");
+            if (userId != null) {
+                return userId.longValue();
+            }
+        }
+        throw com.example.english_app.exception.ErrorCode.INVALID_TOKEN.toException();
     }
 }

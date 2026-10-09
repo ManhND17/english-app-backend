@@ -11,7 +11,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -32,9 +32,9 @@ class AccountDataPurgeServiceTest {
     @Mock
     private JdbcTemplate jdbcTemplate;
     @Mock
-    private PasswordEncoder passwordEncoder;
-    @Mock
     private StoredFileStore storedFileStore;
+    @Mock
+    private AccountIdentityAnonymizer identityAnonymizer;
 
     @InjectMocks
     private AccountDataPurgeService service;
@@ -55,21 +55,20 @@ class AccountDataPurgeServiceTest {
                 .onboardingCompleted(true)
                 .build();
         when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
-        when(passwordEncoder.encode(anyString())).thenReturn("irreversible-random-hash");
         when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L)))
                 .thenReturn(new ArrayList<>());
 
         service.purge(42L);
 
-        assertThat(user.getEmail()).startsWith("deleted+").endsWith("@deleted.invalid");
-        assertThat(user.getPassword()).isEqualTo("irreversible-random-hash");
-        assertThat(user.getPhone()).isNull();
-        assertThat(user.getFullName()).isEqualTo("Deleted User");
-        assertThat(user.getAvatarUrl()).isNull();
-        assertThat(user.getProvider()).isEqualTo(AuthProvider.LOCAL);
-        assertThat(user.getProviderId()).isNull();
-        assertThat(user.getOnboardingCompleted()).isFalse();
+        verify(identityAnonymizer).anonymize(user);
         assertThat(user.getDeletedAt()).isNotNull();
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(jdbcTemplate, org.mockito.Mockito.atLeastOnce()).update(sqlCaptor.capture(), eq(42L));
+        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learning_events"));
+        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_profiles"));
+        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("student_daily_activity"));
+        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("today_plans"));
     }
 
     @Test
@@ -86,6 +85,6 @@ class AccountDataPurgeServiceTest {
 
         service.purge(42L);
 
-        verify(passwordEncoder, never()).encode(anyString());
+        verify(identityAnonymizer, never()).anonymize(user);
     }
 }

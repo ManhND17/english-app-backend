@@ -12,6 +12,7 @@ import com.example.english_app.repository.user.AccountDeletionRequestRepository;
 import com.example.english_app.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,13 +27,15 @@ public class AccountDeletionService {
     private final AccountDeletionRequestRepository requestRepository;
     private final UserDeviceTokenRepository deviceTokenRepository;
     private final RedisTemplate<String, String> redisTemplate;
+    private final AccountIdentityAnonymizer identityAnonymizer;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Value("${account.deletion.grace-period-hours:0}")
     private long gracePeriodHours;
 
     @Transactional
-    public AccountDeletionResponse requestFromApp(String email, String refreshToken) {
-        User user = userRepository.findByEmailForUpdate(email)
+    public AccountDeletionResponse requestFromApp(Long userId, String refreshToken) {
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         return schedule(user, AccountDeletionSource.IN_APP, refreshToken);
     }
@@ -54,6 +57,15 @@ public class AccountDeletionService {
 
         AccountDeletionRequest existing = requestRepository.findByUserId(user.getId()).orElse(null);
         if (existing != null) {
+            identityAnonymizer.anonymize(user);
+            deviceTokenRepository.deleteAllByUserId(user.getId());
+            revokeSubmittedRefreshToken(refreshToken);
+            if (AccountDeletionStatus.FAILED.equals(existing.getStatus())) {
+                requeue(existing);
+            }
+            if (!AccountDeletionStatus.COMPLETED.equals(existing.getStatus())) {
+                eventPublisher.publishEvent(new AccountDeletionWakeupEvent(existing.getAvailableAt()));
+            }
             return toResponse(existing);
         }
 
@@ -67,20 +79,37 @@ public class AccountDeletionService {
                 .availableAt(availableAt)
                 .build());
 
-        // Security takes effect immediately; erasure itself is performed by the durable worker.
-        user.setIsActive(false);
+        // Release the identity in this transaction so the old email can be registered again
+        // as soon as the accepted response is visible. Bulk erasure remains durable and async.
+        identityAnonymizer.anonymize(user);
         deviceTokenRepository.deleteAllByUserId(user.getId());
+        revokeSubmittedRefreshToken(refreshToken);
+        eventPublisher.publishEvent(new AccountDeletionWakeupEvent(availableAt));
+
+        return toResponse(request);
+    }
+
+    private void requeue(AccountDeletionRequest request) {
+        request.setStatus(AccountDeletionStatus.PENDING);
+        request.setAttemptCount(0);
+        request.setAvailableAt(LocalDateTime.now());
+        request.setLockedAt(null);
+        request.setClaimToken(null);
+        request.setLastError(null);
+        request.setCompletedAt(null);
+    }
+
+    private void revokeSubmittedRefreshToken(String refreshToken) {
         if (refreshToken != null && !refreshToken.isBlank()) {
             redisTemplate.delete("refresh_token:" + refreshToken);
         }
-
-        return toResponse(request);
     }
 
     private AccountDeletionResponse toResponse(AccountDeletionRequest request) {
         return AccountDeletionResponse.builder()
                 .requestId(request.getId())
                 .status(request.getStatus())
+                .identityReleased(true)
                 .requestedAt(request.getRequestedAt())
                 .scheduledAt(request.getAvailableAt())
                 .completedAt(request.getCompletedAt())

@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -26,6 +27,15 @@ public class ActiveAccountFilter extends OncePerRequestFilter {
 
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
+
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return (HttpMethod.POST.matches(request.getMethod())
+                    && "/api/v1/users/me/deletion-request".equals(path))
+                || (HttpMethod.DELETE.matches(request.getMethod())
+                    && "/api/v1/users/me".equals(path));
+    }
 
     @Override
     protected void doFilterInternal(
