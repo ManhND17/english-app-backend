@@ -274,6 +274,9 @@ public class SpeakingStore {
         if ("EVALUATION_FAILED".equals(s.getStatus()) || "FAILED".equals(s.getStatus())) {
             s.setStatus("EVALUATING");
         }
+        // Reset jobs are new work for the worker, exactly like enqueue(); without this they waited for the
+        // scheduled fallback poll.
+        publisher.publishEvent(new SpeakingJobCreatedEvent(this));
     }
 
     private void enqueue(Long sessionId, Long turnId, String kind) {

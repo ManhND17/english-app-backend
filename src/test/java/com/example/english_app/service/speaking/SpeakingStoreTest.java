@@ -38,6 +38,16 @@ class SpeakingStoreTest {
         when(sessions.findById(1L)).thenReturn(Optional.of(session));
     }
 
+    @Test void retryWakesTheWorkerInsteadOfWaitingForTheScheduledPoll() {
+        session.setStatus("ONGOING");
+        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(java.util.List.of());
+
+        store.retry(1L, 7L, null);
+
+        verify(jobs).resetFailed(1L, null);
+        verify(publisher).publishEvent(any(SpeakingJobCreatedEvent.class));
+    }
+
     @Test void reportOwnershipDoesNotTakeWriteLock() {
         assertThat(store.owned(1L, 7L)).isSameAs(session);
         verify(sessions, never()).lockById(anyLong());
