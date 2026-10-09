@@ -2,6 +2,7 @@ package com.example.english_app.service.adaptive.event;
 
 import com.example.english_app.entity.adaptive.LearningEvent;
 import com.example.english_app.entity.enums.LearningEventStatus;
+import com.example.english_app.repository.adaptive.LearningEventQueueStore;
 import com.example.english_app.repository.adaptive.LearningEventRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ public class LearningEventProcessor {
 
     private final LearningEventRepository eventRepository;
     private final LearningEventRouter router;
+    private final LearningEventQueueStore queueStore;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void process(UUID eventId, String correlationId, LocalDateTime processedAt) {
@@ -29,10 +31,10 @@ public class LearningEventProcessor {
         }
 
         router.route(event);
-        event.setStatus(LearningEventStatus.DONE);
-        event.setProcessedAt(processedAt);
-        event.setLastError(null);
-        event.setCorrelationId(null);
-        event.setProcessingStartedAt(null);
+        // Conditional SQL instead of mutating the entity: consumers may run bulk updates that detach it,
+        // and the claim may have been released and re-claimed while consumers ran.
+        if (queueStore.markDone(eventId, correlationId, processedAt) != 1) {
+            throw new IllegalStateException("Learning event claim was lost before completion");
+        }
     }
 }

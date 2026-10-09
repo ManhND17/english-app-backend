@@ -41,7 +41,7 @@ class LearningEventPostgresIntegrationTest {
 
     @BeforeEach
     void removePreviousLearningEventFixtures() {
-        jdbc.update("DELETE FROM learning_events WHERE source_reference LIKE 'it-learning-%'");
+        jdbc.update("DELETE FROM learning_events WHERE source_reference LIKE 'it-%'");
     }
 
     @Test
@@ -123,10 +123,49 @@ class LearningEventPostgresIntegrationTest {
                 """, eventId);
 
         int released = queueStore.releaseStuck(
-                LocalDateTime.now().minusMinutes(10), LocalDateTime.now());
+                LocalDateTime.now().minusMinutes(10), 5, LocalDateTime.now());
 
         assertThat(released).isGreaterThanOrEqualTo(1);
         assertThat(status(eventId)).isEqualTo("PENDING");
+        assertThat(attempts(eventId)).isEqualTo(1);
+    }
+
+    @Test
+    void eventThatKeepsGettingStuckEndsFailed() {
+        Long studentId = firstStudentId();
+        UUID eventId = insertPending(studentId, "it-learning-stuck-max-" + UUID.randomUUID());
+        jdbc.update("""
+                UPDATE learning_events
+                SET status='PROCESSING', correlation_id='stuck-claim', attempt_count=1,
+                    processing_started_at=now() - interval '11 minutes'
+                WHERE event_id=?
+                """, eventId);
+
+        queueStore.releaseStuck(LocalDateTime.now().minusMinutes(10), 2, LocalDateTime.now());
+
+        assertThat(status(eventId)).isEqualTo("FAILED");
+        assertThat(attempts(eventId)).isEqualTo(2);
+    }
+
+    @Test
+    void markDoneRequiresTheCurrentClaim() {
+        Long studentId = firstStudentId();
+        UUID eventId = insertPending(studentId, "it-learning-done-" + UUID.randomUUID());
+        jdbc.update("""
+                UPDATE learning_events
+                SET status='PROCESSING', correlation_id='new-claim', processing_started_at=now()
+                WHERE event_id=?
+                """, eventId);
+
+        assertThat(queueStore.markDone(eventId, "old-claim", LocalDateTime.now())).isZero();
+        assertThat(status(eventId)).isEqualTo("PROCESSING");
+        assertThat(queueStore.markDone(eventId, "new-claim", LocalDateTime.now())).isEqualTo(1);
+        assertThat(status(eventId)).isEqualTo("DONE");
+    }
+
+    private int attempts(UUID eventId) {
+        return jdbc.queryForObject(
+                "SELECT attempt_count FROM learning_events WHERE event_id=?", Integer.class, eventId);
     }
 
     private Long firstStudentId() {

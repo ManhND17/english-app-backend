@@ -29,7 +29,9 @@ public interface TodayPlanRepository extends JpaRepository<TodayPlan, Long> {
             @Param("planDate") LocalDate planDate,
             @Param("timezone") String timezone);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    // No clearAutomatically: this runs inside LearningEventProcessor's transaction, and clearing the
+    // persistence context would detach the event being processed.
+    @Modifying(flushAutomatically = true)
     @Query("""
             UPDATE TodayPlan p SET p.dirty = true, p.updatedAt = :now
             WHERE p.studentId = :studentId

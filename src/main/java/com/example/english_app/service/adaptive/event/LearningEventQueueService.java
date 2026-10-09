@@ -41,6 +41,6 @@ public class LearningEventQueueService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int releaseStuck(LocalDateTime now) {
         LocalDateTime stuckBefore = now.minusNanos(properties.getStuckAfterMs() * 1_000_000);
-        return queueStore.releaseStuck(stuckBefore, now);
+        return queueStore.releaseStuck(stuckBefore, properties.getMaxAttempts(), now);
     }
 }

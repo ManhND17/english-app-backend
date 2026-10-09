@@ -100,19 +100,51 @@ public class LearningEventQueueStore {
         return jdbcTemplate.update(sql, parameters);
     }
 
-    public int releaseStuck(LocalDateTime stuckBefore, LocalDateTime now) {
+    /**
+     * Marks a claimed event DONE only while the caller still holds the claim. Returns 0 when the claim was
+     * released or re-claimed meanwhile, so the caller can roll back its consumer writes.
+     */
+    public int markDone(UUID eventId, String correlationId, LocalDateTime processedAt) {
         String sql = """
                 UPDATE learning_events
-                SET status = 'PENDING',
+                SET status = 'DONE',
+                    processed_at = :processedAt,
+                    last_error = NULL,
+                    correlation_id = NULL,
+                    processing_started_at = NULL
+                WHERE event_id = :eventId
+                  AND status = 'PROCESSING'
+                  AND correlation_id = :correlationId
+                """;
+        return jdbcTemplate.update(sql, new MapSqlParameterSource()
+                .addValue("eventId", eventId)
+                .addValue("correlationId", correlationId)
+                .addValue("processedAt", processedAt));
+    }
+
+    /** A stuck event counts as a failed attempt, so an event that always hangs ends in FAILED. */
+    public int releaseStuck(LocalDateTime stuckBefore, int maxAttempts, LocalDateTime now) {
+        String sql = """
+                UPDATE learning_events
+                SET attempt_count = attempt_count + 1,
+                    status = CASE
+                        WHEN attempt_count + 1 >= :maxAttempts THEN 'FAILED'
+                        ELSE 'PENDING'
+                    END,
                     next_retry_at = :now,
                     last_error = 'ProcessingTimeout',
                     correlation_id = NULL,
-                    processing_started_at = NULL
+                    processing_started_at = NULL,
+                    processed_at = CASE
+                        WHEN attempt_count + 1 >= :maxAttempts THEN :now
+                        ELSE NULL
+                    END
                 WHERE status = 'PROCESSING'
                   AND processing_started_at < :stuckBefore
                 """;
         return jdbcTemplate.update(sql, new MapSqlParameterSource()
                 .addValue("stuckBefore", stuckBefore)
+                .addValue("maxAttempts", maxAttempts)
                 .addValue("now", now));
     }
 }

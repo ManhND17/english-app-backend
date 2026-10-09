@@ -57,6 +57,6 @@ class LearningEventQueueServiceTest {
 
         service.releaseStuck(now);
 
-        verify(queueStore).releaseStuck(now.minusSeconds(60), now);
+        verify(queueStore).releaseStuck(now.minusSeconds(60), 4, now);
     }
 }
