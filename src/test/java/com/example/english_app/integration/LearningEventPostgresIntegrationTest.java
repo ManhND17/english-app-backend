@@ -54,7 +54,7 @@ class LearningEventPostgresIntegrationTest {
                     event_id, student_id, event_type, source, source_reference,
                     payload, occurred_at, next_retry_at)
                 VALUES (?, ?, 'VOCAB_REVIEWED', 'VOCAB_REVIEW', ?,
-                    '{}'::jsonb, now(), now())
+                    '{}'::jsonb, now(), now() - interval '1 second')
                 ON CONFLICT (student_id, source, source_reference, event_type) DO NOTHING
                 """;
 
@@ -173,6 +173,7 @@ class LearningEventPostgresIntegrationTest {
                 "SELECT id FROM users WHERE role='STUDENT' ORDER BY id LIMIT 1", Long.class);
     }
 
+    // Ready one second in the past: claims compare with the JVM clock, which can lag the database clock.
     private UUID insertPending(Long studentId, String sourceReference) {
         UUID eventId = UUID.randomUUID();
         jdbc.update("""
@@ -180,7 +181,7 @@ class LearningEventPostgresIntegrationTest {
                     event_id, student_id, event_type, source, source_reference,
                     payload, occurred_at, next_retry_at)
                 VALUES (?, ?, 'VOCAB_REVIEWED', 'VOCAB_REVIEW', ?,
-                    '{}'::jsonb, now(), now())
+                    '{}'::jsonb, now(), now() - interval '1 second')
                 """, eventId, studentId, sourceReference);
         return eventId;
     }

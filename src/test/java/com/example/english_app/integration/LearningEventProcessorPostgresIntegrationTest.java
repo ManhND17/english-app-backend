@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -90,20 +91,20 @@ class LearningEventProcessorPostgresIntegrationTest {
     void processedEventIsMarkedDoneAndReleasesTheStudentQueue() {
         UUID first = insertPending(studentId, "it-processor-first-" + UUID.randomUUID());
         UUID second = insertPending(studentId, "it-processor-second-" + UUID.randomUUID());
-        assertThat(queueStore.claimPending("claim-1", 10, LocalDateTime.now())).contains(first);
+        assertThat(claimOwn("claim-1")).contains(first);
 
         processor.process(first, "claim-1", LocalDateTime.now());
 
         assertThat(status(first)).isEqualTo("DONE");
         assertThat(jdbc.queryForObject(
                 "SELECT correlation_id FROM learning_events WHERE event_id=?", String.class, first)).isNull();
-        assertThat(queueStore.claimPending("claim-2", 10, LocalDateTime.now())).contains(second);
+        assertThat(claimOwn("claim-2")).contains(second);
     }
 
     @Test
     void staleClaimDoesNotReprocessACompletedEvent() {
         UUID eventId = insertPending(studentId, "it-processor-stale-" + UUID.randomUUID());
-        assertThat(queueStore.claimPending("claim-1", 10, LocalDateTime.now())).contains(eventId);
+        assertThat(claimOwn("claim-1")).contains(eventId);
         processor.process(eventId, "claim-1", LocalDateTime.now());
 
         processor.process(eventId, "claim-1", LocalDateTime.now());
@@ -123,7 +124,7 @@ class LearningEventProcessorPostgresIntegrationTest {
         UUID eventId = jdbc.queryForObject("SELECT event_id FROM learning_events WHERE student_id=?",
                 UUID.class, studentId);
 
-        assertThat(queueStore.claimPending("claim-1", 10, LocalDateTime.now())).contains(eventId);
+        assertThat(claimOwn("claim-1")).contains(eventId);
         processor.process(eventId, "claim-1", LocalDateTime.now());
         processor.process(eventId, "claim-1", LocalDateTime.now()); // replayed after completion
 
@@ -134,6 +135,20 @@ class LearningEventProcessorPostgresIntegrationTest {
                 Integer.class, studentId)).isEqualTo(10);
     }
 
+    /**
+     * Claims are FIFO across all students and other integration tests leave older PENDING events behind, so claim
+     * everything, then hand back the events that do not belong to this test's student.
+     */
+    private List<UUID> claimOwn(String correlationId) {
+        List<UUID> claimed = queueStore.claimPending(correlationId, 10_000, LocalDateTime.now());
+        jdbc.update("""
+                UPDATE learning_events SET status='PENDING', correlation_id=NULL, processing_started_at=NULL
+                WHERE correlation_id=? AND student_id<>?
+                """, correlationId, studentId);
+        return claimed;
+    }
+
+    // Ready one second in the past: claims compare with the JVM clock, which can lag the database clock.
     private UUID insertPending(Long studentId, String sourceReference) {
         UUID eventId = UUID.randomUUID();
         jdbc.update("""
@@ -141,7 +156,7 @@ class LearningEventProcessorPostgresIntegrationTest {
                     event_id, student_id, event_type, source, source_reference,
                     payload, occurred_at, next_retry_at)
                 VALUES (?, ?, 'VOCAB_REVIEWED', 'VOCAB_REVIEW', ?,
-                    '{"rating":"GOOD"}'::jsonb, now(), now())
+                    '{"rating":"GOOD"}'::jsonb, now(), now() - interval '1 second')
                 """, eventId, studentId, sourceReference);
         return eventId;
     }
