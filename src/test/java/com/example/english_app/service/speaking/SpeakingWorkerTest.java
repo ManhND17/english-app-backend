@@ -61,6 +61,23 @@ class SpeakingWorkerTest {
         verifyNoInteractions(tts);
     }
 
+    @Test void turnEvaluationGetsTheLineTheLearnerAnswered() throws Exception {
+        var job = job("TURN_EVALUATION");
+        SpeakingTurn answer = SpeakingTurn.builder().id(2L).turnIndex(4).speaker(SpeakerRole.STUDENT)
+                .transcriptText("Fine, thanks.").build();
+        when(store.turn(2L)).thenReturn(answer);
+        when(store.history(1L)).thenReturn(List.of(
+                SpeakingTurn.builder().turnIndex(1).speaker(SpeakerRole.AI).transcriptText("Welcome!").build(),
+                SpeakingTurn.builder().turnIndex(3).speaker(SpeakerRole.AI).transcriptText("How are you?").build(),
+                answer,
+                SpeakingTurn.builder().turnIndex(5).speaker(SpeakerRole.AI).transcriptText("Great!").build()));
+        when(ai.evaluateTurn(answer, "A2", "How are you?")).thenReturn(json.read("{}"));
+
+        worker.process(job);
+
+        verify(ai).evaluateTurn(answer, "A2", "How are you?");
+    }
+
     @Test void evaluationWaitsForInFlightDialogue() throws Exception {
         var job = job("SESSION_EVALUATION");
         when(store.history(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("PENDING").build()));

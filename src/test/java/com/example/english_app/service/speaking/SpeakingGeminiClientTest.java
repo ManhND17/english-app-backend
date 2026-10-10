@@ -100,6 +100,43 @@ class SpeakingGeminiClientTest {
     }
 
     @Test
+    void turnEvaluationSendsLevelAndThePartnersLine() throws Exception {
+        respond(false, 200, result("{\"grammar_errors\":[],\"vocabulary_suggestions\":[]}", "STOP"));
+        SpeakingTurn turn = new SpeakingTurn();
+        turn.setTranscriptText("Fine, thanks.");
+
+        client.evaluateTurn(turn, "A1", "How are you today?");
+
+        JsonNode payload = mapper.readTree(request.get().at("/contents/0/parts/0/text").asText());
+        assertThat(payload.path("cefr").asText()).isEqualTo("A1");
+        assertThat(payload.path("ai_line").asText()).isEqualTo("How are you today?");
+        assertThat(payload.path("transcript").asText()).isEqualTo("Fine, thanks.");
+        assertThat(request.get().at("/systemInstruction/parts/0/text").asText())
+                .contains("speech recognition").contains("At most 5").contains("simple Vietnamese");
+    }
+
+    @Test
+    void goalEvaluationSendsTheScenarioLevel() throws Exception {
+        respond(false, 200, result("""
+                {"criteria":[{"goal_index":0,"achieved":true,"turn_id":5,"evidence":"A coffee, please",
+                "explanation":"Đã gọi đồ uống."}],
+                "general_feedback":{"strengths":"s","weaknesses":"w","overall_feedback":"o"}}""", "STOP"));
+        SpeakingTurn student = new SpeakingTurn();
+        student.setId(5L);
+        student.setSpeaker(SpeakerRole.STUDENT);
+        student.setTranscriptText("A coffee, please.");
+
+        JsonNode report = client.evaluateGoals(mapper.readTree("{\"cefr\":\"A2\",\"goal\":\"Order a drink\"}"),
+                List.of(student));
+
+        JsonNode payload = mapper.readTree(request.get().at("/contents/0/parts/0/text").asText());
+        assertThat(payload.path("cefr").asText()).isEqualTo("A2");
+        assertThat(report.path("task_completion_score").asInt()).isEqualTo(100);
+        assertThat(request.get().at("/systemInstruction/parts/0/text").asText())
+                .contains("never counts as evidence").contains("small grammar mistakes still count");
+    }
+
+    @Test
     void rejectsTruncatedStream() throws Exception {
         respond(true, 200, "data: " + result("partial", "") + "\n\n");
         assertThatThrownBy(() -> client.reply(mapper.readTree("{}"), List.of(), ignored -> {

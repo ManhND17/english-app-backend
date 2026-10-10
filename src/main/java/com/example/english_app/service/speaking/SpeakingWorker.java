@@ -148,7 +148,13 @@ public class SpeakingWorker {
             }
             case "TURN_EVALUATION" -> {
                 SpeakingTurn turn = store.turn(job.turnId());
-                JsonNode evaluation = ai.evaluateTurn(turn, scenario.path("cefr").asText());
+                // The partner's line the learner answered gives the evaluator context for short answers.
+                String aiLine = store.history(job.sessionId()).stream()
+                        .filter(t -> t.getSpeaker() == SpeakerRole.AI && t.getTurnIndex() < turn.getTurnIndex())
+                        .reduce((first, second) -> second)
+                        .map(SpeakingTurn::getTranscriptText)
+                        .orElse(null);
+                JsonNode evaluation = ai.evaluateTurn(turn, scenario.path("cefr").asText(), aiLine);
                 store.evaluationDone(job, evaluation);
             }
             case "SESSION_EVALUATION" -> {

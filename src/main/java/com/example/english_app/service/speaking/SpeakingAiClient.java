@@ -229,6 +229,63 @@ public class SpeakingAiClient {
         }
     }
 
+    /** Turn corrections. Output shape is checked by {@link #validateCorrections}. */
+    static final String TURN_EVALUATION_INSTRUCTIONS = """
+            You are an English teacher reviewing one spoken answer of a learner.
+            Input fields: "cefr" is the learner's practice level; "ai_line" is what the conversation partner said \
+            just before (may be empty); "transcript" is the learner's answer, produced by speech recognition.
+
+            Report:
+            - grammar_errors: real grammar mistakes that change the meaning or that a learner at the "cefr" level is \
+            expected to have mastered. At most 5.
+            - vocabulary_suggestions: a more natural or more precise way to say a phrase, at or slightly above the \
+            "cefr" level. At most 3.
+
+            Do not report:
+            - punctuation, capitalization or spelling: the transcript comes from speech recognition;
+            - filler words, repetitions or false starts that are normal in speech;
+            - correct informal spoken English, contractions, or a short answer that fits "ai_line";
+            - pronunciation or intonation, which cannot be judged from text;
+            - anything that is already correct and natural.
+
+            For each item:
+            - "original": the exact words copied from "transcript" (an exact substring);
+            - "correction" or "suggestion": the improved version of that same part, different from "original";
+            - "explanation" or "reason": one or two short sentences in simple Vietnamese suited to the "cefr" level.
+
+            Return {"grammar_errors":[{"original":"...","correction":"...","explanation":"..."}],
+            "vocabulary_suggestions":[{"original":"...","suggestion":"...","reason":"..."}]}.
+            Use empty arrays when nothing needs to change.
+            """;
+
+    /** End-of-session goal check. Output shape and evidence are checked by {@link #validateGoals}. */
+    static final String GOAL_EVALUATION_INSTRUCTIONS = """
+            You are an English teacher judging a role-play conversation of a learner.
+            Input fields: "cefr" is the learner's practice level; "goals" is the list of goals (index = position); \
+            "transcript" is the conversation, each turn with "turnId", "speaker" (STUDENT or AI) and "text" produced \
+            by speech recognition.
+
+            For each goal, in order:
+            - "achieved" is true only if a STUDENT turn fulfils the goal's communicative purpose. Short or simple \
+            sentences and small grammar mistakes still count when the meaning is clear for the "cefr" level. What the \
+            AI says never counts as evidence.
+            - When achieved: "turn_id" is the id of that STUDENT turn and "evidence" is an exact quote copied from \
+            that turn's text.
+            - When not achieved: "turn_id" is null and "evidence" is "".
+            - "explanation": one or two sentences in Vietnamese saying why; for an unmet goal, add what the learner \
+            could have said.
+
+            "general_feedback" is in Vietnamese, encouraging and specific, one to three sentences per field, based \
+            only on the transcript (no pronunciation or intonation):
+            - "strengths": what the learner did well, with a short example from the transcript;
+            - "weaknesses": the single most useful thing to improve;
+            - "overall_feedback": a short summary and one concrete next step.
+
+            Return {"criteria":[{"goal_index":0,"achieved":true,"turn_id":123,"evidence":"exact student quote",
+            "explanation":"..."}],"general_feedback":{"strengths":"...","weaknesses":"...","overall_feedback":"..."}}
+            with exactly one criterion per goal, in order.
+            """;
+
     /**
      * System prompt of the dialogue. The reply is plain text that is streamed to the app and read aloud by TTS;
      * evaluation happens separately (turn corrections and the end-of-session report), never inside the reply.
@@ -319,14 +376,18 @@ public class SpeakingAiClient {
     }
 
     public JsonNode evaluateTurn(SpeakingTurn turn, String cefr) throws Exception {
-        String instructions = """
-                Evaluate only this student's English. Do not invent errors or rewrite already correct, natural language.
-                Return {"grammar_errors":[{"original":"exact text","correction":"corrected sentence","explanation":"Vietnamese explanation"}],
-                "vocabulary_suggestions":[{"original":"exact phrase","suggestion":"natural phrase","reason":"Vietnamese reason"}]}.
-                Use empty arrays when no changes are needed. Do not assess pronunciation or intonation from text.
-                """;
+        return evaluateTurn(turn, cefr, null);
+    }
 
-        JsonNode result = evaluate(instructions, Map.of("transcript", turn.getTranscriptText(), "cefr", cefr));
+    /**
+     * Corrections for one spoken answer. {@code aiLine} is what the conversation partner said just before, so a
+     * short answer that fits the question is not reported as an error.
+     */
+    public JsonNode evaluateTurn(SpeakingTurn turn, String cefr, String aiLine) throws Exception {
+        JsonNode result = evaluate(TURN_EVALUATION_INSTRUCTIONS, Map.of(
+                "cefr", cefr == null ? "" : cefr,
+                "ai_line", aiLine == null ? "" : aiLine,
+                "transcript", turn.getTranscriptText()));
         validateCorrections(result, turn.getTranscriptText());
         return result;
     }
@@ -366,14 +427,10 @@ public class SpeakingAiClient {
                         "text", t.getTranscriptText()))
                 .toList();
 
-        String instructions = """
-                Evaluate whether the STUDENT achieved each provided communication goal, using only student evidence.
-                Return {"criteria":[{"goal_index":0,"achieved":true,"turn_id":123,"evidence":"exact student quote","explanation":"Vietnamese explanation"}],
-                "general_feedback":{"strengths":"...","weaknesses":"...","overall_feedback":"..."}}.
-                Return exactly one criterion per goal in order. For an unmet goal use achieved=false, turn_id=null, evidence="".
-                """;
-
-        JsonNode result = evaluate(instructions, Map.of("goals", goals, "transcript", transcript));
+        JsonNode result = evaluate(GOAL_EVALUATION_INSTRUCTIONS, Map.of(
+                "cefr", scenario.path("cefr").asText(""),
+                "goals", goals,
+                "transcript", transcript));
         return validateGoals(result, goals, turns);
     }
 
