@@ -11,10 +11,10 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Map;
-import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import lombok.RequiredArgsConstructor;
@@ -29,7 +29,9 @@ public class TtsGenerationService {
 
     private final CloudinaryService cloudinaryService;
     private final ObjectMapper objectMapper;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder()
+            .requestFactory(timeouts())
+            .build();
     private final HttpClient audioHttpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -39,7 +41,8 @@ public class TtsGenerationService {
     @Value("${elevenlabs.api-url}")
     private String apiUrl;
 
-    public String generateAudio(String word) {
+    /** Pronunciation of a vocabulary stored on Cloudinary; the caller deletes it if saving fails. */
+    public CloudinaryService.UploadedFile generateAudio(String word) {
         String url = apiUrl + "/" + defaultVoiceId;
 
         Map<String, Object> requestBody = Map.of(
@@ -54,15 +57,24 @@ public class TtsGenerationService {
                     .body(requestBody)
                     .retrieve()
                     .body(byte[].class);
+            if (audioBytes == null || audioBytes.length == 0) throw ErrorCode.SPEAKING_TTS_INVALID_OUTPUT.toException();
+            validateMp3(audioBytes);
 
-            String publicId = "audio/" + word.replaceAll("\\s+", "_") + "_"
-                    + UUID.randomUUID().toString().substring(0, 5);
-
-            return cloudinaryService.uploadFile(audioBytes, "video", publicId);
+            return cloudinaryService.uploadWithMetadata(audioBytes, "video",
+                    "audio/" + ImageGenerationService.slug(word));
+        } catch (AppException e) {
+            throw e;
         } catch (Exception e) {
-            log.error("Lỗi khi gọi ElevenLabs", e);
+            log.error("ElevenLabs vocabulary audio failed: {}", e.getMessage());
             throw ErrorCode.SPEAKING_TTS_UNAVAILABLE.toException();
         }
+    }
+
+    private static SimpleClientHttpRequestFactory timeouts() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(10));
+        factory.setReadTimeout(Duration.ofSeconds(30));
+        return factory;
     }
 
     public byte[] generateAudioStream(String text, String customVoiceId) {

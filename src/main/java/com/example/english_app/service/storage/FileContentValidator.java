@@ -41,6 +41,18 @@ public class FileContentValidator {
         }
     }
 
+    /** True when the bytes really are an image of the given JPEG/PNG/WebP type (not only a matching header). */
+    public boolean isImage(byte[] bytes, String mime) {
+        try {
+            return mime != null && switch (mime) {
+                case "image/jpeg", "image/png", "image/webp" -> validImage(bytes, mime);
+                default -> false;
+            };
+        } catch (IOException exception) {
+            return false;
+        }
+    }
+
     private boolean starts(byte[] bytes, String signature) {
         return bytes.length >= signature.length()
                 && new String(bytes, 0, signature.length(), StandardCharsets.US_ASCII).equals(signature);

@@ -1,0 +1,121 @@
+package com.example.english_app.service.vocabulary;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.springframework.stereotype.Service;
+
+import com.example.english_app.dto.response.AiVocabularyResponse;
+import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.VocabularyStatus;
+import com.example.english_app.entity.vocabulary.Topic;
+import com.example.english_app.entity.vocabulary.Vocabulary;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.vocabulary.TopicRepository;
+import com.example.english_app.repository.vocabulary.VocabularyRepository;
+import com.example.english_app.service.integration.AiTextService;
+import com.example.english_app.service.integration.CloudinaryService;
+import com.example.english_app.service.integration.ImageGenerationService;
+import com.example.english_app.service.integration.TtsGenerationService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Creates a DRAFT vocabulary with AI: text (Gemini), picture (Pollinations) and pronunciation (ElevenLabs) run in
+ * parallel and the request returns once all three are stored, so the vocabulary always has its image URL.
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class VocabularyGenerationService {
+    private final AiTextService aiTextService;
+    private final ImageGenerationService imageGenerationService;
+    private final TtsGenerationService ttsGenerationService;
+    private final CloudinaryService cloudinaryService;
+    private final VocabularyRepository vocabularyRepository;
+    private final TopicRepository topicRepository;
+    private final ObjectMapper objectMapper;
+    /** Provider calls block on network I/O; they must not occupy the shared ForkJoin common pool. */
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+
+    public Vocabulary generate(String rawWord, Short topicId, CefrLevel cefr) {
+        String word = rawWord.strip();
+        Topic topic = topicRepository.findById(topicId).orElseThrow(ErrorCode.TOPIC_NOT_FOUND::toException);
+        // Checked before any provider call: a duplicate would otherwise cost three AI requests for nothing.
+        if (vocabularyRepository.existsByWord(word)) {
+            throw ErrorCode.VOCABULARY_ALREADY_EXISTS.toException();
+        }
+
+        var text = CompletableFuture.supplyAsync(
+                () -> aiTextService.generateVocabularyData(word, topic.getNameEn(), cefr.name()), executor);
+        var image = CompletableFuture.supplyAsync(
+                () -> imageGenerationService.generateImage(word, topic.getNameEn()), executor);
+        var audio = CompletableFuture.supplyAsync(() -> ttsGenerationService.generateAudio(word), executor);
+
+        try {
+            CompletableFuture.allOf(text, image, audio).join();
+            return vocabularyRepository.save(vocabulary(word, topic, cefr, text.join(), image.join(), audio.join()));
+        } catch (RuntimeException e) {
+            // Waits for the other tasks so files they upload after the failure are removed as well.
+            CompletableFuture.allOf(image, audio).exceptionally(ignored -> null).join();
+            deleteUploaded(List.of(image, audio));
+            throw toAppException(e);
+        }
+    }
+
+    private Vocabulary vocabulary(String word, Topic topic, CefrLevel cefr, AiVocabularyResponse textData,
+            CloudinaryService.UploadedFile image, CloudinaryService.UploadedFile audio) {
+        try {
+            return Vocabulary.builder()
+                    .word(word)
+                    .topic(topic)
+                    .cefrLevel(cefr)
+                    .ipaTranscription(textData.getIpaTranscription())
+                    .definitionVi(textData.getDefinitionVi())
+                    .nuanceNote(textData.getNuanceNote())
+                    .exampleSentencesJson(objectMapper.writeValueAsString(textData.getExampleSentencesJson()))
+                    .collocationJson(objectMapper.writeValueAsString(textData.getCollocationJson()))
+                    .dialogueJson(objectMapper.writeValueAsString(textData.getDialogueJson()))
+                    .imageUrl(image.url())
+                    .audioUsUrl(audio.url())
+                    .status(VocabularyStatus.DRAFT)
+                    .build();
+        } catch (Exception e) {
+            throw ErrorCode.VOCABULARY_GENERATION_FAILED.toException();
+        }
+    }
+
+    private void deleteUploaded(List<CompletableFuture<CloudinaryService.UploadedFile>> uploads) {
+        for (var upload : uploads) {
+            if (!upload.isDone() || upload.isCompletedExceptionally()) continue;
+            CloudinaryService.UploadedFile file = upload.join();
+            try {
+                cloudinaryService.deleteFile(file.publicId(), file.resourceType());
+            } catch (RuntimeException e) {
+                log.warn("Could not delete orphan Cloudinary file {}", file.publicId());
+            }
+        }
+    }
+
+    /** Provider details stay in the log; the admin gets a stable error code. */
+    private static AppException toAppException(Throwable failure) {
+        Throwable cause = failure instanceof CompletionException && failure.getCause() != null
+                ? failure.getCause()
+                : failure;
+        if (cause instanceof AppException appException) return appException;
+        log.error("Vocabulary generation failed", cause);
+        return ErrorCode.VOCABULARY_GENERATION_FAILED.toException();
+    }
+
+    @PreDestroy
+    void close() {
+        executor.shutdown();
+    }
+}

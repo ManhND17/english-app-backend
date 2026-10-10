@@ -79,6 +79,8 @@ public enum ErrorCode {
     MINIGAME_ROUND_NOT_FOUND(8010, "Lượt chơi mini-game không tồn tại", HttpStatus.NOT_FOUND),
     MINIGAME_ROUND_CLOSED(8011, "Lượt chơi mini-game đã kết thúc", HttpStatus.CONFLICT),
     MINIGAME_ROUND_EMPTY(8012, "Lượt chơi chưa có câu trả lời nào", HttpStatus.BAD_REQUEST),
+    IMAGE_PROVIDER_REJECTED(8013, "Dịch vụ tạo ảnh từ chối yêu cầu (có thể đã hết lượt miễn phí). Hãy thử lại sau hoặc tải ảnh lên thủ công", HttpStatus.BAD_GATEWAY),
+    VOCABULARY_GENERATION_FAILED(8014, "Không sinh được từ vựng bằng AI, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
 
     // Speaking Coach
     SCENARIO_NOT_FOUND(8101, "Kịch bản giao tiếp không tồn tại", HttpStatus.NOT_FOUND),
