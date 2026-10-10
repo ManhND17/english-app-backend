@@ -19,7 +19,7 @@ public interface SpeakingStartRequestRepository extends JpaRepository<SpeakingSt
             + "ON CONFLICT (student_id, request_key) DO NOTHING", nativeQuery = true)
     int claim(@Param("studentId") Long studentId,
               @Param("requestKey") String requestKey,
-              @Param("scenarioId") Short scenarioId);
+              @Param("scenarioId") Integer scenarioId);
 
     @Query("SELECT r FROM SpeakingStartRequest r "
             + "WHERE r.student.id = :studentId AND r.requestKey = :requestKey")

@@ -2,6 +2,7 @@ package com.example.english_app.service.speaking;
 
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 
+import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,13 +17,16 @@ public class SpeakingAccess {
     private final UserRepository users;
 
     public Long userId() {
+        return user().getId();
+    }
+
+    public User user() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
             throw ErrorCode.UNAUTHORIZED.toException();
         }
         return users.findByEmail(auth.getName())
-                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException)
-                .getId();
+                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
     }
 
     public static boolean managesScenarios() {

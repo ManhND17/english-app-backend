@@ -10,29 +10,37 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
+/**
+ * System scenarios have {@code ownerId == null}; learner-created ones are private to their owner and must never
+ * appear in the library, roadmap or class assignments.
+ */
 @Repository
-public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenario, Short> {
-
-    List<SpeakingScenario> findByCefrLevelAndTopicIdInAndIsActiveTrue(
-            CefrLevel cefrLevel, List<Short> topicIds);
+public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenario, Integer> {
 
     @Query("SELECT s.id FROM SpeakingScenario s " +
            "WHERE s.cefrLevel = :cefrLevel " +
            "AND s.topic.id = :topicId " +
            "AND s.isActive = true " +
+           "AND s.ownerId IS NULL " +
            "ORDER BY s.id")
-    List<Short> findActiveIdsForRoadmap(
+    List<Integer> findActiveIdsForRoadmap(
             @Param("cefrLevel") CefrLevel cefrLevel,
             @Param("topicId") Short topicId);
 
-    boolean existsByTitleVi(String titleVi);
-    boolean existsByTitleEn(String titleEn);
+    Optional<SpeakingScenario> findByIdAndOwnerIdIsNull(Integer id);
 
-    boolean existsByTitleViAndIdNot(String titleVi, Short id);
-    boolean existsByTitleEnAndIdNot(String titleEn, Short id);
+    boolean existsByIdAndOwnerIdIsNull(Integer id);
+
+    boolean existsByTitleViAndOwnerIdIsNull(String titleVi);
+    boolean existsByTitleEnAndOwnerIdIsNull(String titleEn);
+
+    boolean existsByTitleViAndIdNotAndOwnerIdIsNull(String titleVi, Integer id);
+    boolean existsByTitleEnAndIdNotAndOwnerIdIsNull(String titleEn, Integer id);
 
     @Query("SELECT s FROM SpeakingScenario s WHERE " +
+           "((:custom = FALSE AND s.ownerId IS NULL) OR (:custom = TRUE AND s.ownerId IS NOT NULL AND s.deletedAt IS NULL)) AND " +
            "(:id IS NULL OR s.id = :id) AND " +
            "(:cefrLevel IS NULL OR s.cefrLevel = :cefrLevel) AND " +
            "(:topicId IS NULL OR s.topic.id = :topicId) AND " +
@@ -41,7 +49,8 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
            "(:title IS NULL OR LOWER(s.titleVi) LIKE LOWER(CONCAT('%', CAST(:title AS string), '%')) " +
            "OR LOWER(s.titleEn) LIKE LOWER(CONCAT('%', CAST(:title AS string), '%')))")
     Page<SpeakingScenario> filterScenarios(
-            @Param("id") Short id,
+            @Param("custom") boolean custom,
+            @Param("id") Integer id,
             @Param("title") String title,
             @Param("topicId") Short topicId,
             @Param("activeTopicOnly") boolean activeTopicOnly,
@@ -49,4 +58,16 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
             @Param("cefrLevel") CefrLevel cefrLevel,
             Pageable pageable
     );
+
+    // Learner-created scenarios
+
+    Page<SpeakingScenario> findByOwnerIdAndDeletedAtIsNull(Long ownerId, Pageable pageable);
+
+    Optional<SpeakingScenario> findByIdAndOwnerIdAndDeletedAtIsNull(Integer id, Long ownerId);
+
+    long countByOwnerIdAndDeletedAtIsNull(Long ownerId);
+
+    boolean existsByOwnerIdAndTitleEnIgnoreCaseAndDeletedAtIsNull(Long ownerId, String titleEn);
+
+    boolean existsByOwnerIdAndTitleEnIgnoreCaseAndIdNotAndDeletedAtIsNull(Long ownerId, String titleEn, Integer id);
 }

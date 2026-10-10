@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 public class SpeakingReportSummaryResponse {
 
     private Long sessionId;
-    private Short scenarioId;
+    private Integer scenarioId;
     private String scenarioTitleVi;
     private String scenarioTitleEn;
     private CefrLevel cefrLevel;

@@ -15,9 +15,18 @@ import lombok.extern.slf4j.Slf4j;
 public class AiRateLimiterService {
     private final StringRedisTemplate redisTemplate;
 
+    /** AI requests counted today, including ones that were refused for exceeding the limit. */
+    public int usedToday(String userEmail) {
+        String value = redisTemplate.opsForValue().get(key(userEmail));
+        return value == null ? 0 : Integer.parseInt(value);
+    }
+
+    private static String key(String userEmail) {
+        return "ai_usage:user:" + userEmail + ":date:" + LocalDate.now();
+    }
+
     public boolean checkAndIncrementUsage(String userEmail, int limit) {
-        String today = LocalDate.now().toString();
-        String key = "ai_usage:user:" + userEmail + ":date:" + today;
+        String key = key(userEmail);
 
         Long currentUsage = redisTemplate.opsForValue().increment(key);
         if (currentUsage == null) {

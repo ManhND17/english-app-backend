@@ -40,7 +40,8 @@ public class AssignmentReferenceService {
         boolean exists = switch (moduleType) {
             case PRONUNCIATION -> wordRepository.existsById(refId);
             case VOCABULARY -> refId <= Short.MAX_VALUE && topicRepository.existsById(refId.shortValue());
-            case SPEAKING -> refId <= Short.MAX_VALUE && scenarioRepository.existsById(refId.shortValue());
+            // Learner-created scenarios are private and cannot be assigned to a class.
+            case SPEAKING -> refId <= Integer.MAX_VALUE && scenarioRepository.existsByIdAndOwnerIdIsNull(refId.intValue());
         };
         if (!exists) throw ErrorCode.INVALID_REQUEST.toException();
     }

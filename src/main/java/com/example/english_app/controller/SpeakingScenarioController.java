@@ -8,6 +8,7 @@ import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.SpeakingScenarioResponse;
 import com.example.english_app.service.speaking.SpeakingScenarioService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -30,19 +31,21 @@ public class SpeakingScenarioController {
     @Operation(summary = "Lấy danh sách kịch bản giao tiếp (có lọc và phân trang)")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<SpeakingScenarioResponse>>> getScenarios(
-            @RequestParam(required = false) Short id,
+            @Parameter(description = "Admin/teacher: true để xem kịch bản do người học tự tạo (kiểm duyệt)")
+            @RequestParam(required = false) Boolean custom,
+            @RequestParam(required = false) Integer id,
             @RequestParam(required = false) String title,
             @RequestParam(required = false) Short topicId,
             @RequestParam(required = false) Boolean isActive,
             @RequestParam(required = false) CefrLevel cefrLevel,
             @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(
-                ApiResponse.success(speakingScenarioService.filterScenarios(id, title, topicId, isActive, cefrLevel, pageable)));
+                ApiResponse.success(speakingScenarioService.filterScenarios(custom, id, title, topicId, isActive, cefrLevel, pageable)));
     }
 
     @Operation(summary = "Lấy thông tin chi tiết một kịch bản giao tiếp theo ID")
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<SpeakingScenarioResponse>> getScenarioById(@PathVariable Short id) {
+    public ResponseEntity<ApiResponse<SpeakingScenarioResponse>> getScenarioById(@PathVariable Integer id) {
         return ResponseEntity.ok(ApiResponse.success(speakingScenarioService.getScenarioById(id)));
     }
 
@@ -58,7 +61,7 @@ public class SpeakingScenarioController {
     @Operation(summary = "Cập nhật thông tin kịch bản giao tiếp")
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    public ResponseEntity<ApiResponse<SpeakingScenarioResponse>> updateScenario(@PathVariable Short id,
+    public ResponseEntity<ApiResponse<SpeakingScenarioResponse>> updateScenario(@PathVariable Integer id,
             @Valid @RequestBody SpeakingScenarioRequest request) {
         return ResponseEntity
                 .ok(ApiResponse.success(speakingScenarioService.update(id, request), "Cập nhật kịch bản thành công"));
@@ -67,7 +70,7 @@ public class SpeakingScenarioController {
     @Operation(summary = "Xóa một kịch bản giao tiếp")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    public ResponseEntity<ApiResponse<Void>> deleteScenario(@PathVariable Short id) {
+    public ResponseEntity<ApiResponse<Void>> deleteScenario(@PathVariable Integer id) {
         speakingScenarioService.delete(id);
         return ResponseEntity.ok(ApiResponse.success("Xóa kịch bản thành công"));
     }
@@ -75,7 +78,7 @@ public class SpeakingScenarioController {
     @Operation(summary = "Kích hoạt (Mở) một kịch bản giao tiếp")
     @PatchMapping("/{id}/activate")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    public ResponseEntity<ApiResponse<Void>> activateScenario(@PathVariable Short id) {
+    public ResponseEntity<ApiResponse<Void>> activateScenario(@PathVariable Integer id) {
         speakingScenarioService.activate(id);
         return ResponseEntity.ok(ApiResponse.success("Kích hoạt kịch bản thành công"));
     }
@@ -83,7 +86,7 @@ public class SpeakingScenarioController {
     @Operation(summary = "Vô hiệu hóa (Tắt) một kịch bản giao tiếp")
     @PatchMapping("/{id}/deactivate")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    public ResponseEntity<ApiResponse<Void>> deactivateScenario(@PathVariable Short id) {
+    public ResponseEntity<ApiResponse<Void>> deactivateScenario(@PathVariable Integer id) {
         speakingScenarioService.deactivate(id);
         return ResponseEntity.ok(ApiResponse.success("Vô hiệu hóa kịch bản thành công"));
     }

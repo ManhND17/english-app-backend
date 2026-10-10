@@ -33,7 +33,7 @@ class SpeakingStorePostgresTest {
     AnnotationConfigApplicationContext context;
     SpeakingStore store;
     JdbcTemplate jdbc;
-    Short scenarioId;
+    Integer scenarioId;
     @Configuration @EnableTransactionManagement
     @EnableJpaRepositories(basePackages={"com.example.english_app.repository.speaking","com.example.english_app.repository.user"})
     static class Config {
@@ -65,7 +65,7 @@ class SpeakingStorePostgresTest {
         new JdbcTemplate(admin).execute("create schema "+schema);
         source=new DriverManagerDataSource(url+"?currentSchema="+schema,"phase123","");
         try(var connection=source.getConnection()) {
-            for(String file:List.of("V1__init.sql","V33__durable_speaking_sessions.sql","V34__speaking_scenario_library.sql","V35__speaking_job_audit_and_invariants.sql","V36__speaking_audio_and_reward_invariants.sql","V39__speaking_start_idempotency.sql","V45__normalize_speaking_input_audio_status.sql")) {
+            for(String file:List.of("V1__init.sql","V33__durable_speaking_sessions.sql","V34__speaking_scenario_library.sql","V35__speaking_job_audit_and_invariants.sql","V36__speaking_audio_and_reward_invariants.sql","V39__speaking_start_idempotency.sql","V45__normalize_speaking_input_audio_status.sql","V71__custom_speaking_scenarios.sql")) {
                 String sql=Files.readString(Path.of("src/main/resources/db/migration",file),StandardCharsets.UTF_8)
                     .replace("public.",schema+".").replace("SELECT pg_catalog.set_config('search_path', '', false);","SET search_path TO "+schema+";");
                 ScriptUtils.executeSqlScript(connection,new ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8)));
@@ -75,7 +75,7 @@ class SpeakingStorePostgresTest {
         store=context.getBean(SpeakingStore.class);
         jdbc=context.getBean(JdbcTemplate.class);
         jdbc.update("insert into users (id,email,full_name,is_active,locale,password_hash,role,provider,created_at,updated_at) values (1,'one@test.invalid','One',true,'en','unused','STUDENT','LOCAL',now(),now()),(2,'two@test.invalid','Two',true,'en','unused','STUDENT','LOCAL',now(),now())");
-        scenarioId=jdbc.queryForObject("select min(id) from speaking_scenarios",Short.class);
+        scenarioId=jdbc.queryForObject("select min(id) from speaking_scenarios",Integer.class);
     }
     @AfterAll void close() {
         if(context!=null) context.close();
@@ -86,7 +86,7 @@ class SpeakingStorePostgresTest {
         jdbc.execute("truncate speaking_job_attempts,speaking_jobs,speaking_turns,speaking_start_requests,speaking_reward_ledger,speaking_sessions,student_stats restart identity");
     }
     private SpeakingSession readySession() {
-        var session=store.start(1L,scenarioId,"startkey1");
+        var session=store.start(1L,scenarioId,"startkey1",10);
         var greeting=store.claim();
         store.responseDone(greeting,"Welcome!",new byte[]{1,2,3});
         return session;
@@ -103,7 +103,7 @@ class SpeakingStorePostgresTest {
         assertThatThrownBy(()->store.hint(s.getId(),2L,"hintkey01")).isInstanceOf(com.example.english_app.exception.AppException.class);
         assertThatThrownBy(()->store.end(s.getId(),2L)).isInstanceOf(com.example.english_app.exception.AppException.class);
         jdbc.update("update speaking_scenarios set is_active=false where id=?",scenarioId);
-        try { assertThatThrownBy(()->store.start(1L,scenarioId,"startkey2")).isInstanceOf(com.example.english_app.exception.AppException.class); }
+        try { assertThatThrownBy(()->store.start(1L,scenarioId,"startkey2",10)).isInstanceOf(com.example.english_app.exception.AppException.class); }
         finally { jdbc.update("update speaking_scenarios set is_active=true where id=?",scenarioId); }
     }
     @Test void concurrentDuplicateInputCreatesOneTurnAndOneJob() throws Exception {
@@ -137,7 +137,7 @@ class SpeakingStorePostgresTest {
         assertThatThrownBy(()->store.submit(s.getId(),1L,"request02","new",null,null,"hello again")).isInstanceOf(com.example.english_app.exception.AppException.class);
     }
     @Test void staleWorkerCannotOverwriteReclaimedJob() {
-        var s=store.start(1L,scenarioId,"startkey3");
+        var s=store.start(1L,scenarioId,"startkey3",10);
         var stale=store.claim();
         jdbc.update("update speaking_jobs set lease_expires_at=now()-interval '1 second' where id=?",stale.id());
         var current=store.claim();

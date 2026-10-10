@@ -49,11 +49,11 @@ public class SpeakingCandidateSource implements TodayPlanCandidateSource {
                 .orElse(null);
         if (module == null || module.getContentItemIds().isEmpty()) return List.of();
 
-        List<Short> scenarioIds = module.getContentItemIds().stream().map(Long::shortValue).toList();
-        Set<Short> completed = speakingSessionRepository
+        List<Integer> scenarioIds = module.getContentItemIds().stream().map(Long::intValue).toList();
+        Set<Integer> completed = speakingSessionRepository
                 .findCompletedScenarioIds(context.studentId(), scenarioIds).stream()
                 .collect(Collectors.toSet());
-        Short scenarioId = scenarioIds.stream().filter(id -> !completed.contains(id)).findFirst().orElse(null);
+        Integer scenarioId = scenarioIds.stream().filter(id -> !completed.contains(id)).findFirst().orElse(null);
         if (scenarioId == null) return List.of();
 
         RecommendationReasonCode reason = weak

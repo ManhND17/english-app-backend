@@ -36,6 +36,7 @@ class SpeakingStoreTest {
         session = SpeakingSession.builder().id(1L).student(User.builder().id(7L).build()).build();
         when(sessions.lockById(1L)).thenReturn(Optional.of(session));
         when(sessions.findById(1L)).thenReturn(Optional.of(session));
+        when(startRequests.claim(anyLong(), anyString(), anyInt())).thenReturn(1);
     }
 
     @Test void retryWakesTheWorkerInsteadOfWaitingForTheScheduledPoll() {
@@ -62,10 +63,81 @@ class SpeakingStoreTest {
     }
 
     @Test void inactiveScenarioCannotStart() {
-        when(scenarios.findById((short) 1)).thenReturn(Optional.of(SpeakingScenario.builder().isActive(false).build()));
-        assertThatThrownBy(() -> store.start(7L, (short) 1, "startkey1")).isInstanceOf(RuntimeException.class);
+        when(scenarios.findById(1)).thenReturn(Optional.of(SpeakingScenario.builder().isActive(false).build()));
+        assertThatThrownBy(() -> store.start(7L, 1, "startkey1", 10)).isInstanceOf(RuntimeException.class);
         verify(sessions, never()).saveAndFlush(any());
         verifyNoInteractions(jobs, rewards);
+    }
+
+    @Test void anotherLearnersScenarioCannotStart() {
+        when(scenarios.findById(1)).thenReturn(Optional.of(
+                SpeakingScenario.builder().id(1).isActive(true).ownerId(8L).build()));
+        assertThatThrownBy(() -> store.start(7L, 1, "startkey1", 10))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SCENARIO_NOT_FOUND);
+        verify(sessions, never()).saveAndFlush(any());
+    }
+
+    @Test void deletedOwnScenarioCannotStart() {
+        when(scenarios.findById(1)).thenReturn(Optional.of(SpeakingScenario.builder().id(1).isActive(true)
+                .ownerId(7L).deletedAt(java.time.LocalDateTime.now()).build()));
+        assertThatThrownBy(() -> store.start(7L, 1, "startkey1", 10))
+                .extracting("errorCode").isEqualTo(ErrorCode.SCENARIO_NOT_FOUND);
+    }
+
+    @Test void ownScenarioSnapshotCarriesTheTurnLimit() {
+        when(scenarios.findById(1)).thenReturn(Optional.of(SpeakingScenario.builder().id(1).isActive(true)
+                .ownerId(7L).aiSystemPrompt("").contextDescription("A cafe").aiRoleName("Barista")
+                .goalDescription("Order a drink").cefrLevel(com.example.english_app.entity.enums.CefrLevel.A2)
+                .hintPhrasesJson("[]").build()));
+        when(sessions.saveAndFlush(any())).thenAnswer(call -> {
+            SpeakingSession s = call.getArgument(0);
+            s.setId(2L);
+            return s;
+        });
+        when(turns.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+
+        SpeakingSession started = store.start(7L, 1, "startkey1", 12);
+
+        assertThat(store.studentTurnLimit(started)).isEqualTo(12);
+        assertThat(started.getScenarioSnapshotJson()).contains("\"custom\":true");
+    }
+
+    @Test void customScenarioSessionStopsAtTheTurnLimit() {
+        session.setStatus("ONGOING");
+        session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":2}");
+        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(List.of(
+                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("COMPLETED").build(),
+                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("COMPLETED").build(),
+                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("COMPLETED").build(),
+                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("COMPLETED").build(),
+                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("COMPLETED").build()));
+
+        assertThatThrownBy(() -> store.submit(1L, 7L, "request01", "hash", null, null, "Hi"))
+                .extracting("errorCode").isEqualTo(ErrorCode.SPEAKING_TURN_LIMIT_REACHED);
+        verify(turns, never()).saveAndFlush(any());
+    }
+
+    @Test void scenarioWithoutHintsReturnsNoneAndCountsNothing() {
+        session.setStatus("ONGOING");
+        session.setScenarioSnapshotJson("{\"hints\":[]}");
+        session.setHintRequestsJson("[]");
+
+        assertThat(store.hint(1L, 7L, "hintkey01")).isEmpty();
+        assertThat(session.getHintUsedCount()).isNotEqualTo((short) 1);
+    }
+
+    @Test void customScenarioEarnsTheFlatReward() {
+        var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
+        session.setStatus("EVALUATING");
+        session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":10}");
+        when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
+        when(rewards.insertOnce(1L, 7L, SpeakingStore.CUSTOM_SCENARIO_XP)).thenReturn(1);
+
+        store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 100), null, null);
+
+        assertThat(session.getXpEarned()).isEqualTo(SpeakingStore.CUSTOM_SCENARIO_XP);
+        verify(rewards).incrementXp(7L, SpeakingStore.CUSTOM_SCENARIO_XP);
     }
 
     @Test void endClosesInputWhileAcceptedTurnFinishesAndIsIdempotent() {

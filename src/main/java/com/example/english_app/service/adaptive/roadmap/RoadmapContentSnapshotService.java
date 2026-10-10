@@ -152,7 +152,7 @@ public class RoadmapContentSnapshotService {
 
     private List<Long> speakingScenarioIds(Short topicId, CefrLevel level) {
         return canonicalIds(speakingScenarioRepository.findActiveIdsForRoadmap(level, topicId).stream()
-                .map(Short::longValue)
+                .map(Integer::longValue)
                 .toList());
     }
 

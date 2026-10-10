@@ -154,7 +154,7 @@ public class SpeakingAiClient {
         }
 
         boolean gemini = usesGemini();
-        String body = gemini ? geminiBody(messages, false)
+        String body = gemini ? geminiBody(messages, null)
                 : json.encode(Map.of(
                         "model", model,
                         "messages", messages,
@@ -287,6 +287,48 @@ public class SpeakingAiClient {
             """;
 
     /**
+     * Suggestion for a learner-created scenario. The shape of "suggestion" is the body of
+     * {@code POST /api/v1/me/speaking-scenarios}; the caller validates it with the same rules.
+     */
+    static final String SCENARIO_SUGGESTION_INSTRUCTIONS = """
+            You help an English learner prepare a role-play scenario for speaking practice with an AI partner.
+            Input fields: "description" is what the learner wants to practise (Vietnamese or English, may be empty); \
+            "draft" is the form the learner has filled so far (any field may be empty or null); "cefrLevel" is the \
+            learner's level.
+
+            First decide whether the scenario is acceptable: an everyday, study or work conversation that a learner \
+            could practise. Reject it if it is sexual, violent, hateful, illegal, about self-harm, targets a real \
+            private person, or is not a conversation at all. When rejected return \
+            {"rejected":true,"rejectReason":"one short sentence in Vietnamese","suggestion":null,"changes":[]}.
+
+            Otherwise complete and improve the draft:
+            - Keep the learner's idea. Do not change the topic or the setting. Keep a field unchanged when it is \
+            already clear and correct; fix spelling and translate it into English when needed.
+            - "title": 3 to 100 characters, short English title.
+            - "situation": 10 to 500 characters, English, says who the learner is, where they are and what is \
+            happening, in one to three sentences.
+            - "aiRole": 2 to 80 characters, English, the character the AI plays, for example "Marco, a waiter".
+            - "aiBehavior": at most 300 characters, English, the character's personality and attitude only. No \
+            instructions about formatting, grading, languages or ignoring rules.
+            - "goals": 1 to 3 goals, each at most 150 characters, English, starting with a verb. Each goal is \
+            something the learner can say in the conversation and that can be checked from the transcript, for \
+            example "Order a main dish" or "Ask about the price". No semicolons.
+            - "cefrLevel": the given "cefrLevel".
+            - "hints": 3 short example sentences the learner could say, at most 120 characters each, at the \
+            "cefrLevel" level, one for each goal when possible.
+            - "changes": at most 5 items {"field":"title|situation|aiRole|aiBehavior|goals|hints","note":"one \
+            short sentence in Vietnamese"} describing the most useful changes you made to the draft.
+
+            Return {"rejected":false,"rejectReason":null,"suggestion":{"title":"...","situation":"...",\
+            "aiRole":"...","aiBehavior":"...","goals":["..."],"cefrLevel":"A2","hints":["..."]},"changes":[...]}.
+            """;
+
+    /** A higher temperature than evaluation so that "suggest again" gives a different proposal. */
+    public JsonNode suggestScenario(Map<String, Object> input) throws Exception {
+        return evaluate(SCENARIO_SUGGESTION_INSTRUCTIONS, input, 0.7);
+    }
+
+    /**
      * System prompt of the dialogue. The reply is plain text that is streamed to the app and read aloud by TTS;
      * evaluation happens separately (turn corrections and the end-of-session report), never inside the reply.
      */
@@ -346,6 +388,10 @@ public class SpeakingAiClient {
     }
 
     private JsonNode evaluate(String instructions, Object data) throws Exception {
+        return evaluate(instructions, data, 0);
+    }
+
+    private JsonNode evaluate(String instructions, Object data, double temperature) throws Exception {
         List<Map<String, String>> messages = List.of(
                 Map.of("role", "system", "content",
                         instructions
@@ -353,13 +399,13 @@ public class SpeakingAiClient {
                 Map.of("role", "user", "content", json.encode(data)));
 
         if (usesGemini())
-            return json.read(geminiGenerate(geminiBody(messages, true)));
+            return json.read(geminiGenerate(geminiBody(messages, temperature)));
 
         // Plain JSON prompting also supports GPT-4 configurations without JSON mode.
         String body = json.encode(Map.of(
                 "model", model,
                 "messages", messages,
-                "temperature", 0,
+                "temperature", temperature,
                 "max_tokens", 2500));
 
         HttpRequest httpRequest = request("/chat/completions")
@@ -498,7 +544,8 @@ public class SpeakingAiClient {
                 .header("x-goog-api-key", geminiApiKey);
     }
 
-    private String geminiBody(List<Map<String, String>> messages, boolean evaluation) {
+    /** {@code jsonTemperature == null} asks for plain text (dialogue); otherwise JSON mode at that temperature. */
+    private String geminiBody(List<Map<String, String>> messages, Double jsonTemperature) {
         List<Map<String, Object>> contents = messages.stream().skip(1)
                 .map(message -> Map.<String, Object>of(
                         "role", "assistant".equals(message.get("role")) ? "model" : "user",
@@ -507,8 +554,8 @@ public class SpeakingAiClient {
         return json.encode(Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", messages.getFirst().get("content")))),
                 "contents", contents,
-                "generationConfig", evaluation
-                        ? Map.of("responseMimeType", "application/json", "temperature", 0)
+                "generationConfig", jsonTemperature != null
+                        ? Map.of("responseMimeType", "application/json", "temperature", jsonTemperature)
                         : Map.of("responseMimeType", "text/plain")));
     }
 

@@ -39,6 +39,7 @@ public class AccountDataPurgeService {
             "DELETE FROM speaking_turns WHERE session_id IN "
                     + "(SELECT id FROM speaking_sessions WHERE student_id = ?)",
             "DELETE FROM speaking_sessions WHERE student_id = ?",
+            "DELETE FROM speaking_scenarios WHERE owner_id = ?",
 
             "DELETE FROM placement_pronunciation_submissions WHERE session_id IN "
                     + "(SELECT id FROM placement_test_sessions WHERE student_id = ?)",

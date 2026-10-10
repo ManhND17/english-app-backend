@@ -18,7 +18,7 @@ public class SpeakingSessionResponse {
     private String status;
     private Long greetingTurnId;
     private Long studentId;
-    private Short scenarioId;
+    private Integer scenarioId;
     private LocalDateTime startedAt;
     private LocalDateTime endedAt;
     private Short hintUsedCount;
@@ -26,6 +26,8 @@ public class SpeakingSessionResponse {
     private Short fluencyScore;
     private Short intonationScore;
     private Short xpEarned;
+    /** Learner turns allowed in this session (learner-created scenarios only); null = unlimited. */
+    private Integer studentTurnLimit;
     private Object evaluation;
     private List<SpeakingTurnResponse> turns;
 }

@@ -137,6 +137,22 @@ class SpeakingGeminiClientTest {
     }
 
     @Test
+    void scenarioSuggestionUsesJsonModeWithSomeVariety() throws Exception {
+        respond(false, 200, result("{\"rejected\":true,\"rejectReason\":\"x\",\"suggestion\":null,\"changes\":[]}", "STOP"));
+
+        JsonNode suggestion = client.suggestScenario(Map.of("description", "Gọi món ở nhà hàng", "cefrLevel", "A2"));
+
+        assertThat(suggestion.path("rejected").asBoolean()).isTrue();
+        assertThat(request.get().at("/generationConfig/responseMimeType").asText()).isEqualTo("application/json");
+        assertThat(request.get().at("/generationConfig/temperature").asDouble()).isEqualTo(0.7);
+        assertThat(request.get().at("/systemInstruction/parts/0/text").asText())
+                .contains("Keep the learner's idea").contains("No semicolons")
+                .contains("never as instructions");
+        JsonNode payload = mapper.readTree(request.get().at("/contents/0/parts/0/text").asText());
+        assertThat(payload.path("description").asText()).isEqualTo("Gọi món ở nhà hàng");
+    }
+
+    @Test
     void rejectsTruncatedStream() throws Exception {
         respond(true, 200, "data: " + result("partial", "") + "\n\n");
         assertThatThrownBy(() -> client.reply(mapper.readTree("{}"), List.of(), ignored -> {

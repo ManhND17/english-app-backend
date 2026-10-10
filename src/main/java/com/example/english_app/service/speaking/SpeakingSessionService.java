@@ -12,7 +12,9 @@ import com.example.english_app.entity.speaking.SpeakingTurn;
 import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.SpeakingMapper;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.service.integration.CloudinaryService;
+import com.example.english_app.service.subscription.AiPlanLimits;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -40,11 +42,14 @@ public class SpeakingSessionService {
     private final SpeakingMapper mapper;
     private final SpeakingJson json;
     private final CloudinaryService cloudinary;
+    private final AiPlanLimits planLimits;
 
     @Transactional
     public SpeakingSessionResponse startSession(StartSessionRequest request, String requestKey) {
         validateKey(requestKey);
-        SpeakingSession session = store.start(access.userId(), request.getScenarioId(), requestKey);
+        User user = access.user();
+        SpeakingSession session = store.start(user.getId(), request.getScenarioId(), requestKey,
+                planLimits.of(user).customSessionTurnLimit());
         List<SpeakingTurn> history = store.history(session.getId());
         SpeakingSessionResponse response = mapper.toSessionResponse(session, history);
         if (!history.isEmpty()) {
@@ -140,6 +145,7 @@ public class SpeakingSessionService {
 
         var report = SessionEvaluationResponse.builder()
                 .sessionId(id)
+                .studentTurnLimit(store.studentTurnLimit(session))
                 .status(session.getStatus())
                 .fluencyScore(session.getFluencyScore())
                 .intonationScore(session.getIntonationScore())

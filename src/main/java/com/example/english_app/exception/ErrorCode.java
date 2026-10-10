@@ -94,6 +94,9 @@ public enum ErrorCode {
     SPEAKING_TTS_INVALID_OUTPUT(8113, "Dịch vụ tạo giọng nói không trả về âm thanh MP3 hợp lệ", HttpStatus.SERVICE_UNAVAILABLE),
     SPEAKING_TTS_UNAVAILABLE(8114, "Dịch vụ tạo giọng nói tạm thời không khả dụng", HttpStatus.SERVICE_UNAVAILABLE),
     SPEAKING_TTS_INTERRUPTED(8115, "Quá trình tạo giọng nói bị gián đoạn", HttpStatus.SERVICE_UNAVAILABLE),
+    SPEAKING_TURN_LIMIT_REACHED(8116, "Bạn đã dùng hết số lượt nói của phiên này. Hãy kết thúc phiên để nhận đánh giá", HttpStatus.FORBIDDEN),
+    CUSTOM_SCENARIO_LIMIT_REACHED(8117, "Bạn đã tạo tối đa số kịch bản của gói hiện tại. Hãy xoá bớt hoặc nâng cấp gói Premium", HttpStatus.FORBIDDEN),
+    SCENARIO_SUGGESTION_INVALID(8118, "AI chưa tạo được gợi ý hợp lệ, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
 
     // Classroom
     COURSE_NOT_FOUND(9001, "Khóa học không tồn tại", HttpStatus.NOT_FOUND),

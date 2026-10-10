@@ -1,8 +1,5 @@
 package com.example.english_app.aspect;
 
-import java.time.LocalDateTime;
-import java.util.Optional;
-
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Before;
@@ -11,17 +8,12 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import com.example.english_app.annotation.RateLimitedAi;
-import com.example.english_app.entity.enums.PlanName;
-import com.example.english_app.entity.enums.SubscriptionStatus;
-import com.example.english_app.entity.subscription.SubscriptionPlan;
-import com.example.english_app.entity.subscription.UserSubscription;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;
+import com.example.english_app.service.subscription.AiPlanLimits;
 import com.example.english_app.service.speaking.SpeakingQuotaIdentity;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,8 +27,7 @@ import lombok.extern.slf4j.Slf4j;
 public class RateLimitAspect {
     private final AiRateLimiterService rateLimiterService;
     private final UserRepository userRepository;
-    private final UserSubscriptionRepository userSubscriptionRepository;
-    private final SubscriptionPlanRepository planRepository;
+    private final AiPlanLimits planLimits;
     private final HttpServletRequest request;
     private final SpeakingQuotaIdentity speakingQuota;
 
@@ -60,27 +51,10 @@ public class RateLimitAspect {
             if (speakingQuota.committed(user.getId(), request.getRequestURI(), key)) return;
         }
 
-        Optional<UserSubscription> activeSubscription = userSubscriptionRepository
-                .findFirstByUserAndStatusAndEndDateAfterOrderByEndDateDesc(
-                        user,
-                        SubscriptionStatus.ACTIVE,
-                        LocalDateTime.now());
-
-        int limit = 0;
-        if (activeSubscription.isPresent()) {
-            SubscriptionPlan plan = activeSubscription.get().getPlan();
-
-            if (plan.getName() == PlanName.PREMIUM) {
-                log.info("User {} is PREMIUM, bypassing AI rate limit", email);
-                return;
-            }
-
-            limit = plan.getAiPromptLimit() != null ? plan.getAiPromptLimit() : 10;
-        } else {
-            SubscriptionPlan basicPlan = planRepository.findByName(PlanName.BASIC)
-                    .orElseThrow(() -> new RuntimeException("Basic plan not configured in DB"));
-
-            limit = basicPlan.getAiPromptLimit() != null ? basicPlan.getAiPromptLimit() : 10;
+        Integer limit = planLimits.of(user).dailyAiLimit();
+        if (limit == null) {
+            log.info("User {} is PREMIUM, bypassing AI rate limit", email);
+            return;
         }
 
         boolean isAllowed = rateLimiterService.checkAndIncrementUsage(email, limit);

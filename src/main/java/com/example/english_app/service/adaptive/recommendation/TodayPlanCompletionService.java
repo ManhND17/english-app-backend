@@ -86,7 +86,7 @@ public class TodayPlanCompletionService {
                             studentId, shortValue(item.getTarget(), "phonemeId"), since)));
             case SPEAKING -> Math.toIntExact(Math.min(1,
                     speakingSessionRepository.countCompletedScenarioSince(
-                            studentId, shortValue(item.getTarget(), "scenarioId"), since)));
+                            studentId, required(item.getTarget(), "scenarioId").intValue(), since)));
             case ASSIGNMENT -> assignmentSubmissionRepository.findByAssignmentIdAndStudentId(
                     longValue(item.getTarget(), "assignmentId"), studentId).isPresent() ? 1 : 0;
         };

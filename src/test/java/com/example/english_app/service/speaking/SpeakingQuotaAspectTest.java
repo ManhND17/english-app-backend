@@ -5,9 +5,8 @@ import com.example.english_app.aspect.RateLimitAspect;
 import com.example.english_app.controller.SpeakingSessionController;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
-import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;
+import com.example.english_app.service.subscription.AiPlanLimits;
 import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.JoinPoint;
 import org.junit.jupiter.api.AfterEach;
@@ -24,11 +23,10 @@ class SpeakingQuotaAspectTest {
     @Test void committedDuplicateBypassesQuotaEvenWhenNoUsageIsAvailable() throws Exception {
         var limiter = mock(AiRateLimiterService.class);
         var users = mock(UserRepository.class);
-        var subscriptions = mock(UserSubscriptionRepository.class);
-        var plans = mock(SubscriptionPlanRepository.class);
+        var plans = mock(AiPlanLimits.class);
         var request = mock(HttpServletRequest.class);
         var identity = mock(SpeakingQuotaIdentity.class);
-        var aspect = new RateLimitAspect(limiter, users, subscriptions, plans, request, identity);
+        var aspect = new RateLimitAspect(limiter, users, plans, request, identity);
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("fake@example.test", "", List.of()));
         when(users.findByEmail("fake@example.test")).thenReturn(Optional.of(User.builder().id(7L).build()));
@@ -38,6 +36,6 @@ class SpeakingQuotaAspectTest {
         RateLimitedAi annotation = SpeakingSessionController.class.getMethod("start", String.class,
                 com.example.english_app.dto.request.StartSessionRequest.class).getAnnotation(RateLimitedAi.class);
         aspect.checkRateLimit(mock(JoinPoint.class), annotation);
-        verifyNoInteractions(limiter, subscriptions, plans);
+        verifyNoInteractions(limiter, plans);
     }
 }

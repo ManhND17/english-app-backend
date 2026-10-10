@@ -130,8 +130,9 @@ public class RoadmapProgressService {
                         studentId, List.copyOf(vocabularyIds)));
         Set<Long> completedSpeaking = speakingIds.isEmpty()
                 ? Set.of()
-                : toLongSet(speakingSessionRepository.findCompletedScenarioIds(
-                        studentId, toShortIds(List.copyOf(speakingIds))));
+                : speakingSessionRepository.findCompletedScenarioIds(
+                        studentId, speakingIds.stream().map(Long::intValue).toList()).stream()
+                        .map(Integer::longValue).collect(Collectors.toUnmodifiableSet());
         Set<Long> practicedPronunciation = pronunciationIds.isEmpty()
                 ? Set.of()
                 : toLongSet(pronunciationPracticeLogRepository.findPracticedPhonemeIds(

@@ -4,7 +4,11 @@ import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.vocabulary.Topic;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.time.LocalDateTime;
+import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.type.SqlTypes;
 
 @Entity
@@ -18,7 +22,7 @@ public class SpeakingScenario {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Short id;
+    private Integer id;
 
     @Column(name = "title_vi", nullable = false, length = 200)
     private String titleVi;
@@ -56,4 +60,28 @@ public class SpeakingScenario {
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;
+
+    /** Learner who created this private scenario; {@code null} for system scenarios. */
+    @Column(name = "owner_id")
+    private Long ownerId;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    public boolean isCustom() {
+        return ownerId != null;
+    }
+
+    /** System scenarios are open to everyone; a private one only to its owner, until it is deleted. */
+    public boolean usableBy(Long userId) {
+        return deletedAt == null && (ownerId == null || ownerId.equals(userId));
+    }
 }

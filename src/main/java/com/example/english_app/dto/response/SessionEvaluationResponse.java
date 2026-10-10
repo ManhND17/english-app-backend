@@ -20,6 +20,8 @@ public class SessionEvaluationResponse {
     private Short intonationScore;
     private Short xpEarned;
     private Short hintUsedCount;
+    /** Learner turns allowed in this session (learner-created scenarios only); null = unlimited. */
+    private Integer studentTurnLimit;
     private Object evaluation;
     private List<SpeakingTurnResponse> turns;
 }

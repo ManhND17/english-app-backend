@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 @Builder
 public class SpeakingScenarioResponse {
-    private Short id;
+    private Integer id;
     private String titleVi;
     private String titleEn;
     private String contextDescription;

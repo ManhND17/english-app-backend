@@ -428,3 +428,9 @@ Mobile cần xử lý giao diện dựa trên các bộ trạng thái chuẩn h�
 | `INSUFFICIENT_DATA` | Dữ liệu âm thanh quá ngắn hoặc không đủ để đo đạc |
 | `NO_AUDIO` | Lượt nói bằng văn bản (không có file ghi âm) |
 | `UNSUPPORTED_OR_CORRUPT_AUDIO` | File âm thanh hỏng hoặc định dạng chưa hỗ trợ giải mã PCM trực tiếp |
+
+---
+
+## 11. Kịch bản do người học tự tạo
+
+Xem [custom_scenario_mobile_guide.md](custom_scenario_mobile_guide.md): API kịch bản của tôi, AI gợi ý kịch bản, lượt AI theo gói, `studentTurnLimit` trong phiên và các mã lỗi mới.

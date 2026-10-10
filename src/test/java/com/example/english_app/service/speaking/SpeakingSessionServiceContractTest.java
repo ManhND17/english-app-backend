@@ -24,7 +24,8 @@ class SpeakingSessionServiceContractTest {
     final SpeakingAccess access = mock(SpeakingAccess.class);
     final ObjectMapper mapper = new ObjectMapper();
     final SpeakingSessionService service = new SpeakingSessionService(store, access,
-            new SpeakingMapper(mapper), new SpeakingJson(mapper), mock(CloudinaryService.class));
+            new SpeakingMapper(mapper), new SpeakingJson(mapper), mock(CloudinaryService.class),
+            mock(com.example.english_app.service.subscription.AiPlanLimits.class));
     SpeakingSession session;
 
     @BeforeEach void setup() {
@@ -90,14 +91,14 @@ class SpeakingSessionServiceContractTest {
         when(store.recover(7L, "start-key")).thenReturn(session);
         when(store.history(1L)).thenReturn(List.of());
         assertThat(service.recover("start-key").getSessionId()).isEqualTo(1L);
-        verify(store, never()).start(any(), any(), any());
+        verify(store, never()).start(any(), any(), any(), anyInt());
         verify(store, never()).end(any(), any());
     }
 
     @Test void reportHistoryIsScopedToCurrentUserAndMappedAsSummaries() {
         var pageable = PageRequest.of(0, 20);
         session.setScenario(SpeakingScenario.builder()
-                .id((short) 3)
+                .id(3)
                 .titleVi("Gọi món")
                 .titleEn("Ordering food")
                 .build());

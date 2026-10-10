@@ -72,6 +72,7 @@ public class SpeakingMapper {
                 .fluencyScore(entity.getFluencyScore())
                 .intonationScore(entity.getIntonationScore())
                 .xpEarned(entity.getXpEarned())
+                .studentTurnLimit(studentTurnLimit(entity.getScenarioSnapshotJson()))
                 .evaluation(evaluation)
                 .turns(turnResponses)
                 .build();
@@ -123,6 +124,16 @@ public class SpeakingMapper {
                         n.path("original").asText(n.path("word").asText("")), n.path("suggestion").asText(""), n.path("reason").asText(""))).toList())
                 .createdAt(entity.getCreatedAt())
                 .build();
+    }
+
+    private Integer studentTurnLimit(String snapshotJson) {
+        if (snapshotJson == null || snapshotJson.isBlank()) return null;
+        try {
+            JsonNode limit = objectMapper.readTree(snapshotJson).path("studentTurnLimit");
+            return limit.isIntegralNumber() ? limit.intValue() : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private Object parseJson(String jsonString) {

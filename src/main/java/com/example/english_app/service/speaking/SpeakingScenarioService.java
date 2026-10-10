@@ -31,17 +31,21 @@ public class SpeakingScenarioService {
     private final SpeakingJson json;
 
     @Transactional(readOnly = true)
-    public PageResponse<SpeakingScenarioResponse> filterScenarios(Short id, String title, Short topicId,
+    public PageResponse<SpeakingScenarioResponse> filterScenarios(Boolean custom, Integer id, String title, Short topicId,
             Boolean isActive, CefrLevel cefrLevel, Pageable pageable) {
-        Page<SpeakingScenario> speakingScenarios = speakingScenarioRepository.filterScenarios(id, title, topicId,
+        // Learners only see system scenarios here; their own scenarios are under /me/speaking-scenarios.
+        boolean customOnly = SpeakingAccess.managesScenarios() && Boolean.TRUE.equals(custom);
+        Page<SpeakingScenario> speakingScenarios = speakingScenarioRepository.filterScenarios(customOnly, id, title, topicId,
                 !SpeakingAccess.managesScenarios(),
                 SpeakingAccess.managesScenarios() ? isActive : Boolean.TRUE, cefrLevel, pageable);
         return PageResponse.of(speakingScenarios.map(this::visibleResponse));
     }
 
     @Transactional(readOnly = true)
-    public SpeakingScenarioResponse getScenarioById(Short id) {
-        SpeakingScenario scenario = speakingScenarioRepository.findById(id)
+    public SpeakingScenarioResponse getScenarioById(Integer id) {
+        SpeakingScenario scenario = (SpeakingAccess.managesScenarios()
+                ? speakingScenarioRepository.findById(id)
+                : speakingScenarioRepository.findByIdAndOwnerIdIsNull(id))
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
         if (!SpeakingAccess.managesScenarios()
                 && (!Boolean.TRUE.equals(scenario.getIsActive())
@@ -52,8 +56,8 @@ public class SpeakingScenarioService {
 
     public SpeakingScenarioResponse create(SpeakingScenarioRequest request) {
         validate(request);
-        if (speakingScenarioRepository.existsByTitleVi(request.getTitleVi())
-                || speakingScenarioRepository.existsByTitleEn(request.getTitleEn())) {
+        if (speakingScenarioRepository.existsByTitleViAndOwnerIdIsNull(request.getTitleVi())
+                || speakingScenarioRepository.existsByTitleEnAndOwnerIdIsNull(request.getTitleEn())) {
             throw ErrorCode.SCENARIO_ALREADY_EXISTS.toException();
         }
 
@@ -81,13 +85,13 @@ public class SpeakingScenarioService {
         return speakingMapper.toScenarioResponse(scenario);
     }
 
-    public SpeakingScenarioResponse update(Short id, SpeakingScenarioRequest request) {
+    public SpeakingScenarioResponse update(Integer id, SpeakingScenarioRequest request) {
         validate(request);
-        SpeakingScenario scenario = speakingScenarioRepository.findById(id)
+        SpeakingScenario scenario = speakingScenarioRepository.findByIdAndOwnerIdIsNull(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
 
-        if (speakingScenarioRepository.existsByTitleViAndIdNot(request.getTitleVi(), id)
-                || speakingScenarioRepository.existsByTitleEnAndIdNot(request.getTitleEn(), id)) {
+        if (speakingScenarioRepository.existsByTitleViAndIdNotAndOwnerIdIsNull(request.getTitleVi(), id)
+                || speakingScenarioRepository.existsByTitleEnAndIdNotAndOwnerIdIsNull(request.getTitleEn(), id)) {
             throw ErrorCode.SCENARIO_ALREADY_EXISTS.toException();
         }
 
@@ -115,20 +119,21 @@ public class SpeakingScenarioService {
         return speakingMapper.toScenarioResponse(scenario);
     }
 
-    public void delete(Short id) {
-        SpeakingScenario scenario = speakingScenarioRepository.findById(id)
+    /** Learner-created scenarios are deleted by their owner (soft delete); admins can only deactivate them. */
+    public void delete(Integer id) {
+        SpeakingScenario scenario = speakingScenarioRepository.findByIdAndOwnerIdIsNull(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
         speakingScenarioRepository.delete(scenario);
     }
 
-    public void activate(Short id) {
+    public void activate(Integer id) {
         SpeakingScenario scenario = speakingScenarioRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
         scenario.setIsActive(true);
         speakingScenarioRepository.save(scenario);
     }
 
-    public void deactivate(Short id) {
+    public void deactivate(Integer id) {
         SpeakingScenario scenario = speakingScenarioRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
         scenario.setIsActive(false);

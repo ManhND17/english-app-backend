@@ -72,7 +72,7 @@ class RoadmapContentResolverTest {
                 .build();
         when(vocabularyRepository.findPublishedIdsByTopicId((short) 3)).thenReturn(List.of(10L, 11L));
         when(speakingScenarioRepository.findActiveIdsForRoadmap(CefrLevel.A1, (short) 4))
-                .thenReturn(List.of((short) 20));
+                .thenReturn(List.of(20));
         when(ipaPhonemeRepository.findAllByOrderByIdAsc()).thenReturn(List.of(
                 phoneme(1, PhonemeType.VOWEL_MONO),
                 phoneme(2, PhonemeType.VOWEL_DIPH),

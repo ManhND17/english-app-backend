@@ -6,5 +6,5 @@ import lombok.Data;
 @Data
 public class StartSessionRequest {
     @NotNull(message = "Vui lòng chọn kịch bản giao tiếp")
-    private Short scenarioId;
+    private Integer scenarioId;
 }

@@ -90,7 +90,7 @@ class LearningActivityEventsTest {
         LocalDateTime started = LocalDateTime.of(2026, 10, 9, 9, 0);
         SpeakingSession session = SpeakingSession.builder()
                 .id(21L).student(User.builder().id(7L).build())
-                .scenario(SpeakingScenario.builder().id((short) 3).build())
+                .scenario(SpeakingScenario.builder().id(3).build())
                 .taskCompletionScore((short) 80).fluencyScore((short) 60)
                 .startedAt(started).endedAt(started.plusMinutes(6)).build();
 

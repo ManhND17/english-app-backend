@@ -70,8 +70,8 @@ class RoadmapProgressServiceTest {
                 .thenReturn(List.of(1L, 2L));
         when(pronunciationPracticeLogRepository.findPracticedPhonemeIds(
                 10L, List.of((short) 3, (short) 4))).thenReturn(List.of((short) 3));
-        when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of((short) 5)))
-                .thenReturn(List.of((short) 5));
+        when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(5)))
+                .thenReturn(List.of(5));
         when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
                 10L, 3)).thenReturn(List.of(
                         progress("VOCABULARY:1", 1, 0, 2, 2, RoadmapModuleStatus.COMPLETED),
@@ -110,7 +110,7 @@ class RoadmapProgressServiceTest {
                 .thenReturn(List.of());
         when(pronunciationPracticeLogRepository.findPracticedPhonemeIds(10L, List.of((short) 2)))
                 .thenReturn(List.of());
-        when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of((short) 3)))
+        when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(3)))
                 .thenReturn(List.of());
         when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
                 10L, 4)).thenReturn(List.of(
@@ -168,8 +168,8 @@ class RoadmapProgressServiceTest {
         when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
         when(vocabularyProgressRepository.findPracticedVocabularyIds(10L, List.of(1L)))
                 .thenReturn(List.of(1L));
-        when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of((short) 2)))
-                .thenReturn(List.of((short) 2));
+        when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(2)))
+                .thenReturn(List.of(2));
         when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
                 10L, 5)).thenReturn(List.of(
                         progress("VOCABULARY:1", 1, 0, 1, 1, RoadmapModuleStatus.COMPLETED),

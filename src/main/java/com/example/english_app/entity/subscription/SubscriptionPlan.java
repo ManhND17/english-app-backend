@@ -35,6 +35,12 @@ public class SubscriptionPlan {
     @Column(name = "ai_prompt_limit")
     private Integer aiPromptLimit;
 
+    @Column(name = "custom_scenario_limit")
+    private Integer customScenarioLimit;
+
+    @Column(name = "custom_session_turn_limit")
+    private Integer customSessionTurnLimit;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 

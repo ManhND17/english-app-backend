@@ -51,6 +51,14 @@ public class SpeakingStore {
     private final org.springframework.context.ApplicationEventPublisher publisher;
     private final LearningActivityEvents learningActivityEvents;
 
+    static final short CUSTOM_SCENARIO_XP = 10;
+
+    /** Learner turns allowed in this session, or {@code null} when unlimited (system scenarios). */
+    public Integer studentTurnLimit(SpeakingSession s) {
+        JsonNode limit = json.read(s.getScenarioSnapshotJson()).path("studentTurnLimit");
+        return limit.isIntegralNumber() ? limit.intValue() : null;
+    }
+
     public SpeakingSession owned(Long id, Long userId) {
         SpeakingSession s = sessions.findById(id).orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException);
         if (!s.getStudent().getId().equals(userId)) {
@@ -94,7 +102,11 @@ public class SpeakingStore {
                 userId, "COMPLETED", pageable);
     }
 
-    public SpeakingSession start(Long userId, Short scenarioId, String requestKey) {
+    /**
+     * @param customTurnLimit learner turns allowed in a session of a learner-created scenario (from the user's plan);
+     *                        system scenarios are not limited.
+     */
+    public SpeakingSession start(Long userId, Integer scenarioId, String requestKey, int customTurnLimit) {
         int claimed = startRequests.claim(userId, requestKey, scenarioId);
         if (claimed == 0) {
             var existing = startRequests.findByStudentIdAndRequestKey(userId, requestKey)
@@ -109,6 +121,7 @@ public class SpeakingStore {
         SpeakingScenario scenario = scenarios.findById(scenarioId)
                 .filter(s -> Boolean.TRUE.equals(s.getIsActive()))
                 .filter(s -> s.getTopic() == null || Boolean.TRUE.equals(s.getTopic().getIsActive()))
+                .filter(s -> s.usableBy(userId))
                 .orElseThrow(ErrorCode.SCENARIO_NOT_FOUND::toException);
 
         Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -118,6 +131,10 @@ public class SpeakingStore {
         snapshot.put("goal", scenario.getGoalDescription());
         snapshot.put("cefr", scenario.getCefrLevel().name());
         snapshot.put("hints", json.read(scenario.getHintPhrasesJson()));
+        if (scenario.isCustom()) {
+            snapshot.put("custom", true);
+            snapshot.put("studentTurnLimit", customTurnLimit);
+        }
 
         SpeakingSession s = sessions.saveAndFlush(SpeakingSession.builder()
                 .student(users.getReferenceById(userId))
@@ -167,6 +184,11 @@ public class SpeakingStore {
         if (history.size() >= 201 || history.stream().anyMatch(t -> !"COMPLETED".equals(t.getStatus()))) {
             throw ErrorCode.SPEAKING_CONFLICT.toException();
         }
+        Integer turnLimit = studentTurnLimit(s);
+        if (turnLimit != null
+                && history.stream().filter(t -> t.getSpeaker() == SpeakerRole.STUDENT).count() >= turnLimit) {
+            throw ErrorCode.SPEAKING_TURN_LIMIT_REACHED.toException();
+        }
 
         int nextTurnIndex = history.stream()
                 .mapToInt(SpeakingTurn::getTurnIndex)
@@ -195,8 +217,12 @@ public class SpeakingStore {
     public JsonNode hint(Long id, Long userId, String key) {
         SpeakingSession s = lockOwned(id, userId);
         JsonNode hints = json.read(s.getScenarioSnapshotJson()).path("hints");
-        if (!hints.isArray() || hints.size() < 3 || hints.size() > 5) {
+        if (!hints.isArray() || hints.size() > 5) {
             throw ErrorCode.INVALID_REQUEST.toException();
+        }
+        if (hints.isEmpty()) {
+            // A learner-created scenario may have no hints; nothing was shown, so nothing is counted.
+            return hints;
         }
 
         ArrayNode keys = (ArrayNode) json.read(s.getHintRequestsJson());
@@ -424,7 +450,10 @@ public class SpeakingStore {
         s.setIntonationScore(intonation);
         s.setTaskCompletionScore((short) report.path("task_completion_score").asInt());
 
-        short xp = (short) (20 + Math.max(0, 10 - s.getHintUsedCount() * 2));
+        // Learner-created scenarios can be made trivially easy, so they earn a flat, lower reward.
+        short xp = json.read(s.getScenarioSnapshotJson()).path("custom").asBoolean(false)
+                ? CUSTOM_SCENARIO_XP
+                : (short) (20 + Math.max(0, 10 - s.getHintUsedCount() * 2));
         if (rewards.insertOnce(s.getId(), s.getStudent().getId(), xp) > 0) {
             rewards.incrementXp(s.getStudent().getId(), xp);
             // A completed speaking session is a learning day, like mini-games and vocabulary reviews.
