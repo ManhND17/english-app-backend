@@ -1,10 +1,12 @@
 package com.example.english_app.service.integration;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import com.example.english_app.dto.response.AiVocabularyResponse;
@@ -24,7 +26,9 @@ public class AiTextService {
     private String geminiApiUrl;
 
     private final ObjectMapper objectMapper;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder()
+            .requestFactory(timeouts(Duration.ofSeconds(60)))
+            .build();
 
     public AiVocabularyResponse generateVocabularyData(String word, String topic, String cefr) {
         String prompt = String.format(
@@ -62,5 +66,11 @@ public class AiTextService {
             throw new RuntimeException("Gemini AI error");
         }
     }
-}
 
+    private static SimpleClientHttpRequestFactory timeouts(Duration read) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(10));
+        factory.setReadTimeout(read);
+        return factory;
+    }
+}

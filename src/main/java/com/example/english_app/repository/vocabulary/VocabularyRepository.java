@@ -6,6 +6,8 @@ import com.example.english_app.entity.vocabulary.Vocabulary;
 import org.springframework.data.domain.Page;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,6 +19,12 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
     boolean existsByWord(String word);
     
     long countByTopicId(Short topicId);
+
+    /** Attaches a generated picture without overwriting one an admin set meanwhile. */
+    @Modifying
+    @Transactional
+    @Query("UPDATE Vocabulary v SET v.imageUrl = :url WHERE v.id = :id AND (v.imageUrl IS NULL OR v.imageUrl = '')")
+    int attachImageIfMissing(@Param("id") Long id, @Param("url") String url);
 
     @Query("SELECT v.id FROM Vocabulary v " +
            "WHERE v.topic.id = :topicId " +
