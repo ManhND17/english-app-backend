@@ -48,6 +48,7 @@ App nên xử lý theo `code`, và có thể hiện thẳng `message` (tiếng V
 | `POST /speaking-session/{id}/audio-input`, `/text-input` | Lỗi mới `8116 SPEAKING_TURN_LIMIT_REACHED` | Mời người học kết thúc phiên |
 | `POST /speaking-session/{id}/hints` | Kịch bản không có gợi ý → `phrases: []`, không tính vào `hintUsedCount` | Ẩn nút gợi ý khi kịch bản không có `hints` |
 | Id kịch bản (`scenarioId`, `id`) | Kiểu số trong DB đổi từ `smallint` sang `integer` | Dart dùng `int`, không cần đổi |
+| `GET /subscription-plans` | Mỗi gói thêm `customScenarioLimit`, `customSessionTurnLimit`; `description` nhắc tới kịch bản tự tạo | Hiển thị trên màn chọn gói |
 | XP khi hoàn thành phiên kịch bản tự tạo | Cố định **10** (kịch bản hệ thống 20–30) | Hiển thị theo `xpEarned` như cũ |
 
 ---
@@ -427,4 +428,5 @@ Dành cho web admin, ghi lại để đủ danh sách API thay đổi:
 | `PATCH /api/v1/speaking-scenarios/{id}/activate`, `/deactivate` | Dùng được cho kịch bản tự tạo (tắt kịch bản vi phạm) |
 | `PUT`, `DELETE /api/v1/speaking-scenarios/{id}` | Chỉ áp dụng kịch bản hệ thống; id kịch bản tự tạo → `404` |
 | `POST /api/v1/speaking-scenarios` | Tên chỉ cần không trùng với kịch bản hệ thống khác |
+| `POST`, `PUT /api/v1/subscription-plans` | Thêm `customScenarioLimit`, `customSessionTurnLimit` (≥ 1); `PUT` không gửi thì giữ giá trị cũ |
 | `POST /api/v1/admin/vocabularies/generate` | Trả về ngay sau khi có nội dung chữ và audio; `imageUrl` lúc đầu là `null` và được gắn sau vài giây (tải lại để thấy ảnh). Lỗi tạo ảnh không còn làm hỏng cả request |

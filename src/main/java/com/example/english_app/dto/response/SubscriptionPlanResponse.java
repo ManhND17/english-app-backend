@@ -20,6 +20,8 @@ public class SubscriptionPlanResponse {
     private BigDecimal price;
     private Integer durationDays;
     private Integer aiPromptLimit;
+    private Integer customScenarioLimit;
+    private Integer customSessionTurnLimit;
     private String description;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
@@ -32,6 +34,8 @@ public class SubscriptionPlanResponse {
                 .price(entity.getPrice())
                 .durationDays(entity.getDurationDays())
                 .aiPromptLimit(entity.getAiPromptLimit())
+                .customScenarioLimit(entity.getCustomScenarioLimit())
+                .customSessionTurnLimit(entity.getCustomSessionTurnLimit())
                 .description(entity.getDescription())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())

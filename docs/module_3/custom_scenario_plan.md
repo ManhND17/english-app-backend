@@ -220,7 +220,7 @@ Kiểm tra:
 
 | Câu hỏi | Đang làm | Muốn đổi thì sửa ở đâu |
 |---|---|---|
-| Số kịch bản, số lượt mỗi phiên | BASIC 3 kịch bản / 10 lượt, PREMIUM 20 / 20 | Cột trong `subscription_plans` (không cần deploy) |
+| Số kịch bản, số lượt mỗi phiên | BASIC 3 kịch bản / 10 lượt, PREMIUM 20 / 20 | Admin sửa qua `PUT /subscription-plans/{id}` (`customScenarioLimit`, `customSessionTurnLimit`) |
 | Lượt AI mỗi ngày của BASIC | Giữ nguyên 5 (tính chung bắt đầu phiên, mỗi lượt nói, mỗi lần gợi ý) | `subscription_plans.ai_prompt_limit` |
 | XP kịch bản riêng | Cố định 10 (kịch bản hệ thống 20–30) | `SpeakingStore.CUSTOM_SCENARIO_XP` |
 | Kiểm duyệt khi lưu thẳng không qua `/suggest` | Chưa làm: kịch bản chỉ người tạo thấy; prompt hội thoại vẫn giữ các quy tắc cố định | Thêm một lần gọi kiểm duyệt trong `CustomScenarioService.create/update` |

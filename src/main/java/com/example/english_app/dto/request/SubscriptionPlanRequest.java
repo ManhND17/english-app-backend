@@ -22,5 +22,13 @@ public class SubscriptionPlanRequest {
 
     private Integer aiPromptLimit;
 
+    /** Learner-created speaking scenarios allowed; omitted on update = unchanged. */
+    @Min(value = 1, message = "Custom scenario limit must be >= 1")
+    private Integer customScenarioLimit;
+
+    /** Learner turns per session of a learner-created scenario; omitted on update = unchanged. */
+    @Min(value = 1, message = "Custom session turn limit must be >= 1")
+    private Integer customSessionTurnLimit;
+
     private String description;
 }

@@ -66,6 +66,9 @@ class CustomScenarioPostgresIntegrationTest {
         assertThat(jdbc.queryForObject(
                 "SELECT custom_session_turn_limit FROM subscription_plans WHERE name = 'PREMIUM'", Integer.class))
                 .isEqualTo(20);
+        assertThat(jdbc.queryForObject(
+                "SELECT description FROM subscription_plans WHERE name = 'PREMIUM'", String.class))
+                .contains("20 kịch bản");
     }
 
     @Test

@@ -43,6 +43,8 @@ public class SubscriptionPlanService {
                 .price(request.getPrice())
                 .durationDays(request.getDurationDays())
                 .aiPromptLimit(request.getAiPromptLimit())
+                .customScenarioLimit(request.getCustomScenarioLimit())
+                .customSessionTurnLimit(request.getCustomSessionTurnLimit())
                 .description(request.getDescription())
                 .build();
 
@@ -63,6 +65,13 @@ public class SubscriptionPlanService {
         plan.setPrice(request.getPrice());
         plan.setDurationDays(request.getDurationDays());
         plan.setAiPromptLimit(request.getAiPromptLimit());
+        // Admin clients that do not know these fields yet must not reset them.
+        if (request.getCustomScenarioLimit() != null) {
+            plan.setCustomScenarioLimit(request.getCustomScenarioLimit());
+        }
+        if (request.getCustomSessionTurnLimit() != null) {
+            plan.setCustomSessionTurnLimit(request.getCustomSessionTurnLimit());
+        }
         plan.setDescription(request.getDescription());
 
         return SubscriptionPlanResponse.fromEntity(subscriptionPlanRepository.save(plan));
