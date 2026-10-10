@@ -45,16 +45,21 @@ public class AdminVocabularyController {
                 .orElseThrow(() -> new RuntimeException("Topic not found"));
 
         try {
-            // Nội dung chữ và audio chạy song song; ảnh tạo nền sau khi lưu (xem bên dưới)
+            // Chạy 3 task song song
             CompletableFuture<AiVocabularyResponse> textTask = CompletableFuture
                     .supplyAsync(() -> aiTextService.generateVocabularyData(word, topic.getNameEn(), cefr));
+
+            CompletableFuture<String> imageTask = CompletableFuture
+                    .supplyAsync(() -> imageGenerationService.generateImage(word, topic.getNameEn()));
 
             CompletableFuture<String> audioTask = CompletableFuture
                     .supplyAsync(() -> ttsGenerationService.generateAudio(word));
 
-            CompletableFuture.allOf(textTask, audioTask).join();
+            // Chờ cả 3 task hoàn thành
+            CompletableFuture.allOf(textTask, imageTask, audioTask).join();
 
             AiVocabularyResponse textData = textTask.get();
+            String imageUrl = imageTask.get();
             String audioUrl = audioTask.get();
 
             // Ánh xạ vào Entity
@@ -68,14 +73,12 @@ public class AdminVocabularyController {
                     .exampleSentencesJson(objectMapper.writeValueAsString(textData.getExampleSentencesJson()))
                     .collocationJson(objectMapper.writeValueAsString(textData.getCollocationJson()))
                     .dialogueJson(objectMapper.writeValueAsString(textData.getDialogueJson()))
+                    .imageUrl(imageUrl)
                     .audioUsUrl(audioUrl)
                     .status(VocabularyStatus.DRAFT) // Lưu ở trạng thái nháp
                     .build();
 
-            Vocabulary saved = vocabularyRepository.save(vocab);
-            // imageUrl được gắn vào sau vài giây; lỗi ảnh không làm hỏng từ vựng
-            imageGenerationService.generateForVocabulary(saved.getId(), word);
-            return ResponseEntity.ok(saved);
+            return ResponseEntity.ok(vocabularyRepository.save(vocab));
 
         } catch (Exception e) {
             throw new RuntimeException("Lỗi sinh từ vựng: " + e.getMessage(), e);

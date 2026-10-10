@@ -429,4 +429,3 @@ Dành cho web admin, ghi lại để đủ danh sách API thay đổi:
 | `PUT`, `DELETE /api/v1/speaking-scenarios/{id}` | Chỉ áp dụng kịch bản hệ thống; id kịch bản tự tạo → `404` |
 | `POST /api/v1/speaking-scenarios` | Tên chỉ cần không trùng với kịch bản hệ thống khác |
 | `POST`, `PUT /api/v1/subscription-plans` | Thêm `customScenarioLimit`, `customSessionTurnLimit` (≥ 1); `PUT` không gửi thì giữ giá trị cũ |
-| `POST /api/v1/admin/vocabularies/generate` | Trả về ngay sau khi có nội dung chữ và audio; `imageUrl` lúc đầu là `null` và được gắn sau vài giây (tải lại để thấy ảnh). Lỗi tạo ảnh không còn làm hỏng cả request |

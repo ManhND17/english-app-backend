@@ -381,4 +381,3 @@ Các mã đã có, nay xuất hiện thêm ở API mới: `8101` (kịch bản k
 | `GET /speaking-scenarios?custom=true` | Admin/teacher xem kịch bản người học tự tạo để kiểm duyệt |
 | `PATCH /speaking-scenarios/{id}/activate`, `/deactivate` | Dùng được cho kịch bản tự tạo |
 | `PUT`, `DELETE /speaking-scenarios/{id}` | Chỉ áp dụng kịch bản hệ thống; id kịch bản tự tạo → `404` |
-| `POST /admin/vocabularies/generate` | Trả về ngay sau khi có nội dung chữ và audio; `imageUrl` lúc đầu `null`, được gắn sau vài giây. Ảnh lỗi không làm hỏng request |

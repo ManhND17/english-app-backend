@@ -15,7 +15,6 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import lombok.RequiredArgsConstructor;
@@ -30,9 +29,7 @@ public class TtsGenerationService {
 
     private final CloudinaryService cloudinaryService;
     private final ObjectMapper objectMapper;
-    private final RestClient restClient = RestClient.builder()
-            .requestFactory(timeouts(Duration.ofSeconds(30)))
-            .build();
+    private final RestClient restClient = RestClient.create();
     private final HttpClient audioHttpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10)).build();
 
@@ -109,12 +106,5 @@ public class TtsGenerationService {
         } catch (AppException invalidAudio) {
             throw ErrorCode.SPEAKING_TTS_INVALID_OUTPUT.toException();
         }
-    }
-
-    private static SimpleClientHttpRequestFactory timeouts(Duration read) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofSeconds(10));
-        factory.setReadTimeout(read);
-        return factory;
     }
 }
