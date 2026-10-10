@@ -1,53 +1,42 @@
 # Thay đổi API cho Mobile – 09/10/2026 21:30 → 10/10/2026
 
-Tài liệu chỉ liệt kê **API**: thêm mới, đổi input, đổi output, mã lỗi mới. Chi tiết luồng màn hình xem tài liệu gốc ở cuối mỗi mục.
+Không API cũ nào đổi **request** (cách gọi, payload gửi lên). Tài liệu gồm:
+
+- **Phần A:** 10 API mới cần tích hợp.
+- **Phần B:** 6 API cũ có **response** thay đổi (thêm trường, mã lỗi mới, giá trị mới); mobile cần cập nhật model và xử lý.
 
 Quy ước chung không đổi:
 
-- Base path: `/api/v1`, header `Authorization: Bearer <access-token>`.
+- Base path `/api/v1`, header `Authorization: Bearer <access-token>`.
 - Thành công: `{ "success": true, "message": "...", "data": {...}, "timestamp": "..." }`
 - Lỗi: `{ "timestamp", "status", "error", "code", "message", "path" }`. Xử lý theo `code`; `message` là tiếng Việt, hiện được trực tiếp.
-- Thời gian dạng `yyyy-MM-ddTHH:mm:ss`, giờ Việt Nam.
 
----
-
-## 1. Tổng hợp
-
-| # | API | Loại | Mobile cần làm |
+| # | API | Loại | Dùng cho / thay đổi |
 |---|---|---|---|
-| 1 | `GET /learner/study-time` | 🆕 Mới | Hiển thị phút học hôm nay / biểu đồ |
-| 2 | `GET /onboarding/roadmap/history` | 🆕 Mới | Màn "Lộ trình cũ" |
-| 3 | `GET /onboarding/roadmap/history/{version}` | 🆕 Mới | Chi tiết lộ trình cũ |
-| 4 | `GET /me/speaking-scenarios` | 🆕 Mới | Danh sách "Kịch bản của tôi" |
+| 1 | `GET /learner/study-time` | 🆕 Mới | Phút học hôm nay / biểu đồ N ngày |
+| 2 | `GET /onboarding/roadmap/history` | 🆕 Mới | Danh sách lộ trình cũ |
+| 3 | `GET /onboarding/roadmap/history/{version}` | 🆕 Mới | Chi tiết một lộ trình cũ |
+| 4 | `GET /me/speaking-scenarios` | 🆕 Mới | Danh sách kịch bản luyện nói tự tạo |
 | 5 | `GET /me/speaking-scenarios/{id}` | 🆕 Mới | Chi tiết kịch bản |
 | 6 | `POST /me/speaking-scenarios` | 🆕 Mới | Tạo kịch bản |
 | 7 | `PUT /me/speaking-scenarios/{id}` | 🆕 Mới | Sửa kịch bản |
 | 8 | `DELETE /me/speaking-scenarios/{id}` | 🆕 Mới | Xoá kịch bản |
-| 9 | `POST /me/speaking-scenarios/suggest` | 🆕 Mới | Nút "AI gợi ý" |
-| 10 | `GET /me/ai-usage` | 🆕 Mới | Lượt AI còn lại, giới hạn gói |
-| 11 | `POST /users/me/deletion-request` | ✏️ Output | Đọc `identityReleased`, xoá token, về màn đăng nhập |
-| 12 | `DELETE /users/me` (cũ) | ✏️ Output | Chỉ đổi `message`; nên chuyển sang #11 |
-| 13 | `GET /subscription-plans`, `GET /subscription-plans/{id}` | ✏️ Output | Hiển thị 2 giới hạn mới của gói |
-| 14 | `GET /speaking-scenarios` | ✏️ Hành vi | Không cần sửa |
-| 15 | `POST /speaking-session/start` | ✏️ Input + Output + lỗi | Đọc `studentTurnLimit` |
-| 16 | `GET /speaking-session/active` | ✏️ Output | Đọc `studentTurnLimit` |
-| 17 | `GET /speaking-session/{id}/report`, `GET /speaking-session/recover`, SSE `/{id}/stream-response` | ✏️ Output | Đọc `studentTurnLimit` |
-| 18 | `POST /speaking-session/{id}/audio-input`, `/text-input` | ✏️ Lỗi mới | Xử lý `8116` |
-| 19 | `POST /speaking-session/{id}/hints` | ✏️ Output | `phrases` có thể rỗng |
-| 20 | `GET /speaking-session/reports` | ✏️ Output | Không cần sửa (xem ghi chú) |
-| 21 | Today Plan, Profile, Roadmap progress | Không đổi JSON | Không cần sửa (xem mục 4) |
+| 9 | `POST /me/speaking-scenarios/suggest` | 🆕 Mới | AI gợi ý kịch bản |
+| 10 | `GET /me/ai-usage` | 🆕 Mới | Lượt AI còn lại và giới hạn của gói |
+| 11 | `POST /users/me/deletion-request`, `DELETE /users/me` | ✏️ Response | Thêm `identityReleased`, đổi `message` |
+| 12 | `GET /subscription-plans`, `GET /subscription-plans/{id}` | ✏️ Response | Thêm `customScenarioLimit`, `customSessionTurnLimit`; `description` mới |
+| 13 | `POST /speaking-session/start`, `GET /speaking-session/active` | ✏️ Response + lỗi | Thêm `studentTurnLimit`; lỗi `8101` với kịch bản của người khác |
+| 14 | `GET /speaking-session/{id}/report`, `GET /speaking-session/recover`, SSE `/{id}/stream-response` | ✏️ Response | Thêm `studentTurnLimit` |
+| 15 | `POST /speaking-session/{id}/audio-input`, `/text-input` | ✏️ Lỗi mới | `403` `8116` khi hết lượt nói |
+| 16 | `POST /speaking-session/{id}/hints` | ✏️ Response | `phrases` có thể rỗng |
+
+# Phần A – API mới
 
 ---
 
-## 2. API mới
+## 1. `GET /api/v1/learner/study-time`
 
-### 2.1 `GET /api/v1/learner/study-time` (STUDENT)
-
-**Input**
-
-| Tham số | Kiểu | Bắt buộc | Mô tả |
-|---|---|---|---|
-| `days` (query) | int | Không | 1–30, mặc định 7 |
+**Input:** query `days` (int, không bắt buộc, 1–30, mặc định 7).
 
 **Output** `data`:
 
@@ -67,13 +56,11 @@ Quy ước chung không đổi:
 
 **Lỗi:** `400` `4001` khi `days` ngoài 1–30.
 
-Chi tiết: [module_5/mobile_integration_guide.md](module_5/mobile_integration_guide.md) mục 6.
-
-### 2.2 `GET /api/v1/onboarding/roadmap/history` (STUDENT)
+## 2. `GET /api/v1/onboarding/roadmap/history`
 
 **Input:** không có.
 
-**Output** `data` là mảng, mới → cũ; chưa có roadmap thì `[]`:
+**Output** `data`: mảng, mới → cũ; chưa có lộ trình thì `[]`.
 
 ```json
 [
@@ -84,9 +71,9 @@ Chi tiết: [module_5/mobile_integration_guide.md](module_5/mobile_integration_g
 ]
 ```
 
-### 2.3 `GET /api/v1/onboarding/roadmap/history/{version}` (STUDENT)
+## 3. `GET /api/v1/onboarding/roadmap/history/{version}`
 
-**Input:** `version` (path, int) lấy từ #2.2.
+**Input:** path `version` (int, lấy từ API #2).
 
 **Output** `data`:
 
@@ -107,13 +94,13 @@ Lộ trình cũ chỉ để xem, không mở bài học từ đây.
 
 **Lỗi:** `404` `5014` khi `version` không tồn tại.
 
-Chi tiết: [module_5/mobile_integration_guide.md](module_5/mobile_integration_guide.md) mục 7.2.
+---
 
-### 2.4 Kịch bản luyện nói tự tạo – `/api/v1/me/speaking-scenarios`
+## 4–8. Kịch bản luyện nói tự tạo – `/api/v1/me/speaking-scenarios`
 
-Kịch bản riêng của người học, chỉ người tạo thấy và dùng được.
+Kịch bản riêng của người học: chỉ người tạo thấy và dùng được.
 
-**Body chung** cho tạo (#6), sửa (#7); cũng là dạng `suggestion` mà #9 trả về:
+**Body** của tạo (#6) và sửa (#7):
 
 | Trường | Kiểu | Bắt buộc | Giới hạn |
 |---|---|---|---|
@@ -125,7 +112,7 @@ Kịch bản riêng của người học, chỉ người tạo thấy và dùng 
 | `cefrLevel` | `A1`…`C2` | Không | Trống = trình độ trong hồ sơ người học (mặc định `A2`) |
 | `hints` | string[] | Không | 0–5 câu, mỗi câu ≤ 120 |
 
-**Object kịch bản trả về** (`CustomScenarioResponse`): các trường trên, cộng thêm `id` (int, dùng làm `scenarioId` khi bắt đầu phiên), `createdAt` và `updatedAt`.
+**Object kịch bản trả về:** các trường trên, cộng thêm `id`, `createdAt`, `updatedAt`.
 
 ```json
 {
@@ -144,17 +131,19 @@ Kịch bản riêng của người học, chỉ người tạo thấy và dùng 
 
 | # | API | Input | Output `data` | Lỗi |
 |---|---|---|---|---|
-| 4 | `GET /me/speaking-scenarios` | `page`, `size`, `sort` (mặc định `createdAt,desc`) | Trang: `currentPage`, `pageSize`, `totalPages`, `totalElements`, `content[]` | – |
-| 5 | `GET /me/speaking-scenarios/{id}` | `id` (path) | Object kịch bản | `404` `8101` |
-| 6 | `POST /me/speaking-scenarios` | Body chung | Object kịch bản, HTTP `201` | `400` validation; `400` `8102` trùng tên; `403` `8117` đủ số kịch bản của gói |
-| 7 | `PUT /me/speaking-scenarios/{id}` | Body chung (gửi đủ trường) | Object kịch bản | `400`; `400` `8102`; `404` `8101` |
-| 8 | `DELETE /me/speaking-scenarios/{id}` | `id` (path) | `null` | `404` `8101` |
+| 4 | `GET /me/speaking-scenarios` | query `page`, `size`, `sort` (mặc định `createdAt,desc`) | Trang: `currentPage`, `pageSize`, `totalPages`, `totalElements`, `content[]` | – |
+| 5 | `GET /me/speaking-scenarios/{id}` | path `id` | Object kịch bản | `404` `8101` |
+| 6 | `POST /me/speaking-scenarios` | Body | Object kịch bản, HTTP `201` | `400` validation · `400` `8102` trùng tên · `403` `8117` đủ số kịch bản của gói |
+| 7 | `PUT /me/speaking-scenarios/{id}` | Body (gửi đủ trường) | Object kịch bản | `400` · `400` `8102` · `404` `8101` |
+| 8 | `DELETE /me/speaking-scenarios/{id}` | path `id` | `null` | `404` `8101` |
 
-- Tạo và sửa **không** trừ lượt AI.
-- Xoá là xoá mềm: báo cáo các phiên cũ vẫn xem được.
-- Phiên đã bắt đầu không bị ảnh hưởng khi kịch bản bị sửa.
+- Luyện với kịch bản tự tạo: gọi `POST /speaking-session/start` như cũ, với `scenarioId` = `id` của kịch bản (request không đổi).
+- Khi luyện kịch bản tự tạo:
+  - response phiên có `studentTurnLimit` (số lượt nói tối đa);
+  - gửi quá số lượt thì `audio-input`/`text-input` trả `403` `8116`;
+  - kịch bản không có `hints` thì `POST /{id}/hints` trả `phrases: []`.
 
-### 2.5 `POST /api/v1/me/speaking-scenarios/suggest` (#9)
+## 9. `POST /api/v1/me/speaking-scenarios/suggest`
 
 AI hoàn thiện form người học đang nhập.
 
@@ -162,7 +151,7 @@ AI hoàn thiện form người học đang nhập.
 - **Không lưu gì.**
 - Thời gian phản hồi 2–10 giây; đặt timeout phía app khoảng 60 giây.
 
-**Input:** mọi trường của body chung đều không bắt buộc, cộng thêm `description` (≤ 300 ký tự, tiếng Việt hoặc tiếng Anh). Phải có `description` hoặc `situation`.
+**Input:** mọi trường của body #6 đều không bắt buộc, cộng thêm `description` (≤ 300 ký tự). Phải có `description` hoặc `situation`.
 
 ```json
 { "description": "Tôi muốn luyện gọi món ở nhà hàng Ý", "situation": "ăn tối", "aiRole": "waiter", "goals": ["nói về đồ ăn"] }
@@ -180,11 +169,9 @@ AI hoàn thiện form người học đang nhập.
 }
 ```
 
-| Trường | Ghi chú |
-|---|---|
-| `rejected` | `true` khi nội dung không phù hợp; khi đó `suggestion = null`, hiển thị `rejectReason` |
-| `suggestion` | Gửi nguyên lên #6 là hợp lệ ("Áp dụng"), hoặc đổ vào form để sửa |
-| `changes[].field` | `title`, `situation`, `aiRole`, `aiBehavior`, `goals` hoặc `hints`; tối đa 5 mục |
+- `rejected = true`: nội dung không phù hợp; `suggestion = null`, hiển thị `rejectReason`.
+- "Áp dụng" = gửi nguyên `suggestion` lên #6; "Sửa" = đổ `suggestion` vào form.
+- `changes[].field`: `title`, `situation`, `aiRole`, `aiBehavior`, `goals` hoặc `hints`.
 
 **Lỗi:**
 
@@ -195,7 +182,7 @@ AI hoàn thiện form người học đang nhập.
 | 502 | 8118 | AI trả sai dạng; cho thử lại |
 | 503 | 8105 | Dịch vụ AI tạm lỗi |
 
-### 2.6 `GET /api/v1/me/ai-usage` (#10)
+## 10. `GET /api/v1/me/ai-usage`
 
 **Input:** không có.
 
@@ -206,22 +193,17 @@ AI hoàn thiện form người học đang nhập.
   "customScenarioCount": 1, "customScenarioLimit": 3, "customSessionTurnLimit": 10 }
 ```
 
-- `dailyLimit` và `remainingToday` là `null` với PREMIUM (không giới hạn).
-- `usedToday` tính cả bắt đầu phiên nói, mỗi lượt nói, mỗi lần gợi ý.
-
-Chi tiết #4–#10: [module_3/custom_scenario_mobile_guide.md](module_3/custom_scenario_mobile_guide.md).
+`dailyLimit` và `remainingToday` là `null` với PREMIUM (không giới hạn).
 
 ---
 
-## 3. API thay đổi
+# Phần B – API cũ có response thay đổi
 
-### 3.1 `POST /api/v1/users/me/deletion-request` (#11)
+## 11. `POST /api/v1/users/me/deletion-request` và `DELETE /api/v1/users/me`
 
-**Input:** không đổi (`confirmation`, `refreshToken`).
+**Request:** không đổi.
 
-**Output:**
-- `message` đổi thành `"Quyền truy cập đã được thu hồi; dữ liệu tài khoản đang được xóa"`.
-- `data` có thêm `identityReleased` (boolean):
+**Response:** `message` đổi thành `"Quyền truy cập đã được thu hồi; dữ liệu tài khoản đang được xóa"`. `POST /users/me/deletion-request` có thêm `data.identityReleased`:
 
 ```diff
  {
@@ -234,22 +216,18 @@ Chi tiết #4–#10: [module_3/custom_scenario_mobile_guide.md](module_3/custom_
  }
 ```
 
-Nhận `202` với `identityReleased = true`:
+Mobile cần làm khi nhận `202` với `identityReleased = true`:
 - xoá access/refresh token và cache người dùng, rồi về màn đăng nhập;
 - email đó đăng ký lại được ngay;
 - `status = PENDING` chỉ là việc xoá dữ liệu chạy nền, **không** gọi lại request.
 
-Chi tiết: [account_deletion_flutter_contract.md](account_deletion_flutter_contract.md).
+`DELETE /users/me` là endpoint cũ, chỉ đổi `message`; app mới dùng `POST /users/me/deletion-request`. Chi tiết: [account_deletion_flutter_contract.md](account_deletion_flutter_contract.md).
 
-### 3.2 `DELETE /api/v1/users/me?refreshToken=` (#12, endpoint cũ)
+## 12. `GET /api/v1/subscription-plans`, `GET /api/v1/subscription-plans/{id}`
 
-Chỉ đổi `message` như #11. Endpoint này giữ cho app bản cũ; app mới dùng #11.
+**Request:** không đổi.
 
-### 3.3 `GET /api/v1/subscription-plans`, `GET /api/v1/subscription-plans/{id}` (#13)
-
-**Input:** không đổi.
-
-**Output:** mỗi gói thêm 2 trường; `description` của BASIC/PREMIUM được viết lại.
+**Response:** mỗi gói thêm 2 trường; `description` của BASIC/PREMIUM được viết lại.
 
 ```diff
  {
@@ -267,22 +245,18 @@ Chỉ đổi `message` như #11. Endpoint này giữ cho app bản cũ; app mớ
  }
 ```
 
-| Trường mới | Ý nghĩa | BASIC | PREMIUM |
-|---|---|---|---|
-| `customScenarioLimit` | Số kịch bản luyện nói được tự tạo | 3 | 20 |
-| `customSessionTurnLimit` | Số lượt nói mỗi phiên luyện kịch bản tự tạo | 10 | 20 |
+| Trường mới | Kiểu | Ý nghĩa | BASIC | PREMIUM |
+|---|---|---|---|---|
+| `customScenarioLimit` | int | Số kịch bản luyện nói được tự tạo | 3 | 20 |
+| `customSessionTurnLimit` | int | Số lượt nói mỗi phiên luyện kịch bản tự tạo | 10 | 20 |
 
-`aiPromptLimit = null` nghĩa là không giới hạn lượt AI/ngày (như cũ).
+Mobile cần làm: thêm 2 trường vào model gói và hiển thị trên màn chọn/mua gói.
 
-### 3.4 `GET /api/v1/speaking-scenarios` (#14)
+## 13. `POST /api/v1/speaking-session/start`, `GET /api/v1/speaking-session/active`
 
-**Input/Output:** không đổi. Danh sách **không bao giờ** chứa kịch bản người học tự tạo; kịch bản của mình lấy ở #4.
+**Request:** không đổi. `scenarioId` nhận được thêm `id` kịch bản tự tạo của chính người học (lấy từ API #4).
 
-### 3.5 `POST /api/v1/speaking-session/start` (#15)
-
-**Input:** không đổi dạng. `scenarioId` nhận được cả `id` kịch bản tự tạo của **chính** người học.
-
-**Output** (`SpeakingSessionResponse`): thêm `studentTurnLimit`.
+**Response** (`SpeakingSessionResponse`; với `/active` là từng phần tử của mảng): thêm `studentTurnLimit`.
 
 ```diff
  {
@@ -296,20 +270,24 @@ Chỉ đổi `message` như #11. Endpoint này giữ cho app bản cũ; app mớ
  }
 ```
 
-- `studentTurnLimit`: số lượt nói tối đa của phiên.
-  - Kịch bản tự tạo: lấy theo gói (10 hoặc 20).
-  - Kịch bản hệ thống: `null`, tức không giới hạn.
-- `xpEarned` khi hoàn thành phiên kịch bản tự tạo cố định **10**; kịch bản hệ thống vẫn 20–30.
+| Trường mới | Kiểu | Ý nghĩa |
+|---|---|---|
+| `studentTurnLimit` | int? | Số lượt nói tối đa của phiên. Kịch bản tự tạo: 10 (BASIC) hoặc 20 (PREMIUM). Kịch bản hệ thống: `null` = không giới hạn |
 
 **Lỗi mới:** `404` `8101` khi `scenarioId` là kịch bản tự tạo của người khác hoặc đã bị xoá.
 
-### 3.6 `GET /api/v1/speaking-session/active` (#16)
+Mobile cần làm:
+- Thêm `studentTurnLimit` vào model phiên.
+- Hiển thị số lượt còn lại: `remaining = studentTurnLimit - (số turn có speaker == "STUDENT")`.
+- Khi `remaining == 0`: khoá nút ghi âm/gửi, mời bấm kết thúc phiên (`POST /speaking-session/{id}/end`).
 
-**Output:** mỗi phần tử (`SpeakingSessionResponse`) thêm `studentTurnLimit` như #15.
+Phiên kịch bản tự tạo hoàn thành được `xpEarned = 10` (kịch bản hệ thống vẫn 20–30).
 
-### 3.7 `GET /speaking-session/{id}/report`, `GET /speaking-session/recover`, SSE `GET /speaking-session/{id}/stream-response` (#17)
+## 14. `GET /speaking-session/{id}/report`, `GET /speaking-session/recover`, SSE `GET /speaking-session/{id}/stream-response`
 
-**Output** (`SessionEvaluationResponse`, cũng là snapshot trong SSE): thêm `studentTurnLimit`.
+**Request:** không đổi.
+
+**Response** (`SessionEvaluationResponse`, cũng là snapshot gửi qua SSE): thêm `studentTurnLimit`, cùng ý nghĩa như #13.
 
 ```diff
  {
@@ -321,63 +299,34 @@ Chỉ đổi `message` như #11. Endpoint này giữ cho app bản cũ; app mớ
  }
 ```
 
-Dùng khi mở lại một phiên đang dở để biết còn bao nhiêu lượt:
+Mobile cần làm: đọc trường này khi mở lại một phiên đang dở, để tính số lượt còn lại như #13.
 
-```
-remaining = studentTurnLimit - (số turn có speaker == "STUDENT")
-```
+## 15. `POST /speaking-session/{id}/audio-input`, `POST /speaking-session/{id}/text-input`
 
-Khi `remaining == 0`, khoá nút gửi và mời người học kết thúc phiên.
+**Request / response thành công:** không đổi.
 
-### 3.8 `POST /speaking-session/{id}/audio-input`, `POST /speaking-session/{id}/text-input` (#18)
+**Lỗi mới:**
 
-**Input/Output:** không đổi.
-
-**Lỗi mới:** `403` `8116` `SPEAKING_TURN_LIMIT_REACHED` khi đã dùng hết `studentTurnLimit`.
-- Lần gửi bị chặn này **vẫn bị trừ 1 lượt AI**, nên app cần khoá nút trước khi người học gửi.
-- Xử lý: mời người học gọi `POST /speaking-session/{id}/end`.
-
-### 3.9 `POST /speaking-session/{id}/hints` (#19)
-
-**Output:** `phrases` có thể là `[]` (kịch bản tự tạo không có câu gợi ý); khi đó `hintUsedCount` không tăng. Nên ẩn nút gợi ý khi kịch bản không có `hints`.
-
-### 3.10 `GET /speaking-session/reports` (#20)
-
-**Output:** không đổi trường. `scenarioId` của kịch bản tự tạo có thể lớn hơn 32767 (trước đây id kịch bản là `smallint`); Dart dùng `int` thì không ảnh hưởng. Báo cáo của kịch bản đã xoá vẫn còn trong danh sách.
-
----
-
-## 4. Thay đổi hành vi (không đổi input/output)
-
-| API | Thay đổi | Mobile cần làm |
-|---|---|---|
-| Speaking: SSE `stream-response`, `audio-input`, `text-input` | AI phản hồi nhanh hơn: job được xử lý ngay sau khi gửi thay vì chờ lượt quét định kỳ. `POST /{id}/retry` và `/{id}/turns/{turnId}/retry` cũng xử lý ngay | Không cần sửa |
-| Speaking: lời thoại AI (`event: text`, `transcriptText` của lượt AI) | Chỉ còn câu nói thuần, không markdown, emoji hay `*cử chỉ*`; độ dài theo CEFR (A1/A2 ≤ 30 từ, B1 ≤ 50, B2+ ≤ 80); kết thúc bằng một câu hỏi dẫn tới mục tiêu tiếp theo (trừ khi đã đạt hết mục tiêu) | Không cần lọc markdown phía app nữa |
-| Speaking: nhận xét từng lượt (`grammarErrors`, `vocabularySuggestions`) và báo cáo cuối phiên (`evaluation`) | Cùng dạng JSON. Nhận xét theo trình độ, bỏ qua lỗi chính tả/dấu câu do nhận dạng giọng nói, tối đa 5 lỗi ngữ pháp và 3 gợi ý từ vựng mỗi lượt, giải thích bằng tiếng Việt đơn giản | Không cần sửa |
-| Thông báo (push, danh sách thông báo) | Thông báo mới được gửi ngay sau khi tạo, không còn trễ tới 30 phút | Không cần sửa |
-| Today Plan `GET /recommendations/today` | Tối đa 2 bài tập quá hạn mỗi ngày; trả nhanh hơn khi không có thay đổi | Không cần sửa |
-| Profile `GET /learner/profile`, Study time | Cập nhật sau mỗi hoạt động học (ôn từ, mini-game, phát âm, speaking, nộp bài), có thể trễ vài giây | Gọi lại khi quay về màn hình chính |
-| Đăng nhập / `refresh-token` | Refresh token mới gắn với id người dùng; token đã cấp trước đó vẫn dùng được | Không cần sửa |
-
----
-
-## 5. Mã lỗi mới
-
-| `code` | Tên | HTTP | API |
+| HTTP | `code` | Tên | Khi nào |
 |---|---|---|---|
-| 8116 | `SPEAKING_TURN_LIMIT_REACHED` | 403 | `audio-input`, `text-input` |
-| 8117 | `CUSTOM_SCENARIO_LIMIT_REACHED` | 403 | `POST /me/speaking-scenarios` |
-| 8118 | `SCENARIO_SUGGESTION_INVALID` | 502 | `POST /me/speaking-scenarios/suggest` |
+| 403 | 8116 | `SPEAKING_TURN_LIMIT_REACHED` | Đã dùng hết `studentTurnLimit` |
 
-Các mã đã có, nay xuất hiện thêm ở API mới: `8101` (kịch bản không tồn tại / không phải của mình), `8102` (trùng tên kịch bản), `6001` (hết lượt AI), `8105` (AI tạm lỗi).
+Mobile cần làm:
+- Gặp lỗi này thì khoá gửi và mời người học kết thúc phiên.
+- Lần gửi bị chặn này **vẫn bị trừ 1 lượt AI**, nên cần khoá nút trước theo #13.
+
+## 16. `POST /speaking-session/{id}/hints`
+
+**Request:** không đổi.
+
+**Response:** `phrases` có thể là `[]` (kịch bản tự tạo không có câu gợi ý); khi đó `hintUsedCount` không tăng.
+
+```json
+{ "success": true, "data": { "phrases": [] } }
+```
+
+Mobile cần làm: ẩn nút "Gợi ý" khi kịch bản không có `hints`; nếu vẫn nhận `[]` thì hiện "Kịch bản này không có gợi ý".
 
 ---
 
-## 6. Ngoài mobile (web admin), để đủ danh sách
-
-| API | Thay đổi |
-|---|---|
-| `POST`, `PUT /subscription-plans` | Input thêm `customScenarioLimit`, `customSessionTurnLimit` (≥ 1). Khi `PUT` không gửi 2 trường này thì giữ giá trị cũ |
-| `GET /speaking-scenarios?custom=true` | Admin/teacher xem kịch bản người học tự tạo để kiểm duyệt |
-| `PATCH /speaking-scenarios/{id}/activate`, `/deactivate` | Dùng được cho kịch bản tự tạo |
-| `PUT`, `DELETE /speaking-scenarios/{id}` | Chỉ áp dụng kịch bản hệ thống; id kịch bản tự tạo → `404` |
+Chi tiết luồng màn hình: [module_3/custom_scenario_mobile_guide.md](module_3/custom_scenario_mobile_guide.md) (kịch bản tự tạo), [module_5/mobile_integration_guide.md](module_5/mobile_integration_guide.md) (study-time, lịch sử lộ trình).
