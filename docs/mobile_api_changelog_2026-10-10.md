@@ -1,6 +1,6 @@
 # Thay đổi API cho Mobile – 09/10/2026 21:30 → 10/10/2026
 
-Không API cũ nào đổi **request** (cách gọi, payload gửi lên). Tài liệu gồm:
+Tài liệu gồm:
 
 - **Phần A:** 10 API mới cần tích hợp.
 - **Phần B:** 6 API cũ có **response** thay đổi (thêm trường, mã lỗi mới, giá trị mới); mobile cần cập nhật model và xử lý.
@@ -43,10 +43,28 @@ Quy ước chung không đổi:
 ```json
 {
   "timezone": "Asia/Ho_Chi_Minh",
-  "today": { "date": "2026-10-10", "measuredMinutes": 18, "estimatedMinutes": 6, "totalMinutes": 24, "activityCount": 5 },
+  "today": {
+    "date": "2026-10-10",
+    "measuredMinutes": 18,
+    "estimatedMinutes": 6,
+    "totalMinutes": 24,
+    "activityCount": 5
+  },
   "days": [
-    { "date": "2026-10-04", "measuredMinutes": 0, "estimatedMinutes": 0, "totalMinutes": 0, "activityCount": 0 },
-    { "date": "2026-10-10", "measuredMinutes": 18, "estimatedMinutes": 6, "totalMinutes": 24, "activityCount": 5 }
+    {
+      "date": "2026-10-04",
+      "measuredMinutes": 0,
+      "estimatedMinutes": 0,
+      "totalMinutes": 0,
+      "activityCount": 0
+    },
+    {
+      "date": "2026-10-10",
+      "measuredMinutes": 18,
+      "estimatedMinutes": 6,
+      "totalMinutes": 24,
+      "activityCount": 5
+    }
   ]
 }
 ```
@@ -64,10 +82,26 @@ Quy ước chung không đổi:
 
 ```json
 [
-  { "version": 2, "cefrLevel": "B1", "generatedAt": "2026-10-09T09:00:00", "supersededAt": null, "current": true,
-    "completedModules": 0, "totalModules": 12, "progressPercent": 0.00 },
-  { "version": 1, "cefrLevel": "A2", "generatedAt": "2026-10-01T10:20:00", "supersededAt": "2026-10-09T08:55:00",
-    "current": false, "completedModules": 5, "totalModules": 12, "progressPercent": 41.67 }
+  {
+    "version": 2,
+    "cefrLevel": "B1",
+    "generatedAt": "2026-10-09T09:00:00",
+    "supersededAt": null,
+    "current": true,
+    "completedModules": 0,
+    "totalModules": 12,
+    "progressPercent": 0.00
+  },
+  {
+    "version": 1,
+    "cefrLevel": "A2",
+    "generatedAt": "2026-10-01T10:20:00",
+    "supersededAt": "2026-10-09T08:55:00",
+    "current": false,
+    "completedModules": 5,
+    "totalModules": 12,
+    "progressPercent": 41.67
+  }
 ]
 ```
 
@@ -79,13 +113,28 @@ Quy ước chung không đổi:
 
 ```json
 {
-  "summary": { "version": 1, "cefrLevel": "A2", "generatedAt": "2026-10-01T10:20:00",
-               "supersededAt": "2026-10-09T08:55:00", "current": false,
-               "completedModules": 5, "totalModules": 12, "progressPercent": 41.67 },
-  "roadmap": { "...": "cùng dạng GET /onboarding/roadmap" },
+  "summary": {
+    "version": 1,
+    "cefrLevel": "A2",
+    "generatedAt": "2026-10-01T10:20:00",
+    "supersededAt": "2026-10-09T08:55:00",
+    "current": false,
+    "completedModules": 5,
+    "totalModules": 12,
+    "progressPercent": 41.67
+  },
+  "roadmap": {
+    "...": "cùng dạng GET /onboarding/roadmap"
+  },
   "modules": [
-    { "weekNumber": 1, "moduleKey": "VOCABULARY:12", "moduleType": "VOCABULARY",
-      "doneCount": 10, "totalCount": 10, "status": "COMPLETED" }
+    {
+      "weekNumber": 1,
+      "moduleKey": "VOCABULARY:12",
+      "moduleType": "VOCABULARY",
+      "doneCount": 10,
+      "totalCount": 10,
+      "status": "COMPLETED"
+    }
   ]
 }
 ```
@@ -154,7 +203,12 @@ AI hoàn thiện form người học đang nhập.
 **Input:** mọi trường của body #6 đều không bắt buộc, cộng thêm `description` (≤ 300 ký tự). Phải có `description` hoặc `situation`.
 
 ```json
-{ "description": "Tôi muốn luyện gọi món ở nhà hàng Ý", "situation": "ăn tối", "aiRole": "waiter", "goals": ["nói về đồ ăn"] }
+{
+  "description": "Tôi muốn luyện gọi món ở nhà hàng Ý",
+  "situation": "ăn tối",
+  "aiRole": "waiter",
+  "goals": ["nói về đồ ăn"]
+}
 ```
 
 **Output** `data`:
@@ -163,9 +217,21 @@ AI hoàn thiện form người học đang nhập.
 {
   "rejected": false,
   "rejectReason": null,
-  "suggestion": { "title": "...", "situation": "...", "aiRole": "...", "aiBehavior": "...",
-                  "goals": ["..."], "cefrLevel": "A2", "hints": ["..."] },
-  "changes": [ { "field": "goals", "note": "Tách \"nói về đồ ăn\" thành 3 việc cụ thể để chấm được." } ]
+  "suggestion": {
+    "title": "...",
+    "situation": "...",
+    "aiRole": "...",
+    "aiBehavior": "...",
+    "goals": ["..."],
+    "cefrLevel": "A2",
+    "hints": ["..."]
+  },
+  "changes": [
+    {
+      "field": "goals",
+      "note": "Tách \"nói về đồ ăn\" thành 3 việc cụ thể để chấm được."
+    }
+  ]
 }
 ```
 
@@ -189,8 +255,15 @@ AI hoàn thiện form người học đang nhập.
 **Output** `data`:
 
 ```json
-{ "plan": "BASIC", "dailyLimit": 5, "usedToday": 2, "remainingToday": 3,
-  "customScenarioCount": 1, "customScenarioLimit": 3, "customSessionTurnLimit": 10 }
+{
+  "plan": "BASIC",
+  "dailyLimit": 5,
+  "usedToday": 2,
+  "remainingToday": 3,
+  "customScenarioCount": 1,
+  "customScenarioLimit": 3,
+  "customSessionTurnLimit": 10
+}
 ```
 
 `dailyLimit` và `remainingToday` là `null` với PREMIUM (không giới hạn).
@@ -322,7 +395,12 @@ Mobile cần làm:
 **Response:** `phrases` có thể là `[]` (kịch bản tự tạo không có câu gợi ý); khi đó `hintUsedCount` không tăng.
 
 ```json
-{ "success": true, "data": { "phrases": [] } }
+{
+  "success": true,
+  "data": {
+    "phrases": []
+  }
+}
 ```
 
 Mobile cần làm: ẩn nút "Gợi ý" khi kịch bản không có `hints`; nếu vẫn nhận `[]` thì hiện "Kịch bản này không có gợi ý".
