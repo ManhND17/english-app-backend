@@ -36,6 +36,13 @@ class FileContentValidatorTest {
                 "application/vnd.openxmlformats-officedocument.wordprocessingml.document", pptx)));
     }
 
+    @Test void acceptsExcelWorkbookAndRejectsWordDisguisedAsExcel() throws Exception {
+        String xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+        assertDoesNotThrow(() -> validator.validate(openXml("xl/workbook.xml"), xlsx));
+        byte[] docx = openXml("word/document.xml");
+        assertThrows(AppException.class, () -> validator.validate(docx, xlsx));
+    }
+
     private byte[] openXml(String documentEntry) throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(output)) {

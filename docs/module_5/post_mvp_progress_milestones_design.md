@@ -30,7 +30,7 @@ Tài liệu phân tích, thiết kế và chia bước thực hiện cho 2 chứ
 - Điểm năng lực **không tự giảm** theo thời gian, nên "giảm" trong F6 chỉ xảy ra do kết quả học mới kém đi.
 - Kỹ năng Reading/Listening/Grammar chỉ có điểm từ placement (`source = PLACEMENT`). Không được tính là "tiến bộ" và không được trao mốc kỹ năng.
 - `current_streak` chỉ cập nhật khi người học học. Nếu nghỉ một ngày, giá trị trong DB vẫn là số cũ cho tới lần học sau, nên không dùng để hiển thị streak "hôm nay" mà không kiểm tra `last_activity_date`.
-- Quy ước migration cũ (Dev A `V65–V69`, Dev B `V70–V74`) không còn khớp, vì `V71–V73` đã dùng cho speaking và gói cước. Từ giờ dùng số tiếp theo: **`V76` cho F6, `V77` cho F7** (`V74`, `V75` đã được PR #103, #104 dùng cho IPA).
+- Quy ước migration cũ (Dev A `V65–V69`, Dev B `V70–V74`) không còn khớp, vì `V71–V73` đã dùng cho speaking và gói cước. Từ giờ dùng số tiếp theo: **`V76` cho F6, `V78` cho F7** (`V74`, `V75` đã được PR #103, #104 dùng cho IPA; `V77` dùng cho tài liệu Excel).
 
 ---
 
@@ -261,7 +261,7 @@ Tất cả: `@PreAuthorize("hasRole('STUDENT')")`, học viên lấy từ token,
 - **Làm lại placement sinh roadmap mới (`version` mới):** mốc module/tuần/roadmap tính lại theo version mới; mốc của version cũ vẫn giữ.
 - **Danh mục mốc nằm ở một chỗ** (`MilestoneCatalog`), để thêm mốc không phải sửa nhiều nơi.
 
-### 3.2 Dữ liệu – `V77__learner_milestones.sql`
+### 3.2 Dữ liệu – `V78__learner_milestones.sql`
 
 ```sql
 CREATE TABLE learner_milestones (
@@ -375,7 +375,7 @@ CREATE INDEX idx_learner_milestone_student ON learner_milestones (student_id, ac
 
 | Bước | Việc | File | Kiểm tra |
 |---|---|---|---|
-| 1 | Migration `V77`, entity, repository (`findByStudentId`, `findByStudentIdOrderByAchievedAtDesc`) | `V77__learner_milestones.sql`, `entity/adaptive/LearnerMilestone.java`, `repository/adaptive/LearnerMilestoneRepository.java` | IT Postgres: `UNIQUE` chặn trùng |
+| 1 | Migration `V78`, entity, repository (`findByStudentId`, `findByStudentIdOrderByAchievedAtDesc`) | `V78__learner_milestones.sql`, `entity/adaptive/LearnerMilestone.java`, `repository/adaptive/LearnerMilestoneRepository.java` | IT Postgres: `UNIQUE` chặn trùng |
 | 2 | `MilestoneType` enum, `MilestoneCatalog` (ngưỡng, loại có thông báo, mẫu thông báo) | `entity/enums/MilestoneType.java`, `service/adaptive/milestone/MilestoneCatalog.java` | |
 | 3 | `MilestoneDetector`: nhận trạng thái hiện tại (streak, tổng hoạt động, điểm kỹ năng, sự kiện roadmap), trả danh sách mốc ứng viên; logic thuần, không đụng DB | `MilestoneDetector.java` | Unit: đúng ngưỡng; kỹ năng `PLACEMENT` không được mốc; nhiều mốc cùng lúc |
 | 4 | `MilestoneConsumer`: lọc mốc đã có, lưu, gửi tối đa 1 thông báo | `MilestoneConsumer.java` | Unit: xử lý lại sự kiện không tạo mốc trùng, không gửi trùng; IT: chạy cùng transaction với Learner Model |
@@ -410,7 +410,7 @@ CREATE INDEX idx_learner_milestone_student ON learner_milestones (student_id, ac
 
 | # | Vấn đề | Đề xuất mặc định |
 |---|---|---|
-| R1 | Học viên đang dùng đã vượt ngưỡng (ví dụ streak 20) sẽ nhận nhiều mốc cùng lúc ở lần học đầu tiên sau khi deploy F7 | Chấp nhận (chưa có người dùng production). Nếu đã có: migration `V77` thêm sẵn mốc đã đạt với `payload.backfilled = true` và không gửi thông báo |
+| R1 | Học viên đang dùng đã vượt ngưỡng (ví dụ streak 20) sẽ nhận nhiều mốc cùng lúc ở lần học đầu tiên sau khi deploy F7 | Chấp nhận (chưa có người dùng production). Nếu đã có: migration `V78` thêm sẵn mốc đã đạt với `payload.backfilled = true` và không gửi thông báo |
 | R2 | Mốc streak dựa vào `student_stats`, được cập nhật ở nhiều module khác nhau | Giữ; nếu thấy lệch thì kiểm tra các chỗ ghi streak, không tính lại trong F7 |
 | R3 | Snapshot ghi khi sự kiện được xử lý, nên điểm là điểm lúc xử lý chứ không phải đúng lúc học | Chấp nhận: độ trễ chỉ vài giây; sự kiện bị trễ qua ngày vẫn vào đúng ngày học |
 | R4 | Số lần ghi DB tăng thêm 1–2 lần mỗi sự kiện | Nhỏ so với các consumer hiện có; theo dõi thời gian xử lý sự kiện sau khi bật |

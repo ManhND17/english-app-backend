@@ -2,6 +2,8 @@ package com.example.english_app.service.classroom;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.Locale;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -19,6 +21,7 @@ import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.TeachingMaterial;
 import com.example.english_app.entity.enums.FileType;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.repository.classroom.CourseRepository;
@@ -46,7 +49,21 @@ public class TeachingMaterialService {
     private final StoredFileStore storedFileStore;
     private final FileContentValidator contentValidator;
 
-    private static final long MAX_FILE_SIZE_BYTES = 5L * 1024 * 1024;
+    /** Cloudinary's free plan limit for raw files (Word, PowerPoint, Excel, PDF). */
+    private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
+    private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    /** Used when the browser sends no type or a generic one, e.g. for Office files on a PC without Office. */
+    private static final Map<String, String> CONTENT_TYPE_BY_EXTENSION = Map.of(
+            "pdf", "application/pdf",
+            "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "xlsx", XLSX,
+            "mp4", "video/mp4",
+            "mp3", "audio/mpeg",
+            "jpg", "image/jpeg",
+            "jpeg", "image/jpeg",
+            "png", "image/png",
+            "webp", "image/webp");
     private static final Duration CONTENT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -56,6 +73,7 @@ public class TeachingMaterialService {
             "application/pdf",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            XLSX,
             "video/mp4",
             "audio/mpeg",
             "audio/mp3",
@@ -76,11 +94,10 @@ public class TeachingMaterialService {
             courseAccessService.requireTeacherOrAdmin(teacherId, course);
         }
 
-        validateUpload(file);
+        String contentType = validatedContentType(file);
         validateTitle(title);
-        contentValidator.validate(file);
 
-        String resourceType = determineResourceType(file.getContentType());
+        String resourceType = determineResourceType(contentType);
         UploadedFile uploaded;
         try {
             uploaded = cloudinaryService.uploadWithMetadata(file.getBytes(), resourceType, "materials", file.getOriginalFilename());
@@ -88,7 +105,7 @@ public class TeachingMaterialService {
             throw new RuntimeException("Failed to read file bytes", e);
         }
 
-        FileType fileType = determineFileTypeEnum(file.getContentType());
+        FileType fileType = determineFileTypeEnum(contentType);
 
         Integer fileSizeKb = (int) ((file.getSize() + 1023) / 1024);
 
@@ -164,13 +181,12 @@ public class TeachingMaterialService {
         }
         courseAccessService.requireTeacherOrAdmin(teacherId, material.getCourse());
 
-        validateUpload(file);
+        String contentType = validatedContentType(file);
         if (title != null && !title.isBlank()) {
             validateTitle(title);
         }
-        contentValidator.validate(file);
 
-        String resourceType = determineResourceType(file.getContentType());
+        String resourceType = determineResourceType(contentType);
         UploadedFile uploaded;
         try {
             uploaded = cloudinaryService.uploadWithMetadata(file.getBytes(), resourceType, "materials", file.getOriginalFilename());
@@ -185,7 +201,7 @@ public class TeachingMaterialService {
         material.setFileUrl(uploaded.url());
         material.setCloudinaryPublicId(uploaded.publicId());
         material.setCloudinaryResourceType(uploaded.resourceType());
-        material.setFileType(determineFileTypeEnum(file.getContentType()));
+        material.setFileType(determineFileTypeEnum(contentType));
         material.setFileSizeKb((int) ((file.getSize() + 1023) / 1024));
         if (title != null && !title.isBlank()) {
             material.setTitle(title.trim());
@@ -219,6 +235,8 @@ public class TeachingMaterialService {
             return FileType.DOCX;
         if (contentType.contains("powerpoint") || contentType.contains("presentation"))
             return FileType.PPTX;
+        if (contentType.contains("spreadsheetml"))
+            return FileType.XLSX;
         if (contentType.startsWith("video/"))
             return FileType.MP4;
         if (contentType.startsWith("audio/"))
@@ -283,7 +301,7 @@ public class TeachingMaterialService {
 
     private static String extension(FileType type) {
         return switch (type) {
-            case PDF -> "pdf"; case DOCX -> "docx"; case PPTX -> "pptx";
+            case PDF -> "pdf"; case DOCX -> "docx"; case PPTX -> "pptx"; case XLSX -> "xlsx";
             case MP4 -> "mp4"; case MP3 -> "mp3";
             default -> null;
         };
@@ -312,6 +330,7 @@ public class TeachingMaterialService {
             case PDF -> "application/pdf";
             case DOCX -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             case PPTX -> "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            case XLSX -> XLSX;
             case MP4 -> "video/mp4";
             case MP3 -> "audio/mpeg";
             default -> "application/octet-stream";
@@ -320,7 +339,7 @@ public class TeachingMaterialService {
 
     private String downloadName(TeachingMaterial material, String contentType) {
         String extension = switch (material.getFileType()) {
-            case PDF -> ".pdf"; case DOCX -> ".docx"; case PPTX -> ".pptx";
+            case PDF -> ".pdf"; case DOCX -> ".docx"; case PPTX -> ".pptx"; case XLSX -> ".xlsx";
             case MP4 -> ".mp4"; case MP3 -> ".mp3";
             default -> imageExtension(contentType);
         };
@@ -336,11 +355,37 @@ public class TeachingMaterialService {
         };
     }
 
-    private void validateUpload(MultipartFile file) {
-        if (file == null || file.isEmpty() || file.getSize() > MAX_FILE_SIZE_BYTES
-                || file.getContentType() == null || !ALLOWED_CONTENT_TYPES.contains(file.getContentType())) {
-            throw ErrorCode.INVALID_REQUEST.toException();
+    /**
+     * Size, type and real content of an uploaded file. The type comes from the browser when it is one we accept,
+     * otherwise from the extension; either way the bytes must match it.
+     */
+    private String validatedContentType(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Vui lòng chọn tệp tải lên");
         }
+        if (file.getSize() > MAX_FILE_SIZE_BYTES) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Tệp vượt quá 10 MB");
+        }
+        String browserType = file.getContentType() == null ? "" : file.getContentType().split(";", 2)[0].strip();
+        String contentType = ALLOWED_CONTENT_TYPES.contains(browserType)
+                ? browserType
+                : CONTENT_TYPE_BY_EXTENSION.get(extensionOf(file.getOriginalFilename()));
+        if (contentType == null) {
+            throw new AppException(ErrorCode.INVALID_REQUEST,
+                    "Chỉ hỗ trợ PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), MP4, MP3 và ảnh JPG/PNG/WebP");
+        }
+        try {
+            contentValidator.validate(file.getBytes(), contentType);
+        } catch (IOException | AppException exception) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Tệp bị hỏng hoặc nội dung không đúng định dạng");
+        }
+        return contentType;
+    }
+
+    private static String extensionOf(String filename) {
+        if (filename == null) return "";
+        int dot = filename.lastIndexOf('.');
+        return dot < 0 ? "" : filename.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
     private void validateTitle(String title) {

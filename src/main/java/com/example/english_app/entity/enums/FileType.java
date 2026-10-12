@@ -4,6 +4,7 @@ public enum FileType {
     PDF,
     DOCX,
     PPTX,
+    XLSX,
     MP4,
     MP3,
     OTHER

@@ -146,6 +146,71 @@ class TeachingMaterialServiceTest {
         }
     }
 
+    private TeachingMaterial existingMaterial() {
+        TeachingMaterial material = TeachingMaterial.builder().id(3L).course(Course.builder().id(10L).build())
+                .title("Old").fileType(FileType.PDF).fileUrl("https://cdn.test/old.pdf")
+                .cloudinaryPublicId("materials/old").cloudinaryResourceType("raw").fileSizeKb(10).build();
+        when(teachingMaterialRepository.findById(3L)).thenReturn(Optional.of(material));
+        return material;
+    }
+
+    @Test
+    void pptxSentAsGenericBinaryIsRecognisedByItsExtension() throws Exception {
+        TeachingMaterial material = existingMaterial();
+        when(cloudinaryService.uploadWithMetadata(any(), eq("raw"), eq("materials"), eq("slides.pptx")))
+                .thenReturn(new CloudinaryService.UploadedFile("https://cdn.test/slides.pptx", "materials/s.pptx", "raw"));
+        when(teachingMaterialRepository.save(any(TeachingMaterial.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        // A PC without Office sends .pptx as application/octet-stream.
+        MockMultipartFile file = new MockMultipartFile("file", "slides.pptx", "application/octet-stream", PDF_BYTES);
+
+        service.replaceMaterialFile(3L, 5L, 10L, file, null);
+
+        verify(contentValidator).validate(any(byte[].class),
+                eq("application/vnd.openxmlformats-officedocument.presentationml.presentation"));
+        assertEquals(FileType.PPTX, material.getFileType());
+    }
+
+    @Test
+    void excelWorkbookIsAccepted() throws Exception {
+        TeachingMaterial material = existingMaterial();
+        when(cloudinaryService.uploadWithMetadata(any(), eq("raw"), eq("materials"), eq("scores.xlsx")))
+                .thenReturn(new CloudinaryService.UploadedFile("https://cdn.test/scores.xlsx", "materials/x.xlsx", "raw"));
+        when(teachingMaterialRepository.save(any(TeachingMaterial.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        MockMultipartFile file = new MockMultipartFile("file", "scores.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", PDF_BYTES);
+
+        service.replaceMaterialFile(3L, 5L, 10L, file, null);
+
+        assertEquals(FileType.XLSX, material.getFileType());
+    }
+
+    @Test
+    void unsupportedOrOversizedFilesGetAClearMessage() {
+        existingMaterial();
+        MockMultipartFile legacyExcel = new MockMultipartFile("file", "scores.xls", "application/vnd.ms-excel", PDF_BYTES);
+        AppException unsupported = assertThrows(AppException.class,
+                () -> service.replaceMaterialFile(3L, 5L, 10L, legacyExcel, null));
+        assertTrue(unsupported.getMessage().contains("Excel (.xlsx)"));
+
+        MockMultipartFile huge = new MockMultipartFile("file", "big.pptx", "application/octet-stream",
+                new byte[10 * 1024 * 1024 + 1]);
+        AppException tooBig = assertThrows(AppException.class, () -> service.replaceMaterialFile(3L, 5L, 10L, huge, null));
+        assertTrue(tooBig.getMessage().contains("10 MB"));
+        verifyNoInteractions(cloudinaryService);
+    }
+
+    @Test
+    void fileWhoseContentDoesNotMatchItsTypeIsRejected() {
+        existingMaterial();
+        doThrow(ErrorCode.INVALID_REQUEST.toException()).when(contentValidator).validate(any(byte[].class), any());
+        MockMultipartFile fake = new MockMultipartFile("file", "virus.pptx", "application/octet-stream", PDF_BYTES);
+
+        AppException error = assertThrows(AppException.class, () -> service.replaceMaterialFile(3L, 5L, 10L, fake, null));
+
+        assertTrue(error.getMessage().contains("không đúng định dạng"));
+        verifyNoInteractions(cloudinaryService);
+    }
+
     @Test
     void replaceFileRejectsMaterialFromAnotherCourse() {
         TeachingMaterial material = TeachingMaterial.builder().id(3L).course(Course.builder().id(99L).build()).build();

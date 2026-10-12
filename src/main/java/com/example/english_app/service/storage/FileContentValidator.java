@@ -17,8 +17,15 @@ import java.util.zip.ZipInputStream;
 public class FileContentValidator {
     public void validate(MultipartFile file) {
         try {
-            byte[] bytes = file.getBytes();
-            String mime = file.getContentType();
+            validate(file.getBytes(), file.getContentType());
+        } catch (IOException exception) {
+            throw ErrorCode.INVALID_REQUEST.toException();
+        }
+    }
+
+    /** Checks that the bytes really are a file of {@code mime}, whatever name or type the browser sent. */
+    public void validate(byte[] bytes, String mime) {
+        try {
             boolean valid = mime != null && switch (mime) {
                 case "application/pdf" -> starts(bytes, "%PDF-") && new String(bytes,
                         Math.max(0, bytes.length - 2048), Math.min(bytes.length, 2048), StandardCharsets.ISO_8859_1)
@@ -27,6 +34,8 @@ public class FileContentValidator {
                     validOpenXml(bytes, "ppt/presentation.xml");
                 case "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ->
                     validOpenXml(bytes, "word/document.xml");
+                case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" ->
+                    validOpenXml(bytes, "xl/workbook.xml");
                 case "video/mp4" ->
                     bytes.length >= 12 && new String(bytes, 4, 4, StandardCharsets.US_ASCII).equals("ftyp");
                 case "audio/mpeg", "audio/mp3" -> starts(bytes, "ID3")
