@@ -198,9 +198,10 @@ public class TeachingMaterialService {
     private String determineResourceType(String contentType) {
         if (contentType != null && contentType.startsWith("video/"))
             return "video";
-        // Cloudinary serves PDFs uploaded as images inline in the browser.
+        // PDFs are stored as raw files: Cloudinary blocks public delivery of PDFs stored as images by default.
+        // The app previews them through /view, which sets the PDF content type itself.
         if ("application/pdf".equals(contentType))
-            return "image";
+            return "raw";
         // Cloudinary's video resource type also supports audio playback/delivery.
         if (contentType != null && contentType.startsWith("audio/"))
             return "video";
@@ -235,16 +236,17 @@ public class TeachingMaterialService {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
         courseAccessService.requireCourseViewer(actorId, material.getCourse());
-        HttpResponse<byte[]> response;
-        try {
-            response = httpClient.send(HttpRequest.newBuilder(URI.create(material.getFileUrl()))
-                    .timeout(CONTENT_REQUEST_TIMEOUT)
-                    .GET().build(), HttpResponse.BodyHandlers.ofByteArray());
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw contentUnavailable(material, exception.toString());
-        } catch (IOException | IllegalArgumentException exception) {
-            throw contentUnavailable(material, exception.toString());
+        HttpResponse<byte[]> response = fetch(material, material.getFileUrl());
+        if (isDeliveryBlocked(response.statusCode()) && signedDownloadPossible(material)) {
+            // Cloudinary blocks public delivery of PDFs stored as images (HTTP 401); the signed API link is allowed.
+            String signedUrl;
+            try {
+                signedUrl = cloudinaryService.signedDownloadUrl(material.getCloudinaryPublicId(),
+                        material.getCloudinaryResourceType(), extension(material.getFileType()));
+            } catch (RuntimeException exception) {
+                throw contentUnavailable(material, exception.toString());
+            }
+            response = fetch(material, signedUrl);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
             throw contentUnavailable(material, "HTTP " + response.statusCode());
@@ -253,6 +255,38 @@ public class TeachingMaterialService {
                 .map(value -> value.split(";", 2)[0]).orElse(null);
         String contentType = mimeType(material.getFileType(), remoteContentType);
         return new MaterialContent(response.body(), contentType, downloadName(material, contentType));
+    }
+
+    private HttpResponse<byte[]> fetch(TeachingMaterial material, String url) {
+        try {
+            return httpClient.send(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(CONTENT_REQUEST_TIMEOUT)
+                    .GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw contentUnavailable(material, exception.toString());
+        } catch (IOException | IllegalArgumentException exception) {
+            throw contentUnavailable(material, exception.toString());
+        }
+    }
+
+    private static boolean isDeliveryBlocked(int status) {
+        return status == 401 || status == 403 || status == 404;
+    }
+
+    /** Raw files are never blocked and keep their extension in the public id, so only image/video need signing. */
+    private static boolean signedDownloadPossible(TeachingMaterial material) {
+        return material.getCloudinaryPublicId() != null && extension(material.getFileType()) != null
+                && ("image".equals(material.getCloudinaryResourceType())
+                        || "video".equals(material.getCloudinaryResourceType()));
+    }
+
+    private static String extension(FileType type) {
+        return switch (type) {
+            case PDF -> "pdf"; case DOCX -> "docx"; case PPTX -> "pptx";
+            case MP4 -> "mp4"; case MP3 -> "mp3";
+            default -> null;
+        };
     }
 
     /** Storage failures are not server bugs: log the cause once and return a mapped 502 instead of a 500 stack trace. */

@@ -64,6 +64,20 @@ public class CloudinaryService {
         return extension.matches("\\.[a-z0-9]{1,10}") ? extension : "";
     }
 
+    /**
+     * Signed Admin API download link (valid about one hour). It works even when public delivery of the file type is
+     * blocked, which Cloudinary does by default for PDFs stored as {@code image}.
+     */
+    public String signedDownloadUrl(String publicId, String resourceType, String format) {
+        try {
+            return cloudinary.privateDownload(publicId, format, ObjectUtils.asMap(
+                    "resource_type", resourceType,
+                    "type", "upload"));
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot sign Cloudinary download", e);
+        }
+    }
+
     public void deleteFile(String publicId, String resourceType) {
         try {
             Map<?, ?> result = cloudinary.uploader().destroy(publicId, ObjectUtils.asMap(
