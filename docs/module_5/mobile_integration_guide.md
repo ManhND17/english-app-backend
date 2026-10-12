@@ -9,6 +9,7 @@ không đổi, tài liệu này bổ sung các API mới và luồng gọi).
 |---|---|
 | **API mới** `GET /api/v1/learner/study-time` | Hiển thị số phút học hôm nay / biểu đồ 7 ngày |
 | **API mới** `GET /api/v1/onboarding/roadmap/history` và `/history/{version}` | Màn hình "Lộ trình cũ" sau khi làm lại placement |
+| **API mới (12/10)** `GET /api/v1/learner/progress/summary` và `/learner/progress/history` | Màn hình "Tiến bộ": tóm tắt và biểu đồ 7/30/90 ngày (mục 6.5) |
 | Today Plan: tối đa 2 bài tập quá hạn mỗi ngày | Không cần làm gì; danh sách ngắn hơn |
 | Today Plan trả nhanh hơn khi không có thay đổi | Không cần làm gì; vẫn gọi lại như trước |
 | Điểm năng lực, thời gian học cập nhật sau mỗi hoạt động học | Gọi lại Profile / Study time khi quay về màn hình chính |
@@ -44,6 +45,8 @@ không đổi, tài liệu này bổ sung các API mới và luồng gọi).
 | `GET /recommendations/today?budgetMinutes=` | Kế hoạch học hôm nay (Today Plan) |
 | `GET /learner/profile` | Hồ sơ năng lực: CEFR, điểm từng kỹ năng |
 | `GET /learner/study-time?days=` | Thời gian học hôm nay và N ngày gần nhất |
+| `GET /learner/progress/summary` | Tóm tắt tiến bộ: hôm nay, streak, kỹ năng cần tập trung, thay đổi 7 ngày |
+| `GET /learner/progress/history?range=` | Tiến bộ từng ngày để vẽ biểu đồ |
 | `GET /onboarding/roadmap/progress` | Tiến độ roadmap hiện tại |
 | `GET /onboarding/roadmap/history` | Danh sách các roadmap (hiện tại + cũ) |
 | `GET /onboarding/roadmap/history/{version}` | Chi tiết một roadmap và tiến độ của nó |
@@ -218,6 +221,128 @@ GET /api/v1/learner/study-time?days=7
 
 ---
 
+## 6.5. Tiến bộ theo ngày (mới)
+
+### Tóm tắt
+
+```http
+GET /api/v1/learner/progress/summary
+```
+
+```json
+{
+  "success": true,
+  "message": "Thành công",
+  "data": {
+    "cefr": "A2",
+    "overallMastery": 58.40,
+    "currentRoadmap": {
+      "roadmapVersion": 2,
+      "week": 3,
+      "moduleKey": "SPEAKING:12"
+    },
+    "today": {
+      "date": "2026-10-12",
+      "measuredMinutes": 18,
+      "estimatedMinutes": 6,
+      "totalMinutes": 24,
+      "activityCount": 5
+    },
+    "streak": {
+      "current": 6,
+      "studiedToday": true
+    },
+    "focusSkills": [
+      "PRONUNCIATION",
+      "SPEAKING"
+    ],
+    "changes": {
+      "comparedWith": "2026-10-05",
+      "skills": [
+        {
+          "skill": "VOCABULARY",
+          "from": 67.00,
+          "to": 71.20,
+          "delta": 4.20
+        },
+        {
+          "skill": "PRONUNCIATION",
+          "from": 52.00,
+          "to": 49.50,
+          "delta": -2.50
+        }
+      ]
+    },
+    "nextMilestone": null
+  },
+  "timestamp": "2026-10-12T08:00:00"
+}
+```
+
+| Trường | Hiển thị |
+|---|---|
+| `currentRoadmap` | Tuần và module đang học. `null` khi chưa có roadmap; `moduleKey = null` khi đã xong roadmap |
+| `today` | Cùng dạng phần `today` của `/learner/study-time` |
+| `streak.current` | Số ngày học liên tiếp; bằng 0 nếu đã bỏ lỡ một ngày. `studiedToday = false` → nhắc "Học hôm nay để giữ chuỗi" |
+| `focusSkills` | Tối đa 2 kỹ năng đã luyện có điểm thấp nhất (không gồm kỹ năng chỉ có điểm placement) |
+| `changes.skills` | Kỹ năng tăng (`delta > 0`) hoặc giảm (`delta < 0`) so với ngày `comparedWith` (khoảng 7 ngày trước); sắp theo mức thay đổi lớn nhất. Thay đổi dưới 0,5 điểm bị bỏ qua |
+| `changes.comparedWith` | `null` khi chưa có dữ liệu ngày trước để so (học viên mới) → ẩn phần "Thay đổi" |
+| `nextMilestone` | Luôn `null` cho tới khi có tính năng Mốc thành tích (F7) |
+
+Lỗi: chưa làm placement → `409`, code `5017`.
+
+### Lịch sử để vẽ biểu đồ
+
+```http
+GET /api/v1/learner/progress/history?range=30d
+```
+
+- `range`: `7d`, `30d` (mặc định) hoặc `90d`. Giá trị khác → `400`, code `4001`.
+
+```json
+{
+  "success": true,
+  "message": "Thành công",
+  "data": {
+    "range": "7d",
+    "timezone": "Asia/Ho_Chi_Minh",
+    "days": [
+      {
+        "date": "2026-10-06",
+        "studied": false,
+        "totalMinutes": 0,
+        "activityCount": 0,
+        "overallMastery": 55.10,
+        "skills": {
+          "VOCABULARY": 66.00,
+          "PRONUNCIATION": 50.20
+        }
+      },
+      {
+        "date": "2026-10-07",
+        "studied": true,
+        "totalMinutes": 22,
+        "activityCount": 4,
+        "overallMastery": 56.30,
+        "skills": {
+          "VOCABULARY": 68.40,
+          "PRONUNCIATION": 50.20
+        }
+      }
+    ]
+  },
+  "timestamp": "2026-10-12T08:00:00"
+}
+```
+
+- `days` sắp cũ → mới, luôn đủ số ngày, phần tử cuối là hôm nay — vẽ biểu đồ trực tiếp, không cần lấp ngày trống.
+- Ngày không học: `studied = false`, thời gian 0, điểm giữ nguyên ngày học gần nhất trước đó.
+- Trước ngày học đầu tiên: `overallMastery = null`, `skills = {}` → không vẽ điểm.
+- `skills` gồm cả kỹ năng chỉ có điểm placement (đường thẳng); có thể lọc theo `/learner/profile` (`source = PLACEMENT`).
+- Số liệu hôm nay cập nhật vài giây sau mỗi hoạt động học.
+
+---
+
 ## 7. Roadmap
 
 ### 7.1. Tiến độ roadmap hiện tại
@@ -276,6 +401,7 @@ GET /api/v1/onboarding/roadmap/history/{version}
 | Mở app / vào màn hình chính | Today Plan, Profile, Study time (`days=7`) — gọi song song |
 | Quay lại từ màn hình học (ôn từ, mini-game, phát âm, speaking, nộp bài) | Today Plan; Profile và Study time khi màn hình chính hiện lại |
 | Kéo để làm mới | Cả 3 API trên |
+| Mở màn hình "Tiến bộ" | Progress summary và Progress history (`range=7d` mặc định trên app, đổi tab thì gọi lại với `30d`/`90d`) |
 | Hoàn thành / làm lại placement | Roadmap progress, Today Plan, Profile; khi roadmap mới sẵn sàng (theo `/onboarding/roadmap/status`) mới gọi lại Today Plan |
 | Mở màn hình lộ trình | Roadmap progress; nút "Lộ trình cũ" → Roadmap history |
 

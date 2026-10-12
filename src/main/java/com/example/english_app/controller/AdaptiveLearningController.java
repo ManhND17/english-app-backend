@@ -2,11 +2,15 @@ package com.example.english_app.controller;
 
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.adaptive.LearnerProfileResponse;
+import com.example.english_app.dto.response.adaptive.ProgressHistoryResponse;
+import com.example.english_app.dto.response.adaptive.ProgressSummaryResponse;
 import com.example.english_app.dto.response.adaptive.StudyTimeResponse;
 import com.example.english_app.dto.response.adaptive.TodayPlanResponse;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.service.adaptive.activity.StudyTimeService;
 import com.example.english_app.service.adaptive.learner.LearnerProfileService;
+import com.example.english_app.service.adaptive.progress.ProgressHistoryService;
+import com.example.english_app.service.adaptive.progress.ProgressSummaryService;
 import com.example.english_app.service.adaptive.recommendation.TodayPlanService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +35,8 @@ public class AdaptiveLearningController {
     private final TodayPlanService todayPlanService;
     private final LearnerProfileService learnerProfileService;
     private final StudyTimeService studyTimeService;
+    private final ProgressSummaryService progressSummaryService;
+    private final ProgressHistoryService progressHistoryService;
 
     @GetMapping("/recommendations/today")
     @Operation(summary = "Get today's persisted adaptive learning plan")
@@ -59,6 +65,24 @@ public class AdaptiveLearningController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(studyTimeService.getStudyTime(userId(authentication), days)));
+    }
+
+    @GetMapping("/learner/progress/summary")
+    @Operation(summary = "Progress summary: today, streak, focus skills and changes over the last 7 days")
+    public ResponseEntity<ApiResponse<ProgressSummaryResponse>> progressSummary(Authentication authentication) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(progressSummaryService.summary(userId(authentication))));
+    }
+
+    @GetMapping("/learner/progress/history")
+    @Operation(summary = "Day-by-day progress for charts; range 7d, 30d (default) or 90d")
+    public ResponseEntity<ApiResponse<ProgressHistoryResponse>> progressHistory(
+            Authentication authentication,
+            @RequestParam(required = false) String range) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(progressHistoryService.history(userId(authentication), range)));
     }
 
     private Long userId(Authentication authentication) {

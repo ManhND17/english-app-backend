@@ -53,6 +53,7 @@ public class AccountDataPurgeService {
 
             "DELETE FROM today_plans WHERE student_id = ?",
             "DELETE FROM student_daily_activity WHERE student_id = ?",
+            "DELETE FROM learner_progress_snapshots WHERE student_id = ?",
             "DELETE FROM learner_skill_states WHERE student_id = ?",
             "DELETE FROM learner_profiles WHERE student_id = ?",
             "DELETE FROM learning_events WHERE student_id = ?",
