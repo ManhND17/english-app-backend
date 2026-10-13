@@ -36,6 +36,8 @@ class AdminQuestionServiceTest {
 
     @Mock private QuestionRepository questionRepository;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
+    @Spy private PlacementQuestionQualityValidator qualityValidator =
+            new PlacementQuestionQualityValidator(objectMapper);
     @InjectMocks private AdminQuestionServiceImpl adminQuestionService;
 
     private Question buildQuestion(Long id, CefrLevel level, Skill skill) {
@@ -76,8 +78,9 @@ class AdminQuestionServiceTest {
                 .cefrLevel(CefrLevel.B1)
                 .skill(Skill.GRAMMAR)
                 .questionType(QuestionType.MULTIPLE_CHOICE)
-                .contentJson("{\"question\":\"Test\",\"options\":[\"A\",\"B\"]}")
-                .correctAnswer("A")
+                .contentJson("{\"question\":\"If I had known, I ___ earlier.\","
+                        + "\"options\":[\"would call\",\"would have called\",\"called\",\"had called\"]}")
+                .correctAnswer("would have called")
                 .timeoutSeconds(30)
                 .build();
 

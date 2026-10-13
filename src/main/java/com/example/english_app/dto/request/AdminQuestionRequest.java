@@ -73,10 +73,11 @@ public class AdminQuestionRequest {
             **PRONUNCIATION:**
             ```json
             {
-              "word": "comfortable",
-              "ipaTranscription": "/ˈkʌmf.tə.bəl/",
-              "instruction": "Đọc to từ bên dưới",
-              "audioGuideUrl": "https://storage.../comfortable_guide.mp3"
+              "word": "The weather is warmer today.",
+              "referenceText": "The weather is warmer today.",
+              "ipaTranscription": "/ðə ˈwɛðər ɪz ˈwɔːrmər təˈdeɪ/",
+              "assessmentFocus": "th, r-colored vowels and sentence stress",
+              "instruction": "Read the sentence at a natural pace."
             }
             ```
             """,

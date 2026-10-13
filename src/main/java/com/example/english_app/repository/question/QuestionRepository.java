@@ -27,7 +27,13 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             FROM questions q
             WHERE q.skill = :skill
               AND q.is_active = true
-              AND (:skill <> 'LISTENING' OR q.placement_audio_url IS NOT NULL)
+              AND (:skill <> 'LISTENING' OR (
+                    q.placement_audio_url LIKE 'https://%'
+                    AND LOWER(q.placement_audio_url) NOT LIKE '%soundhelix.com%'
+                    AND LOWER(q.placement_audio_url) NOT LIKE '%example.com%'
+                    AND LOWER(q.placement_audio_url) NOT LIKE '%localhost%'
+                    AND LOWER(q.placement_audio_url) NOT LIKE '%/tts/stream%'
+              ))
               AND NOT EXISTS (
                   SELECT 1
                   FROM placement_test_answers a
@@ -88,7 +94,11 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     /** Learner-ready questions; listening items count only after media was pre-generated. */
     @Query("SELECT q.skill, COUNT(q) FROM Question q WHERE q.isActive = true " +
            "AND (q.skill <> com.example.english_app.entity.enums.Skill.LISTENING " +
-           "OR q.placementAudioUrl IS NOT NULL) GROUP BY q.skill")
+           "OR (q.placementAudioUrl LIKE 'https://%' " +
+           "AND LOWER(q.placementAudioUrl) NOT LIKE '%soundhelix.com%' " +
+           "AND LOWER(q.placementAudioUrl) NOT LIKE '%example.com%' " +
+           "AND LOWER(q.placementAudioUrl) NOT LIKE '%localhost%' " +
+           "AND LOWER(q.placementAudioUrl) NOT LIKE '%/tts/stream%')) GROUP BY q.skill")
     List<Object[]> countPlacementReadyGroupBySkill();
 
     List<Question> findBySkillAndQuestionType(Skill skill, QuestionType questionType);

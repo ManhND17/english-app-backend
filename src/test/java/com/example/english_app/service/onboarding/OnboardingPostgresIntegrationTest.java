@@ -102,6 +102,66 @@ class OnboardingPostgresIntegrationTest {
                 .isInstanceOf(DataAccessException.class);
     }
 
+    @Test
+    void curatedPlacementMigrationRemovesFixturesAndStagesReviewedListeningMedia() {
+        Integer activePlaceholders = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM questions
+                WHERE is_active = true
+                  AND (
+                    content_json->>'question' LIKE 'Choose the best word:%'
+                    OR content_json->>'question' LIKE 'Choose the correct grammar:%'
+                    OR content_json->>'passage' LIKE 'This is a passage for level %'
+                    OR content_json->>'question' LIKE 'What did you hear about %'
+                    OR content_json->>'ipaTranscription' IN
+                       ('/apple/', '/banana/', '/cat/', '/dog/', '/elephant/')
+                  )
+                """, Integer.class);
+        Integer dummyAudio = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM questions
+                WHERE LOWER(COALESCE(placement_audio_url, '')) LIKE '%soundhelix.com%'
+                """, Integer.class);
+        Integer curatedItems = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM questions
+                WHERE content_json->>'source' = 'NEXLINGO_ORIGINAL'
+                  AND content_json->>'contentVersion' LIKE '2026-10-13.%'
+                """, Integer.class);
+        Integer activeUnreviewedItems = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM questions
+                WHERE is_active = true
+                  AND COALESCE(content_json->>'source', '') <> 'NEXLINGO_ORIGINAL'
+                """, Integer.class);
+
+        assertThat(activePlaceholders).isZero();
+        assertThat(dummyAudio).isZero();
+        assertThat(curatedItems).isEqualTo(150);
+        assertThat(activeUnreviewedItems).isZero();
+
+        for (String level : new String[]{"A1", "A2", "B1", "B2", "C1", "C2"}) {
+            Integer stagedListening = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM questions
+                    WHERE cefr_level = ?
+                      AND skill = 'LISTENING'
+                      AND is_active = false
+                      AND content_json->>'publicationStatus' = 'APPROVED_PENDING_AUDIO'
+                    """, Integer.class, level);
+            assertThat(stagedListening).as("staged listening items for %s", level).isEqualTo(5);
+
+            for (String skill : new String[]{"VOCABULARY", "GRAMMAR", "READING", "PRONUNCIATION"}) {
+                Integer publishedItems = jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM questions
+                        WHERE cefr_level = ?
+                          AND skill = ?
+                          AND is_active = true
+                          AND content_json->>'source' = 'NEXLINGO_ORIGINAL'
+                        """, Integer.class, level, skill);
+                assertThat(publishedItems)
+                        .as("published %s items for %s", skill, level)
+                        .isEqualTo(5);
+            }
+        }
+    }
+
     private static boolean columnExists(String table, String column) {
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS (

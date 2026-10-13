@@ -7,7 +7,11 @@ import com.example.english_app.entity.question.Question;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,8 +46,28 @@ class PlacementQuestionContentMapperTest {
 
         Map<String, Object> content = mapper.toLearnerContent(question);
 
-        assertThat(content).containsKeys("word", "ipaTranscription", "instruction");
+        assertThat(content).containsKeys("word", "referenceText", "ipaTranscription", "instruction");
+        assertThat(content.get("referenceText")).isEqualTo("entrepreneur");
         assertThat(content).doesNotContainKeys("ipa", "transcript", "correctAnswer");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void optionOrderIsStableForRetriesAndVariesAcrossSessions() {
+        Question question = base(QuestionType.MULTIPLE_CHOICE, Skill.VOCABULARY,
+                """
+                {"question":"Which option is correct?", "options":["A","B","C","D"]}
+                """);
+
+        List<String> first = (List<String>) mapper.toLearnerContent(question, 41L).get("options");
+        List<String> retry = (List<String>) mapper.toLearnerContent(question, 41L).get("options");
+        Set<List<String>> orders = LongStream.rangeClosed(1, 48)
+                .mapToObj(sessionId -> (List<String>) mapper.toLearnerContent(question, sessionId).get("options"))
+                .collect(Collectors.toSet());
+
+        assertThat(retry).containsExactlyElementsOf(first);
+        assertThat(first).containsExactlyInAnyOrder("A", "B", "C", "D");
+        assertThat(orders).hasSizeGreaterThan(4);
     }
 
     private Question base(QuestionType type, Skill skill, String content) {

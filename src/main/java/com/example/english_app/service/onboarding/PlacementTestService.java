@@ -906,7 +906,7 @@ public class PlacementTestService {
     }
 
     private PlacementQuestionResponse buildQuestionResponse(Long sessionId, int answeredCount, Question q) {
-        Map<String, Object> content = questionContentMapper.toLearnerContent(q);
+        Map<String, Object> content = questionContentMapper.toLearnerContent(q, sessionId);
 
         // Tạo nested nextQuestion Map để Mobile dễ mapping theo hợp đồng { "nextQuestion": { ... } }
         Map<String, Object> nextMap = new LinkedHashMap<>();

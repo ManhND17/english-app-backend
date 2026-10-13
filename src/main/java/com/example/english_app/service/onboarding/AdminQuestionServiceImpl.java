@@ -11,8 +11,6 @@ import com.example.english_app.entity.question.Question;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.question.QuestionRepository;
-import com.example.english_app.service.audio.AzureTtsService;
-import com.example.english_app.service.storage.AzureBlobStorageService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -34,8 +32,7 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     private final QuestionRepository questionRepository;
     private final ObjectMapper objectMapper;
-    private final AzureTtsService azureTtsService;
-    private final AzureBlobStorageService azureBlobStorageService;
+    private final PlacementQuestionQualityValidator qualityValidator;
 
     // ─── List / Detail ─────────────────────────────────────────────────────────
 
@@ -74,6 +71,8 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
                 .isActive(active)
                 .build();
 
+        if (active) qualityValidator.validateForActivation(q);
+
         return mapToResponse(questionRepository.save(q));
     }
 
@@ -103,6 +102,8 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
             q.setPlacementAudioUrl(null);
         }
 
+        if (active) qualityValidator.validateForActivation(q);
+
         return mapToResponse(questionRepository.save(q));
     }
 
@@ -122,6 +123,7 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
     public AdminQuestionResponse toggleActive(Long id, boolean active) {
         Question q = findOrThrow(id);
         validateListeningActivation(q.getQuestionType(), active, q.getPlacementAudioUrl());
+        if (active) qualityValidator.validateForActivation(q);
         q.setIsActive(active);
         return mapToResponse(questionRepository.save(q));
     }
@@ -229,6 +231,9 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
             if (type == QuestionType.PRONUNCIATION && !root.hasNonNull("ipaTranscription") && root.hasNonNull("ipa")) {
                 root.set("ipaTranscription", root.get("ipa"));
             }
+            if (type == QuestionType.PRONUNCIATION && !root.hasNonNull("referenceText") && root.hasNonNull("word")) {
+                root.set("referenceText", root.get("word"));
+            }
             if (type == QuestionType.LISTENING && !root.hasNonNull("audioUrl") && root.hasNonNull("audio_url")) {
                 root.set("audioUrl", root.get("audio_url"));
             }
@@ -260,7 +265,9 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
                 }
                 case PRONUNCIATION -> {
                     requireField(root, "word",             type);
+                    requireField(root, "referenceText",    type);
                     requireField(root, "ipaTranscription", type);
+                    requireField(root, "assessmentFocus",  type);
                 }
             }
 
@@ -323,9 +330,9 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
     }
 
     private void validateListeningActivation(QuestionType type, boolean active, String audioUrl) {
-        if (active && type == QuestionType.LISTENING && blankToNull(audioUrl) == null) {
+        if (active && type == QuestionType.LISTENING && !qualityValidator.isTrustedAudioUrl(audioUrl)) {
             throw new AppException(ErrorCode.INVALID_REQUEST,
-                    "Listening question must have pre-generated audio before activation");
+                    "Listening question must have trusted pre-generated HTTPS audio before activation");
         }
     }
 

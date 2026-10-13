@@ -22,7 +22,7 @@ public class AdminPlacementMediaController {
 
     private final PlacementListeningMediaService mediaService;
 
-    @Operation(summary = "Generate missing listening MP3 files and upload them to Azure Blob Storage")
+    @Operation(summary = "Validate staged listening items, publish Azure Blob MP3 files, and activate successful items")
     @PostMapping("/generate-missing")
     public ResponseEntity<ApiResponse<Map<String, Object>>> generateMissing() {
         return ResponseEntity.ok(ApiResponse.success(mediaService.generateMissingAudio()));
