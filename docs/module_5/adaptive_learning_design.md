@@ -428,7 +428,7 @@ Tất cả: `@PreAuthorize("hasRole('STUDENT')")`, học viên lấy từ token,
 - Roadmap không chứa ngày học. Phân bổ theo ngày thuộc Today Plan tại `GET /api/v1/recommendations/today`.
 - `moduleKey` là opaque identifier. Mobile không parse key, không match theo title và không tự tính business rule.
 - `cefrLevel` và `nextSuggestedModule` chỉ giữ tạm trong cửa sổ migration; client mới dùng `currentCefrLevel` và `currentModuleKey`.
-- Contract chi tiết: `docs/module_0/roadmap_progress_contract.md`.
+- Contract chi tiết: `docs/module_0/README.md`.
 
 ### 8.4 Sau MVP
 
