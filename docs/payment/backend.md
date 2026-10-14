@@ -1,6 +1,6 @@
-# Google Play Billing — backend đã làm và hợp đồng cho Flutter
+# Google Play Billing — backend
 
-Phần Google Play trong thiết kế `in_app_purchase_research.md` đã được hiện thực. Apple IAP chưa làm.
+Phần Google Play của thiết kế thanh toán ([README.md](README.md)) đã được hiện thực. Apple IAP chưa làm.
 
 ## 1. Sản phẩm
 
@@ -50,7 +50,7 @@ Response:
   "entitled": true,
   "expiresAt": "2026-11-14T10:00:00",
   "autoRenewing": true,
-  "environment": "SANDBOX"
+  "environment": "PRODUCTION"
 }
 ```
 
@@ -61,7 +61,7 @@ Response:
 
 | Lỗi | HTTP | Ý nghĩa | App làm gì |
 |---|---|---|---|
-| `IAP_INVALID_PURCHASE` (7004) | 400 | Token không tồn tại, sai app, sai sản phẩm, hoặc là giao dịch test khi đã tắt nhận test | Báo lỗi, **không** `completePurchase`: giao dịch không được acknowledge thì Google tự hoàn tiền sau 3 ngày |
+| `IAP_INVALID_PURCHASE` (7004) | 400 | Token không tồn tại, sai app, sai sản phẩm, hoặc là giao dịch test của tài khoản license tester (production không nhận) | Báo lỗi, **không** `completePurchase`: giao dịch không được acknowledge thì Google tự hoàn tiền sau 3 ngày |
 | `IAP_PURCHASE_OWNED_BY_ANOTHER_ACCOUNT` (7005) | 409 | Token đã gắn với tài khoản khác | Báo "Gói này thuộc tài khoản khác" |
 | `IAP_STORE_UNAVAILABLE` (7006) | 503 | Không gọi được Google, hoặc server chưa bật Google Play | **Không** `completePurchase`; thử lại sau (lần mở app tiếp theo) |
 | `PLAN_NOT_FOUND` (7001) | 404 | `productId` chưa gắn với gói nào | Lỗi cấu hình, báo admin |
@@ -86,35 +86,10 @@ Trạng thái lưu ở `store_subscriptions.state`; quyền lợi ghi vào `user
 - Tài khoản đã xóa không bao giờ được kích hoạt lại, kể cả khi Google còn gửi thông báo gia hạn.
 - Job `StoreSubscriptionReconcileJob` (03:30 hằng ngày) hỏi lại Google về các gói sắp hết hạn trong 48 giờ hoặc chưa acknowledge, phòng mất thông báo.
 
-## 4. Cấu hình server
+## 4. Cấu hình và deploy
 
-| Biến môi trường | Ý nghĩa |
-|---|---|
-| `GOOGLE_PLAY_ENABLED` | `true` để bật. Mặc định `false`: API trả `IAP_STORE_UNAVAILABLE`, job đối soát không chạy |
-| `GOOGLE_PLAY_PACKAGE_NAME` | applicationId của app Android |
-| `GOOGLE_PLAY_CREDENTIALS` | Nội dung JSON key của service account (hoặc `GOOGLE_PLAY_CREDENTIALS_PATH` trỏ tới file) |
-| `GOOGLE_PLAY_ACCOUNT_ID_SALT` | Chuỗi bí mật bất kỳ, **không đổi sau khi đã bán**, vì đổi thì `obfuscatedAccountId` của mọi người dùng thay đổi |
-| `GOOGLE_PLAY_ALLOW_TEST_PURCHASES` | Mặc định `true` để license tester mua thử; đặt `false` nếu chỉ tính giao dịch thật |
-| `GOOGLE_PLAY_PUBSUB_AUDIENCE` | Audience đặt trên push subscription (thường là URL endpoint) |
-| `GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT` | Email service account mà push subscription dùng để ký token |
-| `GOOGLE_PLAY_PUBSUB_VERIFY_TOKEN` | Mặc định `true`. Chỉ tắt khi test local |
+Xem [setup.md](setup.md).
 
-## 5. Các bước cài đặt trên Google
+## 5. Mobile
 
-1. Play Console → Monetize → Subscriptions: tạo `premium` và `pro_max`, mỗi cái một base plan tự gia hạn hằng tháng; bật grace period.
-2. Google Cloud: tạo service account, tải JSON key. Play Console → Users and permissions: mời email service account, cấp quyền **View financial data** và **Manage orders and subscriptions**.
-3. Cloud Pub/Sub:
-   - tạo topic, cấp quyền **Pub/Sub Publisher** cho `google-play-developer-notifications@system.gserviceaccount.com`;
-   - tạo push subscription trỏ tới `https://<backend>/api/v1/iap/google/notifications`, bật **authentication** với một service account; audience để mặc định (URL endpoint).
-4. Play Console → Monetization setup → Real-time developer notifications: nhập tên topic, bấm **Send test notification**. Log backend hiện `RTDN test notification received`.
-5. Play Console → License testing: thêm tài khoản test. Giao dịch của họ có `environment = SANDBOX`, kỳ gia hạn rút ngắn còn vài phút.
-
-## 6. Flutter — tóm tắt luồng
-
-1. Lắng nghe `InAppPurchase.instance.purchaseStream` ngay khi app khởi động.
-2. Màn hình gói: gọi `GET /iap/google/products` → `queryProductDetails({'premium','pro_max'})` để lấy giá.
-3. Mua: `buyNonConsumable(PurchaseParam(productDetails: …, applicationUserName: obfuscatedAccountId))`.
-4. `purchased`/`restored` → `POST /iap/google/verify` → thành công thì `completePurchase`.
-5. Nút "Khôi phục giao dịch" → `restorePurchases()`, các giao dịch trả về đi qua bước 4.
-6. Hủy gói: mở `https://play.google.com/store/account/subscriptions?sku=<productId>&package=<packageName>`.
-7. Trong app Android không hiển thị VNPay hay link mua trên web.
+Xem [mobile.md](mobile.md).
