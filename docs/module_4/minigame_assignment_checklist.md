@@ -39,14 +39,13 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 ## Phase 2 — Lượt chơi theo từ
 
 **Code**
-- [x] `AnswerMatcher` (`normalize`, so khớp)
-- [x] `MinigameQuestionGenerator`: đủ 4 loại câu (TK 5.1), điều kiện chơi được (TK 5.3), chọn nhiễu cùng topic → cùng CEFR, bỏ nghĩa trùng
+- [x] `MinigameQuestions`: chấm (`isCorrect`) và đủ 4 loại câu (TK 5.1), điều kiện chơi được (TK 5.3), chọn nhiễu cùng topic → cùng CEFR, bỏ nghĩa trùng
 - [x] `VocabularyRepository`: query chọn từ gây nhiễu
 - [x] `MinigameRoundRepository.findOpenRound` (bắt đầu lượt khoá dòng user nên không cần khoá lượt)
 - [x] `MinigameRoundService` viết lại: `start` (trả lượt dở; khoá dòng user để hai thiết bị không mở trùng), `get`, `answer`, `complete`
 - [x] `answer`: chỉ câu hiện tại; retry theo `attemptId`; XP theo giờ server (trừ 1 giây); streak
 - [x] `complete`: đủ 4 câu; điểm; SM-2 một lần; phát event
-- [x] DTO: sửa `MinigameRoundStartRequest`, `MinigameRoundResponse`; tạo `QuestionAnswerRequest`, `QuestionResponse`, `OptionResponse`, `AnsweredQuestionResponse`, `AnswerResultResponse`, `RoundResultResponse`, `WordLearningResponse`, `TopicProgressResponse`
+- [x] DTO: sửa `MinigameRoundStartRequest`, `MinigameRoundResponse`; tạo `QuestionAnswerRequest`, `QuestionResponse`, `AnswerResultResponse`, `TopicProgressResponse`
 - [x] `MiniGameController`: 4 endpoint lượt chơi; xoá `POST /submit`
 - [x] `StudentGamificationController`: xoá `minigame-results*`
 - [x] `GameficationService`: xoá 5 method của luồng cũ
@@ -54,8 +53,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] `AssignmentReferenceService.describeResult`: bỏ `gameType`
 
 **Test**
-- [x] `AnswerMatcherTest`
-- [x] `MinigameQuestionGeneratorTest` (thứ tự, đáp án nằm trong lựa chọn, nhiễu không trùng nghĩa, *travelled*, `8016`, nhiễu theo CEFR)
+- [x] `MinigameQuestionsTest` (chấm, thứ tự, đáp án nằm trong lựa chọn, nhiễu không trùng nghĩa, *travelled*, `8016`, nhiễu theo CEFR)
 - [x] `MinigameRoundServiceTest` viết lại (lượt dở, đúng/sai, `8015`, retry, `8012`, complete hai lần, thưởng tốc độ)
 - [x] JSON của `QuestionResponse` không chứa đáp án
 
@@ -71,24 +69,23 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 ## Phase 3 — Trạng thái từ, danh sách từ, lịch sử
 
 **Code**
-- [ ] Enum `WordStatus`, `WordListMode`
-- [ ] `MinigameRoundRepository.summarizeWords` (projection `WordRoundSummary`), điểm lượt gần nhất, lịch sử phân trang
-- [ ] `VocabularyRepository.findPublishedByTopic`, `findByIdInAndStatus`
-- [ ] `WordStatusService` (hàm `status`, sắp xếp, `summary`, `nextVocabularyId`)
-- [ ] `TopicHistoryService`
-- [ ] `AssignmentRepository.findOpenVocabularyAssignmentsForTopic`
-- [ ] Endpoint `GET /vocabularies/topics/{topicId}/words`, `GET /vocabularies/topics/{topicId}/history`, `GET /minigames/rounds?vocabularyId=&topicId=`
-- [ ] DTO `WordListResponse`, `WordItemResponse`, `WordListSummaryResponse`, `ActiveAssignmentResponse`, `TopicHistoryResponse`
-- [ ] `activeAssignments` tạm trả rỗng (bổ sung ở Phase 4)
+- [x] Enum `WordStatus`
+- [x] `MinigameRoundRepository.summarizeWords` (projection `WordRoundSummary`), điểm lượt gần nhất, lịch sử phân trang
+- [x] `VocabularyRepository.findByTopicIdAndStatusOrderById` (`findByIdInAndStatus` để Phase 4)
+- [x] `TopicProgressService` (hàm `status`, sắp xếp, tiến độ, `nextVocabularyId`, lịch sử topic)
+- [ ] `AssignmentRepository.findOpenVocabularyAssignmentsForTopic` → **chuyển sang Phase 4** (chỉ dùng khi điền `activeAssignments`)
+- [x] Endpoint `GET /vocabularies/topics/{topicId}/words`, `GET /vocabularies/topics/{topicId}/history`, `GET /minigames/rounds?vocabularyId=&topicId=`
+- [x] DTO `WordListResponse` (`Item` lồng bên trong), `ActiveAssignmentResponse`, `TopicHistoryResponse`, `WrongWordResponse`
+- [x] `activeAssignments` tạm trả rỗng (bổ sung ở Phase 4)
 
 **Test**
-- [ ] `WordStatusServiceTest` (4 trạng thái, xét theo lúc hoàn thành, `TOPIC` không có `REPLAY_NEEDED`, sắp xếp, từ tiếp theo)
-- [ ] Test tích hợp Postgres `summarizeWords` (loại lượt cũ, nhiều lượt cùng từ)
+- [x] `TopicProgressServiceTest` (4 trạng thái, xét theo lúc hoàn thành, `TOPIC` không có `REPLAY_NEEDED`, sắp xếp, từ tiếp theo)
+- [x] Test tích hợp Postgres `summarizeWords` (loại lượt cũ, nhiều lượt cùng từ)
 
 **Nghiệm thu**
-- [ ] `mvnw test` xanh
-- [ ] Chơi vài từ → `/topics/{id}/words` đúng trạng thái và X/Y
-- [ ] Lịch sử theo từ và theo topic trả đúng các lượt
+- [x] `mvnw test` xanh
+- [x] Chơi vài từ → `/topics/{id}/words` đúng trạng thái và X/Y
+- [x] Lịch sử theo từ và theo topic trả đúng các lượt
 - [ ] Đã push lên `manh-dev`
 
 ---
@@ -129,7 +126,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 
 ## Phase 5 — Admin: cảnh báo dữ liệu từ
 
-- [ ] Hàm `checkPlayable(Vocabulary)` dùng chung với `MinigameQuestionGenerator`
+- [ ] Dùng `MinigameQuestions.missingForGames` cho admin
 - [ ] `VocabularyResponse`: `playable`, `missingForGames`
 - [ ] `VocabularyServiceTest` cho từng loại thiếu dữ liệu
 - [ ] Web admin (`VocabularyManagementPage.tsx`): nhãn "Thiếu dữ liệu chơi" + lý do

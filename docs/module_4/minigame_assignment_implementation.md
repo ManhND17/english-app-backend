@@ -60,15 +60,15 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 
 | File | Thay đổi |
 |---|---|
-| 🆕 `…/service/gamification/AnswerMatcher.java` | `normalize` (trim, lowercase `Locale.ROOT`, gộp khoảng trắng, `’` → `'`); `matches(gameType, answer, expected)` (TK 5.2) |
-| 🆕 `…/service/gamification/MinigameQuestionGenerator.java` | Tạo 4 câu theo TK 5.1; kiểm tra điều kiện chơi được (TK 5.3); chọn từ gây nhiễu; tìm câu ví dụ chứa từ (regex dạng biến đổi); ném `VOCABULARY_NOT_PLAYABLE` |
+| 🆕 `…/util/TextUtils.java` | `normalize` (trim, lowercase `Locale.ROOT`, gộp khoảng trắng, `’` → `'`); `matches(gameType, answer, expected)` (TK 5.2) |
+| 🆕 `…/service/gamification/MinigameQuestions.java` | Tạo 4 câu theo TK 5.1, chấm (`isCorrect`); kiểm tra điều kiện chơi được (TK 5.3); chọn từ gây nhiễu; tìm câu ví dụ chứa từ (regex dạng biến đổi); ném `VOCABULARY_NOT_PLAYABLE` |
 | ✏️ `…/repository/vocabulary/VocabularyRepository.java` | `findDistractors(topicId, excludeId, limit)`, `findDistractorsByCefr(cefrLevel, excludeTopicId, limit)` |
 | ✏️ `…/repository/gamification/MinigameRoundRepository.java` | `findOpenRound(studentId, vocabularyId)`; `findByIdAndStudentIdForUpdate` (đã có) |
 | ✏️ `…/service/gamification/MinigameRoundService.java` | **Viết lại**: `start(vocabularyId)` (khoá dòng user → trả lượt dở nếu có, không thì tạo lượt mới), `get(roundId)`, `answer(roundId, questionId, request)`, `complete(roundId)`. `answer`: khoá lượt → kiểm tra câu hiện tại → retry theo `attemptId` → chấm → XP + streak → lưu câu. `complete`: đủ 4 câu → điểm → SM-2 một lần → event |
 | ✏️ `…/dto/request/MinigameRoundStartRequest.java` | Chỉ còn `vocabularyId` |
 | 🆕 `…/dto/request/QuestionAnswerRequest.java` | `answer`, `attemptId` |
 | ✏️ `…/dto/response/MinigameRoundResponse.java` | Viết lại theo TK mục 8 |
-| 🆕 `…/dto/response/QuestionResponse.java`, `OptionResponse.java`, `AnsweredQuestionResponse.java`, `AnswerResultResponse.java`, `RoundResultResponse.java`, `WordLearningResponse.java`, `TopicProgressResponse.java` | TK mục 8. `QuestionResponse` **không** có trường đáp án |
+| 🆕 `…/dto/response/QuestionResponse.java`, `AnswerResultResponse.java`, `TopicProgressResponse.java` | TK mục 8. `QuestionResponse` chỉ có đáp án sau khi đã trả lời |
 | ✏️ `…/controller/MiniGameController.java` | 4 endpoint lượt chơi (TK 4.1); xoá `POST /submit` |
 | ✏️ `…/controller/StudentGamificationController.java` | Xoá `GET /minigame-results`, `GET /minigame-results/{id}` |
 | ✏️ `…/service/gamification/GameficationService.java` | Xoá `procesGameSubmit`, `processMinigameSubmit`, `updateVocabularyProgressFromMinigame`, `getMinigameResults`, `getMinigameResult` |
@@ -76,8 +76,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | ✏️ `…/service/classroom/AssignmentReferenceService.java` | `describeResult(VOCABULARY)`: bỏ `gameType`. (`validateResult` để Phase 4) |
 
 **Test**
-- 🆕 `AnswerMatcherTest`: hoa thường, khoảng trắng, dấu nháy.
-- 🆕 `MinigameQuestionGeneratorTest`: đủ 4 câu đúng thứ tự; đáp án đúng nằm trong lựa chọn; nhiễu không trùng nghĩa; Điền vào câu khoét đúng dạng biến đổi (*travelled*); từ thiếu audio/câu ví dụ → `8016`; topic thiếu nhiễu thì lấy theo CEFR.
+- 🆕 `MinigameQuestionsTest` (gồm cả chấm: hoa thường, khoảng trắng, dấu nháy): đủ 4 câu đúng thứ tự; đáp án đúng nằm trong lựa chọn; nhiễu không trùng nghĩa; Điền vào câu khoét đúng dạng biến đổi (*travelled*); từ thiếu audio/câu ví dụ → `8016`; topic thiếu nhiễu thì lấy theo CEFR.
 - ✏️ `MinigameRoundServiceTest` (viết lại): start trả lượt dở; trả lời đúng/sai; trả lời câu không phải hiện tại → `8015`; retry cùng `attemptId` không cộng XP; complete thiếu câu → `8012`; complete hai lần không chạy SM-2 lần hai; XP thưởng tốc độ theo giờ server.
 - Kiểm tra JSON trả về không chứa `expectedAnswer` (test serialize `QuestionResponse`).
 
@@ -93,19 +92,18 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 
 | File | Thay đổi |
 |---|---|
-| 🆕 `…/entity/enums/WordStatus.java`, `WordListMode.java` | TK mục 3 |
+| 🆕 `…/entity/enums/WordStatus.java` | TK mục 3 |
 | ✏️ `MinigameRoundRepository` | `summarizeWords(studentId, topicId, cutoff)` → projection `WordRoundSummary(vocabularyId, completedAfterCutoff, lastCompletedAt, openRounds)` (TK 7.2); `findLatestCompletedScores(studentId, vocabularyIds)`; lịch sử phân trang theo `vocabularyId`/`topicId` |
 | ✏️ `VocabularyRepository` | `findPublishedByTopic(topicId)`, `findByIdInAndStatus(ids, status)` |
-| 🆕 `…/service/gamification/WordStatusService.java` | `status(row, hasCutoff)` (hàm thuần); `buildWordList(studentId, topic, words, cutoff)` → `WordListResponse` (sắp xếp, `summary`, `nextVocabularyId`) |
-| 🆕 `…/service/gamification/TopicHistoryService.java` | Thống kê topic (NV 2.6) |
+| 🆕 `…/service/gamification/TopicProgressService.java` | `status(row, hasCutoff)` (hàm thuần); `buildWordList(studentId, topic, words, cutoff)` → `WordListResponse` (sắp xếp, `summary`, `nextVocabularyId`) |
 | ✏️ `AssignmentRepository` | `findOpenVocabularyAssignmentsForTopic(studentId, topicId)` (bài của lớp học viên đang `ACTIVE`, chưa được chấm) |
-| 🆕 `…/controller/VocabularyTopicController.java` (hoặc thêm vào controller mini-game) | `GET /api/v1/vocabularies/topics/{topicId}/words`, `GET /api/v1/vocabularies/topics/{topicId}/history`; `GET /api/v1/vocabularies/minigames/rounds?vocabularyId=&topicId=` |
-| 🆕 DTO | `WordListResponse`, `WordItemResponse`, `WordListSummaryResponse`, `ActiveAssignmentResponse`, `TopicHistoryResponse` |
+| ✏️ `…/controller/MiniGameController.java` (base path `/api/v1/vocabularies`) | `GET /api/v1/vocabularies/topics/{topicId}/words`, `GET /api/v1/vocabularies/topics/{topicId}/history`; `GET /api/v1/vocabularies/minigames/rounds?vocabularyId=&topicId=` |
+| 🆕 DTO | `WordListResponse` (`Item` lồng bên trong), `ActiveAssignmentResponse`, `TopicHistoryResponse`, `WrongWordResponse` |
 
-`activeAssignments` ở màn topic cần tiến độ theo từng bài → gọi `WordStatusService` với `cutoff` và danh sách từ của bài. Vì cần cột của Phase 4, ở Phase 3 trả **danh sách rỗng**, Phase 4 bổ sung.
+`activeAssignments` ở màn topic cần tiến độ theo từng bài → gọi `TopicProgressService` với `cutoff` và danh sách từ của bài. Vì cần cột của Phase 4, ở Phase 3 trả **danh sách rỗng**, Phase 4 bổ sung.
 
 **Test**
-- 🆕 `WordStatusServiceTest`: 4 trạng thái; lượt bắt đầu trước, xong sau mốc → `COMPLETED`; chế độ `TOPIC` không bao giờ `REPLAY_NEEDED`; thứ tự sắp xếp; `nextVocabularyId`.
+- 🆕 `TopicProgressServiceTest`: 4 trạng thái; lượt bắt đầu trước, xong sau mốc → `COMPLETED`; chế độ `TOPIC` không bao giờ `REPLAY_NEEDED`; thứ tự sắp xếp; `nextVocabularyId`.
 - 🆕 Test tích hợp Postgres cho `summarizeWords` (theo mẫu `*PostgresIntegrationTest`, bật bằng biến môi trường): lượt cũ `vocabulary_id NULL` bị loại; nhiều lượt cùng từ.
 
 **Hoàn thành khi:** chơi vài từ rồi gọi `/topics/{id}/words` thấy đúng trạng thái và X/Y; lịch sử trả đúng các lượt.
@@ -124,14 +122,14 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | 🆕 `db/V85__assignment_submission_snapshot.sql` | Cột `result_snapshot` |
 | ✏️ `…/entity/classroom/Assignment.java` | `List<Long> vocabularyIds` (`@JdbcTypeCode(SqlTypes.JSON)`), `LocalDateTime contentUpdatedAt` |
 | ✏️ `…/entity/classroom/AssignmentSubmission.java` | `JsonNode resultSnapshot` |
-| 🆕 `…/service/classroom/VocabularyAssignmentService.java` | `freezeWords(assignment)`; `studentProgress(studentId, assignment)` (dùng `WordStatusService`, `cutoff = contentUpdatedAt`); `teacherProgress(assignment)` (một query `summarizeWordsForStudents`); `submit(...)` → kiểm tra `available`, đủ từ, tạo snapshot (TK 7.3) |
+| 🆕 `…/service/classroom/VocabularyAssignmentService.java` | `freezeWords(assignment)`; `studentProgress(studentId, assignment)` (dùng `TopicProgressService.wordList`, `cutoff = contentUpdatedAt`); `teacherProgress(assignment)` (một query `summarizeWordsForStudents`); `submit(...)` → kiểm tra `available`, đủ từ, tạo snapshot (TK 7.3) |
 | ✏️ `MinigameRoundRepository` | `summarizeWordsForStudents(studentIds, topicId, cutoff)`; lượt hoàn thành gần nhất sau mốc theo từng từ (cho snapshot) |
 | ✏️ `…/service/classroom/AssignmentService.java` | `create`: bài `VOCABULARY` → `validateTarget` + `freezeWords`, đặt `contentUpdatedAt = now`; `update`: đổi `refId` (khi chưa có bài nộp) → chốt lại và đặt lại `contentUpdatedAt`; `AssignmentResponse.wordCount` |
-| ✏️ `…/service/classroom/AssignmentReferenceService.java` | `validateTarget(VOCABULARY)`: topic chơi được (≥ 4 từ, dùng điều kiện của `MinigameQuestionGenerator`) → `TOPIC_NOT_PLAYABLE`; `validateResult`: bỏ nhánh `VOCABULARY`; `describeResult`: có `resultSnapshot` thì trả `vocabularySnapshot`, không thì đọc lượt cũ |
+| ✏️ `…/service/classroom/AssignmentReferenceService.java` | `validateTarget(VOCABULARY)`: topic chơi được (≥ 4 từ, dùng `MinigameQuestions.missingForGames`) → `TOPIC_NOT_PLAYABLE`; `validateResult`: bỏ nhánh `VOCABULARY`; `describeResult`: có `resultSnapshot` thì trả `vocabularySnapshot`, không thì đọc lượt cũ |
 | ✏️ `…/service/classroom/AssignmentSubmissionService.java` | `submitAssignment`: bài `VOCABULARY` gọi `VocabularyAssignmentService.submit` (giữ khoá `assignments FOR UPDATE`, thông báo giáo viên); `resultRefId = null` |
 | ✏️ `…/controller/StudentAssignmentController.java` | `GET /{assignmentId}/vocabulary-progress` |
 | ✏️ `…/controller/TeacherAssignmentController.java` | `GET /{assignmentId}/vocabulary-progress` |
-| ✏️ `…/service/gamification/WordStatusService` + controller topic | Bổ sung `activeAssignments` (để trống ở Phase 3) |
+| ✏️ `…/service/gamification/TopicProgressService` + `MiniGameController` | Bổ sung `activeAssignments` (để trống ở Phase 3) |
 | 🆕 DTO | `AssignmentWordContextResponse`, `VocabularyAssignmentProgressResponse`, `StudentWordProgressResponse`, `VocabularySnapshotResponse` |
 | ✏️ DTO | `AssignmentSubmissionRequest` (`resultRefId` không bắt buộc), `SubmissionResultResponse` (+`vocabularySnapshot`, −`gameType`), `AssignmentResponse` (+`wordCount`) |
 
@@ -154,7 +152,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | File | Thay đổi |
 |---|---|
 | ✏️ `…/dto/response/VocabularyResponse.java` | `playable`, `missingForGames` (ví dụ `["AUDIO", "EXAMPLE_SENTENCE"]`) |
-| ✏️ `…/service/vocabulary/VocabularyService.java` | Tính hai trường bằng điều kiện của `MinigameQuestionGenerator` (tách hàm `checkPlayable(Vocabulary)` dùng chung) |
+| ✏️ `…/service/vocabulary/VocabularyService.java` | Tính hai trường bằng `MinigameQuestions.missingForGames` (tách hàm `checkPlayable(Vocabulary)` dùng chung) |
 | ✏️ Web admin: `english-app-frontend/src/pages/VocabularyManagementPage.tsx` | Hiện nhãn "Thiếu dữ liệu chơi" và lý do ở danh sách/form từ |
 
 **Test:** `VocabularyServiceTest` cho từng loại thiếu dữ liệu.
@@ -206,6 +204,6 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | Rủi ro | Cách giảm |
 |---|---|
 | Từ vựng hiện có thiếu audio/câu ví dụ → nhiều từ không chơi được | Làm Phase 5 sớm (sau Phase 2) và chạy truy vấn đếm từ chưa đủ dữ liệu để admin bổ sung trước khi phát hành |
-| Câu ví dụ không chứa đúng từ (khác dạng biến đổi bất quy tắc) | `MinigameQuestionGenerator` bỏ qua câu không khớp; nếu không còn câu nào thì từ không chơi được → hiện ở cảnh báo Phase 5 |
+| Câu ví dụ không chứa đúng từ (khác dạng biến đổi bất quy tắc) | `MinigameQuestions` bỏ qua câu không khớp; nếu không còn câu nào thì từ không chơi được → hiện ở cảnh báo Phase 5 |
 | App mobile chậm hơn backend | Không merge `manh-dev` vào `main` và không deploy production trước Phase 7 |
 | Query trạng thái chậm khi dữ liệu lớn | Index `idx_minigame_rounds_student_topic_word`; kiểm tra `EXPLAIN` ở test tích hợp Phase 3 |

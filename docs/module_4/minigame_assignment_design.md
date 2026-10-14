@@ -109,7 +109,6 @@ ALTER TABLE assignment_submissions ADD COLUMN result_snapshot JSONB;  -- bản c
 | 🗑️ Entity | `MinigameResult` + `MinigameResultRepository` | Xoá khỏi code. Bảng `minigame_results` giữ trong DB làm dữ liệu lịch sử; có thể drop ở migration sau |
 | — | `StudentVocabularyProgress` | Không đổi cột; đổi cách cập nhật (mục 6) |
 | 🆕 Enum | `WordStatus` | `NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`, `REPLAY_NEEDED` |
-| 🆕 Enum | `WordListMode` | `TOPIC`, `ASSIGNMENT` |
 
 Repository:
 
@@ -162,26 +161,25 @@ POST /api/v1/vocabularies/minigames/rounds/900/questions/3601/answer
 { "answer": "A", "attemptId": "6f1c...e2" }
 ```
 ```json
-{ "questionId": 3601, "correct": true, "correctAnswer": "A",
-  "xpEarned": 15, "speedBonus": true, "totalXp": 1240, "currentStreak": 5,
+{ "answered": { "questionId": 3601, "position": 1, "gameType": "MATCHING_FLASH", "prompt": {...}, "options": [...],
+                "answer": "A", "correct": true, "correctAnswer": "A", "xpEarned": 15 },
+  "speedBonus": true, "totalXp": 1240, "currentStreak": 5,
   "nextQuestion": { "questionId": 3602, "position": 2, "gameType": "LISTEN_CHOOSE", "prompt": {...}, "options": [...] } }
 ```
 `nextQuestion = null` sau câu thứ 4 → app gọi `complete`.
 
 **Kết thúc lượt**
 ```json
-{ "roundId": 900, "status": "COMPLETED", "score": 75, "correctCount": 3, "xpEarned": 45,
-  "durationSeconds": 38,
-  "questions": [ {"position": 1, "gameType": "MATCHING_FLASH", "correct": true, "xpEarned": 15}, ... ],
-  "word": { "vocabularyId": 41, "learningStatus": "REVIEWING", "nextReviewAt": "2026-10-16T10:00:38" },
-  "topic": { "topicId": 3, "completedWords": 6, "totalWords": 10, "masteredWords": 2 } }
+{ "roundId": 900, "vocabularyId": 41, "word": "luggage", "topicId": 3, "status": "COMPLETED",
+  "score": 75, "correctCount": 3, "xpEarned": 45, "durationSeconds": 38,
+  "answered": [ {"position": 1, "gameType": "MATCHING_FLASH", "correct": true, "xpEarned": 15, ...}, ... ],
+  "learningStatus": "REVIEWING", "nextReviewAt": "2026-10-16T10:00:38",
+  "topic": { "topicId": 3, "nameEn": "Travel", "done": 6, "total": 10, "mastered": 2 } }
 ```
 
 **Danh sách từ** (cùng một dạng cho cả hai màn)
 ```json
-{ "mode": "ASSIGNMENT",
-  "topic": { "topicId": 3, "name": "Travel" },
-  "summary": { "done": 2, "total": 10, "replayNeeded": 4 },
+{ "topic": { "topicId": 3, "nameEn": "Travel", "done": 2, "total": 10, "replayNeeded": 4, "mastered": 1 },
   "assignment": { "assignmentId": 5, "title": "Unit 3", "assignedAt": "2026-10-15T10:00:00",
                   "deadlineAt": "2026-10-20T23:59:00", "available": true, "canSubmit": false,
                   "submissionStatus": null },
@@ -190,7 +188,7 @@ POST /api/v1/vocabularies/minigames/rounds/900/questions/3601/answer
   "words": [ { "vocabularyId": 41, "word": "luggage", "imageUrl": "...", "status": "IN_PROGRESS",
                "lastScore": 75, "lastCompletedAt": "2026-10-12T09:00:00", "learningStatus": "REVIEWING" } ] }
 ```
-- `mode = TOPIC`: `assignment = null`; `activeAssignments = [{assignmentId, courseId, title, done, total}]` cho dòng nhắc.
+- Màn topic (tự chơi): `assignment = null`, không có `topic.replayNeeded`; `activeAssignments = [{assignmentId, courseId, title, done, total}]` cho dòng nhắc.
 - `words` đã sắp xếp: `IN_PROGRESS` → `REPLAY_NEEDED` → `NOT_STARTED` → `COMPLETED`.
 
 **Tiến độ cho giáo viên**
@@ -270,11 +268,10 @@ Tách `calculateXp`, `updateStreakLogic`, `applySmTwoAlgorithm` khỏi `Gamefica
 
 | Service | Thay đổi |
 |---|---|
-| ✏️ `MinigameRoundService` | **Viết lại**: start/resume theo từ, answer, complete, history. Khoá lượt `FOR UPDATE` khi trả lời và khi complete. Xoá `lockOpenRound`, `recordAnswer` cũ |
-| 🆕 `MinigameQuestionGenerator` | Tạo 4 câu khi bắt đầu lượt (mục 5); ném `VOCABULARY_NOT_PLAYABLE` nếu thiếu dữ liệu |
-| 🆕 `AnswerMatcher` | `normalize`, so khớp |
-| 🆕 `XpCalculator`, `SpacedRepetition` | Tách từ `GameficationService` (mục 6) |
-| 🆕 `WordStatusService` | Tính trạng thái, `summary`, sắp xếp, `nextVocabularyId` cho cả hai chế độ (mục 7.2) |
+| ✏️ `MinigameRoundService` | **Viết lại**: start/resume theo từ, answer, complete, history. Khoá lượt `FOR UPDATE` khi trả lời và khi complete |
+| 🆕 `MinigameQuestions` | Tạo 4 câu khi bắt đầu lượt (mục 5), ném `VOCABULARY_NOT_PLAYABLE` nếu thiếu dữ liệu; `isCorrect` chấm câu trả lời; `missingForGames` cho cảnh báo admin |
+| 🆕 `XpCalculator`, `SpacedRepetition` | Lớp static tách từ `GameficationService` (mục 6); Flashcard và mini-game dùng chung |
+| 🆕 `TopicProgressService` | Danh sách từ (trạng thái, sắp xếp, `nextVocabularyId`, mục 7.2), tiến độ topic, lịch sử topic |
 | 🆕 `VocabularyAssignmentService` | Chốt danh sách từ khi giao/đổi topic; tiến độ học viên và giáo viên; kiểm tra và tạo bản chụp khi nộp |
 | ✏️ `AssignmentService` | `create`/`update` gọi `VocabularyAssignmentService` cho bài `VOCABULARY`; đổi `refId` thì cập nhật `contentUpdatedAt` |
 | ✏️ `AssignmentSubmissionService` | `submitAssignment`: bài từ vựng không `validateResult`; kiểm tra đủ từ và tạo snapshot |
@@ -282,7 +279,7 @@ Tách `calculateXp`, `updateStreakLogic`, `applySmTwoAlgorithm` khỏi `Gamefica
 | ✏️ `GameficationService` | Xoá `procesGameSubmit`, `processMinigameSubmit`, `updateVocabularyProgressFromMinigame`, `getMinigameResults`, `getMinigameResult`; Flashcard dùng `SpacedRepetition` |
 | ✏️ `MiniGameController`, `StudentGamificationController` | Đổi endpoint theo mục 4; xoá `submit` và `minigame-results*` |
 | ✏️ `LearningActivityEvents` | Payload thêm `vocabularyId` |
-| 🆕 `constant/MinigameConstants`, `constant/SpacedRepetitionConstants` | Hằng số dùng chung: số câu, khoá lựa chọn, XP, thưởng tốc độ, bù độ trễ mạng; tham số SM-2 |
+| 🆕 `constant/MinigameConstants` | Hằng số dùng chung: số câu, khoá lựa chọn, XP, thưởng tốc độ, bù độ trễ mạng, lịch sử, tham số SM-2 |
 | 🆕 `util/TextUtils` | `isBlank`, `normalize` (bỏ phân biệt hoa thường, khoảng trắng thừa, dấu nháy cong) |
 
 ### 7.2 Tính trạng thái từ
@@ -333,17 +330,14 @@ Trong `submitAssignment` (đã khoá dòng `assignments` `FOR UPDATE`, nên tu�
 |---|---|---|
 | ✏️ Request | `MinigameRoundStartRequest` | Bỏ `topicId`, `gameType`; thêm `vocabularyId` (`@NotNull`) |
 | 🆕 Request | `QuestionAnswerRequest` | `answer` (`@NotBlank`, ≤ 255), `attemptId` (`@NotBlank`, ≤ 64) |
-| ✏️ Response | `MinigameRoundResponse` | Viết lại: `roundId, vocabularyId, word, topicId, status, startedAt, completedAt, answered: List<AnsweredQuestionResponse>, currentQuestion: QuestionResponse` (bỏ `gameType`, `totalQuestions`) |
-| 🆕 Response | `QuestionResponse` | `questionId, position, gameType, prompt: JsonNode, options: List<OptionResponse>` (không có đáp án) |
-| 🆕 Response | `OptionResponse` | `key, text` |
-| 🆕 Response | `AnsweredQuestionResponse` | `questionId, position, gameType, answer, correct, correctAnswer, xpEarned` |
-| 🆕 Response | `AnswerResultResponse` | `questionId, correct, correctAnswer, xpEarned, speedBonus, totalXp, currentStreak, nextQuestion` |
-| 🆕 Response | `RoundResultResponse` | `roundId, status, score, correctCount, xpEarned, durationSeconds, questions, word: WordLearningResponse, topic: TopicProgressResponse` |
-| 🆕 Response | `WordLearningResponse` | `vocabularyId, learningStatus, nextReviewAt` |
-| 🆕 Response | `TopicProgressResponse` | `topicId, completedWords, totalWords, masteredWords` |
-| 🆕 Response | `WordListResponse` | `mode, topic, summary, assignment, activeAssignments, nextVocabularyId, words` |
-| 🆕 Response | `WordItemResponse` | `vocabularyId, word, imageUrl, status: WordStatus, lastScore, lastCompletedAt, learningStatus` |
-| 🆕 Response | `WordListSummaryResponse` | `done, total, replayNeeded` |
+| ✏️ Response | `MinigameRoundResponse` | Một DTO cho mọi màn của lượt: các trường của lượt; khi chơi thêm `answered`, `currentQuestion`; khi kết thúc thêm `learningStatus`, `nextReviewAt`, `topic`; trong lịch sử chỉ có các trường của lượt (trường null không xuất hiện trong JSON) |
+| 🆕 Response | `QuestionResponse` | `questionId, position, gameType, prompt, options` (JSON như đã lưu); `answer, correct, correctAnswer, xpEarned` chỉ có sau khi trả lời |
+| 🆕 Response | `AnswerResultResponse` | `answered: QuestionResponse, speedBonus, totalXp, currentStreak, nextQuestion` |
+| 🆕 Response | `TopicProgressResponse` | `topicId, nameEn, nameVi, done, total, replayNeeded (chỉ màn bài tập), mastered` — dùng ở danh sách từ, kết quả lượt, lịch sử topic |
+| 🆕 Response | `WordListResponse` | `topic: TopicProgressResponse, assignment, activeAssignments, nextVocabularyId, words: List<Item>`; `Item` lồng bên trong: `vocabularyId, word, imageUrl, status, lastScore, lastCompletedAt, learningStatus` |
+| 🆕 Response | `ActiveAssignmentResponse` | `assignmentId, courseId, title, done, total` |
+| 🆕 Response | `TopicHistoryResponse` | `topic: TopicProgressResponse, averageScore, totalXp, frequentlyWrongWords, recentRounds: List<MinigameRoundResponse>` |
+| 🆕 Response | `WrongWordResponse` (record) | `vocabularyId, word, wrongAnswers`; query JPQL tạo trực tiếp |
 | 🆕 Response | `AssignmentWordContextResponse` | `assignmentId, title, assignedAt, deadlineAt, available, canSubmit, submissionStatus` |
 | 🆕 Response | `ActiveAssignmentResponse` | `assignmentId, courseId, title, done, total` |
 | 🆕 Response | `TopicHistoryResponse` | `completedWords, totalWords, masteredWords, averageScore, totalXp, frequentlyWrongWords, recentRounds` |
@@ -408,8 +402,8 @@ Sửa mã có sẵn: `MINIGAME_ROUND_EMPTY` (8012) đổi thông báo thành "L�
 ## 12. Thứ tự triển khai
 
 1. **Nền:** V82, V83; entity `MinigameRound`, `MinigameRoundQuestion`; tách `XpCalculator`, `SpacedRepetition`; xoá `MinigameResult` khỏi code.
-2. **Lượt theo từ:** `MinigameQuestionGenerator`, `AnswerMatcher`, viết lại `MinigameRoundService`, API 4.1 (lượt chơi, lịch sử); xoá API 4.3.
-3. **Trạng thái từ:** `WordStatusService`, `GET /topics/{topicId}/words`, `GET /topics/{topicId}/history`.
+2. **Lượt theo từ:** `MinigameQuestions`, viết lại `MinigameRoundService`, API 4.1 (lượt chơi, lịch sử); xoá API 4.3.
+3. **Trạng thái từ:** `TopicProgressService`, `GET /topics/{topicId}/words`, `GET /topics/{topicId}/history`.
 4. **Bài tập:** V84, V85; `VocabularyAssignmentService`; sửa giao bài, nộp bài, xem bài nộp; API tiến độ học viên và giáo viên; mã lỗi.
 5. **Admin:** `playable`/`missingForGames` trong `VocabularyResponse`.
 6. **Web giáo viên:** màn chấm bài từ vựng bỏ dòng "Loại trò chơi" (`SubmissionResultSummary.tsx`), hiện bản chụp theo từng từ.
