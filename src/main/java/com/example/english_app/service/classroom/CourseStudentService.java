@@ -11,6 +11,7 @@ import com.example.english_app.dto.response.classroom.CourseStudentResponse;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
@@ -19,6 +20,7 @@ import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.service.subscription.PlanAccessService;
 import com.example.english_app.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -26,6 +28,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -40,6 +43,7 @@ public class CourseStudentService {
     private final StudentStatRepository studentStatRepository;
     private final ClassroomMapper classroomMapper;
     private final CourseAccessService courseAccessService;
+    private final PlanAccessService planAccessService;
 
     @Transactional
     public CourseStudentResponse addStudentToCourse(Long actorId, Long courseId, CourseStudentRequest request) {
@@ -58,6 +62,7 @@ public class CourseStudentService {
         if (student.getRole() != Role.STUDENT) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
+        requirePlanFor(course, student.getId());
 
         CourseStudent courseStudent = CourseStudent.builder()
                 .course(course)
@@ -87,6 +92,9 @@ public class CourseStudentService {
         courseAccessService.requireTeacherOrAdmin(actorId, course);
         CourseStudent courseStudent = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
                 .orElseThrow(() -> ErrorCode.STUDENT_NOT_IN_COURSE.toException());
+        if (request.getStatus() == ClassStudentStatus.ACTIVE && courseStudent.getStatus() != ClassStudentStatus.ACTIVE) {
+            requirePlanFor(course, studentId);
+        }
         courseStudent.setStatus(request.getStatus());
         return classroomMapper.toCourseStudentResponse(courseStudentRepository.save(courseStudent));
     }
@@ -140,7 +148,9 @@ public class CourseStudentService {
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         courseAccessService.requireTeacherOrAdmin(actorId, course);
         String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
-        Page<User> userPage = userRepository.searchEnrollmentCandidates(normalizedKeyword, Role.STUDENT, courseId, pageable);
+        Page<User> userPage = userRepository.searchEnrollmentCandidates(normalizedKeyword, Role.STUDENT,
+                course.getRequiredPlan() == PlanName.BASIC, PlanAccessService.plansCovering(course.getRequiredPlan()),
+                LocalDateTime.now(), courseId, pageable);
         List<UserResponse> content = userPage.getContent().stream()
                 .map(student -> UserResponse.builder()
                         .id(student.getId())
@@ -174,5 +184,12 @@ public class CourseStudentService {
                 .totalElements(coursePage.getTotalElements())
                 .totalPages(coursePage.getTotalPages())
                 .build();
+    }
+
+    /** A course is open to its required plan and every higher one (BASIC courses to everyone). */
+    private void requirePlanFor(Course course, Long studentId) {
+        if (!planAccessService.canAttend(studentId, course.getRequiredPlan())) {
+            throw ErrorCode.STUDENT_PLAN_TOO_LOW.toException();
+        }
     }
 }

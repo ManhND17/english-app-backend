@@ -1,6 +1,7 @@
 package com.example.english_app.entity.classroom;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -36,6 +37,12 @@ public class Course {
     @Enumerated(EnumType.STRING)
     @Column(name = "cefr_target")
     private CefrLevel cefrTarget;
+
+    /** Lowest plan a student needs to be enrolled; higher plans may join too. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "required_plan", nullable = false, length = 20)
+    @Builder.Default
+    private PlanName requiredPlan = PlanName.BASIC;
 
     @Column(name = "is_active", nullable = false)
     @Builder.Default

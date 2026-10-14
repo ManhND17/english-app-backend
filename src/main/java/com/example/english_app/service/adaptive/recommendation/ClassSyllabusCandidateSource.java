@@ -1,5 +1,6 @@
 package com.example.english_app.service.adaptive.recommendation;
 
+import com.example.english_app.config.AdaptiveRecommendationProperties;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
@@ -22,12 +23,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ClassSyllabusCandidateSource implements TodayPlanCandidateSource {
 
-    private static final int WORD_LIMIT = 10;
-
     private final CourseStudentRepository courseStudentRepository;
     private final SyllabusItemRepository syllabusItemRepository;
     private final VocabularyRepository vocabularyRepository;
     private final ObjectMapper objectMapper;
+    private final AdaptiveRecommendationProperties properties;
 
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
@@ -40,7 +40,7 @@ public class ClassSyllabusCandidateSource implements TodayPlanCandidateSource {
                     List.of(course.getId()), List.of(week));
             if (topicIds.isEmpty()) continue;
             List<Vocabulary> words = vocabularyRepository.findDeterministicNewVocabularies(
-                    topicIds, context.studentId(), PageRequest.of(0, WORD_LIMIT));
+                    topicIds, context.studentId(), PageRequest.of(0, properties.getClassSyllabusWords()));
             if (words.isEmpty()) continue;
             Vocabulary first = words.getFirst();
             ArrayNode ids = objectMapper.createArrayNode();

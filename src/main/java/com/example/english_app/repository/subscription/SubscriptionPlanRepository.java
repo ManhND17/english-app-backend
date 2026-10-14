@@ -9,11 +9,16 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface SubscriptionPlanRepository extends JpaRepository<SubscriptionPlan, Long> {
     Optional<SubscriptionPlan> findByName(PlanName name);
+
+    Optional<SubscriptionPlan> findByGoogleProductId(String googleProductId);
+
+    List<SubscriptionPlan> findAllByGoogleProductIdIsNotNullOrderByPriceAsc();
 
     @Query("SELECT p FROM SubscriptionPlan p WHERE " +
             "(:name IS NULL OR p.name = :name)")

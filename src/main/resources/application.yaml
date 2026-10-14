@@ -121,6 +121,8 @@ adaptive:
     max-overdue-assignments: ${ADAPTIVE_RECOMMENDATION_MAX_OVERDUE_ASSIGNMENTS:2}
     refresh-after-minutes: ${ADAPTIVE_RECOMMENDATION_REFRESH_AFTER_MINUTES:30}
     max-weak-phonemes: ${ADAPTIVE_RECOMMENDATION_MAX_WEAK_PHONEMES:3}
+    # Số từ mới theo syllabus tuần này của mỗi lớp, gợi ý trong Today Plan mỗi ngày.
+    class-syllabus-words: ${ADAPTIVE_RECOMMENDATION_CLASS_SYLLABUS_WORDS:10}
     recent-practice-minutes: ${ADAPTIVE_RECOMMENDATION_RECENT_PRACTICE_MINUTES:120}
     weights:
       due-urgency: ${ADAPTIVE_RECOMMENDATION_WEIGHT_DUE_URGENCY:0.35}
@@ -155,6 +157,31 @@ vnpay:
   url: ${VNPAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
   return-url: ${VNPAY_RETURN_URL:https://english-app-backend-jq3h.onrender.com/api/v1/payments/vnpay-return}
   api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
+
+classroom:
+  plan-expiry:
+    # End of day: students are taken out of courses their plan no longer covers (plan lapsed or course tier raised).
+    cron: ${CLASSROOM_PLAN_EXPIRY_CRON:0 0 0 * * *}
+    # A lapsed plan keeps the student's seat this long, so renewing in time keeps them in the course.
+    grace: ${CLASSROOM_PLAN_EXPIRY_GRACE:PT24H}
+
+google-play:
+  # Bật khi đã có package, service account và Pub/Sub (docs/payment/setup.md).
+  enabled: ${GOOGLE_PLAY_ENABLED:false}
+  package-name: ${GOOGLE_PLAY_PACKAGE_NAME:}
+  # Nội dung JSON key của service account; hoặc dùng credentials-path trỏ tới file.
+  credentials-json: ${GOOGLE_PLAY_CREDENTIALS:}
+  credentials-path: ${GOOGLE_PLAY_CREDENTIALS_PATH:}
+  account-id-salt: ${GOOGLE_PLAY_ACCOUNT_ID_SALT:}
+  # Production chỉ nhận giao dịch thật; đặt true chỉ khi cần thử bằng license tester.
+  allow-test-purchases: ${GOOGLE_PLAY_ALLOW_TEST_PURCHASES:false}
+  pubsub:
+    verify-token: ${GOOGLE_PLAY_PUBSUB_VERIFY_TOKEN:true}
+    audience: ${GOOGLE_PLAY_PUBSUB_AUDIENCE:}
+    service-account-email: ${GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT:}
+  reconcile:
+    cron: ${GOOGLE_PLAY_RECONCILE_CRON:0 30 3 * * *}
+    expiring-within-hours: ${GOOGLE_PLAY_RECONCILE_EXPIRING_WITHIN_HOURS:48}
 
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}

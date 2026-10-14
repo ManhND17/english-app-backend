@@ -48,6 +48,10 @@ public class AdaptiveRecommendationProperties {
     @Min(0)
     private int maxOverdueAssignments = 2;
 
+    /** New words of this week's class syllabus suggested per course per day. */
+    @Min(1)
+    private int classSyllabusWords = 10;
+
     @Valid
     private Weights weights = new Weights();
 

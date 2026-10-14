@@ -34,6 +34,7 @@ public class ClassroomMapper {
                 .teacher(teacher)
                 .description(entity.getDescription())
                 .cefrTarget(entity.getCefrTarget())
+                .requiredPlan(entity.getRequiredPlan())
                 .startDate(entity.getStartDate())
                 .endDate(entity.getEndDate())
                 .isActive(entity.getIsActive())

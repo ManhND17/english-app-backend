@@ -1,6 +1,7 @@
 package com.example.english_app.dto.request.classroom;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.PlanName;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
@@ -24,6 +25,9 @@ public class CourseRequest {
     private String description;
     
     private CefrLevel cefrTarget;
+
+    /** Lowest plan a student needs to join; BASIC (open to everyone) when omitted on create. */
+    private PlanName requiredPlan;
     
     private LocalDate startDate;
     

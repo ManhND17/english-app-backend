@@ -10,6 +10,7 @@ import com.example.english_app.dto.request.classroom.CourseRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.mapper.ClassroomMapper;
@@ -53,6 +54,7 @@ public class CourseService {
                 .teacher(teacher)
                 .description(request.getDescription())
                 .cefrTarget(request.getCefrTarget())
+                .requiredPlan(request.getRequiredPlan() != null ? request.getRequiredPlan() : PlanName.BASIC)
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
@@ -72,6 +74,8 @@ public class CourseService {
             course.setDescription(request.getDescription());
         if (request.getCefrTarget() != null)
             course.setCefrTarget(request.getCefrTarget());
+        if (request.getRequiredPlan() != null)
+            course.setRequiredPlan(request.getRequiredPlan());
         if (request.getIsActive() != null)
             course.setIsActive(request.getIsActive());
         if (request.getStartDate() != null)

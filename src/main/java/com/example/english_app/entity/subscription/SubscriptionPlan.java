@@ -44,6 +44,10 @@ public class SubscriptionPlan {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    /** Subscription product id in Google Play Console; null when the plan is not sold on Google Play. */
+    @Column(name = "google_product_id", length = 100, unique = true)
+    private String googleProductId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
