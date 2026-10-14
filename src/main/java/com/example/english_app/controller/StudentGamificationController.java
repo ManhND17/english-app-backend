@@ -4,7 +4,6 @@ import com.example.english_app.dto.request.ReviewSubmitRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.DailyMissionResponse;
 import com.example.english_app.dto.response.DueReviewPageResponse;
-import com.example.english_app.dto.response.MinigameResultDetailResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.ReviewSubmitResponse;
 import com.example.english_app.dto.response.StudentStatResponse;
@@ -123,29 +122,5 @@ public class StudentGamificationController {
             @PathVariable Long id) {
         return ResponseEntity.ok(
                 ApiResponse.success(gameficationService.getVocabularyProgress(id)));
-    }
-
-    // ─── Minigame Results ────────────────────────────────────────────────────
-
-    @Operation(summary = "Lấy danh sách lịch sử chơi minigame (phân trang)")
-    @GetMapping("/minigame-results")
-    public ResponseEntity<ApiResponse<PageResponse<MinigameResultDetailResponse>>> getMinigameResults(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            @RequestParam(defaultValue = "playedAt") String sortBy,
-            @RequestParam(defaultValue = "desc") String direction) {
-
-        Sort sort = Sort.by(Sort.Direction.fromString(direction), sortBy);
-        Pageable pageable = PageRequest.of(page, size, sort);
-        return ResponseEntity.ok(
-                ApiResponse.success(gameficationService.getMinigameResults(pageable)));
-    }
-
-    @Operation(summary = "Xem chi tiết một kết quả chơi minigame")
-    @GetMapping("/minigame-results/{id}")
-    public ResponseEntity<ApiResponse<MinigameResultDetailResponse>> getMinigameResultDetail(
-            @PathVariable Long id) {
-        return ResponseEntity.ok(
-                ApiResponse.success(gameficationService.getMinigameResult(id)));
     }
 }

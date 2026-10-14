@@ -6,13 +6,11 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 
+import static com.example.english_app.constant.MinigameConstants.*;
+
 /** XP of a mini-game answer and the daily streak that answers keep alive. */
 @Component
 public class XpCalculator {
-
-    /** Answers within this many seconds earn the speed bonus. */
-    static final int FAST_ANSWER_SECONDS = 3;
-    static final int SPEED_BONUS_XP = 5;
 
     /** Correct answers earn the game type's base XP plus the speed bonus; wrong answers earn nothing. */
     public short answerXp(GameType type, int durationSeconds, boolean correct) {
@@ -20,9 +18,10 @@ public class XpCalculator {
             return 0;
         }
         int xp = switch (type) {
-            case LISTEN_CHOOSE, MATCHING_FLASH -> 10;
-            case WORD_SCRAMBLE -> 15;
-            case FILL_CONTEXT -> 20;
+            case MATCHING_FLASH -> XP_MATCHING_FLASH;
+            case LISTEN_CHOOSE -> XP_LISTEN_CHOOSE;
+            case WORD_SCRAMBLE -> XP_WORD_SCRAMBLE;
+            case FILL_CONTEXT -> XP_FILL_CONTEXT;
         };
         if (durationSeconds <= FAST_ANSWER_SECONDS) {
             xp += SPEED_BONUS_XP;

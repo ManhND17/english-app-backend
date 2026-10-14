@@ -7,17 +7,14 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
+import static com.example.english_app.constant.SpacedRepetitionConstants.*;
+
 /**
  * SM-2 review schedule of a word, shared by Flashcard reviews and mini-game rounds. Quality is on the 0–5 SM-2 scale:
  * 3 or more means the word was remembered.
  */
 @Component
 public class SpacedRepetition {
-
-    static final float INITIAL_EASINESS = 2.5f;
-    static final float MIN_EASINESS = 1.3f;
-    static final int REMEMBERED_QUALITY = 3;
-    static final int MASTERED_REPETITIONS = 3;
 
     public static int quality(ReviewRating rating) {
         return switch (rating) {
@@ -51,16 +48,16 @@ public class SpacedRepetition {
 
         if (quality >= REMEMBERED_QUALITY) {
             interval = switch (repetitions) {
-                case 0 -> 1;
-                case 1 -> 6;
+                case 0 -> FIRST_INTERVAL_DAYS;
+                case 1 -> SECOND_INTERVAL_DAYS;
                 default -> Math.round(interval * easiness);
             };
             repetitions++;
         } else {
             repetitions = 0;
-            interval = 1;
+            interval = FIRST_INTERVAL_DAYS;
         }
-        easiness += (float) (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02));
+        easiness += (float) (0.1 - (MAX_QUALITY - quality) * (0.08 + (MAX_QUALITY - quality) * 0.02));
         easiness = Math.max(MIN_EASINESS, easiness);
 
         progress.setEasinessFactor(easiness);
@@ -75,6 +72,8 @@ public class SpacedRepetition {
         if (quality < REMEMBERED_QUALITY) {
             return LearningStatus.LEARNING;
         }
-        return repetitions >= MASTERED_REPETITIONS && quality >= 4 ? LearningStatus.MASTERED : LearningStatus.REVIEWING;
+        return repetitions >= MASTERED_REPETITIONS && quality >= MASTERED_MIN_QUALITY
+                ? LearningStatus.MASTERED
+                : LearningStatus.REVIEWING;
     }
 }

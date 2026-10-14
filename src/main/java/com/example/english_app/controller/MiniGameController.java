@@ -9,11 +9,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.english_app.dto.request.MinigameRoundStartRequest;
-import com.example.english_app.dto.request.MinigameSubmitRequest;
+import com.example.english_app.dto.request.QuestionAnswerRequest;
+import com.example.english_app.dto.response.AnswerResultResponse;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.MinigameRoundResponse;
-import com.example.english_app.dto.response.MinigameSubmitResponse;
-import com.example.english_app.service.gamification.GameficationService;
+import com.example.english_app.dto.response.RoundResultResponse;
 import com.example.english_app.service.gamification.MinigameRoundService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,37 +24,36 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/v1/vocabularies/minigames")
 @RequiredArgsConstructor
-@Tag(name = "Mini Game", description = "API endpoints for mini games.")
+@Tag(name = "Mini Game", description = "Word rounds: four questions built and graded by the backend.")
 public class MiniGameController {
 
-    private final GameficationService gameficationService;
     private final MinigameRoundService minigameRoundService;
 
-    @PostMapping("/submit")
-    @Operation(summary = "Submit minigame result", description = "Calculates XP, updates streaks and word progress")
-    public ResponseEntity<ApiResponse<MinigameSubmitResponse>> submitResult(
-            @Valid @RequestBody MinigameSubmitRequest request) {
-        return ResponseEntity.ok(
-                ApiResponse.success(gameficationService.procesGameSubmit(request)));
-    }
-
     @PostMapping("/rounds")
-    @Operation(summary = "Start a mini-game round", description = "Creates an IN_PROGRESS round for a topic; send its id as roundId with each answer")
+    @Operation(summary = "Start a word round", description = "Returns the student's open round of the word if there is one")
     public ResponseEntity<ApiResponse<MinigameRoundResponse>> startRound(
             @Valid @RequestBody MinigameRoundStartRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(minigameRoundService.startRound(request)));
+        return ResponseEntity.ok(ApiResponse.success(minigameRoundService.start(request)));
     }
 
     @GetMapping("/rounds/{roundId}")
-    @Operation(summary = "Get a mini-game round of the current student")
+    @Operation(summary = "Get a word round", description = "Answered questions and the question to play now")
     public ResponseEntity<ApiResponse<MinigameRoundResponse>> getRound(@PathVariable Long roundId) {
-        return ResponseEntity.ok(ApiResponse.success(minigameRoundService.getRound(roundId)));
+        return ResponseEntity.ok(ApiResponse.success(minigameRoundService.get(roundId)));
+    }
+
+    @PostMapping("/rounds/{roundId}/questions/{questionId}/answer")
+    @Operation(summary = "Answer the current question",
+            description = "Graded by the backend; resending the same attemptId returns the stored result")
+    public ResponseEntity<ApiResponse<AnswerResultResponse>> answer(@PathVariable Long roundId,
+            @PathVariable Long questionId, @Valid @RequestBody QuestionAnswerRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(minigameRoundService.answer(roundId, questionId, request)));
     }
 
     @PostMapping("/rounds/{roundId}/complete")
-    @Operation(summary = "Complete a mini-game round", description = "Computes the 0–100 score; the round id is the resultRefId for VOCABULARY assignments")
-    public ResponseEntity<ApiResponse<MinigameRoundResponse>> completeRound(@PathVariable Long roundId) {
-        return ResponseEntity.ok(ApiResponse.success(minigameRoundService.completeRound(roundId)));
+    @Operation(summary = "Complete a word round",
+            description = "After all four answers: score, the word's next review and the topic progress")
+    public ResponseEntity<ApiResponse<RoundResultResponse>> completeRound(@PathVariable Long roundId) {
+        return ResponseEntity.ok(ApiResponse.success(minigameRoundService.complete(roundId)));
     }
 }
-
