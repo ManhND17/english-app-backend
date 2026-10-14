@@ -121,6 +121,8 @@ adaptive:
     max-overdue-assignments: ${ADAPTIVE_RECOMMENDATION_MAX_OVERDUE_ASSIGNMENTS:2}
     refresh-after-minutes: ${ADAPTIVE_RECOMMENDATION_REFRESH_AFTER_MINUTES:30}
     max-weak-phonemes: ${ADAPTIVE_RECOMMENDATION_MAX_WEAK_PHONEMES:3}
+    # Số từ mới theo syllabus tuần này của mỗi lớp, gợi ý trong Today Plan mỗi ngày.
+    class-syllabus-words: ${ADAPTIVE_RECOMMENDATION_CLASS_SYLLABUS_WORDS:10}
     recent-practice-minutes: ${ADAPTIVE_RECOMMENDATION_RECENT_PRACTICE_MINUTES:120}
     weights:
       due-urgency: ${ADAPTIVE_RECOMMENDATION_WEIGHT_DUE_URGENCY:0.35}
