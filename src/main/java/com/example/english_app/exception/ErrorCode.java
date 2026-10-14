@@ -64,6 +64,9 @@ public enum ErrorCode {
     PLAN_NOT_FOUND(7001, "Gói cước không tồn tại", HttpStatus.NOT_FOUND),
     PLAN_ALREADY_EXISTS(7002, "Tên gói cước đã tồn tại", HttpStatus.BAD_REQUEST),
     PAYMENT_TRANSACTION_NOT_FOUND(7003, "Giao dịch thanh toán không tồn tại", HttpStatus.NOT_FOUND),
+    IAP_INVALID_PURCHASE(7004, "Giao dịch trên cửa hàng ứng dụng không hợp lệ", HttpStatus.BAD_REQUEST),
+    IAP_PURCHASE_OWNED_BY_ANOTHER_ACCOUNT(7005, "Giao dịch này đã gắn với một tài khoản khác", HttpStatus.CONFLICT),
+    IAP_STORE_UNAVAILABLE(7006, "Chưa kiểm tra được giao dịch với cửa hàng ứng dụng, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
     // Vocabulary
     TOPIC_NOT_FOUND(8001, "Chủ đề không tồn tại", HttpStatus.NOT_FOUND),

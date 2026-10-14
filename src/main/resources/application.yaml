@@ -156,6 +156,24 @@ vnpay:
   return-url: ${VNPAY_RETURN_URL:https://english-app-backend-jq3h.onrender.com/api/v1/payments/vnpay-return}
   api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
 
+google-play:
+  # Bật khi đã có package, service account và Pub/Sub (docs/payment/google_play_billing_backend.md).
+  enabled: ${GOOGLE_PLAY_ENABLED:false}
+  package-name: ${GOOGLE_PLAY_PACKAGE_NAME:}
+  # Nội dung JSON key của service account; hoặc dùng credentials-path trỏ tới file.
+  credentials-json: ${GOOGLE_PLAY_CREDENTIALS:}
+  credentials-path: ${GOOGLE_PLAY_CREDENTIALS_PATH:}
+  account-id-salt: ${GOOGLE_PLAY_ACCOUNT_ID_SALT:}
+  # Nhận giao dịch của license tester; tắt khi chỉ muốn tính giao dịch thật.
+  allow-test-purchases: ${GOOGLE_PLAY_ALLOW_TEST_PURCHASES:true}
+  pubsub:
+    verify-token: ${GOOGLE_PLAY_PUBSUB_VERIFY_TOKEN:true}
+    audience: ${GOOGLE_PLAY_PUBSUB_AUDIENCE:}
+    service-account-email: ${GOOGLE_PLAY_PUBSUB_SERVICE_ACCOUNT:}
+  reconcile:
+    cron: ${GOOGLE_PLAY_RECONCILE_CRON:0 30 3 * * *}
+    expiring-within-hours: ${GOOGLE_PLAY_RECONCILE_EXPIRING_WITHIN_HOURS:48}
+
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}

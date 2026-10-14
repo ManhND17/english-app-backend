@@ -24,6 +24,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -42,6 +44,9 @@ import java.util.List;
 @EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+
+        /** Called by Google Pub/Sub with its own OIDC token, verified by GooglePlayPushVerifier. */
+        private static final String GOOGLE_PLAY_NOTIFICATIONS_PATH = "/api/v1/iap/google/notifications";
 
         private final CustomUserDetailsService userDetailsService;
         private final CustomOAuth2UserService oAuth2UserService;
@@ -85,6 +90,7 @@ public class SecurityConfig {
                                                                 "/api/v1/public/account-deletion/**",
                                                                 "/api/v1/payments/vnpay-return",
                                                                 "/api/v1/payments/vnpay-ipn",
+                                                                GOOGLE_PLAY_NOTIFICATIONS_PATH,
                                                                 "/actuator/health")
                                                 .permitAll()
                                                 .requestMatchers("/actuator/**")
@@ -108,6 +114,18 @@ public class SecurityConfig {
                                 .addFilterAfter(activeAccountFilter, BearerTokenAuthenticationFilter.class);
 
                 return http.build();
+        }
+
+        /**
+         * The Pub/Sub push token is a Google OIDC token, not one of ours; resolving it as our JWT would reject
+         * the request with 401 before the controller can verify it.
+         */
+        @Bean
+        public BearerTokenResolver bearerTokenResolver() {
+                DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
+                return request -> GOOGLE_PLAY_NOTIFICATIONS_PATH.equals(request.getRequestURI())
+                                ? null
+                                : delegate.resolve(request);
         }
 
         @Bean

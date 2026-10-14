@@ -2,5 +2,6 @@ package com.example.english_app.entity.enums;
 
 public enum PlanName {
     BASIC,
-    PREMIUM
+    PREMIUM,
+    PRO_MAX
 }

@@ -53,7 +53,7 @@ public class RateLimitAspect {
 
         Integer limit = planLimits.of(user).dailyAiLimit();
         if (limit == null) {
-            log.info("User {} is PREMIUM, bypassing AI rate limit", email);
+            log.info("User {} is on a paid plan, bypassing AI rate limit", email);
             return;
         }
 

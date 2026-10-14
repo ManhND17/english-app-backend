@@ -26,7 +26,7 @@ public class AiPlanLimits {
     private final SubscriptionPlanRepository planRepository;
 
     /**
-     * @param dailyAiLimit AI requests per day; {@code null} means unlimited (PREMIUM)
+     * @param dailyAiLimit AI requests per day; {@code null} means unlimited (every paid plan)
      */
     public record Limits(PlanName plan, Integer dailyAiLimit, int customScenarioLimit, int customSessionTurnLimit) {
     }
@@ -39,7 +39,7 @@ public class AiPlanLimits {
                 .orElseGet(() -> planRepository.findByName(PlanName.BASIC)
                         .orElseThrow(() -> new IllegalStateException("Basic plan not configured in DB")));
 
-        Integer daily = plan.getName() == PlanName.PREMIUM
+        Integer daily = plan.getName() != PlanName.BASIC
                 ? null
                 : valueOr(plan.getAiPromptLimit(), DEFAULT_DAILY_AI_LIMIT);
         return new Limits(plan.getName(), daily,
