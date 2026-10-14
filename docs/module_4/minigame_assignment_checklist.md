@@ -64,7 +64,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] Chơi trọn một từ qua Swagger: start → 4 × answer → complete; XP, streak, SM-2 đúng
 - [x] Mở lại lượt dở thấy đúng câu cũ
 - [x] `POST /minigames/submit` và `GET /gamification/minigame-results` trả 404
-- [ ] Đã push lên `manh-dev`
+- [x] Đã push lên `manh-dev`
 
 ---
 
