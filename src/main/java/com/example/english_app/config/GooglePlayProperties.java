@@ -29,8 +29,8 @@ public class GooglePlayProperties {
     /** Salt mixed into obfuscatedAccountId so the raw user id is never sent to Google. */
     private String accountIdSalt = "";
 
-    /** Accept license-tester purchases (testPurchase). Keep true while testing on internal tracks. */
-    private boolean allowTestPurchases = true;
+    /** Accept license-tester purchases (testPurchase). Production only counts real purchases. */
+    private boolean allowTestPurchases = false;
 
     private String apiBaseUrl = "https://androidpublisher.googleapis.com";
 
