@@ -44,6 +44,9 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
 
     boolean existsByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
 
+    /** Whether the student has this enrollment status in some course taught by the teacher. */
+    boolean existsByStudentIdAndStatusAndCourseTeacherId(Long studentId, ClassStudentStatus status, Long teacherId);
+
     List<CourseStudent> findByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
 
     long countByCourseIdAndStatus(Long courseId, ClassStudentStatus status);

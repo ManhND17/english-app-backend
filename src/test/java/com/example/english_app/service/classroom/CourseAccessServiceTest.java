@@ -82,6 +82,42 @@ class CourseAccessServiceTest {
     }
 
     @Test
+    void studentViewerAllowsTeacherWithTheStudentActiveInOneOfTheirCourses() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(User.builder().id(1L).role(Role.TEACHER).build()));
+        when(courseStudentRepository.existsByStudentIdAndStatusAndCourseTeacherId(7L, ClassStudentStatus.ACTIVE, 1L))
+                .thenReturn(true);
+
+        assertDoesNotThrow(() -> accessService.requireStudentViewer(1L, 7L));
+    }
+
+    @Test
+    void studentViewerRejectsTeacherWithoutTheStudent() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(User.builder().id(1L).role(Role.TEACHER).build()));
+        when(courseStudentRepository.existsByStudentIdAndStatusAndCourseTeacherId(7L, ClassStudentStatus.ACTIVE, 1L))
+                .thenReturn(false);
+
+        AppException error = assertThrows(AppException.class, () -> accessService.requireStudentViewer(1L, 7L));
+
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, error.getErrorCode());
+    }
+
+    @Test
+    void studentViewerAllowsAdmin() {
+        when(userRepository.findById(2L)).thenReturn(Optional.of(User.builder().id(2L).role(Role.ADMIN).build()));
+
+        assertDoesNotThrow(() -> accessService.requireStudentViewer(2L, 7L));
+    }
+
+    @Test
+    void studentViewerRejectsStudents() {
+        when(userRepository.findById(8L)).thenReturn(Optional.of(User.builder().id(8L).role(Role.STUDENT).build()));
+
+        AppException error = assertThrows(AppException.class, () -> accessService.requireStudentViewer(8L, 7L));
+
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, error.getErrorCode());
+    }
+
+    @Test
     void rejectsInactiveEnrollment() {
         Course course = Course.builder().id(10L).isActive(true).build();
         when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L))

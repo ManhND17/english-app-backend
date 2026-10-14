@@ -51,6 +51,22 @@ public class CourseAccessService {
         return enrollment;
     }
 
+    /**
+     * Learner-wide data (progress, streak, roadmap) of a student: admins, or a teacher with the student ACTIVE in
+     * one of their courses. Assignments and grades stay per course and use requireCourseTeacher instead.
+     */
+    public void requireStudentViewer(Long actorId, Long studentId) {
+        User actor = userRepository.findById(actorId)
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+        if (actor.getRole() == Role.ADMIN) {
+            return;
+        }
+        if (actor.getRole() != Role.TEACHER || !courseStudentRepository
+                .existsByStudentIdAndStatusAndCourseTeacherId(studentId, ClassStudentStatus.ACTIVE, actorId)) {
+            throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+        }
+    }
+
     public void requireCourseViewer(Long actorId, Course course) {
         User actor = userRepository.findById(actorId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
