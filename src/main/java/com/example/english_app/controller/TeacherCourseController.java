@@ -71,6 +71,7 @@ public class TeacherCourseController {
     }
 
     @Operation(summary = "Tìm học viên để ghi danh vào khóa học")
+    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/{courseId}/student-candidates")
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> findStudentCandidates(
             @PathVariable Long courseId,
@@ -81,6 +82,7 @@ public class TeacherCourseController {
     }
 
     @Operation(summary = "Thêm học viên vào khóa học")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/{courseId}/students")
     public ResponseEntity<ApiResponse<CourseStudentResponse>> addStudentToCourse(
             @PathVariable Long courseId,
