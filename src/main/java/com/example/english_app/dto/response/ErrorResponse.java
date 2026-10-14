@@ -1,5 +1,6 @@
 package com.example.english_app.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -18,4 +19,7 @@ public class ErrorResponse {
     private int code;
     private String message;
     private String path;
+    /** Error details for the client; left out of the body when absent. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Object data;
 }

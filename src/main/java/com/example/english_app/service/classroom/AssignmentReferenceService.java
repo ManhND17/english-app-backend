@@ -88,7 +88,6 @@ public class AssignmentReferenceService {
                     .overallScore(toInteger(round.getScore()))
                     .correctCount(round.getCorrectCount())
                     .totalQuestions(round.getTotalQuestions())
-                    .gameType(round.getGameType() != null ? round.getGameType().name() : null)
                     .durationSeconds(round.getDurationSeconds())
                     .xpEarned(round.getXpEarned())
                     .build());

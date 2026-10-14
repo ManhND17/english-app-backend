@@ -2,7 +2,6 @@ package com.example.english_app.service.gamification;
 
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.response.MinigameRoundResponse;
-import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.MinigameRound;
@@ -97,7 +96,7 @@ class MinigameRoundServiceTest {
         Vocabulary otherTopicWord = Vocabulary.builder().id(3L).topic(Topic.builder().id((short) 9).build()).build();
 
         AppException error = assertThrows(AppException.class,
-                () -> service.lockOpenRound(7L, 11L, otherTopicWord, GameType.MATCHING_FLASH));
+                () -> service.lockOpenRound(7L, 11L, otherTopicWord));
 
         assertEquals(ErrorCode.INVALID_REQUEST, error.getErrorCode());
     }
@@ -109,7 +108,7 @@ class MinigameRoundServiceTest {
         Vocabulary word = Vocabulary.builder().id(3L).topic(Topic.builder().id((short) 5).build()).build();
 
         AppException error = assertThrows(AppException.class,
-                () -> service.lockOpenRound(7L, 11L, word, GameType.MATCHING_FLASH));
+                () -> service.lockOpenRound(7L, 11L, word));
 
         assertEquals(ErrorCode.MINIGAME_ROUND_CLOSED, error.getErrorCode());
     }
@@ -128,6 +127,6 @@ class MinigameRoundServiceTest {
 
     private MinigameRound round(MinigameRoundStatus status, int total, int correct) {
         return MinigameRound.builder().id(11L).student(student).topic(Topic.builder().id((short) 5).nameEn("Daily").build())
-                .gameType(GameType.MATCHING_FLASH).status(status).totalQuestions(total).correctCount(correct).build();
+                .status(status).totalQuestions(total).correctCount(correct).build();
     }
 }

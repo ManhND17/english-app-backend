@@ -80,6 +80,8 @@ public class GameficationService {
     private final VocabularyService vocabularyService;
     private final MinigameRoundService minigameRoundService;
     private final LearningActivityEvents learningActivityEvents;
+    private final XpCalculator xpCalculator;
+    private final SpacedRepetition spacedRepetition;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -113,16 +115,16 @@ public class GameficationService {
 
         // Validate the round before writing XP/progress so a rejected answer leaves no side effects.
         MinigameRound round = request.getRoundId() == null ? null
-                : minigameRoundService.lockOpenRound(user.getId(), request.getRoundId(), vocabulary, request.getGameType());
+                : minigameRoundService.lockOpenRound(user.getId(), request.getRoundId(), vocabulary);
 
         // Cập nhật thống kê người học & tính xp
         StudentStat stat = studentStatRepository.findByStudentId(user.getId())
                 .orElse(StudentStat.builder().student(user).build());
 
-        short xpEarned = calculateXp(request.getGameType(), request.getDurationSeconds(), request.getIsCorrect());
+        short xpEarned = xpCalculator.answerXp(request.getGameType(), request.getDurationSeconds(), request.getIsCorrect());
 
         stat.setTotalXp(stat.getTotalXp() + xpEarned);
-        updateStreakLogic(stat);
+        xpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
         studentStatRepository.save(stat);
 
         // Xử lý tracking từ vựng
@@ -203,7 +205,7 @@ public class GameficationService {
         LearningStatus previousStatus = progress.getStatus();
 
         // Áp dụng SM-2 với 4-mức rating
-        applySmTwoAlgorithm(progress, request.getRating());
+        spacedRepetition.apply(progress, SpacedRepetition.quality(request.getRating()), now());
         studentVocabularyProgressRepository.save(progress);
         // attemptId is the idempotency key of this review, so a retried request maps to the same event.
         learningActivityEvents.vocabularyReviewed(user.getId(), request.getAttemptId(), vocab.getId(),
@@ -221,7 +223,7 @@ public class GameficationService {
         StudentStat stat = studentStatRepository.findByStudentId(user.getId())
                 .orElse(StudentStat.builder().student(user).build());
         stat.setTotalXp(stat.getTotalXp() + xpEarned);
-        updateStreakLogic(stat);
+        xpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
         studentStatRepository.save(stat);
 
         ReviewSubmitResponse response = ReviewSubmitResponse.builder()
@@ -502,41 +504,6 @@ public class GameficationService {
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
     }
 
-    private short calculateXp(GameType type, int duration, boolean isCorrect) {
-        if (!isCorrect) return 0;
-
-        int baseXp = switch (type) {
-            case LISTEN_CHOOSE  -> 10;
-            case WORD_SCRAMBLE  -> 15;
-            case FILL_CONTEXT   -> 20;
-            case MATCHING_FLASH -> 10;
-            default             -> 5;
-        };
-
-        if (duration <= 3) baseXp += 5;
-        return (short) baseXp;
-    }
-
-    /** Cập nhật streak và longestStreak (bug fix: setLongestStreak thay vì setCurrentStreak) */
-    private void updateStreakLogic(StudentStat stat) {
-        LocalDate today = LocalDate.now(AppTimeZone.ZONE);
-        LocalDate lastDate = stat.getLastActivityDate();
-
-        if (lastDate == null) {
-            stat.setCurrentStreak((short) 1);
-        } else if (lastDate.equals(today.minusDays(1))) {
-            stat.setCurrentStreak((short) (stat.getCurrentStreak() + 1));
-        } else if (!lastDate.equals(today)) {
-            // Đứt chuỗi (không reset nếu đã học hôm nay)
-            stat.setCurrentStreak((short) 1);
-        }
-        stat.setLastActivityDate(today);
-
-        if (stat.getCurrentStreak() > stat.getLongestStreak()) {
-            stat.setLongestStreak(stat.getCurrentStreak()); // BUG FIX
-        }
-    }
-
     /**
      * SM-2 với mini-game (boolean correct/incorrect) – giữ backward compatible.
      * quality: đúng=4, sai=2 (đơn giản hóa so với 0-5 scale)
@@ -558,57 +525,8 @@ public class GameficationService {
         progress.setLastPracticedAt(now());
 
         // SM-2 với quality map đơn giản (mini-game chỉ có đúng/sai)
-        applySmTwoAlgorithm(progress, isCorrect ? ReviewRating.GOOD : ReviewRating.AGAIN);
-    }
-
-    /**
-     * SM-2 chuẩn với 5-mức rating từ Flashcard review.
-     * Đây là source of truth cho lịch ôn tập.
-     */
-    private void applySmTwoAlgorithm(StudentVocabularyProgress progress, ReviewRating rating) {
-        int quality = switch (rating) {
-            case AGAIN -> 0;
-            case HARD  -> 1;
-            case FAIR  -> 3;
-            case GOOD  -> 4;
-            case EASY  -> 5;
-        };
-
-        float ef = progress.getEasinessFactor() != null ? progress.getEasinessFactor() : 2.5f;
-        int rep = progress.getRepetitions() != null ? progress.getRepetitions() : 0;
-        int interval = progress.getIntervalDays() != null ? progress.getIntervalDays() : 0;
-
-        if (quality >= 3) {
-            interval = switch (rep) {
-                case 0  -> 1;
-                case 1  -> 6;
-                default -> Math.round(interval * ef);
-            };
-            rep++;
-        } else {
-            // AGAIN hoặc HARD dưới 3 – reset về đầu
-            rep = 0;
-            interval = 1;
-        }
-
-        ef = (float) (ef + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)));
-        ef = Math.max(1.3f, ef);
-
-        progress.setEasinessFactor(ef);
-        progress.setRepetitions(rep);
-        progress.setIntervalDays(interval);
-        progress.setNextReviewAt(now().plusDays(interval));
-        progress.setLastPracticedAt(now());
-
-        // Cập nhật status theo kết quả review
-        if (quality == 0) {
-            // AGAIN → từ này cần học lại
-            progress.setStatus(LearningStatus.LEARNING);
-        } else if (rep >= 3 && quality >= 4) {
-            progress.setStatus(LearningStatus.MASTERED);
-        } else if (rep >= 1) {
-            progress.setStatus(LearningStatus.REVIEWING);
-        }
+        spacedRepetition.apply(progress,
+                SpacedRepetition.quality(isCorrect ? ReviewRating.GOOD : ReviewRating.AGAIN), now());
     }
 
     /** Cache kết quả vào idempotency_keys để retry an toàn */

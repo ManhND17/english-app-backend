@@ -2,7 +2,6 @@ package com.example.english_app.service.classroom;
 
 import com.example.english_app.dto.response.classroom.SubmissionResultResponse;
 import com.example.english_app.entity.classroom.Assignment;
-import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.vocabulary.MinigameRound;
@@ -92,7 +91,6 @@ class AssignmentReferenceServiceTest {
         assertEquals(80, result.getOverallScore());
         assertEquals(8, result.getCorrectCount());
         assertEquals(10, result.getTotalQuestions());
-        assertEquals("MATCHING_FLASH", result.getGameType());
     }
 
     @Test
@@ -120,7 +118,7 @@ class AssignmentReferenceServiceTest {
 
     private MinigameRound round(short topicId, MinigameRoundStatus status) {
         return MinigameRound.builder().id(11L).student(User.builder().id(7L).build())
-                .topic(Topic.builder().id(topicId).build()).gameType(GameType.MATCHING_FLASH).status(status)
+                .topic(Topic.builder().id(topicId).build()).status(status)
                 .totalQuestions(10).correctCount(8).score((short) 80).xpEarned(40).durationSeconds(120).build();
     }
 

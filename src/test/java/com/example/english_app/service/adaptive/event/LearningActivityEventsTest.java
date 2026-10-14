@@ -4,7 +4,6 @@ import com.example.english_app.dto.request.adaptive.LearningEventRequest;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.DurationSource;
-import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningEventSource;
 import com.example.english_app.entity.enums.LearningEventType;
@@ -15,6 +14,7 @@ import com.example.english_app.entity.speaking.SpeakingSession;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.MinigameRound;
 import com.example.english_app.entity.vocabulary.Topic;
+import com.example.english_app.entity.vocabulary.Vocabulary;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -52,7 +52,7 @@ class LearningActivityEventsTest {
         LocalDateTime started = LocalDateTime.of(2026, 10, 9, 9, 0);
         MinigameRound round = MinigameRound.builder()
                 .id(11L).student(User.builder().id(7L).build()).topic(Topic.builder().id((short) 5).build())
-                .gameType(GameType.WORD_SCRAMBLE).totalQuestions(8).correctCount(6).score((short) 75)
+                .vocabulary(Vocabulary.builder().id(41L).build()).totalQuestions(4).correctCount(3).score((short) 75)
                 .startedAt(started).completedAt(started.plusMinutes(2)).build();
 
         events.minigameRoundCompleted(round);
@@ -60,7 +60,9 @@ class LearningActivityEventsTest {
         LearningEventRequest request = captured();
         assertThat(request.getSourceReference()).isEqualTo("11");
         assertThat(request.getScore()).isEqualTo((short) 75);
-        assertThat(request.getPayload().path("totalQuestions").asInt()).isEqualTo(8);
+        assertThat(request.getPayload().path("totalQuestions").asInt()).isEqualTo(4);
+        assertThat(request.getPayload().path("vocabularyId").asLong()).isEqualTo(41L);
+        assertThat(request.getPayload().has("gameType")).isFalse();
         assertThat(request.getDurationSeconds()).isEqualTo(120);
         assertThat(request.getDurationSource()).isEqualTo(DurationSource.MEASURED);
         assertThat(request.getOccurredAt()).isEqualTo(started.plusMinutes(2));

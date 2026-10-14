@@ -81,9 +81,12 @@ public enum ErrorCode {
     DUPLICATE_ATTEMPT_CONFLICT(8009, "AttemptId đã được dùng cho payload khác", HttpStatus.CONFLICT),
     MINIGAME_ROUND_NOT_FOUND(8010, "Lượt chơi mini-game không tồn tại", HttpStatus.NOT_FOUND),
     MINIGAME_ROUND_CLOSED(8011, "Lượt chơi mini-game đã kết thúc", HttpStatus.CONFLICT),
-    MINIGAME_ROUND_EMPTY(8012, "Lượt chơi chưa có câu trả lời nào", HttpStatus.BAD_REQUEST),
+    MINIGAME_ROUND_EMPTY(8012, "Lượt chơi chưa trả lời đủ 4 câu", HttpStatus.BAD_REQUEST),
     IMAGE_PROVIDER_REJECTED(8013, "Dịch vụ tạo ảnh từ chối yêu cầu (có thể đã hết lượt miễn phí). Hãy thử lại sau hoặc tải ảnh lên thủ công", HttpStatus.BAD_GATEWAY),
     VOCABULARY_GENERATION_FAILED(8014, "Không sinh được từ vựng bằng AI, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
+    MINIGAME_QUESTION_NOT_CURRENT(8015, "Câu hỏi này không phải câu hiện tại của lượt chơi hoặc đã được trả lời", HttpStatus.CONFLICT),
+    VOCABULARY_NOT_PLAYABLE(8016, "Từ vựng chưa đủ dữ liệu để chơi mini-game", HttpStatus.BAD_REQUEST),
+    TOPIC_NOT_PLAYABLE(8017, "Chủ đề cần ít nhất 4 từ chơi được để giao bài tập", HttpStatus.BAD_REQUEST),
 
     // Speaking Coach
     SCENARIO_NOT_FOUND(8101, "Kịch bản giao tiếp không tồn tại", HttpStatus.NOT_FOUND),
@@ -115,6 +118,8 @@ public enum ErrorCode {
     COURSE_HAS_STUDENTS(9010, "Không thể hủy kích hoạt khóa học đang có học viên đăng ký", HttpStatus.BAD_REQUEST),
     MATERIAL_CONTENT_UNAVAILABLE(9012, "Không thể tải nội dung tài liệu từ kho lưu trữ. Vui lòng tải lại tài liệu", HttpStatus.BAD_GATEWAY),
     STUDENT_PLAN_TOO_LOW(9013, "Gói hiện tại của học viên thấp hơn gói yêu cầu của lớp", HttpStatus.CONFLICT),
+    VOCABULARY_ASSIGNMENT_INCOMPLETE(9014, "Bạn chưa hoàn thành tất cả các từ của bài tập", HttpStatus.CONFLICT),
+    ASSIGNMENT_CONTENT_UNAVAILABLE(9015, "Nội dung bài tập tạm thời không khả dụng", HttpStatus.CONFLICT),
     ASSIGNMENT_HAS_SUBMISSIONS(9011, "Bài tập đã có bài nộp nên không thể xóa hoặc đổi nội dung được giao", HttpStatus.CONFLICT),
 
     // IPA Module
@@ -150,5 +155,10 @@ public enum ErrorCode {
 
     public AppException toException() {
         return new AppException(this);
+    }
+
+    /** Same, with details for the client (returned as {@code data} in the error body). */
+    public AppException toException(Object data) {
+        return new AppException(this, data);
     }
 }

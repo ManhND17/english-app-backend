@@ -8,7 +8,6 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.MinigameRound;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.vocabulary.Vocabulary;
-import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.gamification.MinigameRoundRepository;
 import com.example.english_app.repository.user.UserRepository;
@@ -41,7 +40,6 @@ public class MinigameRoundService {
         MinigameRound round = roundRepository.save(MinigameRound.builder()
                 .student(student)
                 .topic(topic)
-                .gameType(request.getGameType())
                 .build());
         return toResponse(round);
     }
@@ -73,18 +71,18 @@ public class MinigameRoundService {
     }
 
     /**
-     * Locks an open round of the student for a new answer. The answered word must belong to the round's topic
-     * and the game type must match, otherwise the answer is rejected before any XP/progress is written.
+     * Locks an open round of the student for a new answer. The answered word must belong to the round's topic,
+     * otherwise the answer is rejected before any XP/progress is written.
      */
     @Transactional
-    public MinigameRound lockOpenRound(Long studentId, Long roundId, Vocabulary vocabulary, GameType gameType) {
+    public MinigameRound lockOpenRound(Long studentId, Long roundId, Vocabulary vocabulary) {
         MinigameRound round = roundRepository.findByIdAndStudentIdForUpdate(roundId, studentId)
                 .orElseThrow(() -> ErrorCode.MINIGAME_ROUND_NOT_FOUND.toException());
         if (round.getStatus() != MinigameRoundStatus.IN_PROGRESS) {
             throw ErrorCode.MINIGAME_ROUND_CLOSED.toException();
         }
         boolean sameTopic = vocabulary.getTopic() != null && vocabulary.getTopic().getId().equals(round.getTopic().getId());
-        if (!sameTopic || round.getGameType() != gameType) {
+        if (!sameTopic) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
         return round;
@@ -106,7 +104,6 @@ public class MinigameRoundService {
                 .id(round.getId())
                 .topicId(round.getTopic().getId())
                 .topicName(round.getTopic().getNameEn())
-                .gameType(round.getGameType())
                 .status(round.getStatus())
                 .totalQuestions(round.getTotalQuestions())
                 .correctCount(round.getCorrectCount())
