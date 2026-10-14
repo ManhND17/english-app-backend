@@ -23,6 +23,8 @@ Phần mini-game và bài tập từ vựng thay đổi nhiều; phát âm và l
 | **XP** | Điểm thưởng cộng vào tài khoản khi trả lời đúng |
 | **Streak** | Số ngày học liên tiếp |
 | **Tiến độ từ** | Mức độ thuộc từ: Mới → Đang học → Đang ôn → Đã thuộc; kèm lịch ôn lại (thuật toán lặp lại ngắt quãng SM-2) |
+| **Thời điểm giao bài** | **[Mới]** Mốc để tính lượt chơi cho bài tập từ vựng: lúc giáo viên tạo bài, hoặc lúc giáo viên đổi topic của bài |
+| **Danh sách từ của bài** | **[Mới]** Các từ đang xuất bản của topic, chốt tại thời điểm giao bài; khi làm bài thì bỏ qua các từ đang bị ẩn |
 
 ---
 
@@ -122,10 +124,13 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
 **Giao bài**
 - Giáo viên chọn **một topic**.
-- Danh sách từ của bài **không chốt khi giao**: bài luôn gồm **các từ đang xuất bản của topic tại thời điểm học viên làm bài**. Admin ẩn một từ thì từ đó rời khỏi bài (học viên không còn thấy nên không phải làm); admin thêm từ thì bài có thêm từ đó.
+- Hệ thống **chốt danh sách từ lúc giao bài**: các từ đang xuất bản của topic tại thời điểm đó.
+- Khi học viên làm bài, danh sách từ của bài = **các từ đã chốt lúc giao, trừ những từ hiện đang bị ẩn**:
+  - Admin **thêm từ** vào topic sau khi giao → **không** thêm vào bài, để khối lượng bài không tăng bất ngờ.
+  - Admin **ẩn từ** → từ đó tạm rời khỏi bài, vì học viên không còn thấy để làm. Admin hiện lại thì từ quay lại bài.
 
 **Học viên làm bài**
-1. Mở bài tập → thấy danh sách từ của bài, trạng thái từng từ, và tiến độ "**X/Y từ · còn Z từ cần làm**", với Y là số từ đang xuất bản của topic lúc đó. Có nút **"Chơi từ tiếp theo"** mở thẳng từ cần làm kế tiếp.
+1. Mở bài tập → thấy danh sách từ của bài, trạng thái từng từ, và tiến độ "**X/Y từ · còn Z từ cần làm**", với Y là số từ của bài lúc đó (từ đã chốt lúc giao, trừ từ đang bị ẩn). Có nút **"Chơi từ tiếp theo"** mở thẳng từ cần làm kế tiếp.
 2. Chơi từng từ theo luồng mini-game ở mục 2. Không cần màn chơi riêng: chơi từ ở bài tập hay tự chơi đều là cùng một lượt chơi.
 3. Một từ được tính **đã hoàn thành cho bài** khi có **ít nhất một lượt hoàn thành sau thời điểm giao bài**. Xét theo **lúc hoàn thành** lượt: lượt bắt đầu trước nhưng xong sau khi giao vẫn được tính. Lượt hoàn thành trước khi giao bài không được tính.
 
@@ -140,8 +145,8 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
    Danh sách xếp từ cần làm lên trước: Đang dở → Cần chơi lại → Chưa chơi → Đã hoàn thành. Nếu có từ "Cần chơi lại", đầu màn hình ghi rõ: "N từ bạn đã chơi trước ngày giao bài (dd/mm) cần chơi lại để tính cho bài này."
 
-   **Thời điểm giao bài** là lúc giáo viên tạo bài; nếu giáo viên đổi topic của bài (khi chưa có bài nộp) thì tính lại từ lúc đổi.
-4. **Chỉ được nộp khi đã hoàn thành tất cả các từ đang xuất bản của topic.** Hệ thống kiểm tra lại danh sách này ngay lúc nộp. Chưa đủ thì nút nộp bị khoá; nếu vẫn gửi (kể cả khi admin vừa thêm từ), hệ thống từ chối và trả danh sách từ còn thiếu.
+   **Thời điểm giao bài** là lúc giáo viên tạo bài; nếu giáo viên đổi topic của bài (khi chưa có bài nộp) thì tính lại từ lúc đổi, và danh sách từ được **chốt lại** theo topic mới.
+4. **Chỉ được nộp khi đã hoàn thành tất cả các từ của bài.** Hệ thống kiểm tra lại danh sách này ngay lúc nộp. Chưa đủ thì nút nộp bị khoá; nếu vẫn gửi (ví dụ admin vừa hiện lại một từ chưa chơi), hệ thống từ chối và trả danh sách từ còn thiếu.
 5. Khi nộp, hệ thống tự tổng hợp và lưu **bản chụp kết quả** tại thời điểm nộp:
    - toàn bài: số từ, điểm trung bình, tổng thời gian chơi;
    - từng từ: điểm **lượt gần nhất**, số lần đã chơi, loại game nào sai.
@@ -150,17 +155,18 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
 **Ai tính trạng thái**
 - **Hệ thống tính toàn bộ** mỗi lần học viên mở màn: trạng thái từng từ, tiến độ X/Y, thứ tự danh sách, từ tiếp theo, được nộp hay chưa. App chỉ hiển thị.
-- Trạng thái **không lưu sẵn** mà tính từ các lượt chơi đã ghi nhận, nên mọi thay đổi (chơi xong một từ, giáo viên giao hoặc đổi topic, admin ẩn hoặc thêm từ) tự có hiệu lực ở lần mở màn kế tiếp. Thứ duy nhất được lưu cố định là **bản chụp kết quả lúc nộp**.
+- Trạng thái **không lưu sẵn** mà tính từ các lượt chơi đã ghi nhận, nên mọi thay đổi (chơi xong một từ, giáo viên giao hoặc đổi topic, admin ẩn hoặc hiện lại từ) tự có hiệu lực ở lần mở màn kế tiếp. Chỉ hai thứ được lưu cố định: **danh sách từ chốt lúc giao** và **bản chụp kết quả lúc nộp**.
 
 **Giáo viên**
 - Xem bản chụp khi chấm; điểm trung bình chỉ để tham khảo, giáo viên tự cho điểm cuối.
 - Xem được **tiến độ của học viên chưa nộp** (đang làm X/Y từ) để nhắc nhở.
 
 **Trường hợp đặc biệt**
-- **Hai bài cùng một topic:** cùng một lượt chơi được tính cho cả hai bài.
-- **Topic thay đổi sau khi đã nộp:** không ảnh hưởng bài đã nộp hay đã chấm, vì bản chụp kết quả đã lưu đúng các từ lúc nộp. Nếu học viên **nộp lại** (khi chưa chấm), danh sách từ được tính lại theo topic lúc nộp lại.
+- **Hai bài cùng một topic:** học viên chơi một lần, lượt đó được tính cho **mọi bài có thời điểm giao trước lúc hoàn thành lượt**. Mỗi bài xét theo thời điểm giao và danh sách từ của riêng bài đó, nên cùng một từ có thể "Đã hoàn thành" ở bài này nhưng "Cần chơi lại" ở bài kia.
+- **Topic thay đổi sau khi đã nộp:** không ảnh hưởng bài đã nộp hay đã chấm, vì bản chụp kết quả đã lưu đúng các từ lúc nộp. Nếu học viên **nộp lại** (khi chưa chấm), danh sách từ được tính lại lúc nộp lại (từ đã chốt, trừ từ đang bị ẩn).
+- **Admin thêm từ vào topic sau khi giao:** bài không đổi. Học viên vẫn tự chơi được từ mới ở màn topic, nhưng từ đó không tính vào X/Y của bài.
 - **Từ đã hoàn thành bị admin ẩn:** không còn tính vào X/Y; nếu admin hiện lại thì lượt chơi cũ (sau thời điểm giao bài) vẫn được tính, không phải chơi lại.
-- **Topic bị tắt hoặc không còn từ nào đang xuất bản:** bài hiện "Nội dung bài tập tạm thời không khả dụng" và không nộp được cho tới khi topic có lại từ.
+- **Topic bị tắt, hoặc mọi từ đã chốt đều đang bị ẩn:** bài hiện "Nội dung bài tập tạm thời không khả dụng" và không nộp được cho tới khi có lại từ.
 - **Bài từ vựng cũ** (đã nộp theo cách cũ: một lượt chơi theo topic) vẫn xem và chấm được bình thường.
 
 ### 3.3 Bài tập phát âm [Đã có]
@@ -187,11 +193,11 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
 | | Từ vựng [Mới] | Phát âm [Đã có] | Luyện nói [Đã có] |
 |---|---|---|---|
-| Giáo viên chọn | Một topic (bài gồm các từ đang xuất bản của topic khi học viên làm) | Một từ ví dụ IPA | Một kịch bản hệ thống |
+| Giáo viên chọn | Một topic (danh sách từ chốt lúc giao, bỏ các từ đang bị ẩn) | Một từ ví dụ IPA | Một kịch bản hệ thống |
 | Học viên làm | Chơi mỗi từ một lượt 4 loại game | Luyện phát âm từ đó | Một phiên nói với AI |
 | Điều kiện nộp | **Hoàn thành tất cả các từ** (lượt chơi sau khi giao bài) | Có lần luyện đúng từ | Có phiên đã hoàn thành |
 | Học viên nộp gì | Chỉ cần nộp bài; hệ thống tự tổng hợp | Chọn một lần luyện | Chọn một phiên |
-| Giáo viên thấy | Bản chụp kết quả cả topic | Điểm phát âm của lần luyện | Đánh giá của phiên nói |
+| Giáo viên thấy | Bản chụp kết quả cả bài | Điểm phát âm của lần luyện | Đánh giá của phiên nói |
 | Ai cho điểm | Giáo viên | Giáo viên | Giáo viên |
 
 ---
@@ -205,6 +211,8 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 | Câu trả lời **không lưu** đó là từ nào | Lưu từ, loại game, đúng/sai cho mỗi câu |
 | Lịch sử: mỗi câu một mục | Lịch sử theo lượt, theo từ và theo topic |
 | Bài từ vựng nộp bằng **một lượt chơi** theo topic | Nộp khi **xong tất cả từ** của bài; hệ thống tự chụp kết quả |
+| Bài từ vựng không có danh sách từ | Danh sách từ **chốt lúc giao**, bỏ qua từ đang bị ẩn |
+| Không phân biệt lượt chơi trước hay sau khi giao bài | Chỉ tính lượt **hoàn thành sau thời điểm giao**; từ chỉ chơi trước đó hiện **"Cần chơi lại"** |
 | Học viên phải tự tạo lượt đúng topic và tự nộp mã lượt | Học viên chỉ cần chơi các từ trong bài và bấm nộp |
 | **App tự chấm** và gửi đúng/sai; app tự tạo câu hỏi | **Hệ thống tạo câu hỏi và chấm**; app gửi câu trả lời |
 | Thời gian trả lời **do app báo** (dùng cho thưởng tốc độ) | Tính theo **giờ hệ thống** |
@@ -215,6 +223,6 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
 | # | Câu hỏi | Đề xuất mặc định |
 |---|---|---|
-| 1 | Topic rất nhiều từ (trên 50) có cho giáo viên chọn một phần topic không? | Chưa làm; xem lại khi có topic lớn |
+| 1 | Topic rất nhiều từ (trên 50) có cho giáo viên chọn một phần topic không? | Chưa làm; xem lại khi có topic lớn. Bài đã có danh sách từ chốt lúc giao nên mở rộng dễ: chỉ cần cho giáo viên bỏ chọn bớt từ |
 | 2 | Có thưởng XP khi hoàn thành lượt hoặc đúng cả 4 câu không? | Chưa; giữ XP theo từng câu như hiện tại |
 | 3 | Có giữ cách chơi lẻ từng câu không cần lượt (app tự chấm) không? | Giữ cho bản app cũ; lượt chơi kiểu cũ **không được tính** cho bài tập từ vựng mới |
