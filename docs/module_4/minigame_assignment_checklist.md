@@ -1,0 +1,186 @@
+# Checklist hoàn thành: Mini-game theo từ và bài tập từ vựng
+
+Đánh dấu `[x]` khi xong. Chi tiết từng mục xem [minigame_assignment_implementation.md](minigame_assignment_implementation.md) (KH) và [minigame_assignment_design.md](minigame_assignment_design.md) (TK).
+
+Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh dấu.
+
+---
+
+## Phase 1 — Nền tảng
+
+**Database**
+- [x] `V82__minigame_word_rounds.sql`: xoá lượt cũ đang dở (gỡ `round_id` trong `minigame_results` trước), drop `game_type` + constraint, thêm `vocabulary_id`, 2 index
+- [x] `V83__minigame_round_questions.sql`: bảng câu hỏi, unique `(round_id, position)` và `(round_id, attempt_id)`
+
+**Code**
+- [x] `MinigameRound`: bỏ `gameType`, thêm `vocabulary`
+- [x] Entity `MinigameRoundQuestion` + `MinigameRoundQuestionRepository`
+- [x] `XpCalculator` (chuyển `calculateXp`, `updateStreakLogic`)
+- [x] `SpacedRepetition` (chuyển `applySmTwoAlgorithm`, thêm `qualityFromCorrectCount`, mức < 3 → `LEARNING`)
+- [x] `GameficationService` dùng hai lớp trên; Flashcard đi qua `SpacedRepetition`
+- [x] `AppException.data` + `GlobalExceptionHandler` đưa vào `ErrorResponse.data`
+- [x] `ErrorCode`: thêm 8015, 8016, 8017, 9014, 9015; đổi thông báo 8012
+- [x] `LearningActivityEvents.minigameRoundCompleted`: bỏ `gameType`, thêm `vocabularyId`
+- [x] `MinigameRoundService` cũ sửa tạm để biên dịch được
+
+**Test**
+- [x] `SpacedRepetitionTest` (bảng mức nhớ, ví dụ "luggage", mức 1 → `LEARNING`)
+- [x] `XpCalculatorTest`
+- [x] `LearningActivityEventsTest` cập nhật payload
+
+**Nghiệm thu**
+- [x] `mvnw test` xanh
+- [ ] App khởi động trên DB có dữ liệu cũ: Flyway chạy V82, V83; Hibernate `validate` qua
+- [ ] Ôn Flashcard vẫn cập nhật lịch ôn như trước
+- [ ] PR được review và merge vào `feature/minigame-word-rounds`
+
+---
+
+## Phase 2 — Lượt chơi theo từ
+
+**Code**
+- [ ] `AnswerMatcher` (`normalize`, so khớp)
+- [ ] `MinigameQuestionGenerator`: đủ 4 loại câu (TK 5.1), điều kiện chơi được (TK 5.3), chọn nhiễu cùng topic → cùng CEFR, bỏ nghĩa trùng
+- [ ] `VocabularyRepository`: query chọn từ gây nhiễu
+- [ ] `MinigameRoundRepository.findOpenRoundForUpdate`
+- [ ] `MinigameRoundService` viết lại: `start` (trả lượt dở, xử lý trùng unique index), `get`, `answer`, `complete`
+- [ ] `answer`: chỉ câu hiện tại; retry theo `attemptId`; XP theo giờ server (trừ 1 giây); streak
+- [ ] `complete`: đủ 4 câu; điểm; SM-2 một lần; phát event
+- [ ] DTO: sửa `MinigameRoundStartRequest`, `MinigameRoundResponse`; tạo `QuestionAnswerRequest`, `QuestionResponse`, `OptionResponse`, `AnsweredQuestionResponse`, `AnswerResultResponse`, `RoundResultResponse`, `WordLearningResponse`, `TopicProgressResponse`
+- [ ] `MiniGameController`: 4 endpoint lượt chơi; xoá `POST /submit`
+- [ ] `StudentGamificationController`: xoá `minigame-results*`
+- [ ] `GameficationService`: xoá 5 method của luồng cũ
+- [ ] Xoá `MinigameSubmitRequest`, `MinigameSubmitResponse`, `MinigameResultDetailResponse`, `MinigameResult`, `MinigameResultRepository`
+- [ ] `AssignmentReferenceService.describeResult`: bỏ `gameType`
+
+**Test**
+- [ ] `AnswerMatcherTest`
+- [ ] `MinigameQuestionGeneratorTest` (thứ tự, đáp án nằm trong lựa chọn, nhiễu không trùng nghĩa, *travelled*, `8016`, nhiễu theo CEFR)
+- [ ] `MinigameRoundServiceTest` viết lại (lượt dở, đúng/sai, `8015`, retry, `8012`, complete hai lần, thưởng tốc độ)
+- [ ] JSON của `QuestionResponse` không chứa đáp án
+
+**Nghiệm thu**
+- [ ] `mvnw test` xanh
+- [ ] Chơi trọn một từ qua Swagger: start → 4 × answer → complete; XP, streak, SM-2 đúng
+- [ ] Mở lại lượt dở thấy đúng câu cũ
+- [ ] `POST /minigames/submit` và `GET /gamification/minigame-results` trả 404
+- [ ] PR được review và merge
+
+---
+
+## Phase 3 — Trạng thái từ, danh sách từ, lịch sử
+
+**Code**
+- [ ] Enum `WordStatus`, `WordListMode`
+- [ ] `MinigameRoundRepository.summarizeWords` (projection `WordRoundSummary`), điểm lượt gần nhất, lịch sử phân trang
+- [ ] `VocabularyRepository.findPublishedByTopic`, `findByIdInAndStatus`
+- [ ] `WordStatusService` (hàm `status`, sắp xếp, `summary`, `nextVocabularyId`)
+- [ ] `TopicHistoryService`
+- [ ] `AssignmentRepository.findOpenVocabularyAssignmentsForTopic`
+- [ ] Endpoint `GET /vocabularies/topics/{topicId}/words`, `GET /vocabularies/topics/{topicId}/history`, `GET /minigames/rounds?vocabularyId=&topicId=`
+- [ ] DTO `WordListResponse`, `WordItemResponse`, `WordListSummaryResponse`, `ActiveAssignmentResponse`, `TopicHistoryResponse`
+- [ ] `activeAssignments` tạm trả rỗng (bổ sung ở Phase 4)
+
+**Test**
+- [ ] `WordStatusServiceTest` (4 trạng thái, xét theo lúc hoàn thành, `TOPIC` không có `REPLAY_NEEDED`, sắp xếp, từ tiếp theo)
+- [ ] Test tích hợp Postgres `summarizeWords` (loại lượt cũ, nhiều lượt cùng từ)
+
+**Nghiệm thu**
+- [ ] `mvnw test` xanh
+- [ ] Chơi vài từ → `/topics/{id}/words` đúng trạng thái và X/Y
+- [ ] Lịch sử theo từ và theo topic trả đúng các lượt
+- [ ] PR được review và merge
+
+---
+
+## Phase 4 — Bài tập từ vựng
+
+**Database**
+- [ ] `V84__vocabulary_assignment_word_list.sql` (chốt từ cho mọi bài `VOCABULARY`, `content_updated_at = created_at`)
+- [ ] `V85__assignment_submission_snapshot.sql`
+
+**Code**
+- [ ] `Assignment`: `vocabularyIds`, `contentUpdatedAt`
+- [ ] `AssignmentSubmission`: `resultSnapshot`
+- [ ] `VocabularyAssignmentService`: `freezeWords`, `studentProgress`, `teacherProgress`, `submit` (kiểm tra `available`, đủ từ, tạo snapshot)
+- [ ] `MinigameRoundRepository.summarizeWordsForStudents`, lượt hoàn thành gần nhất sau mốc
+- [ ] `AssignmentService`: giao bài chốt từ + đặt mốc; đổi topic chốt lại + đặt lại mốc; `wordCount`
+- [ ] `AssignmentReferenceService`: `validateTarget` kiểm tra topic chơi được (`8017`); bỏ nhánh `VOCABULARY` của `validateResult`; `describeResult` đọc snapshot hoặc lượt cũ
+- [ ] `AssignmentSubmissionService`: bài từ vựng đi qua `VocabularyAssignmentService.submit`, `resultRefId = null`, giữ khoá và thông báo
+- [ ] Endpoint `GET .../vocabulary-progress` cho học viên và giáo viên
+- [ ] Bổ sung `activeAssignments` ở màn topic
+- [ ] DTO mới: `AssignmentWordContextResponse`, `VocabularyAssignmentProgressResponse`, `StudentWordProgressResponse`, `VocabularySnapshotResponse`
+- [ ] DTO sửa: `AssignmentSubmissionRequest`, `SubmissionResultResponse` (+snapshot, −`gameType`), `AssignmentResponse` (+`wordCount`)
+
+**Test**
+- [ ] `VocabularyAssignmentServiceTest`: chốt từ; admin thêm từ / ẩn / hiện lại; đổi topic; `9015`; `9014` kèm `missingVocabularyIds`; snapshot lấy lượt gần nhất sau mốc; nộp lại khi chưa chấm
+- [ ] Hai bài cùng topic khác mốc
+- [ ] Cập nhật `AssignmentSubmissionServiceTest`, `AssignmentServiceTest`, `AssignmentReferenceServiceTest`; phát âm/luyện nói không đổi
+- [ ] Tích hợp Postgres: V84 trên dữ liệu có bài từ vựng và bài nộp cũ
+
+**Nghiệm thu**
+- [ ] `mvnw test` xanh
+- [ ] Đầu cuối: giáo viên giao → học viên thấy X/Y và "Cần chơi lại" → chơi đủ → nộp → giáo viên thấy bản chụp → chấm
+- [ ] Nộp thiếu từ bị từ chối, response có danh sách từ còn thiếu
+- [ ] Bài nộp cũ vẫn xem và chấm được
+- [ ] PR được review và merge
+
+---
+
+## Phase 5 — Admin: cảnh báo dữ liệu từ
+
+- [ ] Hàm `checkPlayable(Vocabulary)` dùng chung với `MinigameQuestionGenerator`
+- [ ] `VocabularyResponse`: `playable`, `missingForGames`
+- [ ] `VocabularyServiceTest` cho từng loại thiếu dữ liệu
+- [ ] Web admin (`VocabularyManagementPage.tsx`): nhãn "Thiếu dữ liệu chơi" + lý do
+- [ ] Chạy truy vấn đếm từ đang xuất bản chưa chơi được; gửi danh sách cho admin bổ sung
+
+**Nghiệm thu**
+- [ ] Từ thiếu audio hoặc câu ví dụ hiện cảnh báo trên web admin
+- [ ] `mvnw test` và `npx tsc -b` xanh
+- [ ] PR được review và merge
+
+---
+
+## Phase 6 — Web giáo viên
+
+- [ ] `types.ts`: kiểu `VocabularySnapshot`, `VocabularyAssignmentProgress`; bỏ `gameType`
+- [ ] `SubmissionResultSummary.tsx`: bỏ "Loại trò chơi"; hiện bản chụp theo từng từ
+- [ ] `assignmentService.ts`: `getVocabularyProgress`
+- [ ] `SubmissionGradingPage.tsx`: khu "Chưa nộp" với X/Y từ
+- [ ] `AssignmentFormModal.tsx`: hiện số từ của topic; thông báo rõ khi `TOPIC_NOT_PLAYABLE`
+
+**Nghiệm thu**
+- [ ] `npx tsc -b` xanh
+- [ ] Chấm được một bài nộp mới (bản chụp) và một bài nộp cũ trên web
+- [ ] Danh sách học viên chưa nộp hiện đúng tiến độ
+- [ ] PR được review và merge
+
+---
+
+## Phase 7 — App mobile và phát hành
+
+**App mobile**
+- [ ] Màn danh sách từ (một màn, chế độ `TOPIC`/`ASSIGNMENT`), dòng nhắc bài tập đang mở
+- [ ] Màn lượt chơi theo câu backend gửi; hiện đúng/sai và đáp án sau khi trả lời
+- [ ] Màn kết quả lượt (điểm, XP, trạng thái từ, ngày ôn)
+- [ ] Màn bài tập: tiến độ X/Y, "Chơi từ tiếp theo", nút Nộp theo `canSubmit`, xử lý `9014`/`9015`
+- [ ] Lịch sử theo từ và theo topic
+- [ ] Retry câu trả lời cùng `attemptId` khi mất mạng
+
+**Trước phát hành**
+- [ ] URL audio đổi sang đường dẫn theo id (hoặc ghi nhận rủi ro lộ đáp án)
+- [ ] Admin đã bổ sung dữ liệu cho các từ chưa chơi được
+- [ ] Staging với bản sao dữ liệu thật: Flyway V82–V85 chạy; số lượt cũ đang dở bị xoá đúng dự kiến
+- [ ] Kịch bản đầu cuối trên staging: tự chơi; giao → làm → nộp → chấm; hai bài cùng topic; admin ẩn/hiện từ; mất mạng giữa câu; hai thiết bị
+- [ ] Bản app mobile mới đã sẵn sàng phát hành
+
+**Phát hành**
+- [ ] Backup database production
+- [ ] Merge `feature/minigame-word-rounds` vào `main`, deploy backend
+- [ ] Phát hành app mobile mới ngay sau đó; thông báo học viên cập nhật app
+
+**Sau phát hành**
+- [ ] Log vài ngày không còn request tới API đã xoá
+- [ ] Cập nhật `flow.md` theo API đang chạy
+- [ ] Đổi các mục **[Mới]** trong tài liệu nghiệp vụ thành **[Đã có]**
