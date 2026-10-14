@@ -86,7 +86,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] `mvnw test` xanh
 - [x] Chơi vài từ → `/topics/{id}/words` đúng trạng thái và X/Y
 - [x] Lịch sử theo từ và theo topic trả đúng các lượt
-- [ ] Đã push lên `manh-dev`
+- [x] Đã push lên `manh-dev`
 
 ---
 
