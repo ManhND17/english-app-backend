@@ -1,201 +1,170 @@
-# Xếp lớp cho tài khoản PRO MAX
+# Lớp học theo gói (BASIC, PREMIUM, PRO MAX)
 
-Thiết kế cách đưa học viên PRO MAX vào lớp có giáo viên, giữ đúng quyền theo gói và xử lý khi gói hết hạn. Tài liệu dựa trên Module 4 hiện có (Course, CourseStudent, Assignment) và gói PRO_MAX đã thêm ở V79 (xem `docs/payment/README.md`).
+Cách gán học viên vào lớp theo gói đăng ký, giáo viên được xem gì, và xử lý khi gói hết hạn. Dựa trên Module 4 hiện có (Course, CourseStudent, Assignment) và các gói ở `docs/payment/README.md`.
 
-**Trạng thái:** thiết kế, chưa code.
+**Trạng thái:** phần đánh dấu **Đã làm** đã có trong code (nhánh `manh-dev`); phần còn lại là thiết kế.
 
 ---
 
 ## 1. Nguyên tắc
 
-1. **Lớp là nơi duy nhất gắn giáo viên với học viên.** Không tạo bảng Mentorship. Giáo viên phụ trách lớp nào thì đồng hành với học viên của lớp đó.
-2. **Mọi lớp đều là lớp PRO MAX.** Giáo viên đồng hành là quyền lợi của gói PRO MAX, nên chỉ học viên có PRO MAX còn hạn mới được vào lớp và ở lại `ACTIVE`. Không thêm loại lớp. Nếu sau này bán lớp cho trường hoặc trung tâm thì mới thêm `course_type`.
-3. **Mỗi học viên PRO MAX chỉ học một lớp `ACTIVE` tại một thời điểm**, tức có một giáo viên đồng hành. Đổi giáo viên thì chuyển lớp.
-4. **Quyền vào lớp chỉ phụ thuộc `CourseStudent.status`.** Các API của học viên trong lớp (tài liệu, syllabus, bài tập, nộp bài) đều kiểm tra qua `CourseAccessService.requireActiveStudent`. Danh sách lớp, danh sách bài tập chung và gợi ý bài tập trong Today Plan cũng chỉ lấy dòng `ACTIVE`. Vì vậy đổi trạng thái là đủ để mở hoặc khóa lớp, không phải sửa từng API.
-5. **"Có PRO MAX" được đọc từ `user_subscriptions`:** dòng gói `PRO_MAX`, `status = ACTIVE`, `end_date > now`. Mua qua Google Play hay VNPay đều ghi vào đây, kể cả thời gian grace period khi lỗi thẻ.
+1. **Lớp là nơi duy nhất gắn giáo viên với học viên.** Không tạo bảng Mentorship.
+2. **Mỗi lớp có một loại** (`classes.required_plan`): `BASIC`, `PREMIUM` hoặc `PRO_MAX`. Học viên vào được lớp có loại **bằng hoặc thấp hơn** gói hiện tại của mình:
+
+   | Gói của học viên | Lớp BASIC | Lớp PREMIUM | Lớp PRO_MAX |
+   |---|---|---|---|
+   | BASIC (không có gói trả phí) | Được | Không | Không |
+   | PREMIUM | Được | Được | Không |
+   | PRO_MAX | Được | Được | Được |
+
+3. **Gói hiện tại** = gói cao nhất trong các dòng `user_subscriptions` đang `ACTIVE` và `end_date > now`; không có dòng nào thì là BASIC. Mua qua Google Play hay VNPay đều ghi vào đây, kể cả thời gian grace period khi lỗi thẻ.
+4. **Một học viên học được nhiều lớp**, chỉ không thêm trùng vào cùng một lớp (`UNIQUE (class_id, student_id)`).
+5. **Chỉ Admin thêm học viên vào lớp.** Giáo viên không thêm được học viên.
+6. **Giáo viên chỉ xem bài tập, bài nộp, điểm, nhận xét của lớp mình**, cộng với **số liệu học tập chung** của học viên trong lớp: tiến bộ, streak, lộ trình, CEFR (mục 3).
+7. **Quyền vào lớp chỉ phụ thuộc `CourseStudent.status`.** Các API của học viên trong lớp đều kiểm tra qua `CourseAccessService.requireActiveStudent`; danh sách lớp, bài tập chung và Today Plan chỉ lấy dòng `ACTIVE`. Đổi trạng thái là đủ để mở hoặc khóa lớp.
 
 ---
 
-## 2. Luồng xếp lớp
+## 2. Đã làm
 
-```mermaid
-sequenceDiagram
-    actor Student
-    actor Admin
-    actor Teacher
-    participant BE as Backend
-    participant DB as Database
-
-    Student->>BE: Mua PRO MAX (Google Play verify / VNPay IPN)
-    BE->>DB: user_subscriptions = PRO_MAX, ACTIVE
-    Student->>BE: GET /api/v1/student/class-placement
-    BE-->>Student: WAITING ("Đang xếp giáo viên cho bạn")
-
-    Admin->>BE: GET /api/v1/admin/pro-max/waiting-students
-    BE-->>Admin: Học viên PRO MAX chưa có lớp, kèm CEFR và mục tiêu học
-    Admin->>BE: GET /api/v1/admin/courses (sĩ số, sức chứa, CEFR mục tiêu)
-    Admin->>BE: POST /api/v1/teacher/courses/{courseId}/students {studentId}
-    BE->>BE: Kiểm tra PRO MAX, chưa có lớp khác, lớp còn chỗ
-    BE->>DB: CourseStudent ACTIVE
-    BE-->>Student: Thông báo "Bạn đã được xếp vào lớp X, giáo viên Y"
-    BE-->>Teacher: Thông báo "Lớp X có học viên mới"
-
-    Student->>BE: GET /api/v1/student/class-placement
-    BE-->>Student: PLACED (lớp, giáo viên)
-```
-
-- **Người xếp lớp:** giai đoạn đầu là Admin xếp tay. Giáo viên vẫn được tự thêm học viên vào lớp mình qua `student-candidates`, nhưng danh sách chỉ gồm học viên PRO MAX chưa có lớp.
-- **Gợi ý khi xếp:** ưu tiên lớp có `cefr_target` gần với `LearnerProfile.cefrLevel` của học viên và còn chỗ. Backend chỉ cung cấp dữ liệu; Admin quyết định.
-- **Sau khi xếp:** giao bài, nộp bài, chấm bài chạy theo luồng Module 4 hiện có (`flow.md`).
+| Phần | Code |
+|---|---|
+| Loại lớp | Migration `V80__class_required_plan.sql` (lớp cũ mặc định `BASIC`); `Course.requiredPlan`; `CourseRequest`/`CourseResponse.requiredPlan` |
+| Thứ bậc gói | `PlanName.covers(required)` (thứ tự khai báo BASIC < PREMIUM < PRO_MAX) |
+| Gói hiện tại | `PlanAccessService.currentPlan(userId)`, `UserSubscriptionRepository.findActivePlanNames` |
+| Chặn thêm học viên không đủ gói | `CourseStudentService.addStudentToCourse` → `STUDENT_PLAN_TOO_LOW` (9013, HTTP 409) |
+| Chặn mở lại học viên không đủ gói | `CourseStudentService.updateStudentStatus` khi chuyển sang `ACTIVE` |
+| Ô tìm học viên chỉ hiện người đủ gói | `UserRepository.searchEnrollmentCandidates` lọc theo `plansCovering(requiredPlan)`; lớp BASIC không lọc |
+| Chỉ Admin thêm học viên | `@PreAuthorize("hasRole('ADMIN')")` ở `student-candidates` và `POST /teacher/courses/{id}/students`; web ẩn nút "Thêm học viên" với giáo viên |
+| Giáo viên xem số liệu chung | `GET /api/v1/teacher/students/{studentId}/progress` (mục 4) |
+| Web | Form tạo/sửa lớp có ô chọn **Loại lớp**; danh sách và trang chi tiết lớp hiện loại lớp |
 
 ---
 
-## 3. Vòng đời tham gia lớp
+## 3. Giáo viên được xem gì
 
-| Sự kiện | `class_students` | Ghi chú |
+| Dữ liệu | Giáo viên có học viên trong lớp | Giáo viên khác |
 |---|---|---|
-| Được xếp lớp | `ACTIVE` | Chỉ khi có PRO MAX còn hạn |
-| Giáo viên/Admin tạm dừng | `INACTIVE`, `inactive_reason = MANUAL` | Như hiện nay |
-| PRO MAX hết hạn, bị hoàn tiền, hoặc hạ xuống PREMIUM | `INACTIVE`, `inactive_reason = PLAN_EXPIRED` | Job đồng bộ (mục 5) |
-| Mua lại PRO MAX | `ACTIVE` trở lại | Chỉ với dòng `PLAN_EXPIRED` và lớp còn `is_active` |
-| Chuyển lớp | Lớp cũ `INACTIVE` (`TRANSFERRED`), lớp mới `ACTIVE` | Một transaction |
-| Xóa tài khoản | Xóa như hiện nay (`AccountDataPurgeService`) | |
+| Bài tập, bài nộp, điểm, nhận xét, kết quả gốc **của lớp mình** | Xem, chấm, nhận xét | Không |
+| Bài tập, bài nộp, điểm, nhận xét **ở lớp khác** | Không | Chỉ giáo viên lớp đó |
+| Số liệu chung: tiến bộ theo ngày, XP, streak, thời gian học, CEFR và kỹ năng, lộ trình | Xem | Không |
+| Thêm học viên vào lớp | Không (chỉ Admin) | Không |
 
-- `INACTIVE` không xóa dữ liệu: bài nộp, điểm và nhận xét cũ vẫn còn. Giáo viên vẫn thấy học viên trong danh sách lớp với bộ lọc `INACTIVE`.
-- Cần cột `inactive_reason` để khi gói được mua lại, hệ thống chỉ mở lại những lớp bị khóa **do hết gói**, không mở lại học viên mà giáo viên đã chủ động tạm dừng.
-- Mua lại PRO MAX sau khi lớp cũ đã đóng (`is_active = false`) thì học viên quay về trạng thái `WAITING` để Admin xếp lớp mới.
+- **Bài và điểm:** dữ liệu tách theo lớp từ gốc (`assignment_submissions` → `assignments.class_id`). Mọi API giáo viên đi qua `/teacher/courses/{courseId}/…` và `AssignmentSubmissionService` kiểm tra hai lần: đối tượng thuộc đúng `courseId` trên URL, và người gọi là giáo viên lớp đó (`requireCourseTeacher`).
+- **Số liệu chung:** `CourseAccessService.requireStudentViewer(actorId, studentId)` cho qua Admin, hoặc giáo viên có học viên **`ACTIVE`** trong một lớp của mình; không thỏa thì `COURSE_ACCESS_DENIED`.
 
 ---
 
 ## 4. API
 
-### 4.1 Mới
+### 4.1 Đã có
 
-**`GET /api/v1/student/class-placement`** (học viên)
+**`GET /api/v1/teacher/students/{studentId}/progress`** (giáo viên có học viên `ACTIVE` trong lớp, Admin)
+
+Header `Authorization: Bearer <JWT>`. Tham số `range`: `7d`, `30d` (mặc định), `90d`. Không trả bài tập hay điểm.
 
 ```json
 {
-  "status": "PLACED",
-  "course": { "id": 12, "name": "PRO MAX – B1 tối thứ 3", "cefrTarget": "B1" },
-  "teacher": { "id": 5, "fullName": "Nguyễn Văn A", "avatarUrl": "…" },
-  "placedAt": "2026-10-14T09:00:00"
+  "student":  { "id": 42, "email": "…", "fullName": "…", "avatarUrl": "…" },
+  "stats":    { "totalXp": 1250, "currentStreak": 6, "longestStreak": 14, "totalStudyMinutes": 930, "lastActivityDate": "2026-10-13" },
+  "profile":  { "...": "giống GET /learner/profile" },
+  "summary":  { "...": "giống GET /learner/progress/summary" },
+  "history":  { "...": "giống GET /learner/progress/history?range=…" },
+  "roadmap":  { "...": "giống GET /onboarding/roadmap/progress" }
 }
 ```
 
+`stats` là `null` khi chưa có hoạt động; `profile`, `summary` là `null` khi chưa làm bài kiểm tra đầu vào; `roadmap` là `null` khi chưa có lộ trình.
+
+**Tạo/sửa lớp** (`POST/PUT /api/v1/admin/courses`): thêm trường `requiredPlan` (`BASIC` | `PREMIUM` | `PRO_MAX`). Bỏ trống khi tạo thì là `BASIC`; bỏ trống khi sửa thì giữ nguyên. Response lớp có `requiredPlan`.
+
+**Thêm học viên** (`POST /api/v1/teacher/courses/{courseId}/students`, chỉ Admin): học viên có gói thấp hơn loại lớp nhận `STUDENT_PLAN_TOO_LOW`.
+
+### 4.2 Còn làm
+
+**`GET /api/v1/student/class-placement`** (học viên): trạng thái và danh sách lớp để app hiển thị.
+
 | `status` | Khi nào | App hiển thị |
 |---|---|---|
-| `NOT_ELIGIBLE` | Không có PRO MAX còn hạn | Giới thiệu gói PRO MAX |
-| `WAITING` | Có PRO MAX, chưa có lớp `ACTIVE` | "Đang xếp giáo viên cho bạn" |
-| `PLACED` | Có lớp `ACTIVE` | Thẻ giáo viên và lớp |
+| `WAITING` | Có PRO MAX, chưa có lớp `ACTIVE` nào | "Đang xếp lớp cho bạn" |
+| `PLACED` | Có ít nhất một lớp `ACTIVE` | Danh sách lớp và giáo viên |
+| `NONE` | Không có PRO MAX và chưa có lớp | Giới thiệu gói PRO MAX |
 
-App dùng API này, **không** tự suy ra từ tên gói.
+**`GET /api/v1/admin/students?plan=PRO_MAX&hasClass=false`** (Admin): học viên theo gói hiện tại, lọc người chưa có lớp nào, kèm CEFR, mục tiêu, `activeCourseCount`.
 
-**`GET /api/v1/admin/pro-max/waiting-students`** (Admin, phân trang)
-
-Học viên có PRO MAX còn hạn và không có lớp `ACTIVE`, sắp xếp theo thời điểm mua (chờ lâu nhất lên đầu). Mỗi dòng gồm `studentId`, `fullName`, `email`, `cefrLevel` (từ `LearnerProfile`), `goals` (đọc từ `StudentOnboarding.goalSurveyJson`), `proMaxSince`, `proMaxEndsAt`.
-
-**`POST /api/v1/admin/students/{studentId}/transfer`** (Admin)
-
-Body `{ "toCourseId": 15 }`. Chuyển lớp trong một transaction: lớp cũ `INACTIVE` (`TRANSFERRED`), lớp mới `ACTIVE`. Kiểm tra lớp mới còn chỗ.
-
-### 4.2 Sửa
-
-| API | Thay đổi |
+| API | Thay đổi còn lại |
 |---|---|
-| `GET /teacher/courses/{courseId}/student-candidates` | Chỉ trả học viên PRO MAX còn hạn và chưa có lớp `ACTIVE` |
-| `POST /teacher/courses/{courseId}/students` | Kiểm tra PRO MAX, chưa có lớp `ACTIVE` khác, lớp còn chỗ; gửi thông báo cho học viên |
-| `PATCH /teacher/courses/{courseId}/students/{studentId}/status` | Chuyển sang `ACTIVE` cũng phải có PRO MAX và chưa có lớp khác; chuyển sang `INACTIVE` ghi `MANUAL` |
-| `POST/PUT /admin/courses` | Nhận thêm `maxStudents` (bỏ trống = không giới hạn) |
-| `GET /admin/courses`, `GET /teacher/courses` | Trả thêm `activeStudentCount`, `maxStudents` |
+| `POST /teacher/courses/{courseId}/students` | Sĩ số tối đa; gửi thông báo cho học viên và giáo viên |
+| `PATCH /teacher/courses/{courseId}/students/{studentId}/status` | Chuyển sang `INACTIVE` ghi `inactive_reason = MANUAL` |
+| `POST/PUT /admin/courses` | `maxStudents` |
+| `GET /admin/courses`, `GET /teacher/courses` | `activeStudentCount`, `maxStudents` |
 
-### 4.3 Mã lỗi mới
-
-| Mã | HTTP | Khi nào |
-|---|---|---|
-| `STUDENT_NOT_PRO_MAX` (9013) | 409 | Thêm hoặc mở lại học viên không có PRO MAX còn hạn |
-| `STUDENT_ALREADY_HAS_CLASS` (9014) | 409 | Học viên đã có lớp `ACTIVE` khác; dùng API chuyển lớp |
-| `COURSE_FULL` (9015) | 409 | Lớp đã đủ `max_students` |
+Mã lỗi còn thêm: `COURSE_FULL` (9014, 409) khi lớp đủ sĩ số.
 
 ---
 
-## 5. Đồng bộ với gói: `ProMaxEnrollmentSyncJob`
+## 5. Vòng đời tham gia lớp
 
-Chạy mỗi giờ (`class-placement.sync-cron`, mặc định `0 0 * * * *`):
-
-1. Học viên có lớp `ACTIVE` nhưng không còn PRO MAX → `INACTIVE`, `PLAN_EXPIRED`. Gửi thông báo "Gói PRO MAX đã hết hạn, gia hạn để tiếp tục học với giáo viên".
-2. Học viên có PRO MAX, có lớp `INACTIVE` với `PLAN_EXPIRED` ở lớp còn `is_active`, và chưa có lớp `ACTIVE` nào → mở lại lớp gần nhất.
-
-Ghi chú:
-- Chạy được trên nhiều instance: mỗi bước là một câu `UPDATE … WHERE` theo điều kiện, chạy lặp lại không đổi kết quả.
-- Độ trễ tối đa 1 giờ. Hoàn tiền (`REVOKED`) nên khóa lớp ngay: `StoreSubscriptionSync` phát sự kiện sau commit, listener chạy bước 1 cho đúng học viên đó.
-- Grace period khi lỗi thẻ vẫn tính là có PRO MAX (`user_subscriptions` còn `ACTIVE`), nên học viên không bị khóa lớp chỉ vì thẻ lỗi vài ngày.
-
----
-
-## 6. Thay đổi dữ liệu (migration V80)
-
-```sql
-ALTER TABLE classes       ADD COLUMN max_students INT CHECK (max_students IS NULL OR max_students > 0);
-ALTER TABLE class_students ADD COLUMN inactive_reason VARCHAR(20);  -- MANUAL | PLAN_EXPIRED | TRANSFERRED
-
--- Chống xếp hai lớp ACTIVE cùng lúc khi hai Admin thao tác đồng thời.
-CREATE UNIQUE INDEX uk_class_students_one_active
-    ON class_students (student_id) WHERE status = 'ACTIVE';
-```
-
-- Unique index một phần là lớp bảo vệ cuối. Service vẫn kiểm tra trước để trả `STUDENT_ALREADY_HAS_CLASS` rõ ràng thay vì lỗi DB.
-- **Trước khi chạy V80**, phải xử lý dữ liệu đang có học viên `ACTIVE` ở nhiều lớp, nếu không tạo index sẽ lỗi. Viết câu kiểm tra trong migration, hoặc chuyển các dòng thừa sang `INACTIVE` (`MANUAL`).
-
----
-
-## 7. Code cần làm
-
-| Phần | Việc |
+| Sự kiện | `class_students` |
 |---|---|
-| `UserSubscriptionRepository` | `existsActivePlan(studentId, PlanName, now)` |
-| `ProMaxAccess` (service mới) | `hasProMax(studentId)`; dùng chung cho xếp lớp, candidates, job |
-| `UserRepository.searchEnrollmentCandidates` | Thêm điều kiện có PRO MAX và `NOT EXISTS` lớp `ACTIVE` |
-| `CourseStudentService` | Kiểm tra trong `addStudentToCourse`, `updateStudentStatus`; ghi `inactive_reason`; khóa hàng `Course` (`findByIdForUpdate`, đã có) khi đếm sĩ số |
-| `ClassPlacementService` + controller | `class-placement`, `waiting-students`, `transfer` |
-| `ProMaxEnrollmentSyncJob` + listener khi REVOKED | Mục 5 |
-| Thông báo | `NotificationOutboxService.enqueue(…, NotificationType.SYSTEM, …)` với idempotency key theo `courseStudentId` |
-| Entity/DTO | `Course.maxStudents`, `CourseStudent.inactiveReason`, `activeStudentCount` trong `CourseResponse` |
+| Admin thêm vào lớp | `ACTIVE` (gói đủ) |
+| Giáo viên/Admin tạm dừng | `INACTIVE`, `inactive_reason = MANUAL` |
+| Gói hiện tại tụt xuống dưới loại lớp (hết hạn, hoàn tiền, hạ gói) | `INACTIVE`, `PLAN_EXPIRED` — job mục 6 |
+| Gói lên lại đủ loại lớp | Lớp `PLAN_EXPIRED` còn `is_active` → `ACTIVE`; lớp `MANUAL` giữ nguyên |
+| Admin nâng loại lớp (ví dụ BASIC → PRO_MAX) | Học viên không đủ gói bị job chuyển `PLAN_EXPIRED` |
+
+`INACTIVE` không xóa dữ liệu: bài nộp, điểm và nhận xét cũ vẫn còn.
+
+**Hiện tại chưa có job**, nên học viên hết gói vẫn `ACTIVE` trong lớp cho tới khi job được làm.
+
+## 6. Job đồng bộ: `ClassPlanSyncJob` (còn làm)
+
+Chạy mỗi giờ:
+
+1. Dòng `ACTIVE` mà gói hiện tại của học viên không còn `covers(course.requiredPlan)` → `INACTIVE`, `PLAN_EXPIRED`, gửi thông báo.
+2. Dòng `PLAN_EXPIRED` ở lớp còn `is_active` mà gói hiện tại đã đủ → `ACTIVE`.
+
+Lớp BASIC không bao giờ bị khóa vì gói. Hoàn tiền Google Play (`REVOKED`) nên khóa ngay qua listener sau commit của `StoreSubscriptionSync`, không chờ job.
+
+## 7. Dữ liệu
+
+| Migration | Nội dung |
+|---|---|
+| `V80__class_required_plan.sql` — **đã có** | `classes.required_plan VARCHAR(20) NOT NULL DEFAULT 'BASIC'`, CHECK 3 giá trị |
+| `V81` (còn làm) | `classes.max_students INT NULL`; `class_students.inactive_reason VARCHAR(20)` (`MANUAL` / `PLAN_EXPIRED`) |
 
 ---
 
 ## 8. Kiểm thử
 
-| Kịch bản | Kết quả mong đợi |
-|---|---|
-| Thêm học viên BASIC/PREMIUM vào lớp | `STUDENT_NOT_PRO_MAX` |
-| Học viên PRO MAX chưa có lớp | Có trong `waiting-students` và `student-candidates`; `class-placement = WAITING` |
-| Xếp lớp | `ACTIVE`, học viên nhận thông báo, `class-placement = PLACED` |
-| Xếp vào lớp thứ hai | `STUDENT_ALREADY_HAS_CLASS` |
-| Lớp đủ sĩ số | `COURSE_FULL` |
-| Hai Admin xếp cùng học viên cùng lúc | Chỉ một lần thành công |
-| PRO MAX hết hạn | Sau job: `INACTIVE` (`PLAN_EXPIRED`); học viên gọi API lớp nhận `STUDENT_NOT_IN_COURSE`; bài nộp cũ còn nguyên |
-| Hoàn tiền Google Play | Lớp bị khóa ngay, không chờ job |
-| Mua lại PRO MAX | Lớp cũ mở lại; lớp giáo viên tạm dừng (`MANUAL`) thì không mở lại |
-| Mua lại khi lớp cũ đã đóng | `WAITING` |
-| Lỗi thẻ, đang grace period | Vẫn `ACTIVE` trong lớp |
-| Chuyển lớp | Lớp cũ `TRANSFERRED`, lớp mới `ACTIVE`; giáo viên cũ vẫn xem được bài đã chấm của lớp mình |
-
-Test Postgres cho unique index một phần và câu `UPDATE` của job, theo mẫu `Module4PostgresIntegrationTest`.
+| Kịch bản | Kết quả | Trạng thái |
+|---|---|---|
+| Thêm học viên PREMIUM vào lớp PRO_MAX | `STUDENT_PLAN_TOO_LOW` | Có test |
+| Thêm học viên PRO_MAX vào lớp PREMIUM | Thành công | Có test |
+| Mở lại học viên BASIC ở lớp PRO_MAX | `STUDENT_PLAN_TOO_LOW` | Có test |
+| Ô tìm học viên của lớp PREMIUM | Chỉ học viên PREMIUM, PRO_MAX | Có test (mock) |
+| Gói hiện tại khi có cả PREMIUM và PRO_MAX | PRO_MAX | Có test |
+| Giáo viên gọi `student-candidates` / thêm học viên | 403 | Có test |
+| Giáo viên lớp A xem bài/điểm lớp B | `COURSE_ACCESS_DENIED` | Đã có từ trước |
+| Giáo viên xem `progress` của học viên không ở lớp mình | `COURSE_ACCESS_DENIED` | Có test |
+| Hết gói → mất lớp; mua lại → có lại lớp | Theo mục 5 | Chờ job |
+| Câu truy vấn `searchEnrollmentCandidates`, `findActivePlanNames` trên Postgres thật | Chạy đúng | **Chưa kiểm** |
 
 ---
 
 ## 9. Triển khai
 
-1. Rà dữ liệu hiện có: học viên đang trong lớp mà không có PRO MAX sẽ bị job khóa ở lần chạy đầu. Với dữ liệu demo/đồ án, Admin cấp PRO MAX cho các học viên này trước, hoặc chấp nhận để họ chuyển `INACTIVE`.
-2. Chạy V80 sau khi đã xử lý học viên `ACTIVE` ở nhiều lớp.
-3. Bật job sau khi mobile đã có màn hình `class-placement`, để học viên hiểu vì sao mất lớp.
+1. Chạy V80: lớp cũ thành `BASIC`, không ảnh hưởng học viên đang học.
+2. Admin đặt loại lớp cho từng lớp trên web.
+3. Khi có job (mục 6): rà học viên đang ở lớp loại cao hơn gói của mình, vì họ sẽ bị khóa ở lần chạy đầu.
 
 ## 10. Cần chốt
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| 1 | Mọi lớp đều yêu cầu PRO MAX? | Có. Thêm `course_type` khi có lớp cho trường/trung tâm |
-| 2 | Một học viên một lớp? | Có, để "giáo viên đồng hành" rõ ràng; chuyển lớp qua API transfer |
-| 3 | Sĩ số tối đa mặc định? | Bỏ trống (không giới hạn); Admin đặt theo từng lớp, gợi ý 10–15 |
-| 4 | Ai xếp lớp? | Admin; giáo viên được tự thêm từ danh sách chờ |
-| 5 | Có tự động xếp lớp? | Chưa. Làm sau khi có đủ lớp và dữ liệu CEFR |
+| 1 | Loại lớp mặc định khi tạo | **Đã chốt (code):** BASIC nếu không chọn |
+| 2 | Giới hạn số lớp mỗi học viên? | Không giới hạn |
+| 3 | Giáo viên tự thêm học viên? | **Đã chốt:** không, chỉ Admin |
+| 4 | Giáo viên xem được gì? | **Đã chốt:** bài, điểm của lớp mình; số liệu chung của học viên trong lớp |
+| 5 | Sĩ số tối đa mặc định? | Bỏ trống; Admin đặt theo lớp |
+| 6 | Học viên `INACTIVE` thì giáo viên còn xem số liệu chung? | Không, chỉ khi `ACTIVE` |
