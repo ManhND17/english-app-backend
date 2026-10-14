@@ -4,13 +4,9 @@ import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.MinigameRoundStartRequest;
 import com.example.english_app.dto.request.QuestionAnswerRequest;
 import com.example.english_app.dto.response.AnswerResultResponse;
-import com.example.english_app.dto.response.AnsweredQuestionResponse;
 import com.example.english_app.dto.response.MinigameRoundResponse;
-import com.example.english_app.dto.response.OptionResponse;
+import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.QuestionResponse;
-import com.example.english_app.dto.response.RoundResultResponse;
-import com.example.english_app.dto.response.TopicProgressResponse;
-import com.example.english_app.dto.response.WordLearningResponse;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
 import com.example.english_app.entity.gamification.StudentStat;
@@ -27,8 +23,9 @@ import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
-import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +34,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -58,9 +54,8 @@ public class MinigameRoundService {
     private final UserRepository userRepository;
     private final StudentStatRepository studentStatRepository;
     private final StudentVocabularyProgressRepository progressRepository;
-    private final MinigameQuestionGenerator questionGenerator;
-    private final XpCalculator xpCalculator;
-    private final SpacedRepetition spacedRepetition;
+    private final MinigameQuestions minigameQuestions;
+    private final TopicProgressService topicProgressService;
     private final LearningActivityEvents learningActivityEvents;
 
     /** Starts a round of the word, or returns the student's open round of it so it can be continued. */
@@ -71,11 +66,11 @@ public class MinigameRoundService {
         userRepository.findByIdForUpdate(student.getId());
         Optional<MinigameRound> open = roundRepository.findOpenRound(student.getId(), request.getVocabularyId());
         if (open.isPresent()) {
-            return toResponse(open.get(), questionRepository.findByRoundIdOrderByPosition(open.get().getId()));
+            return inPlay(open.get(), questionRepository.findByRoundIdOrderByPosition(open.get().getId()));
         }
         Vocabulary word = vocabularyRepository.findById(request.getVocabularyId())
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
-        List<MinigameRoundQuestion> questions = questionGenerator.generate(word);
+        List<MinigameRoundQuestion> questions = minigameQuestions.generate(word);
         MinigameRound round = roundRepository.save(MinigameRound.builder()
                 .student(student)
                 .topic(word.getTopic())
@@ -86,13 +81,26 @@ public class MinigameRoundService {
             question.setRound(round);
             question.setIssuedAt(now);
         });
-        return toResponse(round, questionRepository.saveAll(questions));
+        return inPlay(round, questionRepository.saveAll(questions));
     }
 
     public MinigameRoundResponse get(Long roundId) {
         MinigameRound round = roundRepository.findByIdAndStudentId(roundId, currentUser().getId())
                 .orElseThrow(() -> ErrorCode.MINIGAME_ROUND_NOT_FOUND.toException());
-        return toResponse(round, questionRepository.findByRoundIdOrderByPosition(roundId));
+        return inPlay(round, questionRepository.findByRoundIdOrderByPosition(roundId));
+    }
+
+    /** The student's word rounds, newest first, optionally of one word and/or one topic. */
+    public PageResponse<MinigameRoundResponse> history(Long vocabularyId, Short topicId, int page, int size) {
+        Page<MinigameRound> rounds = roundRepository.findHistory(currentUser().getId(), vocabularyId, topicId,
+                PageRequest.of(page, size));
+        return PageResponse.<MinigameRoundResponse>builder()
+                .content(rounds.map(round -> MinigameRoundResponse.of(round).build()).getContent())
+                .currentPage(rounds.getNumber() + 1)
+                .pageSize(rounds.getSize())
+                .totalElements(rounds.getTotalElements())
+                .totalPages(rounds.getTotalPages())
+                .build();
     }
 
     /**
@@ -123,8 +131,9 @@ public class MinigameRoundService {
                 .orElseThrow(() -> ErrorCode.MINIGAME_QUESTION_NOT_CURRENT.toException());
 
         LocalDateTime now = now();
-        boolean correct = AnswerMatcher.matches(question.getGameType(), request.getAnswer(), question.getExpectedAnswer());
-        short xp = xpCalculator.answerXp(question.getGameType(), measuredSeconds(question.getIssuedAt(), now), correct);
+        boolean correct = MinigameQuestions.isCorrect(question.getGameType(), request.getAnswer(),
+                question.getExpectedAnswer());
+        short xp = XpCalculator.answerXp(question.getGameType(), measuredSeconds(question.getIssuedAt(), now), correct);
         question.setAnswer(request.getAnswer().trim());
         question.setCorrect(correct);
         question.setXpEarned(xp);
@@ -142,20 +151,20 @@ public class MinigameRoundService {
 
         StudentStat stat = studentStat(student);
         stat.setTotalXp(stat.getTotalXp() + xp);
-        xpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
+        XpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
         studentStatRepository.save(stat);
         return answerResult(question, questions, stat);
     }
 
     /** Closes a fully answered round: score, the word's review schedule, learning event. Repeating it is harmless. */
     @Transactional
-    public RoundResultResponse complete(Long roundId) {
+    public MinigameRoundResponse complete(Long roundId) {
         User student = currentUser();
         MinigameRound round = roundRepository.findByIdAndStudentIdForUpdate(roundId, student.getId())
                 .orElseThrow(() -> ErrorCode.MINIGAME_ROUND_NOT_FOUND.toException());
         List<MinigameRoundQuestion> questions = questionRepository.findByRoundIdOrderByPosition(roundId);
         if (round.getStatus() == MinigameRoundStatus.COMPLETED) {
-            return result(round, questions, student);
+            return completed(round, questions, student);
         }
         if (round.getVocabulary() == null || questions.size() != QUESTIONS_PER_ROUND
                 || currentQuestion(questions).isPresent()) {
@@ -178,117 +187,54 @@ public class MinigameRoundService {
                         .build());
         progress.setCorrectCount((short) (progress.getCorrectCount() + correct));
         progress.setIncorrectCount((short) (progress.getIncorrectCount() + QUESTIONS_PER_ROUND - correct));
-        spacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(correct),
+        SpacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(correct),
                 LocalDateTime.now(AppTimeZone.ZONE).truncatedTo(ChronoUnit.MICROS));
         progressRepository.save(progress);
 
         learningActivityEvents.minigameRoundCompleted(round);
-        return result(round, questions, student);
+        return completed(round, questions, student);
     }
 
-    private RoundResultResponse result(MinigameRound round, List<MinigameRoundQuestion> questions, User student) {
-        Vocabulary word = round.getVocabulary();
-        WordLearningResponse wordLearning = word == null ? null : progressRepository
-                .findByStudentIdAndVocabularyId(student.getId(), word.getId())
-                .map(progress -> WordLearningResponse.builder()
-                        .vocabularyId(word.getId())
-                        .learningStatus(progress.getStatus())
-                        .nextReviewAt(progress.getNextReviewAt())
-                        .build())
-                .orElse(null);
-        Short topicId = round.getTopic().getId();
-        return RoundResultResponse.builder()
-                .roundId(round.getId())
-                .status(round.getStatus())
-                .score(round.getScore())
-                .correctCount(round.getCorrectCount())
-                .xpEarned(round.getXpEarned())
-                .durationSeconds(round.getDurationSeconds())
-                .completedAt(round.getCompletedAt())
-                .questions(questions.stream().map(MinigameRoundService::answered).toList())
-                .word(wordLearning)
-                .topic(TopicProgressResponse.builder()
-                        .topicId(topicId)
-                        .completedWords(roundRepository.countCompletedWordsInTopic(student.getId(), topicId))
-                        .totalWords(vocabularyRepository.countVocabulariesByTopicId(topicId, true))
-                        .masteredWords(progressRepository.countMasteredInTopic(student.getId(), topicId))
-                        .build())
+    /** The round with its answered questions and the one to play now. */
+    private static MinigameRoundResponse inPlay(MinigameRound round, List<MinigameRoundQuestion> questions) {
+        return MinigameRoundResponse.of(round)
+                .answered(questions.stream().filter(q -> q.getAnsweredAt() != null).map(QuestionResponse::from).toList())
+                .currentQuestion(currentQuestion(questions).map(QuestionResponse::from).orElse(null))
                 .build();
     }
 
-    private AnswerResultResponse answerResult(MinigameRoundQuestion question, List<MinigameRoundQuestion> questions,
-            StudentStat stat) {
+    /** The finished round with the word's new schedule and the topic progress after it. */
+    private MinigameRoundResponse completed(MinigameRound round, List<MinigameRoundQuestion> questions, User student) {
+        MinigameRoundResponse.MinigameRoundResponseBuilder response = MinigameRoundResponse.of(round)
+                .answered(questions.stream().map(QuestionResponse::from).toList())
+                .topic(topicProgressService.progress(student.getId(), round.getTopic()));
+        if (round.getVocabulary() != null) {
+            progressRepository.findByStudentIdAndVocabularyId(student.getId(), round.getVocabulary().getId())
+                    .ifPresent(progress -> response
+                            .learningStatus(progress.getStatus())
+                            .nextReviewAt(progress.getNextReviewAt()));
+        }
+        return response.build();
+    }
+
+    private static AnswerResultResponse answerResult(MinigameRoundQuestion question,
+            List<MinigameRoundQuestion> questions, StudentStat stat) {
         boolean correct = Boolean.TRUE.equals(question.getCorrect());
         return AnswerResultResponse.builder()
-                .questionId(question.getId())
-                .correct(correct)
-                .correctAnswer(question.getExpectedAnswer())
-                .xpEarned(question.getXpEarned())
+                .answered(QuestionResponse.from(question))
                 .speedBonus(correct && measuredSeconds(question.getIssuedAt(), question.getAnsweredAt())
                         <= FAST_ANSWER_SECONDS)
                 .totalXp(stat.getTotalXp())
                 .currentStreak(stat.getCurrentStreak())
-                .nextQuestion(nextQuestion(questions, question).map(MinigameRoundService::question).orElse(null))
+                .nextQuestion(questions.stream()
+                        .filter(next -> next.getPosition() == question.getPosition() + 1)
+                        .findFirst().map(QuestionResponse::from).orElse(null))
                 .build();
-    }
-
-    private static MinigameRoundResponse toResponse(MinigameRound round, List<MinigameRoundQuestion> questions) {
-        Vocabulary word = round.getVocabulary();
-        return MinigameRoundResponse.builder()
-                .roundId(round.getId())
-                .vocabularyId(word == null ? null : word.getId())
-                .word(word == null ? null : word.getWord())
-                .topicId(round.getTopic().getId())
-                .status(round.getStatus())
-                .startedAt(round.getStartedAt())
-                .completedAt(round.getCompletedAt())
-                .answered(questions.stream().filter(q -> q.getAnsweredAt() != null)
-                        .map(MinigameRoundService::answered).toList())
-                .currentQuestion(currentQuestion(questions).map(MinigameRoundService::question).orElse(null))
-                .build();
-    }
-
-    private static QuestionResponse question(MinigameRoundQuestion question) {
-        return QuestionResponse.builder()
-                .questionId(question.getId())
-                .position(question.getPosition())
-                .gameType(question.getGameType())
-                .prompt(question.getPrompt())
-                .options(options(question.getOptions()))
-                .build();
-    }
-
-    private static AnsweredQuestionResponse answered(MinigameRoundQuestion question) {
-        return AnsweredQuestionResponse.builder()
-                .questionId(question.getId())
-                .position(question.getPosition())
-                .gameType(question.getGameType())
-                .answer(question.getAnswer())
-                .correct(question.getCorrect())
-                .correctAnswer(question.getAnsweredAt() == null ? null : question.getExpectedAnswer())
-                .xpEarned(question.getXpEarned())
-                .build();
-    }
-
-    private static List<OptionResponse> options(JsonNode options) {
-        if (options == null || !options.isArray()) {
-            return null;
-        }
-        List<OptionResponse> result = new ArrayList<>();
-        options.forEach(option -> result.add(new OptionResponse(option.path("key").asText(), option.path("text").asText())));
-        return result;
     }
 
     /** The first unanswered question; empty once all four are answered. */
     private static Optional<MinigameRoundQuestion> currentQuestion(List<MinigameRoundQuestion> questions) {
         return questions.stream().filter(question -> question.getAnsweredAt() == null).findFirst();
-    }
-
-    private static Optional<MinigameRoundQuestion> nextQuestion(List<MinigameRoundQuestion> questions,
-            MinigameRoundQuestion answered) {
-        return questions.stream()
-                .filter(question -> question.getPosition() == answered.getPosition() + 1)
-                .findFirst();
     }
 
     /** Answer time on the server clock, minus the network allowance; never negative. */

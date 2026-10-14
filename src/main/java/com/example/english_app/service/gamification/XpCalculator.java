@@ -2,18 +2,19 @@ package com.example.english_app.service.gamification;
 
 import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.gamification.StudentStat;
-import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 
 import static com.example.english_app.constant.MinigameConstants.*;
 
 /** XP of a mini-game answer and the daily streak that answers keep alive. */
-@Component
-public class XpCalculator {
+public final class XpCalculator {
+
+    private XpCalculator() {
+    }
 
     /** Correct answers earn the game type's base XP plus the speed bonus; wrong answers earn nothing. */
-    public short answerXp(GameType type, int durationSeconds, boolean correct) {
+    public static short answerXp(GameType type, int durationSeconds, boolean correct) {
         if (!correct) {
             return 0;
         }
@@ -30,7 +31,7 @@ public class XpCalculator {
     }
 
     /** First activity of a day: +1 after studying yesterday, back to 1 after a missed day; keeps the longest streak. */
-    public void updateStreak(StudentStat stat, LocalDate today) {
+    public static void updateStreak(StudentStat stat, LocalDate today) {
         LocalDate lastDate = stat.getLastActivityDate();
         if (lastDate == null) {
             stat.setCurrentStreak((short) 1);

@@ -71,8 +71,6 @@ public class GameficationService {
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final VocabularyService vocabularyService;
     private final LearningActivityEvents learningActivityEvents;
-    private final XpCalculator xpCalculator;
-    private final SpacedRepetition spacedRepetition;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -117,7 +115,7 @@ public class GameficationService {
         LearningStatus previousStatus = progress.getStatus();
 
         // Áp dụng SM-2 với 4-mức rating
-        spacedRepetition.apply(progress, SpacedRepetition.quality(request.getRating()), now());
+        SpacedRepetition.apply(progress, SpacedRepetition.quality(request.getRating()), now());
         studentVocabularyProgressRepository.save(progress);
         // attemptId is the idempotency key of this review, so a retried request maps to the same event.
         learningActivityEvents.vocabularyReviewed(user.getId(), request.getAttemptId(), vocab.getId(),
@@ -135,7 +133,7 @@ public class GameficationService {
         StudentStat stat = studentStatRepository.findByStudentId(user.getId())
                 .orElse(StudentStat.builder().student(user).build());
         stat.setTotalXp(stat.getTotalXp() + xpEarned);
-        xpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
+        XpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
         studentStatRepository.save(stat);
 
         ReviewSubmitResponse response = ReviewSubmitResponse.builder()

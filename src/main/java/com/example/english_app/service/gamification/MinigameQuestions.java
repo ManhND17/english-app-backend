@@ -35,22 +35,22 @@ import static com.example.english_app.util.TextUtils.isBlank;
 import static com.example.english_app.util.TextUtils.normalize;
 
 /**
- * Builds the four questions of a word round, easiest first: Matching Flash, Listen &amp; Choose, Word Scramble,
- * Fill Context. Wrong choices come from other words of the topic, then from other topics of the same CEFR level.
+ * The four questions of a word round, easiest first: Matching Flash, Listen &amp; Choose, Word Scramble, Fill Context.
+ * Builds them (wrong choices from other words of the topic, then from the same CEFR level) and grades the answers.
  */
 @Component
-public class MinigameQuestionGenerator {
+public class MinigameQuestions {
 
     private final VocabularyRepository vocabularyRepository;
     private final ObjectMapper objectMapper;
     private final RandomGenerator random;
 
     @Autowired
-    public MinigameQuestionGenerator(VocabularyRepository vocabularyRepository, ObjectMapper objectMapper) {
+    public MinigameQuestions(VocabularyRepository vocabularyRepository, ObjectMapper objectMapper) {
         this(vocabularyRepository, objectMapper, new SecureRandom());
     }
 
-    MinigameQuestionGenerator(VocabularyRepository vocabularyRepository, ObjectMapper objectMapper,
+    MinigameQuestions(VocabularyRepository vocabularyRepository, ObjectMapper objectMapper,
             RandomGenerator random) {
         this.vocabularyRepository = vocabularyRepository;
         this.objectMapper = objectMapper;
@@ -72,6 +72,17 @@ public class MinigameQuestionGenerator {
                 listenChoose(word, distractors),
                 wordScramble(word),
                 fillContext(blanks.get(random.nextInt(blanks.size()))));
+    }
+
+    /** Choice games compare option keys; typed games compare words, ignoring case, extra spaces and curly quotes. */
+    public static boolean isCorrect(GameType gameType, String answer, String expected) {
+        if (answer == null || expected == null) {
+            return false;
+        }
+        return switch (gameType) {
+            case MATCHING_FLASH, LISTEN_CHOOSE -> answer.trim().equalsIgnoreCase(expected);
+            case WORD_SCRAMBLE, FILL_CONTEXT -> normalize(answer).equals(normalize(expected));
+        };
     }
 
     /** What the word lacks for the four games (meaning, audio, an example sentence containing it); empty if playable. */

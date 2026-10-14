@@ -27,13 +27,13 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class MinigameQuestionGeneratorTest {
+class MinigameQuestionsTest {
 
     private static final Topic TRAVEL = Topic.builder().id((short) 3).build();
 
     private final VocabularyRepository vocabularyRepository = mock(VocabularyRepository.class);
-    private final MinigameQuestionGenerator generator =
-            new MinigameQuestionGenerator(vocabularyRepository, new ObjectMapper(), new Random(7));
+    private final MinigameQuestions generator =
+            new MinigameQuestions(vocabularyRepository, new ObjectMapper(), new Random(7));
 
     @Test
     void fourQuestionsEasiestFirst() {
@@ -108,11 +108,11 @@ class MinigameQuestionGeneratorTest {
 
     @Test
     void inflectionPatternCoversRegularForms() {
-        assertThat(MinigameQuestionGenerator.wordPattern("make").matcher("She is making tea").find()).isTrue();
-        assertThat(MinigameQuestionGenerator.wordPattern("study").matcher("He studies hard").find()).isTrue();
-        assertThat(MinigameQuestionGenerator.wordPattern("stop").matcher("The bus stopped").find()).isTrue();
-        assertThat(MinigameQuestionGenerator.wordPattern("art").matcher("A smart idea").find()).isFalse();
-        assertThat(MinigameQuestionGenerator.wordPattern("check in").matcher("Please check in early").find()).isTrue();
+        assertThat(MinigameQuestions.wordPattern("make").matcher("She is making tea").find()).isTrue();
+        assertThat(MinigameQuestions.wordPattern("study").matcher("He studies hard").find()).isTrue();
+        assertThat(MinigameQuestions.wordPattern("stop").matcher("The bus stopped").find()).isTrue();
+        assertThat(MinigameQuestions.wordPattern("art").matcher("A smart idea").find()).isFalse();
+        assertThat(MinigameQuestions.wordPattern("check in").matcher("Please check in early").find()).isTrue();
     }
 
     @Test
@@ -144,6 +144,21 @@ class MinigameQuestionGeneratorTest {
         AppException error = assertThrows(AppException.class, () -> generator.generate(travel()));
 
         assertEquals(ErrorCode.VOCABULARY_NOT_PLAYABLE, error.getErrorCode());
+    }
+
+    @Test
+    void choiceAnswersCompareOptionKeys() {
+        assertThat(MinigameQuestions.isCorrect(GameType.MATCHING_FLASH, "B", "B")).isTrue();
+        assertThat(MinigameQuestions.isCorrect(GameType.LISTEN_CHOOSE, " b ", "B")).isTrue();
+        assertThat(MinigameQuestions.isCorrect(GameType.LISTEN_CHOOSE, "C", "B")).isFalse();
+    }
+
+    @Test
+    void typedAnswersIgnoreCaseExtraSpacesAndCurlyQuotes() {
+        assertThat(MinigameQuestions.isCorrect(GameType.WORD_SCRAMBLE, "  Check   In ", "check in")).isTrue();
+        assertThat(MinigameQuestions.isCorrect(GameType.FILL_CONTEXT, "don’t", "don't")).isTrue();
+        assertThat(MinigameQuestions.isCorrect(GameType.FILL_CONTEXT, "travel", "travelled")).isFalse();
+        assertThat(MinigameQuestions.isCorrect(GameType.WORD_SCRAMBLE, null, "luggage")).isFalse();
     }
 
     private void givenTopicWords(Vocabulary... words) {

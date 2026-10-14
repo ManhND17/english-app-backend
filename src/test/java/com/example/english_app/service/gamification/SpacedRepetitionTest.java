@@ -14,8 +14,6 @@ class SpacedRepetitionTest {
 
     private static final LocalDateTime DAY_1 = LocalDateTime.of(2026, 10, 1, 9, 0);
 
-    private final SpacedRepetition spacedRepetition = new SpacedRepetition();
-
     @Test
     void roundQualityFollowsCorrectAnswersOutOfFour() {
         assertThat(SpacedRepetition.qualityFromCorrectCount(4)).isEqualTo(5);
@@ -39,16 +37,16 @@ class SpacedRepetitionTest {
     void luggageExampleFromTheBusinessDocument() {
         StudentVocabularyProgress progress = StudentVocabularyProgress.builder().build();
 
-        spacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(3), DAY_1);
+        SpacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(3), DAY_1);
         assertSchedule(progress, 1, 2.5f, LearningStatus.REVIEWING);
 
-        spacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(4), DAY_1.plusDays(1));
+        SpacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(4), DAY_1.plusDays(1));
         assertSchedule(progress, 6, 2.6f, LearningStatus.REVIEWING);
 
-        spacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(4), DAY_1.plusDays(7));
+        SpacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(4), DAY_1.plusDays(7));
         assertSchedule(progress, 16, 2.7f, LearningStatus.MASTERED);
 
-        spacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(1), DAY_1.plusDays(23));
+        SpacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(1), DAY_1.plusDays(23));
         assertSchedule(progress, 1, 2.16f, LearningStatus.LEARNING);
         assertThat(progress.getRepetitions()).isZero();
     }
@@ -58,7 +56,7 @@ class SpacedRepetitionTest {
         StudentVocabularyProgress mastered = StudentVocabularyProgress.builder()
                 .status(LearningStatus.MASTERED).repetitions(4).intervalDays(30).easinessFactor(2.8f).build();
 
-        spacedRepetition.apply(mastered, SpacedRepetition.quality(ReviewRating.HARD), DAY_1);
+        SpacedRepetition.apply(mastered, SpacedRepetition.quality(ReviewRating.HARD), DAY_1);
 
         assertThat(mastered.getStatus()).isEqualTo(LearningStatus.LEARNING);
         assertThat(mastered.getIntervalDays()).isEqualTo(1);
@@ -68,7 +66,7 @@ class SpacedRepetitionTest {
     void newWordForgottenOnItsFirstRoundIsLearningNotNew() {
         StudentVocabularyProgress progress = StudentVocabularyProgress.builder().build();
 
-        spacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(1), DAY_1);
+        SpacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(1), DAY_1);
 
         assertThat(progress.getStatus()).isEqualTo(LearningStatus.LEARNING);
     }
@@ -77,7 +75,7 @@ class SpacedRepetitionTest {
     void easinessNeverDropsBelowTheFloor() {
         StudentVocabularyProgress progress = StudentVocabularyProgress.builder().easinessFactor(1.35f).build();
 
-        spacedRepetition.apply(progress, 0, DAY_1);
+        SpacedRepetition.apply(progress, 0, DAY_1);
 
         assertThat(progress.getEasinessFactor()).isEqualTo(1.3f);
     }
@@ -86,7 +84,7 @@ class SpacedRepetitionTest {
     void nextReviewIsTheIntervalAfterThePractice() {
         StudentVocabularyProgress progress = StudentVocabularyProgress.builder().build();
 
-        spacedRepetition.apply(progress, 5, DAY_1);
+        SpacedRepetition.apply(progress, 5, DAY_1);
 
         assertThat(progress.getLastPracticedAt()).isEqualTo(DAY_1);
         assertThat(progress.getNextReviewAt()).isEqualTo(DAY_1.plusDays(1));

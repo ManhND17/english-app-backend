@@ -4,7 +4,7 @@ import com.example.english_app.dto.request.MinigameRoundStartRequest;
 import com.example.english_app.dto.request.QuestionAnswerRequest;
 import com.example.english_app.dto.response.AnswerResultResponse;
 import com.example.english_app.dto.response.MinigameRoundResponse;
-import com.example.english_app.dto.response.RoundResultResponse;
+import com.example.english_app.dto.response.TopicProgressResponse;
 import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
@@ -54,11 +54,12 @@ class MinigameRoundServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final StudentStatRepository statRepository = mock(StudentStatRepository.class);
     private final StudentVocabularyProgressRepository progressRepository = mock(StudentVocabularyProgressRepository.class);
-    private final MinigameQuestionGenerator generator = mock(MinigameQuestionGenerator.class);
+    private final MinigameQuestions generator = mock(MinigameQuestions.class);
+    private final TopicProgressService topicProgressService = mock(TopicProgressService.class);
     private final LearningActivityEvents events = mock(LearningActivityEvents.class);
     private final MinigameRoundService service = new MinigameRoundService(roundRepository, questionRepository,
-            vocabularyRepository, userRepository, statRepository, progressRepository, generator, new XpCalculator(),
-            new SpacedRepetition(), events);
+            vocabularyRepository, userRepository, statRepository, progressRepository, generator, topicProgressService,
+            events);
 
     private final User student = User.builder().id(7L).email("student@example.com").build();
     private final Topic topic = Topic.builder().id((short) 3).build();
@@ -125,8 +126,8 @@ class MinigameRoundServiceTest {
 
         AnswerResultResponse result = service.answer(11L, 101L, answerRequest("b", "a1"));
 
-        assertThat(result.getCorrect()).isTrue();
-        assertThat(result.getXpEarned()).isEqualTo((short) 15);
+        assertThat(result.getAnswered().getCorrect()).isTrue();
+        assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 15);
         assertThat(result.getSpeedBonus()).isTrue();
         assertThat(result.getTotalXp()).isEqualTo(115);
         assertThat(result.getNextQuestion().getPosition()).isEqualTo((short) 2);
@@ -142,7 +143,7 @@ class MinigameRoundServiceTest {
 
         AnswerResultResponse result = service.answer(11L, 101L, answerRequest("B", "a1"));
 
-        assertThat(result.getXpEarned()).isEqualTo((short) 10);
+        assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 10);
         assertThat(result.getSpeedBonus()).isFalse();
     }
 
@@ -152,9 +153,9 @@ class MinigameRoundServiceTest {
 
         AnswerResultResponse result = service.answer(11L, 101L, answerRequest("C", "a1"));
 
-        assertThat(result.getCorrect()).isFalse();
-        assertThat(result.getXpEarned()).isZero();
-        assertThat(result.getCorrectAnswer()).isEqualTo("B");
+        assertThat(result.getAnswered().getCorrect()).isFalse();
+        assertThat(result.getAnswered().getXpEarned()).isZero();
+        assertThat(result.getAnswered().getCorrectAnswer()).isEqualTo("B");
     }
 
     @Test
@@ -176,8 +177,8 @@ class MinigameRoundServiceTest {
 
         AnswerResultResponse result = service.answer(11L, 101L, answerRequest("B", "a1"));
 
-        assertThat(result.getCorrect()).isTrue();
-        assertThat(result.getXpEarned()).isEqualTo((short) 15);
+        assertThat(result.getAnswered().getCorrect()).isTrue();
+        assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 15);
         assertThat(result.getTotalXp()).isEqualTo(100);
         verify(statRepository, never()).save(any());
     }
@@ -214,19 +215,20 @@ class MinigameRoundServiceTest {
         when(questionRepository.findByRoundIdOrderByPosition(11L)).thenReturn(questions);
         StudentVocabularyProgress progress = StudentVocabularyProgress.builder().student(student).vocabulary(word).build();
         when(progressRepository.findByStudentIdAndVocabularyId(7L, 41L)).thenReturn(Optional.of(progress));
-        when(roundRepository.countCompletedWordsInTopic(7L, (short) 3)).thenReturn(6L);
-        when(vocabularyRepository.countVocabulariesByTopicId((short) 3, true)).thenReturn(10L);
+        when(topicProgressService.progress(7L, topic))
+                .thenReturn(TopicProgressResponse.builder().topicId((short) 3).done(6L).total(10L).build());
 
-        RoundResultResponse result = service.complete(11L);
+        MinigameRoundResponse result = service.complete(11L);
 
         assertThat(result.getStatus()).isEqualTo(MinigameRoundStatus.COMPLETED);
         assertThat(result.getScore()).isEqualTo((short) 75);
-        assertThat(result.getWord().getLearningStatus()).isEqualTo(LearningStatus.REVIEWING);
+        assertThat(result.getLearningStatus()).isEqualTo(LearningStatus.REVIEWING);
+        assertThat(result.getAnswered()).hasSize(4);
         assertThat(progress.getIntervalDays()).isEqualTo(1);
         assertThat(progress.getCorrectCount()).isEqualTo((short) 3);
         assertThat(progress.getIncorrectCount()).isEqualTo((short) 1);
-        assertThat(result.getTopic().getCompletedWords()).isEqualTo(6L);
-        assertThat(result.getTopic().getTotalWords()).isEqualTo(10L);
+        assertThat(result.getTopic().getDone()).isEqualTo(6L);
+        assertThat(result.getTopic().getTotal()).isEqualTo(10L);
         verify(events).minigameRoundCompleted(round);
     }
 
@@ -236,7 +238,7 @@ class MinigameRoundServiceTest {
         when(roundRepository.findByIdAndStudentIdForUpdate(11L, 7L)).thenReturn(Optional.of(completed));
         when(questionRepository.findByRoundIdOrderByPosition(11L)).thenReturn(questions(completed));
 
-        RoundResultResponse result = service.complete(11L);
+        MinigameRoundResponse result = service.complete(11L);
 
         assertThat(result.getStatus()).isEqualTo(MinigameRoundStatus.COMPLETED);
         verify(progressRepository, never()).save(any());

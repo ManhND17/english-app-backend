@@ -9,7 +9,10 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class OptionResponse {
-    private String key;
-    private String text;
+public class ActiveAssignmentResponse {
+    private Long assignmentId;
+    private Long courseId;
+    private String title;
+    private Integer done;
+    private Integer total;
 }

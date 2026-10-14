@@ -11,10 +11,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AnswerResultResponse {
-    private Long questionId;
-    private Boolean correct;
-    private String correctAnswer;
-    private Short xpEarned;
+    private QuestionResponse answered;
     private Boolean speedBonus;
     private Integer totalXp;
     private Short currentStreak;

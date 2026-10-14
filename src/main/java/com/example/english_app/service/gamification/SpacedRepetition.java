@@ -3,18 +3,19 @@ package com.example.english_app.service.gamification;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.enums.ReviewRating;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
-import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 
-import static com.example.english_app.constant.SpacedRepetitionConstants.*;
+import static com.example.english_app.constant.MinigameConstants.*;
 
 /**
  * SM-2 review schedule of a word, shared by Flashcard reviews and mini-game rounds. Quality is on the 0–5 SM-2 scale:
  * 3 or more means the word was remembered.
  */
-@Component
-public class SpacedRepetition {
+public final class SpacedRepetition {
+
+    private SpacedRepetition() {
+    }
 
     public static int quality(ReviewRating rating) {
         return switch (rating) {
@@ -41,7 +42,7 @@ public class SpacedRepetition {
      * Schedules the next review: a remembered word waits 1 day, then 6, then the last interval times the easiness;
      * a forgotten one starts again at 1 day. The status follows the same result.
      */
-    public void apply(StudentVocabularyProgress progress, int quality, LocalDateTime now) {
+    public static void apply(StudentVocabularyProgress progress, int quality, LocalDateTime now) {
         float easiness = progress.getEasinessFactor() != null ? progress.getEasinessFactor() : INITIAL_EASINESS;
         int repetitions = progress.getRepetitions() != null ? progress.getRepetitions() : 0;
         int interval = progress.getIntervalDays() != null ? progress.getIntervalDays() : 0;

@@ -98,4 +98,6 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
            "AND v.definitionVi IS NOT NULL ORDER BY v.id")
     List<Vocabulary> findDistractorsByCefr(@Param("cefrLevel") CefrLevel cefrLevel, @Param("topicId") Short topicId,
             Pageable pageable);
+
+    List<Vocabulary> findByTopicIdAndStatusOrderById(Short topicId, VocabularyStatus status);
 }
