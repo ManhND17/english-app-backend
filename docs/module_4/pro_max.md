@@ -21,7 +21,12 @@ Cách gán học viên vào lớp theo gói đăng ký, giáo viên được xem
 4. **Một học viên học được nhiều lớp**, chỉ không thêm trùng vào cùng một lớp (`UNIQUE (class_id, student_id)`).
 5. **Chỉ Admin thêm học viên vào lớp.** Giáo viên không thêm được học viên.
 6. **Giáo viên chỉ xem bài tập, bài nộp, điểm, nhận xét của lớp mình**, cộng với **số liệu học tập chung** của học viên trong lớp: tiến bộ, streak, lộ trình, CEFR (mục 3).
-7. **Quyền vào lớp chỉ phụ thuộc `CourseStudent.status`.** Các API của học viên trong lớp đều kiểm tra qua `CourseAccessService.requireActiveStudent`; danh sách lớp, bài tập chung và Today Plan chỉ lấy dòng `ACTIVE`. Đổi trạng thái là đủ để mở hoặc khóa lớp.
+7. **Quyền vào lớp được kiểm tra ngay lúc học viên gọi API**, gồm ba điều kiện: lớp đang mở, `CourseStudent.status = ACTIVE`, và gói hiện tại (đọc tại thời điểm gọi) đủ cho loại lớp. Vì vậy:
+   - giáo viên/Admin tạm dừng học viên hoặc tắt lớp → bị chặn ở request kế tiếp;
+   - gói hết hạn (`end_date` qua) hoặc bị hoàn tiền → bị chặn ở request kế tiếp; gia hạn lại → vào lại được ngay, vì trạng thái trong lớp vẫn `ACTIVE`;
+   - Admin nâng loại lớp → học viên không đủ gói bị chặn ngay.
+
+   Cửa chung là `CourseAccessService.requireActiveStudent` (tài liệu, syllabus, bài tập, nộp bài). Các danh sách (lớp của tôi, bài tập của tôi, Today Plan, từ mới theo lớp) lọc thêm `requiredPlan IN openCoursePlans(student)`. Thông báo bài tập mới bỏ qua học viên không đủ gói.
 
 ---
 
@@ -38,6 +43,8 @@ Cách gán học viên vào lớp theo gói đăng ký, giáo viên được xem
 | Chỉ Admin thêm học viên | `@PreAuthorize("hasRole('ADMIN')")` ở `student-candidates` và `POST /teacher/courses/{id}/students`; web ẩn nút "Thêm học viên" với giáo viên |
 | Giáo viên xem số liệu chung | `GET /api/v1/teacher/students/{studentId}/progress` (mục 4) |
 | Web | Form tạo/sửa lớp có ô chọn **Loại lớp**; danh sách và trang chi tiết lớp hiện loại lớp |
+| Chặn ngay khi gói hết hạn | `CourseAccessService.requireActiveStudent` kiểm tra gói lúc gọi API (`PlanAccessService.canAttend`); các truy vấn danh sách trong `AssignmentRepository`, `CourseStudentRepository` nhận `openPlans`; `requireStudentViewer` cũng xét gói |
+| Index | Migration `V81__user_subscriptions_active_lookup_index.sql`: `(user_id, status, end_date)` |
 
 ---
 
@@ -95,7 +102,6 @@ Header `Authorization: Bearer <JWT>`. Tham số `range`: `7d`, `30d` (mặc đ�
 | API | Thay đổi còn lại |
 |---|---|
 | `POST /teacher/courses/{courseId}/students` | Sĩ số tối đa; gửi thông báo cho học viên và giáo viên |
-| `PATCH /teacher/courses/{courseId}/students/{studentId}/status` | Chuyển sang `INACTIVE` ghi `inactive_reason = MANUAL` |
 | `POST/PUT /admin/courses` | `maxStudents` |
 | `GET /admin/courses`, `GET /teacher/courses` | `activeStudentCount`, `maxStudents` |
 
@@ -105,33 +111,32 @@ Mã lỗi còn thêm: `COURSE_FULL` (9014, 409) khi lớp đủ sĩ số.
 
 ## 5. Vòng đời tham gia lớp
 
-| Sự kiện | `class_students` |
-|---|---|
-| Admin thêm vào lớp | `ACTIVE` (gói đủ) |
-| Giáo viên/Admin tạm dừng | `INACTIVE`, `inactive_reason = MANUAL` |
-| Gói hiện tại tụt xuống dưới loại lớp (hết hạn, hoàn tiền, hạ gói) | `INACTIVE`, `PLAN_EXPIRED` — job mục 6 |
-| Gói lên lại đủ loại lớp | Lớp `PLAN_EXPIRED` còn `is_active` → `ACTIVE`; lớp `MANUAL` giữ nguyên |
-| Admin nâng loại lớp (ví dụ BASIC → PRO_MAX) | Học viên không đủ gói bị job chuyển `PLAN_EXPIRED` |
+| Sự kiện | `class_students` | Học viên vào lớp được không |
+|---|---|---|
+| Admin thêm vào lớp (gói đủ) | `ACTIVE` | Được |
+| Giáo viên/Admin tạm dừng | `INACTIVE` | Không, cho tới khi được mở lại |
+| Gói hết hạn, bị hoàn tiền, hạ gói, hoặc Admin nâng loại lớp | Giữ nguyên `ACTIVE` | **Không, ngay ở request kế tiếp** (`STUDENT_PLAN_TOO_LOW`) |
+| Gia hạn / mua lại gói đủ | Giữ nguyên `ACTIVE` | Được lại ngay |
 
 `INACTIVE` không xóa dữ liệu: bài nộp, điểm và nhận xét cũ vẫn còn.
 
-**Hiện tại chưa có job**, nên học viên hết gói vẫn `ACTIVE` trong lớp cho tới khi job được làm.
+## 6. Không dùng job
 
-## 6. Job đồng bộ: `ClassPlanSyncJob` (còn làm)
+Không có job quét định kỳ. Quyền vào lớp được tính lúc gọi API từ gói hiện tại (`PlanAccessService.canAttend`; lớp BASIC bỏ qua bước này), nên:
 
-Chạy mỗi giờ:
+- không có khoảng hở giữa lúc gói hết hạn và lúc bị chặn;
+- không phải đổi trạng thái khi hết hạn rồi đổi lại khi gia hạn;
+- chi phí: thêm 1 truy vấn nhỏ trên `user_subscriptions` mỗi request vào lớp trả phí, có index `(user_id, status, end_date)`.
 
-1. Dòng `ACTIVE` mà gói hiện tại của học viên không còn `covers(course.requiredPlan)` → `INACTIVE`, `PLAN_EXPIRED`, gửi thông báo.
-2. Dòng `PLAN_EXPIRED` ở lớp còn `is_active` mà gói hiện tại đã đủ → `ACTIVE`.
-
-Lớp BASIC không bao giờ bị khóa vì gói. Hoàn tiền Google Play (`REVOKED`) nên khóa ngay qua listener sau commit của `StoreSubscriptionSync`, không chờ job.
+Đánh đổi: danh sách học viên của giáo viên vẫn hiện `ACTIVE` với học viên đã hết gói, và học viên không nhận thông báo "gói hết hạn, mất lớp" (chỉ thấy lỗi khi mở lớp). Nếu cần, thêm cờ tính lúc đọc (ví dụ `planCovered` trong danh sách học viên) thay vì job.
 
 ## 7. Dữ liệu
 
 | Migration | Nội dung |
 |---|---|
 | `V80__class_required_plan.sql` — **đã có** | `classes.required_plan VARCHAR(20) NOT NULL DEFAULT 'BASIC'`, CHECK 3 giá trị |
-| `V81` (còn làm) | `classes.max_students INT NULL`; `class_students.inactive_reason VARCHAR(20)` (`MANUAL` / `PLAN_EXPIRED`) |
+| `V81__user_subscriptions_active_lookup_index.sql` — **đã có** | Index `user_subscriptions (user_id, status, end_date)` |
+| `V82` (còn làm) | `classes.max_students INT NULL` |
 
 ---
 
@@ -147,8 +152,10 @@ Lớp BASIC không bao giờ bị khóa vì gói. Hoàn tiền Google Play (`REV
 | Giáo viên gọi `student-candidates` / thêm học viên | 403 | Có test |
 | Giáo viên lớp A xem bài/điểm lớp B | `COURSE_ACCESS_DENIED` | Đã có từ trước |
 | Giáo viên xem `progress` của học viên không ở lớp mình | `COURSE_ACCESS_DENIED` | Có test |
-| Hết gói → mất lớp; mua lại → có lại lớp | Theo mục 5 | Chờ job |
-| Câu truy vấn `searchEnrollmentCandidates`, `findActivePlanNames` trên Postgres thật | Chạy đúng | **Chưa kiểm** |
+| Gói hết hạn, học viên gọi API lớp | `STUDENT_PLAN_TOO_LOW` ngay | Có test |
+| Giáo viên xem `progress` của học viên đã hết gói lớp của mình | `COURSE_ACCESS_DENIED` | Có test |
+| Gia hạn lại gói | Vào lại lớp ngay, không cần Admin | Theo thiết kế (trạng thái không đổi) |
+| Các truy vấn mới (`searchEnrollmentCandidates`, `findActivePlanNames`, `openPlans` trong `AssignmentRepository`/`CourseStudentRepository`) trên Postgres thật | Chạy đúng | **Chưa kiểm** |
 
 ---
 
@@ -156,7 +163,7 @@ Lớp BASIC không bao giờ bị khóa vì gói. Hoàn tiền Google Play (`REV
 
 1. Chạy V80: lớp cũ thành `BASIC`, không ảnh hưởng học viên đang học.
 2. Admin đặt loại lớp cho từng lớp trên web.
-3. Khi có job (mục 6): rà học viên đang ở lớp loại cao hơn gói của mình, vì họ sẽ bị khóa ở lần chạy đầu.
+3. Ngay sau khi deploy, học viên đang ở lớp có loại cao hơn gói của mình sẽ bị chặn khi mở lớp; rà trước nếu cần cấp gói cho dữ liệu demo.
 
 ## 10. Cần chốt
 
@@ -167,4 +174,4 @@ Lớp BASIC không bao giờ bị khóa vì gói. Hoàn tiền Google Play (`REV
 | 3 | Giáo viên tự thêm học viên? | **Đã chốt:** không, chỉ Admin |
 | 4 | Giáo viên xem được gì? | **Đã chốt:** bài, điểm của lớp mình; số liệu chung của học viên trong lớp |
 | 5 | Sĩ số tối đa mặc định? | Bỏ trống; Admin đặt theo lớp |
-| 6 | Học viên `INACTIVE` thì giáo viên còn xem số liệu chung? | Không, chỉ khi `ACTIVE` |
+| 6 | Học viên `INACTIVE` hoặc hết gói thì giáo viên còn xem số liệu chung? | Không |
