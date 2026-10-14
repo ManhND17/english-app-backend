@@ -1,5 +1,6 @@
 package com.example.english_app.repository.user;
 
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.LockModeType;
@@ -10,6 +11,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -36,13 +39,22 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "LOWER(u.phone) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%')))")
     Page<User> searchUsers(@Param("keyword") String keyword, @Param("role") Role role, Pageable pageable);
 
-    /** Active students not yet enrolled in the course; a null keyword returns all of them. */
+    /**
+     * Active students not yet enrolled in the course who may join it: everyone when {@code anyPlan}, otherwise
+     * only holders of an unexpired plan in {@code plans}. A null keyword returns all of them.
+     */
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true AND " +
             "(:keyword IS NULL OR " +
             "CAST(u.id AS string) LIKE CONCAT('%', CAST(:keyword AS String), '%') OR " +
             "LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%')) OR " +
             "LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%'))) AND " +
+            "(:anyPlan = true OR EXISTS (SELECT 1 FROM UserSubscription us WHERE us.user.id = u.id " +
+            "    AND us.plan.name IN :plans " +
+            "    AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE " +
+            "    AND us.endDate > :now)) AND " +
             "NOT EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course.id = :courseId AND cs.student.id = u.id)")
     Page<User> searchEnrollmentCandidates(@Param("keyword") String keyword, @Param("role") Role role,
+            @Param("anyPlan") boolean anyPlan, @Param("plans") Collection<PlanName> plans,
+            @Param("now") LocalDateTime now,
             @Param("courseId") Long courseId, Pageable pageable);
 }
