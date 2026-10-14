@@ -1,12 +1,9 @@
 package com.example.english_app.service.subscription;
 
 import com.example.english_app.entity.enums.PlanName;
-import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
-import com.example.english_app.entity.subscription.UserSubscription;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
-import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -14,19 +11,16 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AiPlanLimitsTest {
 
     @Mock
-    private UserSubscriptionRepository userSubscriptionRepository;
+    private PlanAccessService planAccessService;
 
     @Mock
     private SubscriptionPlanRepository planRepository;
@@ -54,10 +48,8 @@ class AiPlanLimitsTest {
     }
 
     @Test
-    void basicWithoutSubscriptionKeepsItsDailyLimit() {
-        when(userSubscriptionRepository.findFirstByUserAndStatusAndEndDateAfterOrderByEndDateDesc(
-                eq(user), eq(SubscriptionStatus.ACTIVE), any(LocalDateTime.class))).thenReturn(Optional.empty());
-        when(planRepository.findByName(PlanName.BASIC)).thenReturn(Optional.of(plan(PlanName.BASIC, 5)));
+    void basicKeepsItsDailyLimit() {
+        activePlan(PlanName.BASIC, 5);
 
         AiPlanLimits.Limits limits = planLimits.of(user);
 
@@ -66,15 +58,8 @@ class AiPlanLimitsTest {
     }
 
     private void activePlan(PlanName name, Integer aiPromptLimit) {
-        UserSubscription subscription = UserSubscription.builder()
-                .user(user)
-                .plan(plan(name, aiPromptLimit))
-                .status(SubscriptionStatus.ACTIVE)
-                .endDate(LocalDateTime.now().plusDays(10))
-                .build();
-        when(userSubscriptionRepository.findFirstByUserAndStatusAndEndDateAfterOrderByEndDateDesc(
-                eq(user), eq(SubscriptionStatus.ACTIVE), any(LocalDateTime.class)))
-                .thenReturn(Optional.of(subscription));
+        when(planAccessService.currentPlan(1L)).thenReturn(name);
+        when(planRepository.findByName(name)).thenReturn(Optional.of(plan(name, aiPromptLimit)));
     }
 
     private static SubscriptionPlan plan(PlanName name, Integer aiPromptLimit) {
