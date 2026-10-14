@@ -35,6 +35,7 @@ import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.NotificationType;
 
+import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -45,6 +46,7 @@ public class AssignmentService {
     private final CourseRepository courseRepository;
     private final ClassroomMapper classroomMapper;
     private final CourseStudentRepository courseStudentRepository;
+    private final PlanAccessService planAccessService;
     private final NotificationOutboxService notificationOutboxService;
     private final CourseAccessService courseAccessService;
     private final AssignmentSubmissionRepository submissionRepository;
@@ -73,6 +75,8 @@ public class AssignmentService {
 
         List<CourseStudent> students = courseStudentRepository.findByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE);
         for (CourseStudent cs : students) {
+            // Students whose plan no longer covers the course cannot open it, so they are not notified either.
+            if (!planAccessService.canAttend(cs.getStudent().getId(), course.getRequiredPlan())) continue;
              notificationOutboxService.enqueue(cs.getStudent().getId(), NotificationType.ASSIGNMENT,
                 "Bài tập mới", 
                 "Giáo viên vừa giao bài tập: " + savedAssignment.getTitle(), 

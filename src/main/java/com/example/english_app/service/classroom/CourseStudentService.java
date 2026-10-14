@@ -188,7 +188,7 @@ public class CourseStudentService {
 
     /** A course is open to its required plan and every higher one (BASIC courses to everyone). */
     private void requirePlanFor(Course course, Long studentId) {
-        if (!planAccessService.currentPlan(studentId).covers(course.getRequiredPlan())) {
+        if (!planAccessService.canAttend(studentId, course.getRequiredPlan())) {
             throw ErrorCode.STUDENT_PLAN_TOO_LOW.toException();
         }
     }

@@ -28,6 +28,12 @@ public class PlanAccessService {
                 .orElse(PlanName.BASIC);
     }
 
+    /** Whether the user's current plan covers a course requiring {@code required}; BASIC needs no lookup. */
+    @Transactional(readOnly = true)
+    public boolean canAttend(Long userId, PlanName required) {
+        return required == PlanName.BASIC || currentPlan(userId).covers(required);
+    }
+
     /** Plans whose holders may use something requiring {@code required}: that plan and every higher one. */
     public static List<PlanName> plansCovering(PlanName required) {
         return Arrays.stream(PlanName.values()).filter(plan -> plan.covers(required)).toList();

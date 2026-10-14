@@ -195,9 +195,23 @@ class AssignmentSubmissionServiceTest {
 
         AssignmentSubmissionDetailResponse detail = service.getMySubmission(7L, 10L, 3L);
 
+        verify(courseAccessService).requireActiveStudent(7L, assignment.getCourse());
         assertEquals(4L, detail.getSubmission().getId());
         assertNull(detail.getSubmission().getScore());
         assertNull(detail.getSubmission().getTeacherCommentText());
+    }
+
+    @Test
+    void mySubmissionIsHiddenOnceThePlanNoLongerCoversTheCourse() {
+        Assignment assignment = assignment(3L, 10L);
+        when(assignmentRepository.findById(3L)).thenReturn(Optional.of(assignment));
+        when(courseAccessService.requireActiveStudent(7L, assignment.getCourse()))
+                .thenThrow(ErrorCode.STUDENT_PLAN_TOO_LOW.toException());
+
+        AppException error = assertThrows(AppException.class, () -> service.getMySubmission(7L, 10L, 3L));
+
+        assertEquals(ErrorCode.STUDENT_PLAN_TOO_LOW, error.getErrorCode());
+        verify(submissionRepository, never()).findByAssignmentIdAndStudentId(3L, 7L);
     }
 
     @Test

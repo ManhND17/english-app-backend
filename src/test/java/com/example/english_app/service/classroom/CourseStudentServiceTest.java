@@ -98,7 +98,7 @@ class CourseStudentServiceTest {
         Course course = Course.builder().id(10L).isActive(true).requiredPlan(PlanName.PRO_MAX).build();
         when(courseRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(course));
         when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).role(Role.STUDENT).build()));
-        when(planAccessService.currentPlan(7L)).thenReturn(PlanName.PREMIUM);
+        when(planAccessService.canAttend(7L, PlanName.PRO_MAX)).thenReturn(false);
 
         AppException error = assertThrows(AppException.class, () -> service.addStudentToCourse(2L, 10L, enroll(7L)));
 
@@ -111,7 +111,7 @@ class CourseStudentServiceTest {
         Course course = Course.builder().id(10L).isActive(true).requiredPlan(PlanName.PREMIUM).build();
         when(courseRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(course));
         when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).role(Role.STUDENT).build()));
-        when(planAccessService.currentPlan(7L)).thenReturn(PlanName.PRO_MAX);
+        when(planAccessService.canAttend(7L, PlanName.PREMIUM)).thenReturn(true);
         when(courseStudentRepository.save(any(CourseStudent.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         service.addStudentToCourse(2L, 10L, enroll(7L));
@@ -125,7 +125,7 @@ class CourseStudentServiceTest {
         CourseStudent enrollment = CourseStudent.builder().id(5L).course(course).status(ClassStudentStatus.INACTIVE).build();
         when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(enrollment));
-        when(planAccessService.currentPlan(7L)).thenReturn(PlanName.BASIC);
+        when(planAccessService.canAttend(7L, PlanName.PRO_MAX)).thenReturn(false);
 
         AppException error = assertThrows(AppException.class, () -> service.updateStudentStatus(1L, 10L, 7L,
                 UpdateCourseStudentStatusRequest.builder().status(ClassStudentStatus.ACTIVE).build()));

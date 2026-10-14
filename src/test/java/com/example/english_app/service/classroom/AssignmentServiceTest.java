@@ -46,6 +46,7 @@ class AssignmentServiceTest {
     @Mock private CourseAccessService courseAccessService;
     @Mock private AssignmentSubmissionRepository submissionRepository;
     @Mock private AssignmentReferenceService referenceService;
+    @Mock private com.example.english_app.service.subscription.PlanAccessService planAccessService;
     @InjectMocks private AssignmentService service;
 
     @Test

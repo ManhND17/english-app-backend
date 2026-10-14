@@ -8,6 +8,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 public class CourseAccessService {
     private final UserRepository userRepository;
     private final CourseStudentRepository courseStudentRepository;
+    private final PlanAccessService planAccessService;
 
     public User requireTeacherOrAdmin(Long actorId, Course course) {
         User actor = userRepository.findById(actorId)
@@ -38,6 +40,11 @@ public class CourseAccessService {
         return actor;
     }
 
+    /**
+     * The single gate for a student's course access: an active course, an ACTIVE enrollment, and a current plan
+     * that covers the course tier. Content closes the moment the plan lapses; the seat itself is released later
+     * by ClassPlanExpiryService.
+     */
     public CourseStudent requireActiveStudent(Long studentId, Course course) {
         if (!Boolean.TRUE.equals(course.getIsActive())) {
             throw ErrorCode.COURSE_ACCESS_DENIED.toException();
@@ -47,6 +54,9 @@ public class CourseAccessService {
                 .orElseThrow(() -> ErrorCode.STUDENT_NOT_IN_COURSE.toException());
         if (enrollment.getStatus() != ClassStudentStatus.ACTIVE) {
             throw ErrorCode.STUDENT_NOT_IN_COURSE.toException();
+        }
+        if (!planAccessService.canAttend(studentId, course.getRequiredPlan())) {
+            throw ErrorCode.STUDENT_PLAN_TOO_LOW.toException();
         }
         return enrollment;
     }
@@ -61,8 +71,11 @@ public class CourseAccessService {
         if (actor.getRole() == Role.ADMIN) {
             return;
         }
-        if (actor.getRole() != Role.TEACHER || !courseStudentRepository
-                .existsByStudentIdAndStatusAndCourseTeacherId(studentId, ClassStudentStatus.ACTIVE, actorId)) {
+        if (actor.getRole() != Role.TEACHER) {
+            throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+        }
+        if (!courseStudentRepository.existsByStudentIdAndStatusAndCourseTeacherId(
+                studentId, ClassStudentStatus.ACTIVE, actorId)) {
             throw ErrorCode.COURSE_ACCESS_DENIED.toException();
         }
     }

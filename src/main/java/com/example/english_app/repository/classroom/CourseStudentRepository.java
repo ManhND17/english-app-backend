@@ -2,14 +2,18 @@ package com.example.english_app.repository.classroom;
 
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.enums.PlanName;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -44,15 +48,30 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
 
     boolean existsByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
 
-    /** Whether the student has this enrollment status in some course taught by the teacher. */
     boolean existsByStudentIdAndStatusAndCourseTeacherId(Long studentId, ClassStudentStatus status, Long teacherId);
 
     List<CourseStudent> findByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
 
     long countByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
 
+    /** Active courses the student is ACTIVE in. */
     @Query("SELECT cs.course FROM CourseStudent cs " +
-           "WHERE cs.student.id = :studentId AND cs.status = 'ACTIVE'")
-    List<com.example.english_app.entity.classroom.Course> findActiveCoursesByStudentId(
-           @Param("studentId") Long studentId);
+           "WHERE cs.student.id = :studentId AND cs.status = 'ACTIVE' AND cs.course.isActive = true")
+    List<com.example.english_app.entity.classroom.Course> findActiveCoursesByStudentId(@Param("studentId") Long studentId);
+
+    /**
+     * Moves ACTIVE students of courses requiring {@code required} to INACTIVE unless they hold a subscription to one
+     * of the {@code covering} plans that is ACTIVE and ends after {@code coveredSince}.
+     */
+    @Modifying
+    @Query("UPDATE CourseStudent cs SET cs.status = com.example.english_app.entity.enums.ClassStudentStatus.INACTIVE, " +
+           "cs.updatedAt = CURRENT_TIMESTAMP " +
+           "WHERE cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE " +
+           "AND cs.course.id IN (SELECT c.id FROM Course c WHERE c.requiredPlan = :required) " +
+           "AND NOT EXISTS (SELECT 1 FROM UserSubscription us WHERE us.user.id = cs.student.id " +
+           "    AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE " +
+           "    AND us.plan.name IN :covering AND us.endDate > :coveredSince)")
+    int deactivateWithoutPlan(@Param("required") PlanName required,
+           @Param("covering") Collection<PlanName> covering,
+           @Param("coveredSince") LocalDateTime coveredSince);
 }

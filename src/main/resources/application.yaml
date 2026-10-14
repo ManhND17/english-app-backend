@@ -158,6 +158,13 @@ vnpay:
   return-url: ${VNPAY_RETURN_URL:https://english-app-backend-jq3h.onrender.com/api/v1/payments/vnpay-return}
   api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
 
+classroom:
+  plan-expiry:
+    # End of day: students are taken out of courses their plan no longer covers (plan lapsed or course tier raised).
+    cron: ${CLASSROOM_PLAN_EXPIRY_CRON:0 0 0 * * *}
+    # A lapsed plan keeps the student's seat this long, so renewing in time keeps them in the course.
+    grace: ${CLASSROOM_PLAN_EXPIRY_GRACE:PT24H}
+
 google-play:
   # Bật khi đã có package, service account và Pub/Sub (docs/payment/setup.md).
   enabled: ${GOOGLE_PLAY_ENABLED:false}

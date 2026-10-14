@@ -168,6 +168,7 @@ public class AssignmentSubmissionService {
         if (!assignment.getCourse().getId().equals(courseId)) {
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
         }
+        courseAccessService.requireActiveStudent(studentId, assignment.getCourse());
         AssignmentSubmission submission = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, studentId)
                 .orElseThrow(() -> ErrorCode.SUBMISSION_NOT_FOUND.toException());
         AssignmentSubmissionResponse response = classroomMapper.toAssignmentSubmissionResponse(submission);
