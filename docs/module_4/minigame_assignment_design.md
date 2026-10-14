@@ -115,7 +115,7 @@ Repository:
 
 | Repository | Thay đổi |
 |---|---|
-| ✏️ `MinigameRoundRepository` | `findOpenRoundForUpdate(studentId, vocabularyId)`; `summarizeWords(studentId, topicId, cutoff)` trả `WordRoundSummary` (mục 7.2); `summarizeWordsForStudents(studentIds, topicId, cutoff)` cho giáo viên; lịch sử lượt theo từ/topic (phân trang) |
+| ✏️ `MinigameRoundRepository` | `findOpenRound(studentId, vocabularyId)`; `summarizeWords(studentId, topicId, cutoff)` trả `WordRoundSummary` (mục 7.2); `summarizeWordsForStudents(studentIds, topicId, cutoff)` cho giáo viên; lịch sử lượt theo từ/topic (phân trang) |
 | 🆕 `MinigameRoundQuestionRepository` | `findByRoundIdOrderByPosition`, `findByRoundIdAndAttemptId`, `findLatestCompletedRoundQuestions(...)` cho bản chụp |
 | ✏️ `VocabularyRepository` | `findPublishedPlayableByTopic(topicId)`; `findByIdInAndStatus(ids, PUBLISHED)`; chọn từ gây nhiễu `findDistractors(topicId, excludeId, cefrLevel, limit)` |
 | ✏️ `AssignmentRepository` | `findOpenVocabularyAssignmentsForTopic(studentId, topicId)` (cho dòng nhắc ở màn topic) |
@@ -282,6 +282,8 @@ Tách `calculateXp`, `updateStreakLogic`, `applySmTwoAlgorithm` khỏi `Gamefica
 | ✏️ `GameficationService` | Xoá `procesGameSubmit`, `processMinigameSubmit`, `updateVocabularyProgressFromMinigame`, `getMinigameResults`, `getMinigameResult`; Flashcard dùng `SpacedRepetition` |
 | ✏️ `MiniGameController`, `StudentGamificationController` | Đổi endpoint theo mục 4; xoá `submit` và `minigame-results*` |
 | ✏️ `LearningActivityEvents` | Payload thêm `vocabularyId` |
+| 🆕 `constant/MinigameConstants`, `constant/SpacedRepetitionConstants` | Hằng số dùng chung: số câu, khoá lựa chọn, XP, thưởng tốc độ, bù độ trễ mạng; tham số SM-2 |
+| 🆕 `util/TextUtils` | `isBlank`, `normalize` (bỏ phân biệt hoa thường, khoảng trắng thừa, dấu nháy cong) |
 
 ### 7.2 Tính trạng thái từ
 
@@ -378,7 +380,7 @@ Sửa mã có sẵn: `MINIGAME_ROUND_EMPTY` (8012) đổi thông báo thành "L�
 |---|---|
 | Mất mạng, gửi lại câu trả lời | Cùng `attemptId` → trả lại `AnswerResultResponse` đã lưu, không cộng XP lần hai (`uk_round_question_attempt`) |
 | Gửi lại `complete` | Lượt đã `COMPLETED` → trả lại kết quả cũ, không chạy SM-2 lần hai |
-| Hai thiết bị cùng bắt đầu một từ | `uk_minigame_rounds_open_word`; thiết bị thứ hai nhận lại lượt đang dở |
+| Hai thiết bị cùng bắt đầu một từ | Bắt đầu lượt khoá dòng `users` của học viên (`findByIdForUpdate`) nên chạy tuần tự; thiết bị thứ hai nhận lại lượt đang dở. `uk_minigame_rounds_open_word` là lớp chặn cuối ở DB |
 | Hai thiết bị cùng trả lời một câu | Khoá lượt `FOR UPDATE`; thiết bị sau nhận `8015` (hoặc kết quả cũ nếu cùng `attemptId`) |
 | Nộp lại khi giáo viên đang chấm | Cả hai khoá dòng `assignments` `FOR UPDATE` (đã có); nộp sau khi đã `GRADED` bị từ chối |
 | Lượt cũ đang dở lúc nâng cấp | Bị xoá ở V82 (không chơi tiếp được) |

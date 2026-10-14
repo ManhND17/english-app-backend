@@ -2,7 +2,7 @@
 
 Tài liệu chia việc thành từng phase để triển khai thiết kế trong [minigame_assignment_design.md](minigame_assignment_design.md) (gọi tắt **TK**). Nghiệp vụ xem [minigame_assignment_business.md](minigame_assignment_business.md) (gọi tắt **NV**).
 
-Mỗi phase là **một PR** vào nhánh tính năng `feature/minigame-word-rounds`, có test đi kèm và build xanh (`mvnw test`). **Chỉ deploy production ở Phase 7**, vì từ Phase 2 API mini-game cũ bị xoá và app mobile bản cũ không chơi được nữa.
+Mỗi phase được commit và push lên `manh-dev`, có test đi kèm và build xanh (`mvnw test`). **Chỉ deploy production ở Phase 7**, vì từ Phase 2 API mini-game cũ bị xoá và app mobile bản cũ không chơi được nữa.
 
 | Phase | Nội dung | Phụ thuộc | Ước lượng |
 |---|---|---|---|
@@ -63,8 +63,8 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | 🆕 `…/service/gamification/AnswerMatcher.java` | `normalize` (trim, lowercase `Locale.ROOT`, gộp khoảng trắng, `’` → `'`); `matches(gameType, answer, expected)` (TK 5.2) |
 | 🆕 `…/service/gamification/MinigameQuestionGenerator.java` | Tạo 4 câu theo TK 5.1; kiểm tra điều kiện chơi được (TK 5.3); chọn từ gây nhiễu; tìm câu ví dụ chứa từ (regex dạng biến đổi); ném `VOCABULARY_NOT_PLAYABLE` |
 | ✏️ `…/repository/vocabulary/VocabularyRepository.java` | `findDistractors(topicId, excludeId, limit)`, `findDistractorsByCefr(cefrLevel, excludeTopicId, limit)` |
-| ✏️ `…/repository/gamification/MinigameRoundRepository.java` | `findOpenRoundForUpdate(studentId, vocabularyId)` (`PESSIMISTIC_WRITE`); `findByIdAndStudentIdForUpdate` (đã có) |
-| ✏️ `…/service/gamification/MinigameRoundService.java` | **Viết lại**: `start(vocabularyId)` (trả lượt dở nếu có; bắt `DataIntegrityViolationException` từ unique index → đọc lại lượt dở), `get(roundId)`, `answer(roundId, questionId, request)`, `complete(roundId)`. `answer`: khoá lượt → kiểm tra câu hiện tại → retry theo `attemptId` → chấm → XP + streak → lưu câu. `complete`: đủ 4 câu → điểm → SM-2 một lần → event |
+| ✏️ `…/repository/gamification/MinigameRoundRepository.java` | `findOpenRound(studentId, vocabularyId)`; `findByIdAndStudentIdForUpdate` (đã có) |
+| ✏️ `…/service/gamification/MinigameRoundService.java` | **Viết lại**: `start(vocabularyId)` (khoá dòng user → trả lượt dở nếu có, không thì tạo lượt mới), `get(roundId)`, `answer(roundId, questionId, request)`, `complete(roundId)`. `answer`: khoá lượt → kiểm tra câu hiện tại → retry theo `attemptId` → chấm → XP + streak → lưu câu. `complete`: đủ 4 câu → điểm → SM-2 một lần → event |
 | ✏️ `…/dto/request/MinigameRoundStartRequest.java` | Chỉ còn `vocabularyId` |
 | 🆕 `…/dto/request/QuestionAnswerRequest.java` | `answer`, `attemptId` |
 | ✏️ `…/dto/response/MinigameRoundResponse.java` | Viết lại theo TK mục 8 |
@@ -193,7 +193,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
    - Kịch bản đầu cuối: tự chơi topic; giao bài → làm → nộp → chấm; hai bài cùng topic; admin ẩn/hiện từ; mất mạng giữa câu (retry); hai thiết bị.
 4. **Phát hành:**
    - Backup database.
-   - Merge `feature/minigame-word-rounds` vào `main`, deploy backend.
+   - Merge `manh-dev` vào `main`, deploy backend.
    - Phát hành app mobile mới ngay sau đó; thông báo học viên cập nhật app (app cũ báo lỗi khi chơi mini-game).
 5. **Sau phát hành:** cập nhật [flow.md](flow.md) (API đang chạy), đổi các mục **[Mới]** trong NV thành **[Đã có]**.
 
@@ -207,5 +207,5 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 |---|---|
 | Từ vựng hiện có thiếu audio/câu ví dụ → nhiều từ không chơi được | Làm Phase 5 sớm (sau Phase 2) và chạy truy vấn đếm từ chưa đủ dữ liệu để admin bổ sung trước khi phát hành |
 | Câu ví dụ không chứa đúng từ (khác dạng biến đổi bất quy tắc) | `MinigameQuestionGenerator` bỏ qua câu không khớp; nếu không còn câu nào thì từ không chơi được → hiện ở cảnh báo Phase 5 |
-| App mobile chậm hơn backend | Không deploy production trước Phase 7; giữ nhánh tính năng riêng |
+| App mobile chậm hơn backend | Không merge `manh-dev` vào `main` và không deploy production trước Phase 7 |
 | Query trạng thái chậm khi dữ liệu lớn | Index `idx_minigame_rounds_student_topic_word`; kiểm tra `EXPLAIN` ở test tích hợp Phase 3 |

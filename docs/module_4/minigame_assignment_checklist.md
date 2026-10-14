@@ -30,41 +30,41 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 
 **Nghiệm thu**
 - [x] `mvnw test` xanh
-- [ ] App khởi động trên DB có dữ liệu cũ: Flyway chạy V82, V83; Hibernate `validate` qua
-- [ ] Ôn Flashcard vẫn cập nhật lịch ôn như trước
-- [ ] PR được review và merge vào `feature/minigame-word-rounds`
+- [x] App khởi động trên DB có dữ liệu cũ: Flyway chạy V82, V83; Hibernate `validate` qua
+- [x] Ôn Flashcard vẫn cập nhật lịch ôn như trước
+- [x] Đã push lên `manh-dev`
 
 ---
 
 ## Phase 2 — Lượt chơi theo từ
 
 **Code**
-- [ ] `AnswerMatcher` (`normalize`, so khớp)
-- [ ] `MinigameQuestionGenerator`: đủ 4 loại câu (TK 5.1), điều kiện chơi được (TK 5.3), chọn nhiễu cùng topic → cùng CEFR, bỏ nghĩa trùng
-- [ ] `VocabularyRepository`: query chọn từ gây nhiễu
-- [ ] `MinigameRoundRepository.findOpenRoundForUpdate`
-- [ ] `MinigameRoundService` viết lại: `start` (trả lượt dở, xử lý trùng unique index), `get`, `answer`, `complete`
-- [ ] `answer`: chỉ câu hiện tại; retry theo `attemptId`; XP theo giờ server (trừ 1 giây); streak
-- [ ] `complete`: đủ 4 câu; điểm; SM-2 một lần; phát event
-- [ ] DTO: sửa `MinigameRoundStartRequest`, `MinigameRoundResponse`; tạo `QuestionAnswerRequest`, `QuestionResponse`, `OptionResponse`, `AnsweredQuestionResponse`, `AnswerResultResponse`, `RoundResultResponse`, `WordLearningResponse`, `TopicProgressResponse`
-- [ ] `MiniGameController`: 4 endpoint lượt chơi; xoá `POST /submit`
-- [ ] `StudentGamificationController`: xoá `minigame-results*`
-- [ ] `GameficationService`: xoá 5 method của luồng cũ
-- [ ] Xoá `MinigameSubmitRequest`, `MinigameSubmitResponse`, `MinigameResultDetailResponse`, `MinigameResult`, `MinigameResultRepository`
-- [ ] `AssignmentReferenceService.describeResult`: bỏ `gameType`
+- [x] `AnswerMatcher` (`normalize`, so khớp)
+- [x] `MinigameQuestionGenerator`: đủ 4 loại câu (TK 5.1), điều kiện chơi được (TK 5.3), chọn nhiễu cùng topic → cùng CEFR, bỏ nghĩa trùng
+- [x] `VocabularyRepository`: query chọn từ gây nhiễu
+- [x] `MinigameRoundRepository.findOpenRound` (bắt đầu lượt khoá dòng user nên không cần khoá lượt)
+- [x] `MinigameRoundService` viết lại: `start` (trả lượt dở; khoá dòng user để hai thiết bị không mở trùng), `get`, `answer`, `complete`
+- [x] `answer`: chỉ câu hiện tại; retry theo `attemptId`; XP theo giờ server (trừ 1 giây); streak
+- [x] `complete`: đủ 4 câu; điểm; SM-2 một lần; phát event
+- [x] DTO: sửa `MinigameRoundStartRequest`, `MinigameRoundResponse`; tạo `QuestionAnswerRequest`, `QuestionResponse`, `OptionResponse`, `AnsweredQuestionResponse`, `AnswerResultResponse`, `RoundResultResponse`, `WordLearningResponse`, `TopicProgressResponse`
+- [x] `MiniGameController`: 4 endpoint lượt chơi; xoá `POST /submit`
+- [x] `StudentGamificationController`: xoá `minigame-results*`
+- [x] `GameficationService`: xoá 5 method của luồng cũ
+- [x] Xoá `MinigameSubmitRequest`, `MinigameSubmitResponse`, `MinigameResultDetailResponse`, `MinigameResult`, `MinigameResultRepository`
+- [x] `AssignmentReferenceService.describeResult`: bỏ `gameType`
 
 **Test**
-- [ ] `AnswerMatcherTest`
-- [ ] `MinigameQuestionGeneratorTest` (thứ tự, đáp án nằm trong lựa chọn, nhiễu không trùng nghĩa, *travelled*, `8016`, nhiễu theo CEFR)
-- [ ] `MinigameRoundServiceTest` viết lại (lượt dở, đúng/sai, `8015`, retry, `8012`, complete hai lần, thưởng tốc độ)
-- [ ] JSON của `QuestionResponse` không chứa đáp án
+- [x] `AnswerMatcherTest`
+- [x] `MinigameQuestionGeneratorTest` (thứ tự, đáp án nằm trong lựa chọn, nhiễu không trùng nghĩa, *travelled*, `8016`, nhiễu theo CEFR)
+- [x] `MinigameRoundServiceTest` viết lại (lượt dở, đúng/sai, `8015`, retry, `8012`, complete hai lần, thưởng tốc độ)
+- [x] JSON của `QuestionResponse` không chứa đáp án
 
 **Nghiệm thu**
-- [ ] `mvnw test` xanh
-- [ ] Chơi trọn một từ qua Swagger: start → 4 × answer → complete; XP, streak, SM-2 đúng
-- [ ] Mở lại lượt dở thấy đúng câu cũ
-- [ ] `POST /minigames/submit` và `GET /gamification/minigame-results` trả 404
-- [ ] PR được review và merge
+- [x] `mvnw test` xanh
+- [x] Chơi trọn một từ qua Swagger: start → 4 × answer → complete; XP, streak, SM-2 đúng
+- [x] Mở lại lượt dở thấy đúng câu cũ
+- [x] `POST /minigames/submit` và `GET /gamification/minigame-results` trả 404
+- [ ] Đã push lên `manh-dev`
 
 ---
 
@@ -89,7 +89,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [ ] `mvnw test` xanh
 - [ ] Chơi vài từ → `/topics/{id}/words` đúng trạng thái và X/Y
 - [ ] Lịch sử theo từ và theo topic trả đúng các lượt
-- [ ] PR được review và merge
+- [ ] Đã push lên `manh-dev`
 
 ---
 
@@ -123,7 +123,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [ ] Đầu cuối: giáo viên giao → học viên thấy X/Y và "Cần chơi lại" → chơi đủ → nộp → giáo viên thấy bản chụp → chấm
 - [ ] Nộp thiếu từ bị từ chối, response có danh sách từ còn thiếu
 - [ ] Bài nộp cũ vẫn xem và chấm được
-- [ ] PR được review và merge
+- [ ] Đã push lên `manh-dev`
 
 ---
 
@@ -138,7 +138,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 **Nghiệm thu**
 - [ ] Từ thiếu audio hoặc câu ví dụ hiện cảnh báo trên web admin
 - [ ] `mvnw test` và `npx tsc -b` xanh
-- [ ] PR được review và merge
+- [ ] Đã push lên `manh-dev`
 
 ---
 
@@ -154,7 +154,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [ ] `npx tsc -b` xanh
 - [ ] Chấm được một bài nộp mới (bản chụp) và một bài nộp cũ trên web
 - [ ] Danh sách học viên chưa nộp hiện đúng tiến độ
-- [ ] PR được review và merge
+- [ ] Đã push lên `manh-dev`
 
 ---
 
@@ -177,7 +177,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 
 **Phát hành**
 - [ ] Backup database production
-- [ ] Merge `feature/minigame-word-rounds` vào `main`, deploy backend
+- [ ] Merge `manh-dev` vào `main`, deploy backend
 - [ ] Phát hành app mobile mới ngay sau đó; thông báo học viên cập nhật app
 
 **Sau phát hành**
