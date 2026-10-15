@@ -63,13 +63,13 @@ public class TopicProgressService {
     private final StudentVocabularyProgressRepository progressRepository;
     private final UserRepository userRepository;
     private final AssignmentRepository assignmentRepository;
+    private final MinigameQuestions minigameQuestions;
 
-    /** Free play: the topic's published words with the student's status of each, and its open assignments. */
+    /** Free play: the topic's words in play with the student's status of each, and its open assignments. */
     public WordListResponse topicWords(Short topicId) {
         Topic topic = activeTopic(topicId);
         Long studentId = currentUser().getId();
-        List<Vocabulary> words = vocabularyRepository.findByTopicIdAndStatusOrderById(topicId, VocabularyStatus.PUBLISHED);
-        WordListResponse list = wordList(studentId, topic, words, null);
+        WordListResponse list = wordList(studentId, topic, wordsInPlay(topicId), null);
         list.setActiveAssignments(assignmentRepository.findOpenVocabularyAssignments(studentId, topicId.longValue())
                 .stream()
                 .map(assignment -> {
@@ -86,11 +86,13 @@ public class TopicProgressService {
         return list;
     }
 
-    /** Words of a vocabulary assignment now: the ones fixed when it was given, minus those hidden since. */
+    /** Words of a vocabulary assignment now: the ones fixed when it was given, minus those no longer in play. */
     public List<Vocabulary> assignmentWords(Assignment assignment) {
         List<Long> ids = assignment.getVocabularyIds();
         return ids == null || ids.isEmpty() ? List.of()
-                : vocabularyRepository.findByIdInAndStatusOrderById(ids, VocabularyStatus.PUBLISHED);
+                : vocabularyRepository.findByIdInAndStatusOrderById(ids, VocabularyStatus.PUBLISHED).stream()
+                        .filter(this::playable)
+                        .toList();
     }
 
     public TopicHistoryResponse history(Short topicId) {
@@ -108,13 +110,9 @@ public class TopicProgressService {
                 .build();
     }
 
-    /** Published words of the topic the student has completed and mastered, out of all of them. */
+    /** Words in play of the topic the student has completed and mastered, out of all of them (free play). */
     public TopicProgressResponse progress(Long studentId, Topic topic) {
-        return TopicProgressResponse.of(topic)
-                .done(roundRepository.countCompletedWordsInTopic(studentId, topic.getId()))
-                .total(vocabularyRepository.countVocabulariesByTopicId(topic.getId(), true))
-                .mastered(progressRepository.countMasteredInTopic(studentId, topic.getId()))
-                .build();
+        return wordList(studentId, topic, wordsInPlay(topic.getId()), null).getTopic();
     }
 
     /**
@@ -176,6 +174,20 @@ public class TopicProgressService {
         if (row.openRounds() != null && row.openRounds() > 0) return WordStatus.IN_PROGRESS;
         if (hasCutoff && row.lastCompletedAt() != null) return WordStatus.REPLAY_NEEDED;
         return WordStatus.NOT_STARTED;
+    }
+
+    /**
+     * Words a round can be played for: published, with the data the four games need. Unplayable words are left out of
+     * the lists and counts, so a topic can be finished and the next word can always be started.
+     */
+    private List<Vocabulary> wordsInPlay(Short topicId) {
+        return vocabularyRepository.findByTopicIdAndStatusOrderById(topicId, VocabularyStatus.PUBLISHED).stream()
+                .filter(this::playable)
+                .toList();
+    }
+
+    private boolean playable(Vocabulary word) {
+        return minigameQuestions.missingForGames(word).isEmpty();
     }
 
     private int countCompleted(Long studentId, Topic topic, List<Vocabulary> words, LocalDateTime cutoff) {

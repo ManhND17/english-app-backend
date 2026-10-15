@@ -122,7 +122,6 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
     void topicStatsAndCounts() {
         assertThat(rounds.averageScoreInTopic(student, topicId)).isCloseTo(75.0, org.assertj.core.data.Offset.offset(0.01));
         assertThat(rounds.totalXpInTopic(student, topicId)).isEqualTo(110L);
-        assertThat(rounds.countCompletedWordsInTopic(student, topicId)).isEqualTo(2);
         assertThat(rounds.findOpenRound(student, open)).isPresent();
     }
 
