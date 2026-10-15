@@ -62,7 +62,7 @@ public class LearningActivityEvents {
         ObjectNode payload = objectMapper.createObjectNode()
                 .put("roundId", round.getId())
                 .put("topicId", topicId)
-                .put("gameType", round.getGameType().name())
+                .put("vocabularyId", round.getVocabulary() == null ? null : round.getVocabulary().getId())
                 .put("totalQuestions", round.getTotalQuestions())
                 .put("correctCount", round.getCorrectCount());
         outbox.saveOutbox(LearningEventRequest.builder()

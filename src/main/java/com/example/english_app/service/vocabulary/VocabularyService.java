@@ -14,6 +14,7 @@ import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRe
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
+import com.example.english_app.service.gamification.MinigameQuestions;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +38,7 @@ public class VocabularyService {
     private final UserRepository userRepository;
     private final StudentVocabularyProgressRepository progressRepository;
     private final ObjectMapper objectMapper;
+    private final MinigameQuestions minigameQuestions;
 
     public VocabularyResponse getById(Long id) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
@@ -231,6 +233,7 @@ public class VocabularyService {
             }
         }
 
+        List<String> missingForGames = minigameQuestions.missingForGames(vocabulary);
         return VocabularyResponse.builder()
                 .id(vocabulary.getId())
                 .topic(topicResponse)
@@ -250,6 +253,8 @@ public class VocabularyService {
                 .publishedAt(vocabulary.getPublishedAt())
                 .createdAt(vocabulary.getCreatedAt())
                 .userProgress(progressBrief)
+                .playable(missingForGames.isEmpty())
+                .missingForGames(missingForGames)
                 .build();
     }
 }

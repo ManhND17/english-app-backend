@@ -2,9 +2,11 @@ package com.example.english_app.service.classroom;
 
 import com.example.english_app.dto.response.classroom.SubmissionResultResponse;
 import com.example.english_app.entity.classroom.Assignment;
-import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
+import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.ModuleType;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.english_app.entity.vocabulary.MinigameRound;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.enums.PracticeType;
@@ -27,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,48 +61,47 @@ class AssignmentReferenceServiceTest {
     }
 
     @Test
-    void acceptsCompletedRoundOfTheAssignedTopic() {
-        Assignment assignment = vocabularyAssignment((short) 5);
-        when(roundRepository.findById(11L)).thenReturn(Optional.of(round((short) 5, MinigameRoundStatus.COMPLETED)));
-
-        assertDoesNotThrow(() -> service.validateResult(assignment, 7L, 11L));
-    }
-
-    @Test
-    void rejectsRoundThatIsStillInProgress() {
-        Assignment assignment = vocabularyAssignment((short) 5);
-        when(roundRepository.findById(11L)).thenReturn(Optional.of(round((short) 5, MinigameRoundStatus.IN_PROGRESS)));
-
-        AppException error = assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 11L));
+    void vocabularyAssignmentNeverTakesASingleResult() {
+        AppException error = assertThrows(AppException.class,
+                () -> service.validateResult(vocabularyAssignment((short) 5), 7L, 11L));
 
         assertEquals(ErrorCode.INVALID_REQUEST, error.getErrorCode());
+        verifyNoInteractions(roundRepository);
     }
 
     @Test
-    void rejectsRoundOfAnotherTopic() {
-        Assignment assignment = vocabularyAssignment((short) 5);
-        when(roundRepository.findById(11L)).thenReturn(Optional.of(round((short) 6, MinigameRoundStatus.COMPLETED)));
+    void describesTheWordListFrozenAtSubmission() {
+        JsonNode snapshot = new ObjectMapper().createObjectNode()
+                .put("averageScore", 82.5).put("totalDurationSeconds", 410);
+        AssignmentSubmission submission = submission(vocabularyAssignment((short) 5), null);
+        submission.setResultSnapshot(snapshot);
 
-        assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 11L));
+        SubmissionResultResponse result = service.describeResult(submission).orElseThrow();
+
+        assertEquals(83, result.getOverallScore());
+        assertEquals(410, result.getDurationSeconds());
+        assertSame(snapshot, result.getVocabularySnapshot());
+        verifyNoInteractions(roundRepository);
     }
 
     @Test
-    void describesVocabularyRoundWithCorrectAnswers() {
+    void describesAnOldVocabularySubmissionByItsRound() {
         when(roundRepository.findById(11L)).thenReturn(Optional.of(round((short) 5, MinigameRoundStatus.COMPLETED)));
 
-        SubmissionResultResponse result = service.describeResult(ModuleType.VOCABULARY, 11L).orElseThrow();
+        SubmissionResultResponse result = service.describeResult(submission(vocabularyAssignment((short) 5), 11L))
+                .orElseThrow();
 
         assertEquals(80, result.getOverallScore());
         assertEquals(8, result.getCorrectCount());
         assertEquals(10, result.getTotalQuestions());
-        assertEquals("MATCHING_FLASH", result.getGameType());
     }
 
     @Test
     void describesPronunciationResultScores() {
         when(practiceRepository.findById(8L)).thenReturn(Optional.of(practiceLog(42L)));
 
-        SubmissionResultResponse result = service.describeResult(ModuleType.PRONUNCIATION, 8L).orElseThrow();
+        SubmissionResultResponse result = service.describeResult(submission(pronunciationAssignment(42L), 8L))
+                .orElseThrow();
 
         assertEquals(8L, result.getResultId());
         assertEquals(88, result.getOverallScore());
@@ -109,9 +111,14 @@ class AssignmentReferenceServiceTest {
 
     @Test
     void describeResultIsEmptyWhenResultWasRemoved() {
+        Assignment speaking = Assignment.builder().id(5L).moduleType(ModuleType.SPEAKING).refId(3L).build();
         when(sessionRepository.findById(9L)).thenReturn(Optional.empty());
 
-        assertTrue(service.describeResult(ModuleType.SPEAKING, 9L).isEmpty());
+        assertTrue(service.describeResult(submission(speaking, 9L)).isEmpty());
+    }
+
+    private static AssignmentSubmission submission(Assignment assignment, Long resultRefId) {
+        return AssignmentSubmission.builder().id(20L).assignment(assignment).resultRefId(resultRefId).build();
     }
 
     private Assignment vocabularyAssignment(short topicId) {
@@ -120,7 +127,7 @@ class AssignmentReferenceServiceTest {
 
     private MinigameRound round(short topicId, MinigameRoundStatus status) {
         return MinigameRound.builder().id(11L).student(User.builder().id(7L).build())
-                .topic(Topic.builder().id(topicId).build()).gameType(GameType.MATCHING_FLASH).status(status)
+                .topic(Topic.builder().id(topicId).build()).status(status)
                 .totalQuestions(10).correctCount(8).score((short) 80).xpEarned(40).durationSeconds(120).build();
     }
 

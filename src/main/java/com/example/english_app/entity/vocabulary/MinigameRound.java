@@ -1,6 +1,5 @@
 package com.example.english_app.entity.vocabulary;
 
-import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
@@ -9,7 +8,10 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
-/** One play-through of a topic's mini-game; groups the per-question {@link MinigameResult} rows. */
+/**
+ * One play-through of a word: four questions ({@link MinigameRoundQuestion}) built and graded by the backend.
+ * Rounds created before V82 belong to a topic only ({@code vocabulary} is null) and are kept for old submissions.
+ */
 @Entity
 @Table(name = "minigame_rounds")
 @Getter
@@ -31,9 +33,9 @@ public class MinigameRound {
     @JoinColumn(name = "topic_id", nullable = false)
     private Topic topic;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "game_type", nullable = false)
-    private GameType gameType;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vocabulary_id")
+    private Vocabulary vocabulary;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

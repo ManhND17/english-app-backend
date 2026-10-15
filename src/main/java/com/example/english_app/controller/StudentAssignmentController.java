@@ -2,6 +2,7 @@ package com.example.english_app.controller;
 
 import com.example.english_app.dto.request.classroom.AssignmentSubmissionRequest;
 import com.example.english_app.dto.response.ApiResponse;
+import com.example.english_app.dto.response.WordListResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.AssignmentResponse;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionDetailResponse;
@@ -11,6 +12,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.classroom.AssignmentService;
 import com.example.english_app.service.classroom.AssignmentSubmissionService;
+import com.example.english_app.service.classroom.VocabularyAssignmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -32,6 +34,7 @@ public class StudentAssignmentController {
 
     private final AssignmentService assignmentService;
     private final AssignmentSubmissionService submissionService;
+    private final VocabularyAssignmentService vocabularyAssignmentService;
     private final UserRepository userRepository;
 
     private User getCurrentStudent() {
@@ -51,6 +54,16 @@ public class StudentAssignmentController {
                         getCurrentStudent().getId(), courseId, keyword, pageable)));
     }
 
+    @Operation(summary = "Danh sách từ của bài tập từ vựng",
+            description = "Trạng thái từng từ so với lúc giao bài, tiến độ X/Y, từ tiếp theo, đã nộp được chưa")
+    @GetMapping("/{assignmentId}/vocabulary-progress")
+    public ResponseEntity<ApiResponse<WordListResponse>> getVocabularyProgress(
+            @PathVariable Long courseId,
+            @PathVariable Long assignmentId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                vocabularyAssignmentService.studentProgress(getCurrentStudent().getId(), courseId, assignmentId)));
+    }
+
     @Operation(summary = "Xem bài nộp của chính học viên", description = "Trạng thái, kết quả bài làm; điểm và nhận xét chỉ có khi đã GRADED. 404 (9006) nếu chưa nộp")
     @GetMapping("/{assignmentId}/my-submission")
     public ResponseEntity<ApiResponse<AssignmentSubmissionDetailResponse>> getMySubmission(
@@ -65,7 +78,7 @@ public class StudentAssignmentController {
     public ResponseEntity<ApiResponse<AssignmentSubmissionResponse>> submitAssignment(
             @PathVariable Long courseId,
             @PathVariable Long assignmentId,
-            @Valid @RequestBody AssignmentSubmissionRequest request) {
+            @Valid @RequestBody(required = false) AssignmentSubmissionRequest request) {
         User student = getCurrentStudent();
         return ResponseEntity
                 .ok(ApiResponse.success(submissionService.submitAssignment(

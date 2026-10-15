@@ -2,7 +2,8 @@ package com.example.english_app.service.classroom;
 
 import com.example.english_app.dto.response.classroom.SubmissionResultResponse;
 import com.example.english_app.entity.classroom.Assignment;
-import com.example.english_app.entity.enums.MinigameRoundStatus;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.PracticeType;
 import com.example.english_app.exception.ErrorCode;
@@ -53,10 +54,8 @@ public class AssignmentReferenceService {
                     .filter(result -> result.getStudent().getId().equals(studentId)
                             && WORD_PRACTICE_TYPES.contains(result.getPracticeType())
                             && result.getRefId().equals(assignment.getRefId())).isPresent();
-            case VOCABULARY -> roundRepository.findById(resultId)
-                    .filter(round -> round.getStudent().getId().equals(studentId)
-                            && round.getTopic().getId().longValue() == assignment.getRefId()
-                            && round.getStatus() == MinigameRoundStatus.COMPLETED).isPresent();
+            // Vocabulary assignments are submitted as a whole word list (VocabularyAssignmentService), never by one result.
+            case VOCABULARY -> false;
             case SPEAKING -> sessionRepository.findById(resultId)
                     .filter(result -> result.getStudent().getId().equals(studentId)
                             && result.getScenario().getId().longValue() == assignment.getRefId()
@@ -65,8 +64,26 @@ public class AssignmentReferenceService {
         if (!matches) throw ErrorCode.INVALID_REQUEST.toException();
     }
 
-    /** Loads the learning result behind a submission for teacher review; empty if it was removed. */
-    public Optional<SubmissionResultResponse> describeResult(ModuleType moduleType, Long resultId) {
+    /**
+     * The learning result behind a submission for review: the frozen word list of a vocabulary submission, otherwise
+     * the submitted result (empty if it was removed).
+     */
+    public Optional<SubmissionResultResponse> describeResult(AssignmentSubmission submission) {
+        ModuleType moduleType = submission.getAssignment().getModuleType();
+        JsonNode snapshot = submission.getResultSnapshot();
+        if (snapshot != null) {
+            return Optional.of(SubmissionResultResponse.builder()
+                    .moduleType(moduleType)
+                    .completedAt(submission.getSubmittedAt())
+                    .overallScore((int) Math.round(snapshot.path("averageScore").asDouble()))
+                    .durationSeconds(snapshot.path("totalDurationSeconds").asInt())
+                    .vocabularySnapshot(snapshot)
+                    .build());
+        }
+        return describeResult(moduleType, submission.getResultRefId());
+    }
+
+    private Optional<SubmissionResultResponse> describeResult(ModuleType moduleType, Long resultId) {
         if (moduleType == null || resultId == null) {
             return Optional.empty();
         }
@@ -88,7 +105,6 @@ public class AssignmentReferenceService {
                     .overallScore(toInteger(round.getScore()))
                     .correctCount(round.getCorrectCount())
                     .totalQuestions(round.getTotalQuestions())
-                    .gameType(round.getGameType() != null ? round.getGameType().name() : null)
                     .durationSeconds(round.getDurationSeconds())
                     .xpEarned(round.getXpEarned())
                     .build());

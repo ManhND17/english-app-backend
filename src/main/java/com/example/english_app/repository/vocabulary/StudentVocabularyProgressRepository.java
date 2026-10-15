@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import com.example.english_app.entity.enums.CefrLevel;
@@ -155,5 +156,13 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
     long countMasteredByStudentIdAndTopicId(
             @Param("studentId") Long studentId,
             @Param("topicId") Short topicId);
-}
 
+    /** Published words of the topic the student has mastered. */
+    @Query("SELECT COUNT(p) FROM StudentVocabularyProgress p WHERE p.student.id = :studentId " +
+           "AND p.vocabulary.topic.id = :topicId " +
+           "AND p.status = com.example.english_app.entity.enums.LearningStatus.MASTERED " +
+           "AND p.vocabulary.status = com.example.english_app.entity.enums.VocabularyStatus.PUBLISHED")
+    long countMasteredInTopic(@Param("studentId") Long studentId, @Param("topicId") Short topicId);
+
+    List<StudentVocabularyProgress> findByStudentIdAndVocabularyIdIn(Long studentId, Collection<Long> vocabularyIds);
+}

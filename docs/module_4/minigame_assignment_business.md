@@ -1,14 +1,14 @@
-# Nghiệp vụ: Mini-game từ vựng và bài tập của giáo viên
+# Nghiệp vụ: Mini-game từ vựng và bài tập từ vựng
 
 Tài liệu mô tả nghiệp vụ cho:
 1. **Mini-game từ vựng** (người học tự chơi);
-2. **Bài tập giáo viên giao**: từ vựng, phát âm, luyện nói.
+2. **Bài tập từ vựng** do giáo viên giao.
 
 Ký hiệu trạng thái:
 - **[Đã có]**: backend đang chạy đúng như mô tả.
 - **[Mới]**: thiết kế đã chốt, **chưa làm**.
 
-Phần mini-game và bài tập từ vựng thay đổi nhiều; phát âm và luyện nói giữ như hiện tại.
+Bài tập phát âm và luyện nói không thay đổi nên không nằm trong tài liệu này.
 
 ---
 
@@ -72,7 +72,7 @@ Phần mini-game và bài tập từ vựng thay đổi nhiều; phát âm và l
 
 - **So khớp chữ** (Xếp chữ, Điền vào câu): không phân biệt hoa thường, bỏ khoảng trắng thừa, coi dấu nháy `’` và `'` là một.
 - **Lựa chọn gây nhiễu** lấy từ các từ khác đang xuất bản **trong cùng topic**; không đủ thì lấy thêm từ **cùng trình độ CEFR** ở topic khác. Không dùng nghĩa trùng với nghĩa đúng.
-- **Điều kiện để một từ chơi được:** có nghĩa tiếng Việt, có audio, có ít nhất một câu ví dụ chứa từ; topic có ít nhất 4 từ đang xuất bản. Admin được cảnh báo khi xuất bản từ thiếu dữ liệu; giáo viên không giao được topic có từ không chơi được.
+- **Điều kiện để một từ chơi được:** có nghĩa tiếng Việt, có audio, có ít nhất một câu ví dụ chứa từ; topic có ít nhất 4 từ đang xuất bản. Admin được cảnh báo khi xuất bản từ thiếu dữ liệu; bài tập chỉ chốt các từ chơi được của topic; topic có dưới 4 từ chơi được thì giáo viên không giao được.
 - **Giới hạn:** không giấu được đáp án hoàn toàn (Xếp chữ phải hiện các chữ cái của từ). Mục tiêu là app **không tự báo "đúng"** được và thời gian trả lời **không khai khống** được.
 
 ### 2.4 XP và streak
@@ -86,11 +86,60 @@ Phần mini-game và bài tập từ vựng thay đổi nhiều; phát âm và l
 | Tổng XP của lượt | Tổng XP của 4 câu, hiện ở màn kết quả lượt |
 | Streak | Cập nhật khi có câu đầu tiên trong ngày: hôm qua có học thì +1, bỏ ngày thì quay về 1 [Đã có] |
 
-### 2.5 Tiến độ từ (lịch ôn) [Mới]
+### 2.5 Tiến độ từ và lịch ôn (SM-2)
 
-- Tiến độ của từ được cập nhật **một lần khi lượt hoàn thành**, dựa trên kết quả cả 4 câu. Hiện tại hệ thống cập nhật sau **từng câu**.
-- Kết quả lượt càng tốt, khoảng cách tới lần ôn tiếp theo càng dài. Sai nhiều thì từ quay về trạng thái cần học lại.
+Lịch ôn dùng thuật toán lặp lại ngắt quãng **SM-2**: từ nào nhớ tốt thì lâu mới phải ôn lại, từ nào hay quên thì ôn lại sớm.
+
+**Khi nào cập nhật [Mới]**
+- Cập nhật **một lần khi lượt hoàn thành**, dựa trên kết quả cả 4 câu. Hiện tại hệ thống cập nhật sau **từng câu**.
 - Lượt dở dang **không** làm thay đổi lịch ôn.
+- **Hoàn thành lượt không có nghĩa là đã thuộc từ**: hoàn thành chỉ là chơi đủ 4 câu; thuộc hay chưa do SM-2 quyết định.
+
+**Đổi kết quả lượt thành mức nhớ [Mới]**
+
+| Kết quả lượt | Mức nhớ (thang SM-2 0–5) | Ý nghĩa |
+|---|---|---|
+| Đúng 4/4 | **5** | Nhớ chắc |
+| Đúng 3/4 | **4** | Nhớ, còn vấp một câu |
+| Đúng 2/4 | **3** | Nhớ lơ mơ, vẫn tính là nhớ |
+| Đúng 1/4 | **1** | Gần như quên |
+| Đúng 0/4 | **0** | Quên hẳn |
+
+**Tính lịch ôn [Đã có, giữ nguyên công thức]**
+
+Mỗi từ của mỗi học viên lưu: **hệ số dễ** (bắt đầu 2,5), **số lần nhớ liên tiếp**, **khoảng cách ôn** (ngày) và **ngày ôn tiếp theo**.
+
+| Mức nhớ | Khoảng cách tới lần ôn tiếp theo | Số lần nhớ liên tiếp |
+|---|---|---|
+| Từ 3 trở lên | Lần nhớ thứ 1: **1 ngày**; thứ 2: **6 ngày**; từ lần 3: **khoảng cách cũ × hệ số dễ** | +1 |
+| Dưới 3 | Về lại **1 ngày** (học lại từ đầu) | Về 0 |
+
+- Hệ số dễ được điều chỉnh sau mỗi lượt: mức nhớ 5 làm tăng, mức thấp làm giảm; **không bao giờ dưới 1,3**. Công thức SM-2 chuẩn: `hệ số mới = hệ số cũ + 0,1 − (5 − mức) × (0,08 + (5 − mức) × 0,02)`.
+- Ngày ôn tiếp theo = ngày hoàn thành lượt + khoảng cách. Từ **đến hạn ôn** (ngày ôn ≤ hôm nay) hiện trong danh sách **"Ôn tập hôm nay"**.
+
+**Trạng thái từ**
+
+| Trạng thái | Khi nào |
+|---|---|
+| **Mới** | Chưa có lượt hoàn thành nào |
+| **Đang học** | Lượt gần nhất đạt mức **dưới 3** (quên hoặc gần quên), phải học lại từ đầu |
+| **Đang ôn** | Lượt gần nhất đạt mức 3 trở lên, nhưng chưa đủ điều kiện "Đã thuộc" |
+| **Đã thuộc** | Nhớ **3 lần liên tiếp trở lên** và lượt gần nhất đạt mức **4 hoặc 5** |
+
+Từ "Đã thuộc" vẫn có lịch ôn; nếu sau đó chơi đạt mức dưới 3 thì quay về "Đang học".
+
+> **[Mới] Sửa quy tắc trạng thái:** hiện tại chỉ mức 0 mới đưa từ về "Đang học"; mức 1 giữ nguyên trạng thái cũ (từ "Đã thuộc" chơi đúng 1/4 vẫn là "Đã thuộc", từ "Mới" vẫn là "Mới"). Sau khi sửa, **mọi mức dưới 3** đều về "Đang học".
+
+**Ví dụ:** từ "luggage", hệ số dễ ban đầu 2,5.
+
+| Lượt | Kết quả | Mức nhớ | Khoảng cách | Hệ số dễ | Trạng thái |
+|---|---|---|---|---|---|
+| 1 (ngày 1) | 3/4 | 4 | 1 ngày | 2,50 | Đang ôn |
+| 2 (ngày 2) | 4/4 | 5 | 6 ngày | 2,60 | Đang ôn |
+| 3 (ngày 8) | 4/4 | 5 | 16 ngày (6 × 2,6) | 2,70 | **Đã thuộc** |
+| 4 (ngày 24) | 1/4 | 1 | 1 ngày | 2,16 | **Đang học** |
+
+**Ôn bằng Flashcard [Đã có]:** học viên tự đánh giá (Quên / Khó / Tạm / Tốt / Dễ = mức 0 / 1 / 3 / 4 / 5) và dùng **cùng công thức** trên. Mini-game và Flashcard cùng cập nhật một lịch ôn của từ.
 
 ### 2.6 Lịch sử [Mới]
 
@@ -104,9 +153,9 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
 ---
 
-## 3. Bài tập giáo viên giao
+## 3. Bài tập từ vựng do giáo viên giao
 
-### 3.1 Quy tắc chung (cả 3 loại bài) [Đã có]
+### 3.1 Quy tắc chung của bài tập [Đã có]
 
 | Nội dung | Quy tắc |
 |---|---|
@@ -167,38 +216,7 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 - **Admin thêm từ vào topic sau khi giao:** bài không đổi. Học viên vẫn tự chơi được từ mới ở màn topic, nhưng từ đó không tính vào X/Y của bài.
 - **Từ đã hoàn thành bị admin ẩn:** không còn tính vào X/Y; nếu admin hiện lại thì lượt chơi cũ (sau thời điểm giao bài) vẫn được tính, không phải chơi lại.
 - **Topic bị tắt, hoặc mọi từ đã chốt đều đang bị ẩn:** bài hiện "Nội dung bài tập tạm thời không khả dụng" và không nộp được cho tới khi có lại từ.
-- **Bài từ vựng cũ** (đã nộp theo cách cũ: một lượt chơi theo topic) vẫn xem và chấm được bình thường.
-
-### 3.3 Bài tập phát âm [Đã có]
-
-**Giao bài:** giáo viên chọn **một từ ví dụ phát âm (IPA)**.
-
-**Học viên làm bài**
-1. Luyện phát âm **đúng từ đó** ở màn luyện phát âm. Hệ thống chấm phát âm tự động.
-2. Nộp bài bằng **lần luyện** muốn nộp. Hệ thống kiểm tra lần luyện đó là của học viên, đúng từ của bài, và đúng loại luyện theo từ.
-
-**Giáo viên:** xem các điểm phát âm của lần luyện được nộp (điểm tổng, độ trôi chảy, độ đầy đủ…), rồi tự cho điểm và nhận xét.
-
-### 3.4 Bài tập luyện nói [Đã có]
-
-**Giao bài:** giáo viên chọn **một kịch bản luyện nói của hệ thống**. Kịch bản do học viên tự tạo không dùng để giao bài.
-
-**Học viên làm bài**
-1. Luyện nói với AI theo **đúng kịch bản đó**, rồi kết thúc phiên để nhận đánh giá.
-2. Nộp bài bằng **phiên nói đã hoàn thành** (đã có đánh giá). Hệ thống kiểm tra phiên là của học viên, đúng kịch bản, và đã hoàn thành.
-
-**Giáo viên:** xem kết quả phiên (các điểm, mức đạt mục tiêu, nhận xét của AI, nội dung từng lượt nói), rồi tự cho điểm và nhận xét.
-
-### 3.5 So sánh 3 loại bài
-
-| | Từ vựng [Mới] | Phát âm [Đã có] | Luyện nói [Đã có] |
-|---|---|---|---|
-| Giáo viên chọn | Một topic (danh sách từ chốt lúc giao, bỏ các từ đang bị ẩn) | Một từ ví dụ IPA | Một kịch bản hệ thống |
-| Học viên làm | Chơi mỗi từ một lượt 4 loại game | Luyện phát âm từ đó | Một phiên nói với AI |
-| Điều kiện nộp | **Hoàn thành tất cả các từ** (lượt chơi sau khi giao bài) | Có lần luyện đúng từ | Có phiên đã hoàn thành |
-| Học viên nộp gì | Chỉ cần nộp bài; hệ thống tự tổng hợp | Chọn một lần luyện | Chọn một phiên |
-| Giáo viên thấy | Bản chụp kết quả cả bài | Điểm phát âm của lần luyện | Đánh giá của phiên nói |
-| Ai cho điểm | Giáo viên | Giáo viên | Giáo viên |
+- **Bài nộp từ vựng cũ** (nộp theo cách cũ: một lượt chơi theo topic) vẫn xem và chấm được bình thường. Nếu chưa được chấm mà học viên nộp lại thì nộp theo cách mới.
 
 ---
 
@@ -206,8 +224,8 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
 | Hiện tại | Sau khi làm |
 |---|---|
-| Lượt chơi theo **topic**, chỉ **một loại game**, số câu tuỳ ý; có thể chơi lẻ từng câu không cần lượt | Lượt chơi theo **một từ**, đủ **4 loại game** |
-| Tiến độ từ cập nhật **sau mỗi câu** | Cập nhật **một lần khi xong lượt** |
+| Lượt chơi theo **topic**, chỉ **một loại game**, số câu tuỳ ý; có thể chơi lẻ từng câu không cần lượt | Lượt chơi theo **một từ**, đủ **4 loại game**; **bỏ** cách chơi cũ (lượt theo topic, chơi lẻ từng câu) |
+| Tiến độ từ cập nhật **sau mỗi câu** (đúng = mức 4, sai = mức 0) | Cập nhật **một lần khi xong lượt**, mức nhớ theo số câu đúng trong 4 câu (mục 2.5) |
 | Câu trả lời **không lưu** đó là từ nào | Lưu từ, loại game, đúng/sai cho mỗi câu |
 | Lịch sử: mỗi câu một mục | Lịch sử theo lượt, theo từ và theo topic |
 | Bài từ vựng nộp bằng **một lượt chơi** theo topic | Nộp khi **xong tất cả từ** của bài; hệ thống tự chụp kết quả |
@@ -225,4 +243,5 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 |---|---|---|
 | 1 | Topic rất nhiều từ (trên 50) có cho giáo viên chọn một phần topic không? | Chưa làm; xem lại khi có topic lớn. Bài đã có danh sách từ chốt lúc giao nên mở rộng dễ: chỉ cần cho giáo viên bỏ chọn bớt từ |
 | 2 | Có thưởng XP khi hoàn thành lượt hoặc đúng cả 4 câu không? | Chưa; giữ XP theo từng câu như hiện tại |
-| 3 | Có giữ cách chơi lẻ từng câu không cần lượt (app tự chấm) không? | Giữ cho bản app cũ; lượt chơi kiểu cũ **không được tính** cho bài tập từ vựng mới |
+
+> **Đã chốt:** bỏ hẳn cách chơi cũ (lượt theo topic, app tự chấm, chơi lẻ từng câu). App mobile mới phát hành cùng lúc với backend; app bản cũ không còn chơi mini-game được. Lượt chơi và bài nộp cũ vẫn được giữ để xem lại.

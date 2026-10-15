@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import org.springframework.data.domain.Pageable;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
@@ -84,4 +85,22 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
             @Param("topicIds") List<Long> topicIds,
             @Param("studentId") Long studentId,
             Pageable pageable);
+
+    /** Published words of the topic other than {@code excludeId} that have a meaning, for wrong answer choices. */
+    @Query("SELECT v FROM Vocabulary v WHERE v.topic.id = :topicId AND v.id <> :excludeId " +
+           "AND v.status = com.example.english_app.entity.enums.VocabularyStatus.PUBLISHED " +
+           "AND v.definitionVi IS NOT NULL ORDER BY v.id")
+    List<Vocabulary> findDistractorsInTopic(@Param("topicId") Short topicId, @Param("excludeId") Long excludeId,
+            Pageable pageable);
+
+    /** Same, from other topics of the same CEFR level, when the topic itself has too few words. */
+    @Query("SELECT v FROM Vocabulary v WHERE v.cefrLevel = :cefrLevel AND v.topic.id <> :topicId " +
+           "AND v.status = com.example.english_app.entity.enums.VocabularyStatus.PUBLISHED " +
+           "AND v.definitionVi IS NOT NULL ORDER BY v.id")
+    List<Vocabulary> findDistractorsByCefr(@Param("cefrLevel") CefrLevel cefrLevel, @Param("topicId") Short topicId,
+            Pageable pageable);
+
+    List<Vocabulary> findByTopicIdAndStatusOrderById(Short topicId, VocabularyStatus status);
+
+    List<Vocabulary> findByIdInAndStatusOrderById(Collection<Long> ids, VocabularyStatus status);
 }

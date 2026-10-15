@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 
 public interface TopicRepository extends JpaRepository<Topic, Short> {
@@ -17,6 +18,8 @@ public interface TopicRepository extends JpaRepository<Topic, Short> {
     List<Topic> findByNameViContainingIgnoreCase(String nameVi);
 
     boolean existsByNameEn(String nameEn);
+
+    Optional<Topic> findByIdAndIsActiveTrue(Short id);
 
     boolean existsByNameVi(String nameVi);
 

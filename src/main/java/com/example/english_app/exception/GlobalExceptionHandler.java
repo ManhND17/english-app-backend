@@ -47,6 +47,7 @@ public class GlobalExceptionHandler {
                 .code(errorCode.getCode())
                 .message(message)
                 .path(request.getRequestURI())
+                .data(ex.getData())
                 .build();
 
         return ResponseEntity
