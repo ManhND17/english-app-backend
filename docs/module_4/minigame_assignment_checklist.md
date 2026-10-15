@@ -137,7 +137,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] API trả `playable=false`, `missingForGames=["EXAMPLE_SENTENCE"]` cho từ có câu ví dụ không chứa từ (bản sao dữ liệu)
 - [x] Kiểm tra bằng mắt nhãn và cảnh báo trên web admin (danh sách và form sửa)
 - [x] `mvnw test` và `npx tsc -b` xanh
-- [ ] Đã push lên `manh-dev`
+- [x] Đã push lên `manh-dev`
 
 ---
 
@@ -153,7 +153,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] `npx tsc -b` xanh
 - [x] Chấm được một bài nộp mới (bản chụp) và một bài nộp cũ trên web (bản sao dữ liệu, chụp màn hình)
 - [x] Danh sách học viên chưa nộp hiện đúng tiến độ (2/5, 2 từ cần chơi lại)
-- [ ] Đã push lên `manh-dev`
+- [x] Đã push lên `manh-dev`
 
 ---
 
