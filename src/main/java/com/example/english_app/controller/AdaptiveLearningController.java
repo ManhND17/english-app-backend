@@ -2,6 +2,7 @@ package com.example.english_app.controller;
 
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.adaptive.LearnerProfileResponse;
+import com.example.english_app.dto.response.adaptive.MilestonesResponse;
 import com.example.english_app.dto.response.adaptive.ProgressHistoryResponse;
 import com.example.english_app.dto.response.adaptive.ProgressSummaryResponse;
 import com.example.english_app.dto.response.adaptive.StudyTimeResponse;
@@ -9,6 +10,7 @@ import com.example.english_app.dto.response.adaptive.TodayPlanResponse;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.service.adaptive.activity.StudyTimeService;
 import com.example.english_app.service.adaptive.learner.LearnerProfileService;
+import com.example.english_app.service.adaptive.milestone.MilestoneProgressService;
 import com.example.english_app.service.adaptive.progress.ProgressHistoryService;
 import com.example.english_app.service.adaptive.progress.ProgressSummaryService;
 import com.example.english_app.service.adaptive.recommendation.TodayPlanService;
@@ -37,6 +39,7 @@ public class AdaptiveLearningController {
     private final StudyTimeService studyTimeService;
     private final ProgressSummaryService progressSummaryService;
     private final ProgressHistoryService progressHistoryService;
+    private final MilestoneProgressService milestoneProgressService;
 
     @GetMapping("/recommendations/today")
     @Operation(summary = "Get today's persisted adaptive learning plan")
@@ -83,6 +86,14 @@ public class AdaptiveLearningController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(progressHistoryService.history(userId(authentication), range)));
+    }
+
+    @GetMapping("/learner/milestones")
+    @Operation(summary = "Get achieved milestones and progress towards the next milestones")
+    public ResponseEntity<ApiResponse<MilestonesResponse>> milestones(Authentication authentication) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(milestoneProgressService.milestones(userId(authentication))));
     }
 
     private Long userId(Authentication authentication) {

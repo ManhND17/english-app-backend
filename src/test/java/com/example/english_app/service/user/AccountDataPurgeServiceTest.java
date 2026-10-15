@@ -67,6 +67,8 @@ class AccountDataPurgeServiceTest {
         verify(jdbcTemplate, org.mockito.Mockito.atLeastOnce()).update(sqlCaptor.capture(), eq(42L));
         assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learning_events"));
         assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_profiles"));
+        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_milestones"));
+        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_progress_snapshots"));
         assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("student_daily_activity"));
         assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("today_plans"));
     }
