@@ -152,7 +152,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | File | Thay đổi |
 |---|---|
 | ✏️ `…/dto/response/VocabularyResponse.java` | `playable`, `missingForGames` (ví dụ `["AUDIO", "EXAMPLE_SENTENCE"]`) |
-| ✏️ `…/service/vocabulary/VocabularyService.java` | Tính hai trường bằng `MinigameQuestions.missingForGames` (tách hàm `checkPlayable(Vocabulary)` dùng chung) |
+| ✏️ `…/service/vocabulary/VocabularyService.java` | Tính hai trường trong `toResponse` bằng `MinigameQuestions.missingForGames` (cùng hàm bài tập dùng khi chốt từ) |
 | ✏️ Web admin: `english-app-frontend/src/pages/VocabularyManagementPage.tsx` | Hiện nhãn "Thiếu dữ liệu chơi" và lý do ở danh sách/form từ |
 
 **Test:** `VocabularyServiceTest` cho từng loại thiếu dữ liệu.

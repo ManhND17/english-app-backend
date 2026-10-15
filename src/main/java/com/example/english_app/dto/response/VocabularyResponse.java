@@ -38,6 +38,10 @@ public class VocabularyResponse {
     private LocalDateTime publishedAt;
     private LocalDateTime createdAt;
 
+    /** Whether the word has what the mini-game needs; {@code missingForGames} lists what it lacks (MinigameConstants.MISSING_*). */
+    private boolean playable;
+    private List<String> missingForGames;
+
     /**
      * Tiến trình học của student hiện tại với từ này.
      * Null nếu student chưa học từ này, hoặc requester không phải student.

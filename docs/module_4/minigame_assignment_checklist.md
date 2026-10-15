@@ -121,37 +121,38 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] Đầu cuối trên bản sao dữ liệu (22/22): giáo viên giao → học viên thấy X/Y và "Cần chơi lại" → admin ẩn một từ → chơi đủ → nộp → giáo viên thấy bản chụp → chấm
 - [x] Nộp thiếu từ bị từ chối, response có danh sách từ còn thiếu
 - [x] Bài nộp cũ vẫn xem được (kết quả từ lượt cũ)
-- [ ] Đã push lên `manh-dev`
+- [x] Đã push lên `manh-dev`
 
 ---
 
 ## Phase 5 — Admin: cảnh báo dữ liệu từ
 
-- [ ] Dùng `MinigameQuestions.missingForGames` cho admin
-- [ ] `VocabularyResponse`: `playable`, `missingForGames`
-- [ ] `VocabularyServiceTest` cho từng loại thiếu dữ liệu
-- [ ] Web admin (`VocabularyManagementPage.tsx`): nhãn "Thiếu dữ liệu chơi" + lý do
-- [ ] Chạy truy vấn đếm từ đang xuất bản chưa chơi được; gửi danh sách cho admin bổ sung
+- [x] Dùng `MinigameQuestions.missingForGames` cho admin (không tách hàm mới)
+- [x] `VocabularyResponse`: `playable`, `missingForGames` (`DEFINITION_VI`, `AUDIO`, `EXAMPLE_SENTENCE`)
+- [x] `VocabularyServiceTest` cho từng loại thiếu dữ liệu
+- [x] Web admin (`VocabularyManagementPage.tsx`): nhãn "Thiếu dữ liệu chơi" + lý do ở danh sách; cảnh báo trong form sửa; thông báo khi lưu từ đã xuất bản mà chưa chơi được
+- [x] Đếm từ đang xuất bản chưa chơi được trên bản sao dữ liệu: 0/18 (cần chạy lại trên dữ liệu thật trước khi phát hành — mục Phase 7)
 
 **Nghiệm thu**
-- [ ] Từ thiếu audio hoặc câu ví dụ hiện cảnh báo trên web admin
-- [ ] `mvnw test` và `npx tsc -b` xanh
+- [x] API trả `playable=false`, `missingForGames=["EXAMPLE_SENTENCE"]` cho từ có câu ví dụ không chứa từ (bản sao dữ liệu)
+- [x] Kiểm tra bằng mắt nhãn và cảnh báo trên web admin (danh sách và form sửa)
+- [x] `mvnw test` và `npx tsc -b` xanh
 - [ ] Đã push lên `manh-dev`
 
 ---
 
 ## Phase 6 — Web giáo viên
 
-- [ ] `types.ts`: kiểu `VocabularySnapshot`, `VocabularyAssignmentProgress`; bỏ `gameType`
-- [ ] `SubmissionResultSummary.tsx`: bỏ "Loại trò chơi"; hiện bản chụp theo từng từ
-- [ ] `assignmentService.ts`: `getVocabularyProgress`
-- [ ] `SubmissionGradingPage.tsx`: khu "Chưa nộp" với X/Y từ
-- [ ] `AssignmentFormModal.tsx`: hiện số từ của topic; thông báo rõ khi `TOPIC_NOT_PLAYABLE`
+- [x] `types.ts`: kiểu `VocabularySnapshot`, `VocabularyAssignmentProgress`, `Assignment.wordCount`; bỏ `gameType`; `resultId` có thể null
+- [x] `SubmissionResultSummary.tsx`: bỏ "Loại trò chơi"; hiện bản chụp (điểm TB, số từ, thời gian, bảng từng từ: điểm, số lần chơi, game trả lời sai); bài nộp cũ ghi chú là một lượt chơi
+- [x] `assignmentService.ts`: `getVocabularyProgress`
+- [x] `SubmissionGradingPage.tsx`: khu "Chưa nộp" với X/Y từ, số từ cần chơi lại, lần chơi gần nhất; số từ của bài ở danh sách chọn bài tập
+- [x] `AssignmentFormModal.tsx`: hiện số từ của topic và cách chốt từ; sửa bài thì hiện số từ đã chốt và báo đổi chủ đề sẽ tính lại; lỗi `TOPIC_NOT_PLAYABLE` hiện nguyên thông báo của backend
 
 **Nghiệm thu**
-- [ ] `npx tsc -b` xanh
-- [ ] Chấm được một bài nộp mới (bản chụp) và một bài nộp cũ trên web
-- [ ] Danh sách học viên chưa nộp hiện đúng tiến độ
+- [x] `npx tsc -b` xanh
+- [x] Chấm được một bài nộp mới (bản chụp) và một bài nộp cũ trên web (bản sao dữ liệu, chụp màn hình)
+- [x] Danh sách học viên chưa nộp hiện đúng tiến độ (2/5, 2 từ cần chơi lại)
 - [ ] Đã push lên `manh-dev`
 
 ---
@@ -171,14 +172,3 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [ ] Admin đã bổ sung dữ liệu cho các từ chưa chơi được
 - [ ] Staging với bản sao dữ liệu thật: Flyway V82–V85 chạy; số lượt cũ đang dở bị xoá đúng dự kiến
 - [ ] Kịch bản đầu cuối trên staging: tự chơi; giao → làm → nộp → chấm; hai bài cùng topic; admin ẩn/hiện từ; mất mạng giữa câu; hai thiết bị
-- [ ] Bản app mobile mới đã sẵn sàng phát hành
-
-**Phát hành**
-- [ ] Backup database production
-- [ ] Merge `manh-dev` vào `main`, deploy backend
-- [ ] Phát hành app mobile mới ngay sau đó; thông báo học viên cập nhật app
-
-**Sau phát hành**
-- [ ] Log vài ngày không còn request tới API đã xoá
-- [ ] Cập nhật `flow.md` theo API đang chạy
-- [ ] Đổi các mục **[Mới]** trong tài liệu nghiệp vụ thành **[Đã có]**
