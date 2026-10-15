@@ -1,6 +1,6 @@
 # Module 5 – Hướng dẫn tích hợp cho Mobile (Flutter)
 
-Cập nhật: 2026-10-09 · Thay thế [today_plan_flutter_contract.md](today_plan_flutter_contract.md) (định dạng Today Plan
+Cập nhật: 2026-10-15 · Thay thế [today_plan_flutter_contract.md](today_plan_flutter_contract.md) (định dạng Today Plan
 không đổi, tài liệu này bổ sung các API mới và luồng gọi).
 
 ## 1. Có gì mới so với bản trước
@@ -10,6 +10,7 @@ không đổi, tài liệu này bổ sung các API mới và luồng gọi).
 | **API mới** `GET /api/v1/learner/study-time` | Hiển thị số phút học hôm nay / biểu đồ 7 ngày |
 | **API mới** `GET /api/v1/onboarding/roadmap/history` và `/history/{version}` | Màn hình "Lộ trình cũ" sau khi làm lại placement |
 | **API mới (12/10)** `GET /api/v1/learner/progress/summary` và `/learner/progress/history` | Màn hình "Tiến bộ": tóm tắt và biểu đồ 7/30/90 ngày (mục 6.5) |
+| **API mới (15/10)** `GET /api/v1/learner/milestones` | Thành tích đã đạt và tiến độ tới các mốc tiếp theo (mục 6.6) |
 | Today Plan: tối đa 2 bài tập quá hạn mỗi ngày | Không cần làm gì; danh sách ngắn hơn |
 | Today Plan trả nhanh hơn khi không có thay đổi | Không cần làm gì; vẫn gọi lại như trước |
 | Điểm năng lực, thời gian học cập nhật sau mỗi hoạt động học | Gọi lại Profile / Study time khi quay về màn hình chính |
@@ -47,6 +48,7 @@ không đổi, tài liệu này bổ sung các API mới và luồng gọi).
 | `GET /learner/study-time?days=` | Thời gian học hôm nay và N ngày gần nhất |
 | `GET /learner/progress/summary` | Tóm tắt tiến bộ: hôm nay, streak, kỹ năng cần tập trung, thay đổi 7 ngày |
 | `GET /learner/progress/history?range=` | Tiến bộ từng ngày để vẽ biểu đồ |
+| `GET /learner/milestones` | Mốc đã đạt và mốc sắp tới |
 | `GET /onboarding/roadmap/progress` | Tiến độ roadmap hiện tại |
 | `GET /onboarding/roadmap/history` | Danh sách các roadmap (hiện tại + cũ) |
 | `GET /onboarding/roadmap/history/{version}` | Chi tiết một roadmap và tiến độ của nó |
@@ -273,7 +275,13 @@ GET /api/v1/learner/progress/summary
         }
       ]
     },
-    "nextMilestone": null
+    "nextMilestone": {
+      "type": "STREAK",
+      "key": "7",
+      "current": 6,
+      "target": 7,
+      "progressPercent": 85.71
+    }
   },
   "timestamp": "2026-10-12T08:00:00"
 }
@@ -287,7 +295,7 @@ GET /api/v1/learner/progress/summary
 | `focusSkills` | Tối đa 2 kỹ năng đã luyện có điểm thấp nhất (không gồm kỹ năng chỉ có điểm placement) |
 | `changes.skills` | Kỹ năng tăng (`delta > 0`) hoặc giảm (`delta < 0`) so với ngày `comparedWith` (khoảng 7 ngày trước); sắp theo mức thay đổi lớn nhất. Thay đổi dưới 0,5 điểm bị bỏ qua |
 | `changes.comparedWith` | `null` khi chưa có dữ liệu ngày trước để so (học viên mới) → ẩn phần "Thay đổi" |
-| `nextMilestone` | Luôn `null` cho tới khi có tính năng Mốc thành tích (F7) |
+| `nextMilestone` | Mốc chưa đạt gần nhất; `null` khi không còn mốc phù hợp. Cùng contract với phần tử `upcoming` bên dưới |
 
 Lỗi: chưa làm placement → `409`, code `5017`.
 
@@ -340,6 +348,65 @@ GET /api/v1/learner/progress/history?range=30d
 - Trước ngày học đầu tiên: `overallMastery = null`, `skills = {}` → không vẽ điểm.
 - `skills` gồm cả kỹ năng chỉ có điểm placement (đường thẳng); có thể lọc theo `/learner/profile` (`source = PLACEMENT`).
 - Số liệu hôm nay cập nhật vài giây sau mỗi hoạt động học.
+
+---
+
+## 6.6. Mốc thành tích
+
+```http
+GET /api/v1/learner/milestones
+```
+
+```json
+{
+  "success": true,
+  "message": "Thành công",
+  "data": {
+    "achieved": [
+      {
+        "type": "ROADMAP_WEEK",
+        "key": "2:3",
+        "achievedAt": "2026-10-15T20:15:00",
+        "payload": {
+          "roadmapVersion": 2,
+          "weekNumber": 3
+        }
+      },
+      {
+        "type": "STREAK",
+        "key": "7",
+        "achievedAt": "2026-10-14T08:02:00",
+        "payload": { "streak": 7 }
+      }
+    ],
+    "upcoming": [
+      {
+        "type": "STREAK",
+        "key": "14",
+        "current": 9,
+        "target": 14,
+        "progressPercent": 64.29
+      },
+      {
+        "type": "SKILL_MASTERY",
+        "key": "VOCABULARY:80",
+        "current": 71.20,
+        "target": 80,
+        "progressPercent": 89.00
+      }
+    ]
+  },
+  "timestamp": "2026-10-15T20:16:00"
+}
+```
+
+- `achieved`: mới → cũ, tối đa 100; mốc đã đạt không bị thu hồi khi streak hoặc mastery giảm.
+- `upcoming`: tối đa một mốc kế tiếp cho mỗi nhóm ngưỡng; riêng skill chỉ trả kỹ năng gần mốc nhất và roadmap trả tuần hiện tại.
+- `progressPercent` do backend tính, đã giới hạn `0..100`; Flutter không tự suy ra trạng thái hoàn thành.
+- Dịch/hiển thị theo `type`, `key`, `payload`; không parse câu notification làm business logic.
+- Các `type`: `STREAK`, `ACTIVITY_COUNT`, `SKILL_MASTERY`, `ROADMAP_MODULE`, `ROADMAP_WEEK`, `ROADMAP`.
+- Backend gửi push tối đa một lần khi đạt streak, hoàn thành tuần hoặc hoàn thành roadmap. App vẫn nên gọi lại API khi quay về màn hình Tiến bộ vì xử lý learning event có thể trễ vài giây.
+- Chưa làm placement: `409`, code `5017`.
 
 ---
 
