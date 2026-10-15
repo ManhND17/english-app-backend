@@ -14,6 +14,7 @@ import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.vocabulary.Vocabulary;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.gamification.MinigameRoundQuestionRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository.WordRoundSummary;
@@ -51,8 +52,9 @@ class TopicProgressServiceTest {
     private final MinigameRoundQuestionRepository questionRepository = mock(MinigameRoundQuestionRepository.class);
     private final StudentVocabularyProgressRepository progressRepository = mock(StudentVocabularyProgressRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final AssignmentRepository assignmentRepository = mock(AssignmentRepository.class);
     private final TopicProgressService service = new TopicProgressService(topicRepository, vocabularyRepository,
-            roundRepository, questionRepository, progressRepository, userRepository);
+            roundRepository, questionRepository, progressRepository, userRepository, assignmentRepository);
 
     private final Topic topic = Topic.builder().id((short) 4).nameEn("Travel").nameVi("Du lịch").build();
     private final Vocabulary luggage = word(1L, "luggage");
@@ -100,7 +102,7 @@ class TopicProgressServiceTest {
 
     @Test
     void wordsToPlayComeFirstWithProgressAndNextWord() {
-        when(roundRepository.summarizeWords(7L, (short) 4, GIVEN_AT)).thenReturn(List.of(
+        when(roundRepository.summarizeWords(List.of(7L), (short) 4, GIVEN_AT)).thenReturn(List.of(
                 row(1L, GIVEN_AT.plusDays(1), GIVEN_AT.plusDays(1), 0),   // luggage: completed
                 row(2L, null, GIVEN_AT.minusDays(1), 0),                  // ticket: replay
                 row(3L, null, null, 1)));                                 // passport: in progress
@@ -127,7 +129,7 @@ class TopicProgressServiceTest {
     void freePlayListsThePublishedWordsWithoutReplayCount() {
         when(vocabularyRepository.findByTopicIdAndStatusOrderById((short) 4, VocabularyStatus.PUBLISHED))
                 .thenReturn(List.of(luggage, ticket));
-        when(roundRepository.summarizeWords(7L, (short) 4, TopicProgressService.NO_CUTOFF)).thenReturn(List.of(
+        when(roundRepository.summarizeWords(List.of(7L), (short) 4, TopicProgressService.NO_CUTOFF)).thenReturn(List.of(
                 row(1L, GIVEN_AT, GIVEN_AT, 0)));
 
         WordListResponse list = service.topicWords((short) 4);
@@ -174,7 +176,7 @@ class TopicProgressServiceTest {
 
     private static WordRoundSummary row(Long vocabularyId, LocalDateTime completedAfterCutoff,
             LocalDateTime lastCompletedAt, long openRounds) {
-        return new WordRoundSummary(vocabularyId, completedAfterCutoff, lastCompletedAt, openRounds);
+        return new WordRoundSummary(7L, vocabularyId, completedAfterCutoff, lastCompletedAt, openRounds);
     }
 
     private Vocabulary word(Long id, String text) {

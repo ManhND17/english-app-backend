@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.example.english_app.dto.request.classroom.AssignmentRequest;
 import com.example.english_app.dto.request.classroom.GradeSubmissionRequest;
 import com.example.english_app.dto.response.ApiResponse;
+import com.example.english_app.dto.response.VocabularyAssignmentProgressResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.AssignmentResponse;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionDetailResponse;
@@ -28,6 +29,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.classroom.AssignmentService;
 import com.example.english_app.service.classroom.AssignmentSubmissionService;
+import com.example.english_app.service.classroom.VocabularyAssignmentService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,6 +45,7 @@ import lombok.RequiredArgsConstructor;
 public class TeacherAssignmentController {
     private final AssignmentService assignmentService;
     private final AssignmentSubmissionService submissionService;
+    private final VocabularyAssignmentService vocabularyAssignmentService;
     private final UserRepository userRepository;
 
     private User getCurrentTeacher() {
@@ -88,6 +91,16 @@ public class TeacherAssignmentController {
             @PathVariable Long assignmentId) {
         assignmentService.deleteAssignment(getCurrentTeacher().getId(), courseId, assignmentId);
         return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    @Operation(summary = "Tiến độ bài tập từ vựng của từng học viên",
+            description = "Số từ đã hoàn thành, số từ cần chơi lại, trạng thái nộp; học viên chưa nộp đứng trước")
+    @GetMapping("/{assignmentId}/vocabulary-progress")
+    public ResponseEntity<ApiResponse<VocabularyAssignmentProgressResponse>> getVocabularyProgress(
+            @PathVariable Long courseId,
+            @PathVariable Long assignmentId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                vocabularyAssignmentService.teacherProgress(getCurrentTeacher().getId(), courseId, assignmentId)));
     }
 
     @Operation(summary = "Lấy danh sách bài nộp của 1 bài tập")

@@ -122,15 +122,15 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | 🆕 `db/V85__assignment_submission_snapshot.sql` | Cột `result_snapshot` |
 | ✏️ `…/entity/classroom/Assignment.java` | `List<Long> vocabularyIds` (`@JdbcTypeCode(SqlTypes.JSON)`), `LocalDateTime contentUpdatedAt` |
 | ✏️ `…/entity/classroom/AssignmentSubmission.java` | `JsonNode resultSnapshot` |
-| 🆕 `…/service/classroom/VocabularyAssignmentService.java` | `freezeWords(assignment)`; `studentProgress(studentId, assignment)` (dùng `TopicProgressService.wordList`, `cutoff = contentUpdatedAt`); `teacherProgress(assignment)` (một query `summarizeWordsForStudents`); `submit(...)` → kiểm tra `available`, đủ từ, tạo snapshot (TK 7.3) |
-| ✏️ `MinigameRoundRepository` | `summarizeWordsForStudents(studentIds, topicId, cutoff)`; lượt hoàn thành gần nhất sau mốc theo từng từ (cho snapshot) |
-| ✏️ `…/service/classroom/AssignmentService.java` | `create`: bài `VOCABULARY` → `validateTarget` + `freezeWords`, đặt `contentUpdatedAt = now`; `update`: đổi `refId` (khi chưa có bài nộp) → chốt lại và đặt lại `contentUpdatedAt`; `AssignmentResponse.wordCount` |
-| ✏️ `…/service/classroom/AssignmentReferenceService.java` | `validateTarget(VOCABULARY)`: topic chơi được (≥ 4 từ, dùng `MinigameQuestions.missingForGames`) → `TOPIC_NOT_PLAYABLE`; `validateResult`: bỏ nhánh `VOCABULARY`; `describeResult`: có `resultSnapshot` thì trả `vocabularySnapshot`, không thì đọc lượt cũ |
+| 🆕 `…/service/classroom/VocabularyAssignmentService.java` | `fixWords(assignment)` (chỉ từ chơi được, < 4 → `TOPIC_NOT_PLAYABLE`); `studentProgress(studentId, courseId, assignmentId)` (dùng `TopicProgressService.wordList`, `cutoff = contentUpdatedAt`); `teacherProgress(...)` (một query `summarizeWords` cho cả lớp); `snapshot(assignment, studentId, submittedAt)` → kiểm tra `available`, đủ từ, tạo snapshot (TK 7.3) |
+| ✏️ `MinigameRoundRepository` | `summarizeWords` nhận danh sách học viên; `findCompletedAfter` (lượt hoàn thành sau mốc, mới nhất trước — cho snapshot) |
+| ✏️ `…/service/classroom/AssignmentService.java` | `create`: bài `VOCABULARY` → `validateTarget` + `fixWords`, đặt `contentUpdatedAt = now`; `update`: đổi `refId` (khi chưa có bài nộp) → chốt lại và đặt lại `contentUpdatedAt`; `AssignmentResponse.wordCount` |
+| ✏️ `…/service/classroom/AssignmentReferenceService.java` | `validateResult`: bài `VOCABULARY` không nhận kết quả đơn; `describeResult(submission)`: có `resultSnapshot` thì trả `vocabularySnapshot`, không thì đọc lượt cũ |
 | ✏️ `…/service/classroom/AssignmentSubmissionService.java` | `submitAssignment`: bài `VOCABULARY` gọi `VocabularyAssignmentService.submit` (giữ khoá `assignments FOR UPDATE`, thông báo giáo viên); `resultRefId = null` |
 | ✏️ `…/controller/StudentAssignmentController.java` | `GET /{assignmentId}/vocabulary-progress` |
 | ✏️ `…/controller/TeacherAssignmentController.java` | `GET /{assignmentId}/vocabulary-progress` |
 | ✏️ `…/service/gamification/TopicProgressService` + `MiniGameController` | Bổ sung `activeAssignments` (để trống ở Phase 3) |
-| 🆕 DTO | `AssignmentWordContextResponse`, `VocabularyAssignmentProgressResponse`, `StudentWordProgressResponse`, `VocabularySnapshotResponse` |
+| 🆕 DTO | `VocabularyAssignmentProgressResponse` (`Student` lồng); `WordListResponse.Assignment` (lồng); bản chụp là `JsonNode`, không có DTO riêng |
 | ✏️ DTO | `AssignmentSubmissionRequest` (`resultRefId` không bắt buộc), `SubmissionResultResponse` (+`vocabularySnapshot`, −`gameType`), `AssignmentResponse` (+`wordCount`) |
 
 **Test**

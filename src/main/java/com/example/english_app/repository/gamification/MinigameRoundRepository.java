@@ -39,20 +39,27 @@ public interface MinigameRoundRepository extends JpaRepository<MinigameRound, Lo
     String IN_PROGRESS = "com.example.english_app.entity.enums.MinigameRoundStatus.IN_PROGRESS";
 
     /** A student's rounds of one word, summed up for its word status. */
-    record WordRoundSummary(Long vocabularyId, LocalDateTime completedAfterCutoff, LocalDateTime lastCompletedAt,
-            Long openRounds) {
+    record WordRoundSummary(Long studentId, Long vocabularyId, LocalDateTime completedAfterCutoff,
+            LocalDateTime lastCompletedAt, Long openRounds) {
     }
 
-    /** Per word of the topic, the student's rounds: latest completion after {@code cutoff}, latest completion, open rounds. */
+    /** Per student and word of the topic: latest completion after {@code cutoff}, latest completion, open rounds. */
     @Query("select new com.example.english_app.repository.gamification.MinigameRoundRepository$WordRoundSummary(" +
-           "r.vocabulary.id, " +
+           "r.student.id, r.vocabulary.id, " +
            "max(case when r.status = " + COMPLETED + " and r.completedAt > :cutoff then r.completedAt end), " +
            "max(case when r.status = " + COMPLETED + " then r.completedAt end), " +
            "sum(case when r.status = " + IN_PROGRESS + " then 1L else 0L end)) " +
-           "from MinigameRound r where r.student.id = :studentId and r.topic.id = :topicId " +
-           "and r.vocabulary is not null group by r.vocabulary.id")
-    List<WordRoundSummary> summarizeWords(@Param("studentId") Long studentId, @Param("topicId") Short topicId,
-            @Param("cutoff") LocalDateTime cutoff);
+           "from MinigameRound r where r.student.id in :studentIds and r.topic.id = :topicId " +
+           "and r.vocabulary is not null group by r.student.id, r.vocabulary.id")
+    List<WordRoundSummary> summarizeWords(@Param("studentIds") Collection<Long> studentIds,
+            @Param("topicId") Short topicId, @Param("cutoff") LocalDateTime cutoff);
+
+    /** The student's rounds of these words completed after {@code cutoff}, newest first. */
+    @EntityGraph(attributePaths = "vocabulary")
+    @Query("select r from MinigameRound r where r.student.id = :studentId and r.vocabulary.id in :vocabularyIds " +
+           "and r.status = " + COMPLETED + " and r.completedAt > :cutoff order by r.completedAt desc")
+    List<MinigameRound> findCompletedAfter(@Param("studentId") Long studentId,
+            @Param("vocabularyIds") Collection<Long> vocabularyIds, @Param("cutoff") LocalDateTime cutoff);
 
     /** The student's latest completed round of each of these words. */
     @Query("select r from MinigameRound r where r.student.id = :studentId and r.vocabulary.id in :vocabularyIds " +

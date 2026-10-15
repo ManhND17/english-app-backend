@@ -19,6 +19,7 @@ import com.example.english_app.dto.response.classroom.AssignmentSubmissionRespon
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
+import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
@@ -41,6 +42,7 @@ public class AssignmentSubmissionService {
     private final NotificationOutboxService notificationOutboxService;
     private final CourseAccessService courseAccessService;
     private final AssignmentReferenceService referenceService;
+    private final VocabularyAssignmentService vocabularyAssignmentService;
     private final LearningActivityEvents learningActivityEvents;
 
     @Transactional
@@ -56,7 +58,12 @@ public class AssignmentSubmissionService {
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
         courseAccessService.requireActiveStudent(student.getId(), assignment.getCourse());
-        referenceService.validateResult(assignment, studentId, request.getResultRefId());
+        // A vocabulary assignment is submitted as a whole word list; the others submit one learning result.
+        boolean wordList = assignment.getModuleType() == ModuleType.VOCABULARY;
+        Long resultRefId = request == null ? null : request.getResultRefId();
+        if (!wordList) {
+            referenceService.validateResult(assignment, studentId, resultRefId);
+        }
 
         AssignmentSubmission submission = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, studentId)
                 .orElse(AssignmentSubmission.builder()
@@ -68,9 +75,13 @@ public class AssignmentSubmissionService {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
 
-        submission.setResultRefId(
-                request.getResultRefId() != null ? request.getResultRefId() : submission.getResultRefId());
         LocalDateTime submittedAt = LocalDateTime.now();
+        if (wordList) {
+            submission.setResultSnapshot(vocabularyAssignmentService.snapshot(assignment, studentId, submittedAt));
+            submission.setResultRefId(null);
+        } else {
+            submission.setResultRefId(resultRefId);
+        }
         submission.setStatus(assignment.getDeadlineAt() != null && submittedAt.isAfter(assignment.getDeadlineAt())
                 ? AssignmentSubmissionStatus.LATE
                 : AssignmentSubmissionStatus.SUBMITTED);
@@ -156,8 +167,7 @@ public class AssignmentSubmissionService {
         courseAccessService.requireCourseTeacher(teacherId, assignment.getCourse());
         return AssignmentSubmissionDetailResponse.builder()
                 .submission(classroomMapper.toAssignmentSubmissionResponse(submission))
-                .result(referenceService.describeResult(assignment.getModuleType(), submission.getResultRefId())
-                        .orElse(null))
+                .result(referenceService.describeResult(submission).orElse(null))
                 .build();
     }
 
@@ -180,8 +190,7 @@ public class AssignmentSubmissionService {
         }
         return AssignmentSubmissionDetailResponse.builder()
                 .submission(response)
-                .result(referenceService.describeResult(assignment.getModuleType(), submission.getResultRefId())
-                        .orElse(null))
+                .result(referenceService.describeResult(submission).orElse(null))
                 .build();
     }
 

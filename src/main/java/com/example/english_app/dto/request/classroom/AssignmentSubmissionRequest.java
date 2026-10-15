@@ -1,6 +1,5 @@
 package com.example.english_app.dto.request.classroom;
 
-import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
 @Data
@@ -8,6 +7,6 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 public class AssignmentSubmissionRequest {
-    @NotNull(message = "Result Ref ID is required")
+    /** The submitted result for PRONUNCIATION and SPEAKING; not used for VOCABULARY (submitted as a word list). */
     private Long resultRefId;
 }

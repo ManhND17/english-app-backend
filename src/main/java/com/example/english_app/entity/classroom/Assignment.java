@@ -5,8 +5,11 @@ import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import org.hibernate.annotations.UpdateTimestamp;
 
 @Entity
@@ -45,6 +48,15 @@ public class Assignment {
 
     @Column(name = "deadline_at")
     private LocalDateTime deadlineAt;
+
+    /** VOCABULARY only: the words fixed when the assignment was given; null for other module types. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "vocabulary_ids", columnDefinition = "jsonb")
+    private List<Long> vocabularyIds;
+
+    /** When the assignment was given or its content last changed; rounds completed before it do not count. */
+    @Column(name = "content_updated_at", nullable = false)
+    private LocalDateTime contentUpdatedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

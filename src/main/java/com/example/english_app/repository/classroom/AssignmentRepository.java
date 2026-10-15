@@ -78,4 +78,18 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     Page<Assignment> findForStudentBySubmissionStatus(@Param("studentId") Long studentId,
             @Param("statuses") java.util.Collection<com.example.english_app.entity.enums.AssignmentSubmissionStatus> statuses,
             Pageable pageable);
+
+    /**
+     * Word-list assignments of the topic in the active courses the student is ACTIVE in, not yet graded for the
+     * student, nearest deadline first: the reminder on the topic screen.
+     */
+    @Query("SELECT a FROM Assignment a JOIN a.course c WHERE a.moduleType = " +
+           "com.example.english_app.entity.enums.ModuleType.VOCABULARY AND a.refId = :topicId " +
+           "AND a.vocabularyIds IS NOT NULL AND c.isActive = true " +
+           "AND EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course = c AND cs.student.id = :studentId " +
+           "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE) " +
+           "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s WHERE s.assignment = a " +
+           "AND s.student.id = :studentId AND s.status = com.example.english_app.entity.enums.AssignmentSubmissionStatus.GRADED) " +
+           "ORDER BY a.deadlineAt ASC NULLS LAST, a.id")
+    List<Assignment> findOpenVocabularyAssignments(@Param("studentId") Long studentId, @Param("topicId") Long topicId);
 }

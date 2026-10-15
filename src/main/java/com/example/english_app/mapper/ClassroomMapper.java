@@ -84,6 +84,7 @@ public class ClassroomMapper {
                 .description(entity.getDescription())
                 .moduleType(entity.getModuleType())
                 .refId(entity.getRefId())
+                .wordCount(entity.getVocabularyIds() == null ? null : entity.getVocabularyIds().size())
                 .deadlineAt(entity.getDeadlineAt())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())

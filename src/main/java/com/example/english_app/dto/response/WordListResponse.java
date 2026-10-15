@@ -1,5 +1,6 @@
 package com.example.english_app.dto.response;
 
+import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.enums.WordStatus;
 import lombok.AllArgsConstructor;
@@ -17,12 +18,31 @@ import java.util.List;
 @AllArgsConstructor
 public class WordListResponse {
     private TopicProgressResponse topic;
+    /** Assignment word lists only: the assignment and whether it can be submitted. */
+    private Assignment assignment;
     /** Open vocabulary assignments of this topic, for the reminder on the topic screen. */
     private List<ActiveAssignmentResponse> activeAssignments;
     /** First word still to play; null when every word is completed. */
     private Long nextVocabularyId;
     /** Words to play first come first: in progress, to replay, not started, completed. */
     private List<Item> words;
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class Assignment {
+        private Long assignmentId;
+        private String title;
+        /** Rounds completed before this time do not count for the assignment. */
+        private LocalDateTime assignedAt;
+        private LocalDateTime deadlineAt;
+        /** False when the topic is turned off or every word of the assignment is hidden. */
+        private Boolean available;
+        private Boolean canSubmit;
+        /** Null until the student submits. */
+        private AssignmentSubmissionStatus submissionStatus;
+    }
 
     @Data
     @Builder

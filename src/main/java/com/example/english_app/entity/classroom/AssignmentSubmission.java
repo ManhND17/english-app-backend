@@ -1,12 +1,15 @@
 package com.example.english_app.entity.classroom;
 
 import com.example.english_app.entity.user.User;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
 
 @Entity
@@ -32,8 +35,14 @@ public class AssignmentSubmission {
     @JoinColumn(name = "student_id", nullable = false)
     private User student;
 
+    /** The submitted result (practice log, speaking session, or a pre-V85 mini-game round); null for word lists. */
     @Column(name = "result_ref_id")
     private Long resultRefId;
+
+    /** VOCABULARY: the per-word result frozen when submitted (VocabularyAssignmentService). */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "result_snapshot", columnDefinition = "jsonb")
+    private JsonNode resultSnapshot;
 
     @Column(name = "grading_revision", nullable = false)
     @Builder.Default

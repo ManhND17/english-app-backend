@@ -1,5 +1,6 @@
 package com.example.english_app.dto.response.classroom;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.example.english_app.entity.enums.ModuleType;
 import lombok.Builder;
 import lombok.Data;
@@ -9,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * Summary of the learning result referenced by a submission. Fields not relevant to
  * {@link #moduleType} are null: PRONUNCIATION uses overall/fluency/completeness/stress/audio,
- * VOCABULARY (a mini-game round) uses score/correctCount/totalQuestions/gameType/duration/xp, SPEAKING uses taskCompletion/fluency/intonation/xp.
+ * VOCABULARY uses overall (average)/duration/vocabularySnapshot (submissions before V85: one round's score/correctCount/totalQuestions/duration/xp), SPEAKING uses taskCompletion/fluency/intonation/xp.
  */
 @Data
 @Builder
@@ -26,7 +27,8 @@ public class SubmissionResultResponse {
     private String studentAudioUrl;
     private Integer correctCount;
     private Integer totalQuestions;
-    private String gameType;
     private Integer durationSeconds;
     private Integer xpEarned;
+    /** VOCABULARY: the word list frozen when submitted (word, latest round score, attempts, games answered wrong). */
+    private JsonNode vocabularySnapshot;
 }

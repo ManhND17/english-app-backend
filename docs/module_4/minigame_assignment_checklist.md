@@ -73,7 +73,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] `MinigameRoundRepository.summarizeWords` (projection `WordRoundSummary`), điểm lượt gần nhất, lịch sử phân trang
 - [x] `VocabularyRepository.findByTopicIdAndStatusOrderById` (`findByIdInAndStatus` để Phase 4)
 - [x] `TopicProgressService` (hàm `status`, sắp xếp, tiến độ, `nextVocabularyId`, lịch sử topic)
-- [ ] `AssignmentRepository.findOpenVocabularyAssignmentsForTopic` → **chuyển sang Phase 4** (chỉ dùng khi điền `activeAssignments`)
+- [x] `AssignmentRepository.findOpenVocabularyAssignmentsForTopic` → làm ở Phase 4 (tên `findOpenVocabularyAssignments`)
 - [x] Endpoint `GET /vocabularies/topics/{topicId}/words`, `GET /vocabularies/topics/{topicId}/history`, `GET /minigames/rounds?vocabularyId=&topicId=`
 - [x] DTO `WordListResponse` (`Item` lồng bên trong), `ActiveAssignmentResponse`, `TopicHistoryResponse`, `WrongWordResponse`
 - [x] `activeAssignments` tạm trả rỗng (bổ sung ở Phase 4)
@@ -93,33 +93,34 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 ## Phase 4 — Bài tập từ vựng
 
 **Database**
-- [ ] `V84__vocabulary_assignment_word_list.sql` (chốt từ cho mọi bài `VOCABULARY`, `content_updated_at = created_at`)
-- [ ] `V85__assignment_submission_snapshot.sql`
+- [x] `V84__vocabulary_assignment_word_list.sql` (chốt các từ đang xuất bản cho mọi bài `VOCABULARY` cũ, `content_updated_at = created_at`)
+- [x] `V85__assignment_submission_snapshot.sql`
 
 **Code**
-- [ ] `Assignment`: `vocabularyIds`, `contentUpdatedAt`
-- [ ] `AssignmentSubmission`: `resultSnapshot`
-- [ ] `VocabularyAssignmentService`: `freezeWords`, `studentProgress`, `teacherProgress`, `submit` (kiểm tra `available`, đủ từ, tạo snapshot)
-- [ ] `MinigameRoundRepository.summarizeWordsForStudents`, lượt hoàn thành gần nhất sau mốc
-- [ ] `AssignmentService`: giao bài chốt từ + đặt mốc; đổi topic chốt lại + đặt lại mốc; `wordCount`
-- [ ] `AssignmentReferenceService`: `validateTarget` kiểm tra topic chơi được (`8017`); bỏ nhánh `VOCABULARY` của `validateResult`; `describeResult` đọc snapshot hoặc lượt cũ
-- [ ] `AssignmentSubmissionService`: bài từ vựng đi qua `VocabularyAssignmentService.submit`, `resultRefId = null`, giữ khoá và thông báo
-- [ ] Endpoint `GET .../vocabulary-progress` cho học viên và giáo viên
-- [ ] Bổ sung `activeAssignments` ở màn topic
-- [ ] DTO mới: `AssignmentWordContextResponse`, `VocabularyAssignmentProgressResponse`, `StudentWordProgressResponse`, `VocabularySnapshotResponse`
-- [ ] DTO sửa: `AssignmentSubmissionRequest`, `SubmissionResultResponse` (+snapshot, −`gameType`), `AssignmentResponse` (+`wordCount`)
+- [x] `Assignment`: `vocabularyIds`, `contentUpdatedAt`
+- [x] `AssignmentSubmission`: `resultSnapshot`
+- [x] `VocabularyAssignmentService`: `fixWords`, `studentProgress`, `teacherProgress`, `snapshot` (kiểm tra `available`, đủ từ, tạo bản chụp)
+- [x] `MinigameRoundRepository.summarizeWords` nhận danh sách học viên (một truy vấn cho cả lớp); `findCompletedAfter` lấy các lượt hoàn thành sau mốc
+- [x] `AssignmentService`: giao bài chốt từ + đặt mốc; đổi topic chốt lại + đặt lại mốc; `wordCount`
+- [x] Chỉ chốt các từ **chơi được**; dưới 4 từ chơi được → `8017` (kiểm tra trong `fixWords`)
+- [x] `AssignmentReferenceService`: `validateResult` không nhận kết quả đơn cho bài `VOCABULARY`; `describeResult(submission)` đọc snapshot hoặc lượt cũ
+- [x] `AssignmentSubmissionService`: bài từ vựng lấy `VocabularyAssignmentService.snapshot`, `resultRefId = null`, giữ khoá và thông báo; body nộp bài không bắt buộc
+- [x] Endpoint `GET .../vocabulary-progress` cho học viên và giáo viên
+- [x] Bổ sung `activeAssignments` ở màn topic (`AssignmentRepository.findOpenVocabularyAssignments`)
+- [x] DTO: `WordListResponse.Assignment` (lồng bên trong, thay cho `AssignmentWordContextResponse`), `VocabularyAssignmentProgressResponse` (`Student` lồng bên trong); bản chụp lưu và trả dạng `JsonNode`, không có DTO riêng
+- [x] DTO sửa: `AssignmentSubmissionRequest` (`resultRefId` không bắt buộc), `SubmissionResultResponse` (+`vocabularySnapshot`, −`gameType`), `AssignmentResponse` (+`wordCount`)
 
 **Test**
-- [ ] `VocabularyAssignmentServiceTest`: chốt từ; admin thêm từ / ẩn / hiện lại; đổi topic; `9015`; `9014` kèm `missingVocabularyIds`; snapshot lấy lượt gần nhất sau mốc; nộp lại khi chưa chấm
-- [ ] Hai bài cùng topic khác mốc
-- [ ] Cập nhật `AssignmentSubmissionServiceTest`, `AssignmentServiceTest`, `AssignmentReferenceServiceTest`; phát âm/luyện nói không đổi
-- [ ] Tích hợp Postgres: V84 trên dữ liệu có bài từ vựng và bài nộp cũ
+- [x] `VocabularyAssignmentServiceTest`: chốt từ chơi được, `8017`; admin thêm từ / ẩn từ; `REPLAY_NEEDED`; `9015` (topic tắt, hết từ); `9014` kèm `missingVocabularyIds`; snapshot lấy lượt gần nhất sau mốc; đã chấm thì không nộp lại; tiến độ giáo viên
+- [x] Hai bài cùng topic khác mốc
+- [x] Cập nhật `AssignmentSubmissionServiceTest`, `AssignmentServiceTest` (giao bài / đổi topic / đổi tên), `AssignmentReferenceServiceTest`, `TopicProgressServiceTest`; phát âm vẫn nộp bằng `resultRefId`
+- [x] Tích hợp Postgres: `findCompletedAfter`, `findOpenVocabularyAssignments`, đọc `vocabulary_ids`/`result_snapshot`; V84 chạy trên bản sao dữ liệu (2 bài từ vựng cũ được chốt từ)
 
 **Nghiệm thu**
-- [ ] `mvnw test` xanh
-- [ ] Đầu cuối: giáo viên giao → học viên thấy X/Y và "Cần chơi lại" → chơi đủ → nộp → giáo viên thấy bản chụp → chấm
-- [ ] Nộp thiếu từ bị từ chối, response có danh sách từ còn thiếu
-- [ ] Bài nộp cũ vẫn xem và chấm được
+- [x] `mvnw test` xanh (573 test, 0 lỗi)
+- [x] Đầu cuối trên bản sao dữ liệu (22/22): giáo viên giao → học viên thấy X/Y và "Cần chơi lại" → admin ẩn một từ → chơi đủ → nộp → giáo viên thấy bản chụp → chấm
+- [x] Nộp thiếu từ bị từ chối, response có danh sách từ còn thiếu
+- [x] Bài nộp cũ vẫn xem được (kết quả từ lượt cũ)
 - [ ] Đã push lên `manh-dev`
 
 ---

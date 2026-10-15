@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -33,6 +34,7 @@ import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.NotificationType;
 
 import com.example.english_app.service.subscription.PlanAccessService;
@@ -51,6 +53,7 @@ public class AssignmentService {
     private final CourseAccessService courseAccessService;
     private final AssignmentSubmissionRepository submissionRepository;
     private final AssignmentReferenceService referenceService;
+    private final VocabularyAssignmentService vocabularyAssignmentService;
 
     @Transactional
     public AssignmentResponse createAssignment(Long teacherId, Long courseId, AssignmentRequest request) {
@@ -69,7 +72,11 @@ public class AssignmentService {
                 .moduleType(request.getModuleType())
                 .refId(request.getRefId())
                 .deadlineAt(request.getDeadlineAt())
+                .contentUpdatedAt(LocalDateTime.now())
                 .build();
+        if (assignment.getModuleType() == ModuleType.VOCABULARY) {
+            vocabularyAssignmentService.fixWords(assignment);
+        }
 
         Assignment savedAssignment = assignmentRepository.save(assignment);
 
@@ -208,8 +215,9 @@ public class AssignmentService {
         }
         courseAccessService.requireCourseTeacher(teacherId, assignment.getCourse());
         referenceService.validateTarget(request.getModuleType(), request.getRefId());
-        if ((assignment.getModuleType() != request.getModuleType() || !assignment.getRefId().equals(request.getRefId()))
-                && submissionRepository.existsByAssignmentId(assignmentId)) {
+        boolean contentChanged = assignment.getModuleType() != request.getModuleType()
+                || !assignment.getRefId().equals(request.getRefId());
+        if (contentChanged && submissionRepository.existsByAssignmentId(assignmentId)) {
             throw ErrorCode.ASSIGNMENT_HAS_SUBMISSIONS.toException();
         }
         assignment.setTitle(request.getTitle());
@@ -217,6 +225,14 @@ public class AssignmentService {
         assignment.setModuleType(request.getModuleType());
         assignment.setRefId(request.getRefId());
         assignment.setDeadlineAt(request.getDeadlineAt());
+        if (contentChanged) {
+            // A new topic is a new assignment: rounds before now no longer count, the word list is fixed again.
+            assignment.setContentUpdatedAt(LocalDateTime.now());
+            assignment.setVocabularyIds(null);
+            if (assignment.getModuleType() == ModuleType.VOCABULARY) {
+                vocabularyAssignmentService.fixWords(assignment);
+            }
+        }
         return classroomMapper.toAssignmentResponse(assignmentRepository.save(assignment));
     }
 

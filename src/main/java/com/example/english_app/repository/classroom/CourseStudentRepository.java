@@ -52,6 +52,10 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
 
     List<CourseStudent> findByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
 
+    /** Same, with the students loaded, for lists that show their names. */
+    @EntityGraph(attributePaths = "student")
+    List<CourseStudent> findWithStudentByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
+
     long countByCourseIdAndStatus(Long courseId, ClassStudentStatus status);
 
     /** Active courses the student is ACTIVE in. */

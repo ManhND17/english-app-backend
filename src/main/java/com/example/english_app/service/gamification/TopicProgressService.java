@@ -1,5 +1,6 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.dto.response.ActiveAssignmentResponse;
 import com.example.english_app.dto.response.MinigameRoundResponse;
 import com.example.english_app.dto.response.TopicHistoryResponse;
 import com.example.english_app.dto.response.TopicProgressResponse;
@@ -7,12 +8,14 @@ import com.example.english_app.dto.response.WordListResponse;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.enums.WordStatus;
+import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.MinigameRound;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.vocabulary.Vocabulary;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.gamification.MinigameRoundQuestionRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository.WordRoundSummary;
@@ -59,12 +62,35 @@ public class TopicProgressService {
     private final MinigameRoundQuestionRepository questionRepository;
     private final StudentVocabularyProgressRepository progressRepository;
     private final UserRepository userRepository;
+    private final AssignmentRepository assignmentRepository;
 
-    /** Free play: the topic's published words with the student's status of each. */
+    /** Free play: the topic's published words with the student's status of each, and its open assignments. */
     public WordListResponse topicWords(Short topicId) {
         Topic topic = activeTopic(topicId);
+        Long studentId = currentUser().getId();
         List<Vocabulary> words = vocabularyRepository.findByTopicIdAndStatusOrderById(topicId, VocabularyStatus.PUBLISHED);
-        return wordList(currentUser().getId(), topic, words, null);
+        WordListResponse list = wordList(studentId, topic, words, null);
+        list.setActiveAssignments(assignmentRepository.findOpenVocabularyAssignments(studentId, topicId.longValue())
+                .stream()
+                .map(assignment -> {
+                    List<Vocabulary> assigned = assignmentWords(assignment);
+                    return ActiveAssignmentResponse.builder()
+                            .assignmentId(assignment.getId())
+                            .courseId(assignment.getCourse().getId())
+                            .title(assignment.getTitle())
+                            .done(countCompleted(studentId, topic, assigned, assignment.getContentUpdatedAt()))
+                            .total(assigned.size())
+                            .build();
+                })
+                .toList());
+        return list;
+    }
+
+    /** Words of a vocabulary assignment now: the ones fixed when it was given, minus those hidden since. */
+    public List<Vocabulary> assignmentWords(Assignment assignment) {
+        List<Long> ids = assignment.getVocabularyIds();
+        return ids == null || ids.isEmpty() ? List.of()
+                : vocabularyRepository.findByIdInAndStatusOrderById(ids, VocabularyStatus.PUBLISHED);
     }
 
     public TopicHistoryResponse history(Short topicId) {
@@ -97,9 +123,7 @@ public class TopicProgressService {
      */
     public WordListResponse wordList(Long studentId, Topic topic, List<Vocabulary> words, LocalDateTime cutoff) {
         boolean hasCutoff = cutoff != null;
-        Map<Long, WordRoundSummary> rounds = roundRepository
-                .summarizeWords(studentId, topic.getId(), hasCutoff ? cutoff : NO_CUTOFF).stream()
-                .collect(Collectors.toMap(WordRoundSummary::vocabularyId, Function.identity()));
+        Map<Long, WordRoundSummary> rounds = summaries(studentId, topic, cutoff);
         List<Long> wordIds = words.stream().map(Vocabulary::getId).toList();
         Map<Long, Short> lastScores = wordIds.isEmpty() ? Map.of() : roundRepository
                 .findLatestCompletedRounds(studentId, wordIds).stream()
@@ -146,12 +170,26 @@ public class TopicProgressService {
      * Completed after the cutoff counts; an open round is to be continued (it counts once completed); a word completed
      * only before the cutoff must be replayed. Without a cutoff every completion counts, so nothing is to replay.
      */
-    static WordStatus status(WordRoundSummary row, boolean hasCutoff) {
+    public static WordStatus status(WordRoundSummary row, boolean hasCutoff) {
         if (row == null) return WordStatus.NOT_STARTED;
         if (row.completedAfterCutoff() != null) return WordStatus.COMPLETED;
         if (row.openRounds() != null && row.openRounds() > 0) return WordStatus.IN_PROGRESS;
         if (hasCutoff && row.lastCompletedAt() != null) return WordStatus.REPLAY_NEEDED;
         return WordStatus.NOT_STARTED;
+    }
+
+    private int countCompleted(Long studentId, Topic topic, List<Vocabulary> words, LocalDateTime cutoff) {
+        Map<Long, WordRoundSummary> rounds = summaries(studentId, topic, cutoff);
+        return (int) words.stream()
+                .filter(word -> status(rounds.get(word.getId()), true) == WordStatus.COMPLETED)
+                .count();
+    }
+
+    /** The student's rounds per word of the topic; a null cutoff (free play) counts every completion. */
+    private Map<Long, WordRoundSummary> summaries(Long studentId, Topic topic, LocalDateTime cutoff) {
+        return roundRepository.summarizeWords(List.of(studentId), topic.getId(), cutoff == null ? NO_CUTOFF : cutoff)
+                .stream()
+                .collect(Collectors.toMap(WordRoundSummary::vocabularyId, Function.identity()));
     }
 
     private static long count(List<WordListResponse.Item> items, Predicate<WordListResponse.Item> test) {

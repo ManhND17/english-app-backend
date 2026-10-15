@@ -16,6 +16,8 @@ public class AssignmentResponse {
     private String description;
     private ModuleType moduleType;
     private Long refId;
+    /** VOCABULARY: number of words fixed when the assignment was given. */
+    private Integer wordCount;
     private LocalDateTime deadlineAt;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

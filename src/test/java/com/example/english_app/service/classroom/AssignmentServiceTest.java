@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -46,6 +47,7 @@ class AssignmentServiceTest {
     @Mock private CourseAccessService courseAccessService;
     @Mock private AssignmentSubmissionRepository submissionRepository;
     @Mock private AssignmentReferenceService referenceService;
+    @Mock private VocabularyAssignmentService vocabularyAssignmentService;
     @Mock private com.example.english_app.service.subscription.PlanAccessService planAccessService;
     @InjectMocks private AssignmentService service;
 
@@ -139,6 +141,52 @@ class AssignmentServiceTest {
 
         assertTrue(page.getContent().isEmpty());
         verify(submissionRepository, never()).findAllByStudentIdAndAssignmentIdIn(any(), any());
+    }
+
+    @Test
+    void creatingVocabularyAssignmentFixesItsWords() {
+        Course course = Course.builder().id(10L).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(assignmentRepository.save(any(Assignment.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.createAssignment(1L, 10L, AssignmentRequest.builder().title("Travel")
+                .moduleType(ModuleType.VOCABULARY).refId(4L).build());
+
+        verify(vocabularyAssignmentService).fixWords(argThat(assignment -> assignment.getContentUpdatedAt() != null));
+    }
+
+    @Test
+    void changingTopicFixesTheWordsAgainFromNow() {
+        Course course = Course.builder().id(10L).build();
+        Assignment assignment = assignment(3L, course);
+        LocalDateTime givenAt = LocalDateTime.now().minusDays(3);
+        assignment.setContentUpdatedAt(givenAt);
+        assignment.setVocabularyIds(List.of(1L, 2L, 3L, 4L));
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(submissionRepository.existsByAssignmentId(3L)).thenReturn(false);
+
+        service.updateAssignment(1L, 10L, 3L, AssignmentRequest.builder().title("Food")
+                .moduleType(ModuleType.VOCABULARY).refId(2L).build());
+
+        verify(vocabularyAssignmentService).fixWords(assignment);
+        assertTrue(assignment.getContentUpdatedAt().isAfter(givenAt));
+    }
+
+    @Test
+    void renamingKeepsTheWordsAndTheirStart() {
+        Course course = Course.builder().id(10L).build();
+        Assignment assignment = assignment(3L, course);
+        LocalDateTime givenAt = LocalDateTime.now().minusDays(3);
+        assignment.setContentUpdatedAt(givenAt);
+        assignment.setVocabularyIds(List.of(1L, 2L, 3L, 4L));
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+
+        service.updateAssignment(1L, 10L, 3L, AssignmentRequest.builder().title("Renamed")
+                .moduleType(ModuleType.VOCABULARY).refId(1L).build());
+
+        verifyNoInteractions(vocabularyAssignmentService);
+        assertEquals(givenAt, assignment.getContentUpdatedAt());
+        assertEquals(List.of(1L, 2L, 3L, 4L), assignment.getVocabularyIds());
     }
 
     private Assignment assignment(Long id, Course course) {

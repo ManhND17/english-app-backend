@@ -1,7 +1,10 @@
 package com.example.english_app.integration;
 
 import com.example.english_app.dto.response.WrongWordResponse;
+import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.vocabulary.MinigameRound;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.gamification.MinigameRoundQuestionRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository.WordRoundSummary;
@@ -25,7 +28,7 @@ import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** V82/V83 word rounds against a real database: the JPQL behind word statuses and topic history. */
+/** V82-V85 against a real database: the JPQL behind word statuses, topic history and vocabulary assignments. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @EnabledIfEnvironmentVariable(
@@ -46,6 +49,8 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
 
     @Autowired private MinigameRoundRepository rounds;
     @Autowired private MinigameRoundQuestionRepository questions;
+    @Autowired private AssignmentRepository assignments;
+    @Autowired private AssignmentSubmissionRepository submissions;
     @Autowired private JdbcTemplate jdbc;
     private Long student;
     private Short topicId;
@@ -85,7 +90,7 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
 
     @Test
     void wordSummariesSplitCompletionsAtTheCutoff() {
-        Map<Long, WordRoundSummary> rows = rounds.summarizeWords(student, topicId, GIVEN_AT).stream()
+        Map<Long, WordRoundSummary> rows = rounds.summarizeWords(List.of(student), topicId, GIVEN_AT).stream()
                 .collect(Collectors.toMap(WordRoundSummary::vocabularyId, Function.identity()));
 
         assertThat(rows).hasSize(3);
@@ -128,6 +133,49 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
         assertThat(wrong).hasSize(1);
         assertThat(wrong.get(0).vocabularyId()).isEqualTo(done);
         assertThat(wrong.get(0).wrongAnswers()).isEqualTo(2L);
+    }
+
+    @Test
+    void completedRoundsAfterTheCutoffNewestFirst() {
+        Long again = round(done, "COMPLETED", 90, 10, GIVEN_AT.plusDays(2));
+
+        List<MinigameRound> after = rounds.findCompletedAfter(student, List.of(done, beforeOnly, open), GIVEN_AT);
+
+        assertThat(after).extracting(MinigameRound::getId).first().isEqualTo(again);
+        assertThat(after).extracting(round -> round.getVocabulary().getId()).containsExactly(done, done);
+    }
+
+    @Test
+    void openVocabularyAssignmentsOfTheTopicWithTheirWordListAndSnapshot() {
+        Long teacher = jdbc.queryForObject("""
+                INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active, created_at, updated_at)
+                VALUES (?, 'x', 'Teacher', 'TEACHER', 'LOCAL', 'vi', true, now(), now()) RETURNING id
+                """, Long.class, "it-teacher-" + UUID.randomUUID() + "@example.test");
+        Long course = jdbc.queryForObject("INSERT INTO classes (name, teacher_id, is_active, created_at) "
+                + "VALUES ('IT class', ?, true, now()) RETURNING id", Long.class, teacher);
+        jdbc.update("INSERT INTO class_students (class_id, student_id, status, joined_at) VALUES (?, ?, 'ACTIVE', now())",
+                course, student);
+        Long open = assignment(course, teacher, "[" + done + "," + beforeOnly + "]", GIVEN_AT.plusDays(5));
+        Long noDeadline = assignment(course, teacher, "[" + done + "]", null);
+        Long graded = assignment(course, teacher, "[" + done + "]", GIVEN_AT.plusDays(1));
+        assignment(course, teacher, null, GIVEN_AT.plusDays(1));  // given before word lists existed
+        jdbc.update("INSERT INTO assignment_submissions (assignment_id, student_id, status, result_snapshot) "
+                + "VALUES (?, ?, 'GRADED', '{\"version\":1,\"wordCount\":1}'::jsonb)", graded, student);
+
+        List<Assignment> found = assignments.findOpenVocabularyAssignments(student, topicId.longValue());
+
+        assertThat(found).extracting(Assignment::getId).containsExactly(open, noDeadline);
+        assertThat(found.get(0).getVocabularyIds()).containsExactly(done, beforeOnly);
+        assertThat(submissions.findByAssignmentId(graded)).singleElement()
+                .satisfies(submission -> assertThat(submission.getResultSnapshot().get("wordCount").asInt()).isEqualTo(1));
+    }
+
+    private Long assignment(Long course, Long teacher, String vocabularyIds, LocalDateTime deadlineAt) {
+        return jdbc.queryForObject("""
+                INSERT INTO assignments (class_id, teacher_id, title, module_type, ref_id, vocabulary_ids, deadline_at,
+                    content_updated_at, created_at)
+                VALUES (?, ?, 'Words', 'VOCABULARY', ?, ?::jsonb, ?, ?, now()) RETURNING id
+                """, Long.class, course, teacher, topicId.longValue(), vocabularyIds, deadlineAt, GIVEN_AT);
     }
 
     private Long round(Long vocabularyId, String status, Integer score, int xp, LocalDateTime completedAt) {

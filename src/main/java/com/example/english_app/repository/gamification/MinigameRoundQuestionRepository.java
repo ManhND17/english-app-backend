@@ -8,15 +8,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 
 @Repository
 public interface MinigameRoundQuestionRepository extends JpaRepository<MinigameRoundQuestion, Long> {
     List<MinigameRoundQuestion> findByRoundIdOrderByPosition(Long roundId);
 
-    /** The question already answered with this attempt id, so a retried answer returns the stored result. */
-    Optional<MinigameRoundQuestion> findByRoundIdAndAttemptId(Long roundId, String attemptId);
+    /** Questions of these rounds, e.g. to find the game types a word was answered wrong in. */
+    List<MinigameRoundQuestion> findByRoundIdIn(Collection<Long> roundIds);
 
     /** Words of the topic the student answered wrong most often. */
     @Query("select new com.example.english_app.dto.response.WrongWordResponse(" +

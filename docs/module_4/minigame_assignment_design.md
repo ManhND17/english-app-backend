@@ -114,7 +114,7 @@ Repository:
 
 | Repository | Thay đổi |
 |---|---|
-| ✏️ `MinigameRoundRepository` | `findOpenRound(studentId, vocabularyId)`; `summarizeWords(studentId, topicId, cutoff)` trả `WordRoundSummary` (mục 7.2); `summarizeWordsForStudents(studentIds, topicId, cutoff)` cho giáo viên; lịch sử lượt theo từ/topic (phân trang) |
+| ✏️ `MinigameRoundRepository` | `findOpenRound(studentId, vocabularyId)`; `summarizeWords(studentIds, topicId, cutoff)` trả `WordRoundSummary` theo học viên và từ (mục 7.2; một học viên hoặc cả lớp cùng một query); `findCompletedAfter(studentId, vocabularyIds, cutoff)` cho bản chụp; lịch sử lượt theo từ/topic (phân trang) |
 | 🆕 `MinigameRoundQuestionRepository` | `findByRoundIdOrderByPosition`, `findByRoundIdAndAttemptId`, `findLatestCompletedRoundQuestions(...)` cho bản chụp |
 | ✏️ `VocabularyRepository` | `findPublishedPlayableByTopic(topicId)`; `findByIdInAndStatus(ids, PUBLISHED)`; chọn từ gây nhiễu `findDistractors(topicId, excludeId, cefrLevel, limit)` |
 | ✏️ `AssignmentRepository` | `findOpenVocabularyAssignmentsForTopic(studentId, topicId)` (cho dòng nhắc ở màn topic) |
@@ -275,7 +275,7 @@ Tách `calculateXp`, `updateStreakLogic`, `applySmTwoAlgorithm` khỏi `Gamefica
 | 🆕 `VocabularyAssignmentService` | Chốt danh sách từ khi giao/đổi topic; tiến độ học viên và giáo viên; kiểm tra và tạo bản chụp khi nộp |
 | ✏️ `AssignmentService` | `create`/`update` gọi `VocabularyAssignmentService` cho bài `VOCABULARY`; đổi `refId` thì cập nhật `contentUpdatedAt` |
 | ✏️ `AssignmentSubmissionService` | `submitAssignment`: bài từ vựng không `validateResult`; kiểm tra đủ từ và tạo snapshot |
-| ✏️ `AssignmentReferenceService` | `validateTarget(VOCABULARY)`: kiểm tra topic chơi được; `validateResult`: bỏ nhánh `VOCABULARY`; `describeResult`: đọc `resultSnapshot`, không có thì đọc lượt cũ (không còn `gameType`) |
+| ✏️ `AssignmentReferenceService` | `validateResult`: bài `VOCABULARY` không nhận kết quả đơn; `describeResult(submission)`: đọc `resultSnapshot`, không có thì đọc lượt cũ (không còn `gameType`). Kiểm tra topic chơi được nằm ở `VocabularyAssignmentService.fixWords` |
 | ✏️ `GameficationService` | Xoá `procesGameSubmit`, `processMinigameSubmit`, `updateVocabularyProgressFromMinigame`, `getMinigameResults`, `getMinigameResult`; Flashcard dùng `SpacedRepetition` |
 | ✏️ `MiniGameController`, `StudentGamificationController` | Đổi endpoint theo mục 4; xoá `submit` và `minigame-results*` |
 | ✏️ `LearningActivityEvents` | Payload thêm `vocabularyId` |
@@ -338,12 +338,12 @@ Trong `submitAssignment` (đã khoá dòng `assignments` `FOR UPDATE`, nên tu�
 | 🆕 Response | `ActiveAssignmentResponse` | `assignmentId, courseId, title, done, total` |
 | 🆕 Response | `TopicHistoryResponse` | `topic: TopicProgressResponse, averageScore, totalXp, frequentlyWrongWords, recentRounds: List<MinigameRoundResponse>` |
 | 🆕 Response | `WrongWordResponse` (record) | `vocabularyId, word, wrongAnswers`; query JPQL tạo trực tiếp |
-| 🆕 Response | `AssignmentWordContextResponse` | `assignmentId, title, assignedAt, deadlineAt, available, canSubmit, submissionStatus` |
+| ✏️ Response | `WordListResponse.Assignment` (lồng) | `assignmentId, title, assignedAt, deadlineAt, available, canSubmit, submissionStatus` |
 | 🆕 Response | `ActiveAssignmentResponse` | `assignmentId, courseId, title, done, total` |
 | 🆕 Response | `TopicHistoryResponse` | `completedWords, totalWords, masteredWords, averageScore, totalXp, frequentlyWrongWords, recentRounds` |
-| 🆕 Response | `VocabularyAssignmentProgressResponse` | `assignmentId, total, students: List<StudentWordProgressResponse>` |
-| 🆕 Response | `StudentWordProgressResponse` | `studentId, fullName, done, replayNeeded, submissionStatus, lastPlayedAt` |
-| 🆕 Response | `VocabularySnapshotResponse` | Ánh xạ `resultSnapshot` (mục 7.3) |
+| 🆕 Response | `VocabularyAssignmentProgressResponse` | `assignmentId, total, students: List<Student>` |
+| 🆕 Response | `VocabularyAssignmentProgressResponse.Student` (lồng) | `studentId, fullName, done, replayNeeded, submissionStatus, lastPlayedAt` |
+| — | (không có DTO) | `resultSnapshot` trả nguyên dạng `JsonNode` trong `SubmissionResultResponse.vocabularySnapshot` (mục 7.3) |
 | ✏️ Request | `AssignmentSubmissionRequest` | `resultRefId` thành không bắt buộc (vẫn bắt buộc với phát âm, luyện nói — kiểm tra trong service) |
 | ✏️ Response | `SubmissionResultResponse` | Thêm `vocabularySnapshot`; **xoá `gameType`** |
 | ✏️ Response | `AssignmentResponse` | Thêm `wordCount` (bài từ vựng) |

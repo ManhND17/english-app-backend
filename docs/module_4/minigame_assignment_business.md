@@ -72,7 +72,7 @@ Bài tập phát âm và luyện nói không thay đổi nên không nằm trong
 
 - **So khớp chữ** (Xếp chữ, Điền vào câu): không phân biệt hoa thường, bỏ khoảng trắng thừa, coi dấu nháy `’` và `'` là một.
 - **Lựa chọn gây nhiễu** lấy từ các từ khác đang xuất bản **trong cùng topic**; không đủ thì lấy thêm từ **cùng trình độ CEFR** ở topic khác. Không dùng nghĩa trùng với nghĩa đúng.
-- **Điều kiện để một từ chơi được:** có nghĩa tiếng Việt, có audio, có ít nhất một câu ví dụ chứa từ; topic có ít nhất 4 từ đang xuất bản. Admin được cảnh báo khi xuất bản từ thiếu dữ liệu; giáo viên không giao được topic có từ không chơi được.
+- **Điều kiện để một từ chơi được:** có nghĩa tiếng Việt, có audio, có ít nhất một câu ví dụ chứa từ; topic có ít nhất 4 từ đang xuất bản. Admin được cảnh báo khi xuất bản từ thiếu dữ liệu; bài tập chỉ chốt các từ chơi được của topic; topic có dưới 4 từ chơi được thì giáo viên không giao được.
 - **Giới hạn:** không giấu được đáp án hoàn toàn (Xếp chữ phải hiện các chữ cái của từ). Mục tiêu là app **không tự báo "đúng"** được và thời gian trả lời **không khai khống** được.
 
 ### 2.4 XP và streak

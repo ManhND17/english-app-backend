@@ -47,6 +47,7 @@ class AssignmentSubmissionServiceTest {
     @Mock private NotificationOutboxService notificationOutboxService;
     @Mock private CourseAccessService courseAccessService;
     @Mock private AssignmentReferenceService referenceService;
+    @Mock private VocabularyAssignmentService vocabularyAssignmentService;
     @Mock private LearningActivityEvents learningActivityEvents;
     @InjectMocks private AssignmentSubmissionService service;
 
@@ -73,11 +74,14 @@ class AssignmentSubmissionServiceTest {
         when(submissionRepository.save(any(AssignmentSubmission.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(classroomMapper.toAssignmentSubmissionResponse(any())).thenReturn(AssignmentSubmissionResponse.builder().build());
 
-        service.submitAssignment(7L, 10L, 3L, AssignmentSubmissionRequest.builder().resultRefId(8L).build());
+        when(vocabularyAssignmentService.snapshot(eq(assignment), eq(7L), any())).thenReturn(SNAPSHOT);
+
+        service.submitAssignment(7L, 10L, 3L, null);
 
         verify(courseAccessService).requireActiveStudent(7L, assignment.getCourse());
         verify(submissionRepository).save(argThat(submission -> submission.getStatus() == AssignmentSubmissionStatus.LATE
-                && submission.getResultRefId().equals(8L)));
+                && submission.getResultSnapshot() == SNAPSHOT && submission.getResultRefId() == null));
+        verify(referenceService, never()).validateResult(any(), any(), any());
     }
 
     @Test
@@ -94,8 +98,9 @@ class AssignmentSubmissionServiceTest {
             return saved;
         });
         when(classroomMapper.toAssignmentSubmissionResponse(any())).thenReturn(AssignmentSubmissionResponse.builder().build());
+        when(vocabularyAssignmentService.snapshot(eq(assignment), eq(7L), any())).thenReturn(SNAPSHOT);
 
-        service.submitAssignment(7L, 10L, 3L, AssignmentSubmissionRequest.builder().resultRefId(8L).build());
+        service.submitAssignment(7L, 10L, 3L, null);
 
         verify(notificationOutboxService).enqueue(eq(2L), eq(com.example.english_app.entity.enums.NotificationType.ASSIGNMENT),
                 eq("Bài nộp mới"), argThat(body -> body.contains("Trần Thị Bình")), argThat(key -> key.startsWith("submission-received:5:")));
@@ -170,7 +175,7 @@ class AssignmentSubmissionServiceTest {
         SubmissionResultResponse result = SubmissionResultResponse.builder()
                 .moduleType(ModuleType.VOCABULARY).resultId(8L).overallScore(80).build();
         when(submissionRepository.findById(4L)).thenReturn(Optional.of(submission));
-        when(referenceService.describeResult(ModuleType.VOCABULARY, 8L)).thenReturn(Optional.of(result));
+        when(referenceService.describeResult(submission)).thenReturn(Optional.of(result));
         when(classroomMapper.toAssignmentSubmissionResponse(submission))
                 .thenReturn(AssignmentSubmissionResponse.builder().id(4L).build());
 
@@ -191,7 +196,7 @@ class AssignmentSubmissionServiceTest {
         when(submissionRepository.findByAssignmentIdAndStudentId(3L, 7L)).thenReturn(Optional.of(submission));
         when(classroomMapper.toAssignmentSubmissionResponse(submission)).thenReturn(AssignmentSubmissionResponse.builder()
                 .id(4L).status(AssignmentSubmissionStatus.SUBMITTED).score(BigDecimal.TEN).teacherCommentText("draft").build());
-        when(referenceService.describeResult(ModuleType.VOCABULARY, 8L)).thenReturn(Optional.empty());
+        when(referenceService.describeResult(submission)).thenReturn(Optional.empty());
 
         AssignmentSubmissionDetailResponse detail = service.getMySubmission(7L, 10L, 3L);
 
@@ -223,6 +228,26 @@ class AssignmentSubmissionServiceTest {
 
         assertEquals(ErrorCode.SUBMISSION_NOT_FOUND, error.getErrorCode());
     }
+
+    @Test
+    void pronunciationSubmissionStillNeedsItsResult() {
+        Assignment assignment = assignment(3L, 10L);
+        assignment.setModuleType(ModuleType.PRONUNCIATION);
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).build()));
+        when(submissionRepository.findByAssignmentIdAndStudentId(3L, 7L)).thenReturn(Optional.empty());
+        when(submissionRepository.save(any(AssignmentSubmission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.submitAssignment(7L, 10L, 3L, AssignmentSubmissionRequest.builder().resultRefId(8L).build());
+
+        verify(referenceService).validateResult(assignment, 7L, 8L);
+        verify(submissionRepository).save(argThat(submission -> submission.getResultRefId().equals(8L)
+                && submission.getResultSnapshot() == null));
+        verifyNoInteractions(vocabularyAssignmentService);
+    }
+
+    private static final com.fasterxml.jackson.databind.JsonNode SNAPSHOT =
+            new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("wordCount", 4);
 
     private Assignment assignment(Long assignmentId, Long courseId) {
         return Assignment.builder().id(assignmentId).moduleType(ModuleType.VOCABULARY).refId(1L)
