@@ -18,6 +18,9 @@ Tài liệu này tổng hợp các contract mobile đã thay đổi. Contract ch
 | API | Thay đổi chính |
 |---|---|
 | `GET /learner/study-time` | Phút học hôm nay và biểu đồ 1-30 ngày |
+| `GET /learner/progress/summary` | Tóm tắt tiến bộ và mốc sắp đạt gần nhất |
+| `GET /learner/progress/history` | Dữ liệu biểu đồ tiến bộ 7/30/90 ngày |
+| `GET /learner/milestones` | Mốc đã đạt và tiến độ tới các mốc tiếp theo |
 | `GET /onboarding/roadmap/history` | Danh sách version roadmap, mới đến cũ |
 | `GET /onboarding/roadmap/history/{version}` | Snapshot roadmap cũ, chỉ để xem |
 | `/me/speaking-scenarios` | CRUD kịch bản luyện nói cá nhân |

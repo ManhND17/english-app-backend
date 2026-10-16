@@ -3,6 +3,7 @@ package com.example.english_app.service.adaptive.progress;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.response.adaptive.StudyDayResponse;
 import com.example.english_app.dto.response.adaptive.StudyTimeResponse;
+import com.example.english_app.dto.response.adaptive.UpcomingMilestoneResponse;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerProgressSnapshot;
 import com.example.english_app.entity.adaptive.LearnerSkillState;
@@ -17,6 +18,7 @@ import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.scheduler.ProgressSnapshotReconcileJobAccess;
 import com.example.english_app.service.adaptive.activity.StudyTimeService;
 import com.example.english_app.service.adaptive.learner.LearnerProfileService;
+import com.example.english_app.service.adaptive.milestone.MilestoneProgressService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,10 +39,11 @@ class ProgressReadServicesTest {
     final LearnerProfileService profiles = mock(LearnerProfileService.class);
     final StudyTimeService studyTime = mock(StudyTimeService.class);
     final CurrentRoadmapReader roadmap = mock(CurrentRoadmapReader.class);
+    final MilestoneProgressService milestones = mock(MilestoneProgressService.class);
     final ObjectMapper mapper = new ObjectMapper();
     final ProgressSnapshotWriter writer = new ProgressSnapshotWriter(snapshots, null, null, null, null, null, mapper);
     final ProgressSummaryService summary = new ProgressSummaryService(profiles, skills, snapshots, stats, studyTime,
-            roadmap, writer);
+            roadmap, writer, milestones);
     final ProgressHistoryService history = new ProgressHistoryService(snapshots, writer);
     final LocalDate today = LocalDate.now(AppTimeZone.ZONE);
 
@@ -50,6 +53,8 @@ class ProgressReadServicesTest {
         when(studyTime.getStudyTime(7L, 1)).thenReturn(StudyTimeResponse.builder()
                 .today(StudyDayResponse.builder().date(today).totalMinutes(24).activityCount(5).build()).build());
         when(roadmap.read(7L)).thenReturn(Optional.of(new CurrentRoadmapReader.Position(2, 3, "SPEAKING:12", 5, 12)));
+        when(milestones.next(eq(7L), any(LearnerProfile.class), anyList(),
+                nullable(StudentStat.class), any())).thenReturn(Optional.empty());
         when(skills.findByStudentIdOrderBySkillAsc(7L)).thenReturn(List.of(
                 skill(LearnerSkill.VOCABULARY, LearnerEvidenceSource.PRACTICE, "71.20"),
                 skill(LearnerSkill.SPEAKING, LearnerEvidenceSource.PRACTICE, "40.00"),
@@ -108,6 +113,17 @@ class ProgressReadServicesTest {
         assertThat(summary.summary(7L).getStreak()).satisfies(streak -> {
             assertThat(streak.current()).isEqualTo(9);
             assertThat(streak.studiedToday()).isFalse();
+        });
+    }
+
+    @Test void summaryIncludesTheClosestUpcomingMilestoneFromF7() {
+        when(milestones.next(eq(7L), any(LearnerProfile.class), anyList(),
+                nullable(StudentStat.class), any())).thenReturn(Optional.of(new UpcomingMilestoneResponse(
+                "STREAK", "7", new BigDecimal("6"), new BigDecimal("7"), new BigDecimal("85.71"))));
+
+        assertThat(summary.summary(7L).getNextMilestone()).satisfies(next -> {
+            assertThat(next.type()).isEqualTo("STREAK");
+            assertThat(next.progressPercent()).isEqualByComparingTo("85.71");
         });
     }
 
