@@ -65,7 +65,7 @@ class VocabularyAssignmentServiceTest {
     private final CourseAccessService courseAccessService = mock(CourseAccessService.class);
     private final TopicProgressService topicProgressService = new TopicProgressService(topicRepository,
             vocabularyRepository, roundRepository, questionRepository, mock(StudentVocabularyProgressRepository.class),
-            mock(UserRepository.class), assignmentRepository);
+            mock(UserRepository.class), assignmentRepository, minigameQuestions);
     private final VocabularyAssignmentService service = new VocabularyAssignmentService(assignmentRepository,
             submissionRepository, courseStudentRepository, topicRepository, vocabularyRepository, roundRepository,
             questionRepository, topicProgressService, minigameQuestions, courseAccessService,
@@ -126,6 +126,17 @@ class VocabularyAssignmentServiceTest {
         assertThat(list.getAssignment().getAvailable()).isTrue();
         assertThat(list.getAssignment().getCanSubmit()).isTrue();
         assertThat(list.getAssignment().getAssignedAt()).isEqualTo(GIVEN_AT);
+    }
+
+    @Test
+    void wordThatCanNoLongerBePlayedLeavesTheAssignment() {
+        when(minigameQuestions.missingForGames(visa)).thenReturn(List.of("EXAMPLE_SENTENCE"));
+        summaries(row(1L, GIVEN_AT.plusHours(1), 0), row(2L, GIVEN_AT.plusHours(1), 0), row(3L, GIVEN_AT.plusHours(1), 0));
+
+        WordListResponse list = service.studentProgress(7L, 10L, 3L);
+
+        assertThat(list.getWords()).extracting(WordListResponse.Item::getWord).doesNotContain("visa");
+        assertThat(list.getAssignment().getCanSubmit()).isTrue();
     }
 
     @Test

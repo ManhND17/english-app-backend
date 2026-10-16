@@ -185,7 +185,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 
 **Việc cần làm**
 1. **Team mobile** (theo TK mục 4): màn danh sách từ (một màn, hai chế độ), màn lượt chơi theo câu do backend gửi, màn kết quả lượt, màn bài tập (header tiến độ, nút "Chơi từ tiếp theo", nút Nộp theo `canSubmit`, xử lý `9014`/`9015`), lịch sử.
-2. **Đổi URL audio** sang đường dẫn theo id (TK 5.1) — nếu chưa làm thì ghi nhận rủi ro lộ đáp án ở "Nghe và chọn".
+2. **URL audio:** giữ nguyên, đã ghi nhận rủi ro (TK 5.1). Tài liệu cho team mobile: [minigame_mobile_integration.md](minigame_mobile_integration.md).
 3. **Kiểm thử tổng trên môi trường staging** với bản sao dữ liệu thật:
    - Flyway V82–V85 chạy trên dữ liệu thật; số lượt cũ đang dở bị xoá như dự kiến.
    - Kịch bản đầu cuối: tự chơi topic; giao bài → làm → nộp → chấm; hai bài cùng topic; admin ẩn/hiện từ; mất mạng giữa câu (retry); hai thiết bị.

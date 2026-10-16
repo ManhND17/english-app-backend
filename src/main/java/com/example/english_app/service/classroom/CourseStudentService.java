@@ -17,6 +17,9 @@ import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
+import com.example.english_app.repository.classroom.AssignmentSubmissionRepository.StudentAssignmentSummary;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
@@ -30,6 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -44,6 +49,8 @@ public class CourseStudentService {
     private final ClassroomMapper classroomMapper;
     private final CourseAccessService courseAccessService;
     private final PlanAccessService planAccessService;
+    private final AssignmentRepository assignmentRepository;
+    private final AssignmentSubmissionRepository submissionRepository;
 
     @Transactional
     public CourseStudentResponse addStudentToCourse(Long actorId, Long courseId, CourseStudentRequest request) {
@@ -106,16 +113,49 @@ public class CourseStudentService {
         courseAccessService.requireTeacherOrAdmin(actorId, course);
         Page<CourseStudent> coursePage = courseStudentRepository.filterStudentsInCourse(courseId, keyword, status,
                 pageable);
+        List<CourseStudentDetailResponse> content = toDetails(courseId, coursePage.getContent());
 
-        List<CourseStudentDetailResponse> content = coursePage.getContent().stream().map(cs -> {
+        return PageResponse.<CourseStudentDetailResponse>builder()
+                .content(content)
+                .pageSize(coursePage.getSize())
+                .currentPage(coursePage.getNumber() + 1)
+                .totalElements(coursePage.getTotalElements())
+                .totalPages(coursePage.getTotalPages())
+                .build();
+    }
+
+    /** One student of the course (any enrollment status) with the same details as the list. */
+    public CourseStudentDetailResponse getStudentInCourse(Long actorId, Long courseId, Long studentId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        CourseStudent enrollment = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
+                .orElseThrow(() -> ErrorCode.STUDENT_NOT_IN_COURSE.toException());
+        return toDetails(courseId, List.of(enrollment)).get(0);
+    }
+
+    /** Enrollments with the student's profile, learning stats and assignment results in the course. */
+    private List<CourseStudentDetailResponse> toDetails(Long courseId, List<CourseStudent> enrollments) {
+        if (enrollments.isEmpty()) {
+            return List.of();
+        }
+        long totalAssignments = assignmentRepository.countByCourseId(courseId);
+        Map<Long, StudentAssignmentSummary> assignments = submissionRepository
+                .summarizeStudentsInCourse(courseId, enrollments.stream().map(cs -> cs.getStudent().getId()).toList())
+                .stream()
+                .collect(Collectors.toMap(StudentAssignmentSummary::studentId, Function.identity()));
+        return enrollments.stream().map(cs -> {
             User student = cs.getStudent();
             StudentStat stat = studentStatRepository.findByStudentId(student.getId()).orElse(null);
 
             UserResponse userInfo = UserResponse.builder()
                     .id(student.getId())
                     .email(student.getEmail())
+                    .phone(student.getPhone())
                     .fullName(student.getFullName())
                     .avatarUrl(student.getAvatarUrl())
+                    .isActive(student.getIsActive())
+                    .createdAt(student.getCreatedAt())
                     .build();
 
             StudentStatResponse statInfo = null;
@@ -131,16 +171,14 @@ public class CourseStudentService {
                         .build();
             }
 
-            return classroomMapper.toCourseStudentDetailResponse(cs, userInfo, statInfo);
-        }).collect(Collectors.toList());
-
-        return PageResponse.<CourseStudentDetailResponse>builder()
-                .content(content)
-                .pageSize(coursePage.getSize())
-                .currentPage(coursePage.getNumber() + 1)
-                .totalElements(coursePage.getTotalElements())
-                .totalPages(coursePage.getTotalPages())
-                .build();
+            CourseStudentDetailResponse detail = classroomMapper.toCourseStudentDetailResponse(cs, userInfo, statInfo);
+            StudentAssignmentSummary summary = assignments.get(student.getId());
+            detail.setTotalAssignments(totalAssignments);
+            detail.setCompletedAssignments(summary == null ? 0 : summary.submitted());
+            detail.setAverageScore(summary == null || summary.averageScore() == null ? null
+                    : Math.round(summary.averageScore() * 10) / 10.0);
+            return detail;
+        }).toList();
     }
 
     public PageResponse<UserResponse> findStudentCandidates(Long actorId, Long courseId, String keyword, Pageable pageable) {

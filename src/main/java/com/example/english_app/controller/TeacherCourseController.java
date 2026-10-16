@@ -13,6 +13,7 @@ import com.example.english_app.dto.request.classroom.UpdateCourseStudentStatusRe
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.dto.response.classroom.AssignmentResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentDetailResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentResponse;
@@ -20,6 +21,7 @@ import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.classroom.AssignmentService;
 import com.example.english_app.service.classroom.CourseService;
 import com.example.english_app.service.classroom.CourseStudentService;
 
@@ -35,6 +37,7 @@ public class TeacherCourseController {
 
     private final CourseService courseService;
     private final CourseStudentService courseStudentService;
+    private final AssignmentService assignmentService;
     private final UserRepository userRepository;
 
     private User getCurrentTeacher() {
@@ -68,6 +71,25 @@ public class TeacherCourseController {
         return ResponseEntity.ok(
                         ApiResponse.success(
                         courseStudentService.getStudentsByCourseWithStats(getCurrentTeacher().getId(), courseId, keyword, status, pageable)));
+    }
+
+    @Operation(summary = "Chi tiết một học viên trong khóa học", description = "Hồ sơ, số liệu học tập, kết quả bài tập trong khóa.")
+    @GetMapping("/{courseId}/students/{studentId}")
+    public ResponseEntity<ApiResponse<CourseStudentDetailResponse>> getStudentInCourse(
+            @PathVariable Long courseId,
+            @PathVariable Long studentId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                courseStudentService.getStudentInCourse(getCurrentTeacher().getId(), courseId, studentId)));
+    }
+
+    @Operation(summary = "Bài tập của khóa kèm bài nộp của một học viên", description = "Điểm chỉ có khi bài đã được chấm.")
+    @GetMapping("/{courseId}/students/{studentId}/assignments")
+    public ResponseEntity<ApiResponse<PageResponse<AssignmentResponse>>> getAssignmentsOfStudent(
+            @PathVariable Long courseId,
+            @PathVariable Long studentId,
+            @PageableDefault(size = 50, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return ResponseEntity.ok(ApiResponse.success(
+                assignmentService.getAssignmentsOfStudent(getCurrentTeacher().getId(), courseId, studentId, pageable)));
     }
 
     @Operation(summary = "Tìm học viên để ghi danh vào khóa học")
