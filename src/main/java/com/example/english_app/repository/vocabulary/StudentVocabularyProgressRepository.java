@@ -157,12 +157,5 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
             @Param("studentId") Long studentId,
             @Param("topicId") Short topicId);
 
-    /** Published words of the topic the student has mastered. */
-    @Query("SELECT COUNT(p) FROM StudentVocabularyProgress p WHERE p.student.id = :studentId " +
-           "AND p.vocabulary.topic.id = :topicId " +
-           "AND p.status = com.example.english_app.entity.enums.LearningStatus.MASTERED " +
-           "AND p.vocabulary.status = com.example.english_app.entity.enums.VocabularyStatus.PUBLISHED")
-    long countMasteredInTopic(@Param("studentId") Long studentId, @Param("topicId") Short topicId);
-
     List<StudentVocabularyProgress> findByStudentIdAndVocabularyIdIn(Long studentId, Collection<Long> vocabularyIds);
 }

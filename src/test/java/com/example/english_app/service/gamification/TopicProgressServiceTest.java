@@ -53,8 +53,10 @@ class TopicProgressServiceTest {
     private final StudentVocabularyProgressRepository progressRepository = mock(StudentVocabularyProgressRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final AssignmentRepository assignmentRepository = mock(AssignmentRepository.class);
+    private final MinigameQuestions minigameQuestions = mock(MinigameQuestions.class);
     private final TopicProgressService service = new TopicProgressService(topicRepository, vocabularyRepository,
-            roundRepository, questionRepository, progressRepository, userRepository, assignmentRepository);
+            roundRepository, questionRepository, progressRepository, userRepository, assignmentRepository,
+            minigameQuestions);
 
     private final Topic topic = Topic.builder().id((short) 4).nameEn("Travel").nameVi("Du lịch").build();
     private final Vocabulary luggage = word(1L, "luggage");
@@ -141,6 +143,22 @@ class TopicProgressServiceTest {
     }
 
     @Test
+    void wordsTheGameCannotPlayAreLeftOutSoTheTopicCanBeFinished() {
+        when(vocabularyRepository.findByTopicIdAndStatusOrderById((short) 4, VocabularyStatus.PUBLISHED))
+                .thenReturn(List.of(luggage, ticket));
+        when(minigameQuestions.missingForGames(ticket)).thenReturn(List.of("EXAMPLE_SENTENCE"));
+        when(roundRepository.summarizeWords(List.of(7L), (short) 4, TopicProgressService.NO_CUTOFF)).thenReturn(List.of(
+                row(1L, GIVEN_AT, GIVEN_AT, 0)));
+
+        WordListResponse list = service.topicWords((short) 4);
+
+        assertThat(list.getWords()).extracting(WordListResponse.Item::getWord).containsExactly("luggage");
+        assertThat(list.getTopic().getDone()).isEqualTo(1L);
+        assertThat(list.getTopic().getTotal()).isEqualTo(1L);
+        assertThat(list.getNextVocabularyId()).isNull();
+    }
+
+    @Test
     void inactiveOrMissingTopicIsNotFound() {
         when(topicRepository.findByIdAndIsActiveTrue((short) 9)).thenReturn(Optional.empty());
 
@@ -151,9 +169,13 @@ class TopicProgressServiceTest {
 
     @Test
     void historySumsUpTheTopic() {
-        when(roundRepository.countCompletedWordsInTopic(7L, (short) 4)).thenReturn(6L);
-        when(vocabularyRepository.countVocabulariesByTopicId((short) 4, true)).thenReturn(10L);
-        when(progressRepository.countMasteredInTopic(7L, (short) 4)).thenReturn(2L);
+        when(vocabularyRepository.findByTopicIdAndStatusOrderById((short) 4, VocabularyStatus.PUBLISHED))
+                .thenReturn(List.of(luggage, ticket, passport, visa));
+        when(roundRepository.summarizeWords(List.of(7L), (short) 4, TopicProgressService.NO_CUTOFF)).thenReturn(List.of(
+                row(1L, GIVEN_AT, GIVEN_AT, 0), row(2L, GIVEN_AT, GIVEN_AT, 0), row(3L, GIVEN_AT, GIVEN_AT, 0)));
+        when(progressRepository.findByStudentIdAndVocabularyIdIn(eq(7L), any())).thenReturn(List.of(
+                StudentVocabularyProgress.builder().vocabulary(luggage).status(LearningStatus.MASTERED).build(),
+                StudentVocabularyProgress.builder().vocabulary(ticket).status(LearningStatus.MASTERED).build()));
         when(roundRepository.averageScoreInTopic(7L, (short) 4)).thenReturn(82.5);
         when(roundRepository.totalXpInTopic(7L, (short) 4)).thenReturn(140L);
         when(questionRepository.findMostWrongWords(eq(7L), eq((short) 4), any()))
@@ -164,8 +186,8 @@ class TopicProgressServiceTest {
 
         TopicHistoryResponse history = service.history((short) 4);
 
-        assertThat(history.getTopic().getDone()).isEqualTo(6L);
-        assertThat(history.getTopic().getTotal()).isEqualTo(10L);
+        assertThat(history.getTopic().getDone()).isEqualTo(3L);
+        assertThat(history.getTopic().getTotal()).isEqualTo(4L);
         assertThat(history.getTopic().getMastered()).isEqualTo(2L);
         assertThat(history.getAverageScore()).isEqualTo(82.5);
         assertThat(history.getTotalXp()).isEqualTo(140L);

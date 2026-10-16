@@ -144,6 +144,43 @@ class AssignmentServiceTest {
     }
 
     @Test
+    void teacherSeesEveryAssignmentOfTheCourseWithTheStudentsSubmission() {
+        Course course = Course.builder().id(10L).build();
+        Assignment graded = assignment(3L, course);
+        Assignment open = assignment(4L, course);
+        Pageable pageable = PageRequest.of(0, 50);
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L))
+                .thenReturn(Optional.of(com.example.english_app.entity.classroom.CourseStudent.builder().build()));
+        when(assignmentRepository.findAllByCourseIdWithKeyword(10L, null, pageable))
+                .thenReturn(new PageImpl<>(List.of(graded, open), pageable, 2));
+        when(submissionRepository.findAllByStudentIdAndAssignmentIdIn(7L, List.of(3L, 4L))).thenReturn(List.of(
+                AssignmentSubmission.builder().id(20L).assignment(graded).status(AssignmentSubmissionStatus.GRADED)
+                        .score(java.math.BigDecimal.valueOf(90)).build()));
+        when(classroomMapper.toAssignmentResponse(any())).thenAnswer(invocation ->
+                AssignmentResponse.builder().id(((Assignment) invocation.getArgument(0)).getId()).build());
+
+        PageResponse<AssignmentResponse> page = service.getAssignmentsOfStudent(1L, 10L, 7L, pageable);
+
+        verify(courseAccessService).requireTeacherOrAdmin(1L, course);
+        assertEquals(2, page.getContent().size());
+        assertEquals(java.math.BigDecimal.valueOf(90), page.getContent().get(0).getMySubmission().getScore());
+        assertNull(page.getContent().get(1).getMySubmission());
+    }
+
+    @Test
+    void assignmentsOfAStudentOutsideTheCourseAreRejected() {
+        Course course = Course.builder().id(10L).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.empty());
+
+        AppException error = assertThrows(AppException.class,
+                () -> service.getAssignmentsOfStudent(1L, 10L, 7L, PageRequest.of(0, 50)));
+
+        assertEquals(ErrorCode.STUDENT_NOT_IN_COURSE, error.getErrorCode());
+    }
+
+    @Test
     void creatingVocabularyAssignmentFixesItsWords() {
         Course course = Course.builder().id(10L).build();
         when(courseRepository.findById(10L)).thenReturn(Optional.of(course));

@@ -159,6 +159,10 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 
 ## Phase 7 — App mobile và phát hành
 
+> ⚠️ `manh-dev` (Phase 1–6) đã được merge vào `main` (PR #108, 15/10 09:46) và workflow `deploy.yml` tự deploy `main` lên Azure. Nếu deploy thành công thì API mini-game cũ **đã bị xoá trên production** trong khi app mobile mới chưa phát hành. Cần kiểm tra trạng thái production (mục "Trước phát hành").
+
+- [x] Tài liệu tích hợp cho team mobile: [minigame_mobile_integration.md](minigame_mobile_integration.md)
+
 **App mobile**
 - [ ] Màn danh sách từ (một màn, chế độ `TOPIC`/`ASSIGNMENT`), dòng nhắc bài tập đang mở
 - [ ] Màn lượt chơi theo câu backend gửi; hiện đúng/sai và đáp án sau khi trả lời
@@ -168,7 +172,30 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [ ] Retry câu trả lời cùng `attemptId` khi mất mạng
 
 **Trước phát hành**
-- [ ] URL audio đổi sang đường dẫn theo id (hoặc ghi nhận rủi ro lộ đáp án)
-- [ ] Admin đã bổ sung dữ liệu cho các từ chưa chơi được
+- [x] URL audio: **giữ nguyên, ghi nhận rủi ro không đáng kể**. Mỗi lượt là một từ và response của lượt đã có `word`, câu Ghép nghĩa (câu 1) cũng hiện từ, nên tên file audio chứa từ không làm lộ thêm gì ở câu Nghe chọn từ
+- [x] Sửa lỗi phát hiện khi chuẩn bị phát hành: danh sách từ, tiến độ topic và bài tập chỉ gồm **từ chơi được**. Trước đó từ đã xuất bản nhưng thiếu dữ liệu vẫn nằm trong danh sách tự chơi: bấm vào bị `8016`, `nextVocabularyId` có thể trỏ vào nó và topic không bao giờ đạt 100%. Từ không còn chơi được sau khi giao bài cũng rời khỏi bài (như từ bị ẩn)
+- [x] Kịch bản đầu cuối trên bản sao dữ liệu (23/23): tự chơi topic (từ không chơi được bị loại); mất mạng gửi lại cùng `attemptId` (không cộng XP hai lần, cả sau khi lượt đã xong), `complete` gửi lại; hai thiết bị cùng bắt đầu (một lượt) và cùng trả lời (một `200`, một `8015`); hai bài cùng topic khác mốc; admin ẩn/hiện từ; giao → nộp thiếu (`9014`) → chơi đủ → nộp → chấm → học sinh xem điểm và bản chụp → nộp lại bị chặn (`4001`)
+- [x] `mvnw test` xanh (584 test)
+- [ ] Kiểm tra production: Azure đã deploy commit `1279a3b` chưa, Flyway V82–V85 đã chạy chưa (`/v3/api-docs` và `/actuator/health` trên production đang trả `500`, trong khi bản chạy local trả `200`)
+- [ ] Đếm từ đang xuất bản chưa chơi được trên dữ liệu thật (câu SQL ở mục "Truy vấn kiểm tra" bên dưới) và gửi danh sách cho admin bổ sung
+- [ ] Admin đã bổ sung dữ liệu cho các từ chưa chơi được; topic đang bật có dưới 4 từ chơi được thì giáo viên chưa giao bài được
 - [ ] Staging với bản sao dữ liệu thật: Flyway V82–V85 chạy; số lượt cũ đang dở bị xoá đúng dự kiến
-- [ ] Kịch bản đầu cuối trên staging: tự chơi; giao → làm → nộp → chấm; hai bài cùng topic; admin ẩn/hiện từ; mất mạng giữa câu; hai thiết bị
+
+**Truy vấn kiểm tra trên dữ liệu thật** (chỉ đọc; xấp xỉ `MinigameQuestions.missingForGames`):
+```sql
+SELECT v.id, v.word, t.name_en AS topic,
+       concat_ws(', ',
+         CASE WHEN coalesce(btrim(v.definition_vi), '') = '' THEN 'DEFINITION_VI' END,
+         CASE WHEN coalesce(btrim(v.audio_us_url), '') = '' AND coalesce(btrim(v.audio_uk_url), '') = '' THEN 'AUDIO' END,
+         CASE WHEN NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v.example_sentences_json, '[]'::jsonb)) s
+                               WHERE s ->> 'sentence' ~* ('\m' || btrim(v.word) || '(s|es|ed|d|ing)?\M'))
+              THEN 'EXAMPLE_SENTENCE' END) AS missing
+FROM vocabulary v JOIN topics t ON t.id = v.topic_id
+WHERE v.status = 'PUBLISHED'
+  AND (coalesce(btrim(v.definition_vi), '') = ''
+       OR (coalesce(btrim(v.audio_us_url), '') = '' AND coalesce(btrim(v.audio_uk_url), '') = '')
+       OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(v.example_sentences_json, '[]'::jsonb)) s
+                      WHERE s ->> 'sentence' ~* ('\m' || btrim(v.word) || '(s|es|ed|d|ing)?\M')))
+ORDER BY topic, v.word;
+```
+Web admin (Phase 5) cũng hiện nhãn "Thiếu dữ liệu chơi" cho từng từ.

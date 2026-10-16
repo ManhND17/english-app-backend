@@ -29,12 +29,6 @@ public interface MinigameRoundRepository extends JpaRepository<MinigameRound, Lo
            "and r.status = com.example.english_app.entity.enums.MinigameRoundStatus.IN_PROGRESS")
     Optional<MinigameRound> findOpenRound(@Param("studentId") Long studentId, @Param("vocabularyId") Long vocabularyId);
 
-    /** Published words of the topic the student has completed at least one round of. */
-    @Query("select count(distinct r.vocabulary.id) from MinigameRound r where r.student.id = :studentId " +
-           "and r.topic.id = :topicId and r.status = com.example.english_app.entity.enums.MinigameRoundStatus.COMPLETED " +
-           "and r.vocabulary.status = com.example.english_app.entity.enums.VocabularyStatus.PUBLISHED")
-    long countCompletedWordsInTopic(@Param("studentId") Long studentId, @Param("topicId") Short topicId);
-
     String COMPLETED = "com.example.english_app.entity.enums.MinigameRoundStatus.COMPLETED";
     String IN_PROGRESS = "com.example.english_app.entity.enums.MinigameRoundStatus.IN_PROGRESS";
 

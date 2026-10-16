@@ -10,6 +10,9 @@ import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
+import com.example.english_app.dto.response.classroom.CourseStudentDetailResponse;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
@@ -46,7 +49,63 @@ class CourseStudentServiceTest {
     @Mock private ClassroomMapper classroomMapper;
     @Mock private CourseAccessService courseAccessService;
     @Mock private PlanAccessService planAccessService;
+    @Mock private AssignmentRepository assignmentRepository;
+    @Mock private AssignmentSubmissionRepository submissionRepository;
     @InjectMocks private CourseStudentService service;
+
+    @Test
+    void studentDetailCarriesProfileAndAssignmentResultsOfTheCourse() {
+        Course course = Course.builder().id(10L).build();
+        User student = User.builder().id(7L).fullName("An").email("an@test.vn").phone("0901").build();
+        CourseStudent enrollment = CourseStudent.builder().id(5L).course(course).student(student)
+                .status(ClassStudentStatus.INACTIVE).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(enrollment));
+        when(studentStatRepository.findByStudentId(7L)).thenReturn(Optional.empty());
+        when(assignmentRepository.countByCourseId(10L)).thenReturn(4L);
+        when(submissionRepository.summarizeStudentsInCourse(10L, List.of(7L))).thenReturn(List.of(
+                new AssignmentSubmissionRepository.StudentAssignmentSummary(7L, 3L, 82.456)));
+        when(classroomMapper.toCourseStudentDetailResponse(eq(enrollment), any(), any())).thenAnswer(invocation ->
+                CourseStudentDetailResponse.builder().id(5L).studentInfo(invocation.getArgument(1)).build());
+
+        CourseStudentDetailResponse detail = service.getStudentInCourse(1L, 10L, 7L);
+
+        verify(courseAccessService).requireTeacherOrAdmin(1L, course);
+        assertEquals("0901", detail.getStudentInfo().getPhone());
+        assertEquals(3L, detail.getCompletedAssignments());
+        assertEquals(4L, detail.getTotalAssignments());
+        assertEquals(82.5, detail.getAverageScore());
+    }
+
+    @Test
+    void studentWithoutSubmissionsHasNoAverage() {
+        Course course = Course.builder().id(10L).build();
+        CourseStudent enrollment = CourseStudent.builder().id(5L).course(course)
+                .student(User.builder().id(7L).build()).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(enrollment));
+        when(assignmentRepository.countByCourseId(10L)).thenReturn(2L);
+        when(submissionRepository.summarizeStudentsInCourse(10L, List.of(7L))).thenReturn(List.of());
+        when(classroomMapper.toCourseStudentDetailResponse(eq(enrollment), any(), any()))
+                .thenReturn(CourseStudentDetailResponse.builder().id(5L).build());
+
+        CourseStudentDetailResponse detail = service.getStudentInCourse(1L, 10L, 7L);
+
+        assertEquals(0L, detail.getCompletedAssignments());
+        assertEquals(2L, detail.getTotalAssignments());
+        assertNull(detail.getAverageScore());
+    }
+
+    @Test
+    void studentOutsideTheCourseIsNotFound() {
+        Course course = Course.builder().id(10L).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.empty());
+
+        AppException error = assertThrows(AppException.class, () -> service.getStudentInCourse(1L, 10L, 7L));
+
+        assertEquals(ErrorCode.STUDENT_NOT_IN_COURSE, error.getErrorCode());
+    }
 
     @Test
     void updateStatusSuspendsEnrollment() {

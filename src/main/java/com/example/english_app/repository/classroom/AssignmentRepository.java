@@ -24,6 +24,8 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     
     List<Assignment> findAllByCourseId(Long courseId);
 
+    long countByCourseId(Long courseId);
+
     List<Assignment> findAllByTeacherId(Long teacherId);
 
     @Query("SELECT a FROM Assignment a WHERE a.course.id = :courseId " +

@@ -118,6 +118,18 @@ public class AssignmentService {
         return toStudentPage(studentId, pageResult, false);
     }
 
+    /** Teacher's view of one student of the course: every assignment of the course with the student's submission. */
+    public PageResponse<AssignmentResponse> getAssignmentsOfStudent(Long actorId, Long courseId, Long studentId,
+            Pageable pageable) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
+                .orElseThrow(() -> ErrorCode.STUDENT_NOT_IN_COURSE.toException());
+        Page<Assignment> pageResult = assignmentRepository.findAllByCourseIdWithKeyword(courseId, null, pageable);
+        return toStudentPage(studentId, pageResult, false);
+    }
+
     /** Assignments of every course the student is ACTIVE in, nearest deadline first, filtered by the student's progress. */
     public PageResponse<AssignmentResponse> getStudentAssignments(Long studentId, StudentAssignmentFilter filter,
             Pageable pageable) {

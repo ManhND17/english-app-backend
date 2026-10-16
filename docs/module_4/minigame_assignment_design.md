@@ -230,7 +230,7 @@ Các API Flashcard (`/gamification/vocabulary-reviews/*`), tiến độ từ, da
 | `FILL_CONTEXT` | `{sentence: "I lost my ____ at the airport.", translationVi}` | `null` | chữ đã khoét trong câu | chữ gõ vào |
 
 - Khoá `A..D` gán sau khi xáo, mỗi câu một thứ tự riêng.
-- `audioUrl` không được chứa chữ của từ: dùng đường dẫn theo id (`/media/vocabulary/{id}/audio`) thay vì tên file theo từ.
+- `audioUrl` là URL audio của từ (US, không có thì UK). Tên file có thể chứa chữ của từ; chấp nhận vì mỗi lượt là một từ và response của lượt đã có `word` (câu 1 cũng hiện từ), nên không lộ thêm đáp án.
 
 ### 5.2 Chấm
 
@@ -285,7 +285,7 @@ Tách `calculateXp`, `updateStreakLogic`, `applySmTwoAlgorithm` khỏi `Gamefica
 ### 7.2 Tính trạng thái từ
 
 Hai query cho mỗi lần mở màn:
-1. Từ của danh sách: `TOPIC` → từ đang xuất bản của topic; `ASSIGNMENT` → `findByIdInAndStatus(assignment.vocabularyIds, PUBLISHED)`.
+1. Từ của danh sách (**từ đang chơi được**: đã xuất bản và `missingForGames` rỗng): `TOPIC` → các từ đó của topic; `ASSIGNMENT` → `findByIdInAndStatus(assignment.vocabularyIds, PUBLISHED)` rồi lọc chơi được. Tiến độ topic (`progress`, ở kết quả lượt và lịch sử topic) tính trên cùng danh sách `TOPIC`.
 2. Tổng hợp lượt theo từ (lượt cũ có `vocabulary_id NULL` tự bị loại):
 ```sql
 SELECT r.vocabulary.id                                                                 AS vocabularyId,
