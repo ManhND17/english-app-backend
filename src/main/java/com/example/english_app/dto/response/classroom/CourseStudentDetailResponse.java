@@ -18,4 +18,9 @@ public class CourseStudentDetailResponse {
     // Thông tin chi tiết kết hợp
     private UserResponse studentInfo;
     private StudentStatResponse studentProgress;
+
+    /** Assignments of this course: how many the student submitted, out of all, and the average graded score. */
+    private long completedAssignments;
+    private long totalAssignments;
+    private Double averageScore;
 }

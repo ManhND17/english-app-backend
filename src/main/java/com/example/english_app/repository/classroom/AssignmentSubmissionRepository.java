@@ -57,6 +57,18 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
 
     List<AssignmentSubmission> findAllByStudentIdAndAssignmentIdIn(Long studentId, Collection<Long> assignmentIds);
 
+    /** Per student of the course: assignments submitted (any status) and the average score of the graded ones. */
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$StudentAssignmentSummary("
+            + "s.student.id, COUNT(s), AVG(CASE WHEN s.status = com.example.english_app.entity.enums.AssignmentSubmissionStatus.GRADED "
+            + "THEN s.score END)) "
+            + "FROM AssignmentSubmission s WHERE s.assignment.course.id = :courseId AND s.student.id IN :studentIds "
+            + "GROUP BY s.student.id")
+    List<StudentAssignmentSummary> summarizeStudentsInCourse(@Param("courseId") Long courseId,
+            @Param("studentIds") Collection<Long> studentIds);
+
+    record StudentAssignmentSummary(Long studentId, Long submitted, Double averageScore) {
+    }
+
     // Học sinh xem lịch sử làm bài của mình trong khoá học
     Page<AssignmentSubmission> findAllByStudentId(Long studentId, Pageable pageable);
 }
