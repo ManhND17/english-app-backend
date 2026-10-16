@@ -9,7 +9,7 @@ import com.example.english_app.entity.enums.Skill;
 import org.springframework.data.domain.Pageable;
 
 public interface AdminQuestionService {
-    PageResponse<AdminQuestionResponse> getQuestions(CefrLevel level, Skill skill, Boolean isActive, Pageable pageable);
+    PageResponse<AdminQuestionResponse> getQuestions(CefrLevel level, Skill skill, Boolean isActive, String keyword, Pageable pageable);
     AdminQuestionResponse getQuestionById(Long id);
     AdminQuestionResponse createQuestion(AdminQuestionRequest request);
     AdminQuestionResponse updateQuestion(Long id, AdminQuestionRequest request);

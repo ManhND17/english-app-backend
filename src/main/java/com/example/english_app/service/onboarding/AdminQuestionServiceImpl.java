@@ -38,8 +38,9 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AdminQuestionResponse> getQuestions(CefrLevel level, Skill skill, Boolean isActive, Pageable pageable) {
-        Page<Question> page = questionRepository.findByFilters(level, skill, isActive, pageable);
+    public PageResponse<AdminQuestionResponse> getQuestions(CefrLevel level, Skill skill, Boolean isActive, String keyword, Pageable pageable) {
+        String cleanKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
+        Page<Question> page = questionRepository.findByFilters(level, skill, isActive, cleanKeyword, pageable);
         return PageResponse.of(page.map(this::mapToResponse));
     }
 
