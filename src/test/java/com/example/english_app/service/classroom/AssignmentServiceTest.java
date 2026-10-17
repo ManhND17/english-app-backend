@@ -4,6 +4,7 @@ import com.example.english_app.dto.request.classroom.AssignmentRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.AssignmentResponse;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionStatsResponse;
+import com.example.english_app.dto.response.classroom.AssignmentSummaryResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.StudentAssignmentFilter;
@@ -229,6 +230,30 @@ class AssignmentServiceTest {
     private Assignment assignment(Long id, Course course) {
         return Assignment.builder().id(id).course(course).title("Unit " + id)
                 .moduleType(ModuleType.VOCABULARY).refId(1L).build();
+    }
+
+    @Test
+    void summaryCountsEveryAssignmentOfTheCourse() {
+        Course course = Course.builder().id(10L).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        Assignment open = Assignment.builder().id(3L).course(course).deadlineAt(LocalDateTime.now().plusDays(2)).build();
+        Assignment overdue = Assignment.builder().id(4L).course(course).deadlineAt(LocalDateTime.now().minusDays(1)).build();
+        Assignment noDeadline = Assignment.builder().id(5L).course(course).build();
+        when(assignmentRepository.findAllByCourseId(10L)).thenReturn(List.of(open, overdue, noDeadline));
+        when(courseStudentRepository.countByCourseIdAndStatus(10L, ClassStudentStatus.ACTIVE)).thenReturn(3L);
+        when(submissionRepository.countByAssignmentIdsAndStatus(List.of(3L, 4L, 5L), ClassStudentStatus.ACTIVE))
+                .thenReturn(List.of(count(3L, AssignmentSubmissionStatus.SUBMITTED, 1L),
+                        count(3L, AssignmentSubmissionStatus.GRADED, 1L),
+                        count(4L, AssignmentSubmissionStatus.LATE, 2L)));
+
+        AssignmentSummaryResponse summary = service.summaryForTeacher(1L, 10L);
+
+        assertEquals(3, summary.getTotal());
+        assertEquals(2, summary.getOpen());
+        assertEquals(3, summary.getActiveStudents());
+        assertEquals(4, summary.getSubmitted());
+        assertEquals(3, summary.getPendingGrading());
+        assertEquals(9, summary.getExpected());
     }
 
     private AssignmentSubmissionRepository.SubmissionStatusCount count(Long assignmentId,

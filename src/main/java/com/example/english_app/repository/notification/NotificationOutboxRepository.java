@@ -25,9 +25,13 @@ public interface NotificationOutboxRepository extends JpaRepository<Notification
                         @Param("sentAt") LocalDateTime sentAt, @Param("error") String error,
                         @Param("attempts") int attempts, @Param("availableAt") LocalDateTime availableAt);
 
+        // available_at and locked_at are written from the app clock (LocalDateTime, Vietnam time), so they are
+        // compared with the app clock too: CURRENT_TIMESTAMP follows the DB session time zone, which may be UTC
+        // (e.g. through the Neon pooler) and would hold every new event back by 7 hours.
         @Query(value = "SELECT * FROM notification_outbox " +
-                        "WHERE (status = 'PENDING' AND available_at <= CURRENT_TIMESTAMP) " +
-                        "OR (status = 'PROCESSING' AND locked_at < CURRENT_TIMESTAMP - INTERVAL '5 minutes') " +
+                        "WHERE (status = 'PENDING' AND available_at <= :now) " +
+                        "OR (status = 'PROCESSING' AND locked_at < :staleBefore) " +
                         "ORDER BY id LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
-        List<NotificationOutboxEvent> lockDispatchableEvents(@Param("limit") int limit);
+        List<NotificationOutboxEvent> lockDispatchableEvents(@Param("limit") int limit,
+                        @Param("now") LocalDateTime now, @Param("staleBefore") LocalDateTime staleBefore);
 }

@@ -3,6 +3,7 @@ package com.example.english_app.service.classroom;
 import com.example.english_app.dto.request.classroom.CourseStudentRequest;
 import com.example.english_app.dto.request.classroom.UpdateCourseStudentStatusRequest;
 import com.example.english_app.dto.response.classroom.CourseStudentResponse;
+import com.example.english_app.dto.response.classroom.CourseStudentSummaryResponse;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
@@ -94,6 +95,30 @@ class CourseStudentServiceTest {
         assertEquals(0L, detail.getCompletedAssignments());
         assertEquals(2L, detail.getTotalAssignments());
         assertNull(detail.getAverageScore());
+    }
+
+    @Test
+    void summaryCountsTheWholeCourseAndAveragesTheStudentsAverages() {
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(Course.builder().id(10L).build()));
+        when(courseStudentRepository.countByCourseIdAndStatus(10L, ClassStudentStatus.ACTIVE)).thenReturn(3L);
+        when(courseStudentRepository.countByCourseIdAndStatus(10L, ClassStudentStatus.INACTIVE)).thenReturn(1L);
+        when(submissionRepository.averageScoresOfStudentsInCourse(10L)).thenReturn(List.of(9.5, 7.0));
+
+        CourseStudentSummaryResponse summary = service.summary(1L, 10L);
+
+        assertEquals(4, summary.getTotal());
+        assertEquals(3, summary.getActive());
+        assertEquals(1, summary.getInactive());
+        assertEquals(8.3, summary.getAverageScore());
+        assertEquals(2, summary.getGradedStudents());
+    }
+
+    @Test
+    void summaryWithoutGradedWorkHasNoAverage() {
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(Course.builder().id(10L).build()));
+        when(submissionRepository.averageScoresOfStudentsInCourse(10L)).thenReturn(List.of());
+
+        assertNull(service.summary(1L, 10L).getAverageScore());
     }
 
     @Test

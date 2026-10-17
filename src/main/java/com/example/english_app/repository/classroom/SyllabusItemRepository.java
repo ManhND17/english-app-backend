@@ -17,6 +17,11 @@ public interface SyllabusItemRepository extends JpaRepository<SyllabusItem, Long
     @EntityGraph(attributePaths = {"topics"})
     List<SyllabusItem> findAllByCourseId(Long courseId);
 
+    long countByCourseId(Long courseId);
+
+    @Query("SELECT MAX(s.weekNumber) FROM SyllabusItem s WHERE s.course.id = :courseId")
+    Short findLastWeek(@Param("courseId") Long courseId);
+
     @Query("SELECT s FROM SyllabusItem s WHERE s.course.id = :courseId " +
             "AND (:keyword IS NULL OR LOWER(s.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))) " +
             "AND (:weekNumber IS NULL OR s.weekNumber = :weekNumber)")

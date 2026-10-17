@@ -75,6 +75,13 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
     record StudentAssignmentSummary(Long studentId, Long submitted, Double averageScore) {
     }
 
+    /** Average graded score of each student enrolled in the course (one row per student with a graded submission). */
+    @Query("SELECT AVG(s.score) FROM AssignmentSubmission s WHERE s.assignment.course.id = :courseId "
+            + "AND s.status = com.example.english_app.entity.enums.AssignmentSubmissionStatus.GRADED AND s.score IS NOT NULL "
+            + "AND s.student.id IN (SELECT cs.student.id FROM CourseStudent cs WHERE cs.course.id = :courseId) "
+            + "GROUP BY s.student.id")
+    List<Double> averageScoresOfStudentsInCourse(@Param("courseId") Long courseId);
+
     // Học sinh xem lịch sử làm bài của mình trong khoá học
     Page<AssignmentSubmission> findAllByStudentId(Long studentId, Pageable pageable);
 }

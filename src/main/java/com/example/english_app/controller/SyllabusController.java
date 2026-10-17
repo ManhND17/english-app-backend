@@ -19,6 +19,7 @@ import com.example.english_app.dto.request.classroom.SyllabusItemRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.SyllabusItemResponse;
+import com.example.english_app.dto.response.classroom.SyllabusSummaryResponse;
 import com.example.english_app.service.classroom.SyllabusService;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
@@ -54,6 +55,12 @@ public class SyllabusController {
         return ResponseEntity.ok(ApiResponse.success(
                 syllabusService.getSyllabusByCourseWithFilters(
                         getCurrentUser().getId(), courseId, keyword, weekNumber, pageable)));
+    }
+
+    @Operation(summary = "Số liệu giáo trình của lớp", description = "Số bài học và tuần cao nhất; không theo bộ lọc của danh sách.")
+    @GetMapping("/summary")
+    public ResponseEntity<ApiResponse<SyllabusSummaryResponse>> getSyllabusSummary(@PathVariable Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(syllabusService.summary(getCurrentUser().getId(), courseId)));
     }
 
     @Operation(summary = "Tạo mới giáo trình")

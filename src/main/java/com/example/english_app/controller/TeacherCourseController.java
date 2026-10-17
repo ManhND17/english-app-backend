@@ -16,6 +16,7 @@ import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.dto.response.classroom.AssignmentResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentDetailResponse;
+import com.example.english_app.dto.response.classroom.CourseStudentSummaryResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentResponse;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.user.User;
@@ -71,6 +72,12 @@ public class TeacherCourseController {
         return ResponseEntity.ok(
                         ApiResponse.success(
                         courseStudentService.getStudentsByCourseWithStats(getCurrentTeacher().getId(), courseId, keyword, status, pageable)));
+    }
+
+    @Operation(summary = "Số liệu học viên của khóa học", description = "Tổng, đang học, tạm ngưng, điểm trung bình; không theo bộ lọc của danh sách.")
+    @GetMapping("/{courseId}/students/summary")
+    public ResponseEntity<ApiResponse<CourseStudentSummaryResponse>> getStudentSummary(@PathVariable Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(courseStudentService.summary(getCurrentTeacher().getId(), courseId)));
     }
 
     @Operation(summary = "Chi tiết một học viên trong khóa học", description = "Hồ sơ, số liệu học tập, kết quả bài tập trong khóa.")

@@ -8,6 +8,7 @@ import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentDetailResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentResponse;
+import com.example.english_app.dto.response.classroom.CourseStudentSummaryResponse;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
@@ -121,6 +122,24 @@ public class CourseStudentService {
                 .currentPage(coursePage.getNumber() + 1)
                 .totalElements(coursePage.getTotalElements())
                 .totalPages(coursePage.getTotalPages())
+                .build();
+    }
+
+    /** Counters of the whole course for the student list's KPI cards; they ignore the list's search and filter. */
+    public CourseStudentSummaryResponse summary(Long actorId, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        long active = courseStudentRepository.countByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE);
+        long inactive = courseStudentRepository.countByCourseIdAndStatus(courseId, ClassStudentStatus.INACTIVE);
+        List<Double> scores = submissionRepository.averageScoresOfStudentsInCourse(courseId);
+        return CourseStudentSummaryResponse.builder()
+                .total(active + inactive)
+                .active(active)
+                .inactive(inactive)
+                .averageScore(scores.isEmpty() ? null
+                        : Math.round(scores.stream().mapToDouble(Double::doubleValue).average().orElse(0) * 10) / 10.0)
+                .gradedStudents(scores.size())
                 .build();
     }
 
