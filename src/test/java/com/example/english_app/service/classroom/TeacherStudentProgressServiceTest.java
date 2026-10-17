@@ -16,12 +16,16 @@ import com.example.english_app.service.adaptive.progress.ProgressHistoryService;
 import com.example.english_app.service.adaptive.progress.ProgressSummaryService;
 import com.example.english_app.service.onboarding.OnboardingLifecycleService;
 import org.junit.jupiter.api.BeforeEach;
+import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
+import com.example.english_app.entity.adaptive.RoadmapVersion;
+import com.example.english_app.repository.adaptive.RoadmapVersionRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +53,7 @@ class TeacherStudentProgressServiceTest {
     @Mock private ProgressSummaryService progressSummaryService;
     @Mock private ProgressHistoryService progressHistoryService;
     @Mock private OnboardingLifecycleService onboardingLifecycleService;
+    @Mock private RoadmapVersionRepository roadmapVersionRepository;
     @InjectMocks private TeacherStudentProgressService service;
 
     private final ProgressHistoryResponse history = mock(ProgressHistoryResponse.class);
@@ -86,11 +91,18 @@ class TeacherStudentProgressServiceTest {
                 StudentOnboarding.builder().roadmapJson("{}").build()));
         when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(
                 StudentStat.builder().totalXp(120).currentStreak((short) 5).build()));
+        RoadmapProgressResponse roadmap = new RoadmapProgressResponse();
+        roadmap.setRoadmapVersion(2);
+        when(onboardingLifecycleService.getRoadmapProgress(STUDENT_ID)).thenReturn(roadmap);
+        LocalDateTime generatedAt = LocalDateTime.of(2026, 10, 5, 8, 0);
+        when(roadmapVersionRepository.findByStudentIdAndRoadmapVersion(STUDENT_ID, 2)).thenReturn(Optional.of(
+                RoadmapVersion.builder().generatedAt(generatedAt).build()));
 
         TeacherStudentProgressResponse response = service.getProgress(TEACHER_ID, STUDENT_ID, "30d");
 
         assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 5);
-        verify(onboardingLifecycleService).getRoadmapProgress(STUDENT_ID);
+        assertThat(response.getRoadmap()).isSameAs(roadmap);
+        assertThat(response.getRoadmapStartedAt()).isEqualTo(generatedAt);
     }
 
     @Test

@@ -7,9 +7,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 public interface LearningEventRepository extends JpaRepository<LearningEvent, UUID> {
+
+    /** A student's events in [from, to); idx_learning_events_student_occurred serves it. */
+    List<LearningEvent> findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
+            Long studentId, LocalDateTime from, LocalDateTime to);
 
     @Modifying
     @Query(value = """

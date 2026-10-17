@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -56,6 +57,11 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
     List<AssignmentSubmission> findByAssignmentId(Long assignmentId);
 
     List<AssignmentSubmission> findAllByStudentIdAndAssignmentIdIn(Long studentId, Collection<Long> assignmentIds);
+
+    /** A student's submissions in [from, to), with their assignment. */
+    @EntityGraph(attributePaths = {"assignment"})
+    List<AssignmentSubmission> findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(
+            Long studentId, LocalDateTime from, LocalDateTime to);
 
     /** Per student of the course: assignments submitted (any status) and the average score of the graded ones. */
     @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$StudentAssignmentSummary("

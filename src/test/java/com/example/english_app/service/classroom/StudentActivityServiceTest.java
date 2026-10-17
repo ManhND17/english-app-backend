@@ -1,0 +1,132 @@
+package com.example.english_app.service.classroom;
+
+import com.example.english_app.dto.response.classroom.StudentActivityResponse;
+import com.example.english_app.entity.adaptive.LearningEvent;
+import com.example.english_app.entity.classroom.Assignment;
+import com.example.english_app.entity.classroom.AssignmentSubmission;
+import com.example.english_app.entity.enums.LearnerSkill;
+import com.example.english_app.entity.enums.LearningEventType;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.entity.ipa.IpaExampleWord;
+import com.example.english_app.entity.speaking.SpeakingScenario;
+import com.example.english_app.entity.vocabulary.Vocabulary;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.adaptive.LearningEventRepository;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
+import com.example.english_app.repository.ipa.IpaExampleWordRepository;
+import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
+import com.example.english_app.repository.vocabulary.VocabularyRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+class StudentActivityServiceTest {
+
+    private static final LocalDate DAY = LocalDate.of(2026, 10, 17);
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private final CourseAccessService courseAccessService = mock(CourseAccessService.class);
+    private final LearningEventRepository eventRepository = mock(LearningEventRepository.class);
+    private final AssignmentSubmissionRepository submissionRepository = mock(AssignmentSubmissionRepository.class);
+    private final AssignmentRepository assignmentRepository = mock(AssignmentRepository.class);
+    private final VocabularyRepository vocabularyRepository = mock(VocabularyRepository.class);
+    private final IpaExampleWordRepository exampleWordRepository = mock(IpaExampleWordRepository.class);
+    private final SpeakingScenarioRepository scenarioRepository = mock(SpeakingScenarioRepository.class);
+    private final StudentActivityService service = new StudentActivityService(courseAccessService, eventRepository,
+            submissionRepository, assignmentRepository, vocabularyRepository, exampleWordRepository, scenarioRepository);
+
+    @Test
+    void listsTheDaysActivitiesNewestFirstWithWhatTheyWereAbout() {
+        when(eventRepository.findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
+                7L, DAY.atStartOfDay(), DAY.plusDays(1).atStartOfDay())).thenReturn(List.of(
+                event(LearningEventType.VOCAB_ROUND_COMPLETED, LearnerSkill.VOCABULARY, 4L, 9, 75, 40,
+                        "{\"vocabularyId\": 11, \"topicId\": 4}"),
+                event(LearningEventType.VOCAB_REVIEWED, LearnerSkill.VOCABULARY, 12L, 8, 50, null, "{}"),
+                event(LearningEventType.PRONUNCIATION_PRACTICED, LearnerSkill.PRONUNCIATION, 30L, 10, 88, null, "{}"),
+                event(LearningEventType.SPEAKING_SESSION_EVALUATED, LearnerSkill.SPEAKING, 5L, 14, 70, 300, "{}"),
+                event(LearningEventType.ROADMAP_GENERATED, null, null, 7, null, null, "{}"),
+                event(LearningEventType.ROADMAP_WEEK_COMPLETED, null, null, 15, null, null, "{\"weekNumber\": 1}")));
+        when(submissionRepository.findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(
+                7L, DAY.atStartOfDay(), DAY.plusDays(1).atStartOfDay())).thenReturn(List.of(
+                AssignmentSubmission.builder().submittedAt(DAY.atTime(16, 0)).assignment(Assignment.builder().id(3L)
+                        .title("Unit 3").moduleType(ModuleType.VOCABULARY).build()).build()));
+        when(vocabularyRepository.findAllById(any())).thenReturn(List.of(
+                Vocabulary.builder().id(11L).word("luggage").build(), Vocabulary.builder().id(12L).word("ticket").build()));
+        when(exampleWordRepository.findAllById(any())).thenReturn(List.of(word(30L, "cat")));
+        when(scenarioRepository.findAllById(any())).thenReturn(List.of(scenario(5, "Đặt phòng khách sạn")));
+        when(assignmentRepository.findAllById(any())).thenReturn(List.of());
+
+        StudentActivityResponse day = service.activities(1L, 7L, DAY);
+
+        assertThat(day.getItems()).extracting(StudentActivityResponse.Item::getType).containsExactly(
+                StudentActivityService.ASSIGNMENT_SUBMITTED, "ROADMAP_WEEK_COMPLETED", "SPEAKING_SESSION_EVALUATED",
+                "PRONUNCIATION_PRACTICED", "VOCAB_ROUND_COMPLETED", "VOCAB_REVIEWED");
+        assertThat(day.getItems()).extracting(StudentActivityResponse.Item::getTitle).containsExactly(
+                "Unit 3", "Tuần 1", "Đặt phòng khách sạn", "cat", "luggage", "ticket");
+        assertEquals(340, day.getTotalSeconds());
+        assertEquals(DAY, day.getDate());
+    }
+
+    @Test
+    void anEmptyDayHasNoItems() {
+        when(eventRepository.findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(any(), any(), any()))
+                .thenReturn(List.of());
+        when(submissionRepository.findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(any(), any(), any()))
+                .thenReturn(List.of());
+
+        StudentActivityResponse day = service.activities(1L, 7L, DAY);
+
+        assertThat(day.getItems()).isEmpty();
+        assertEquals(0, day.getTotalSeconds());
+    }
+
+    @Test
+    void teacherWithoutTheStudentIsDenied() {
+        doThrow(ErrorCode.COURSE_ACCESS_DENIED.toException()).when(courseAccessService).requireStudentViewer(2L, 7L);
+
+        AppException error = assertThrows(AppException.class, () -> service.activities(2L, 7L, DAY));
+
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, error.getErrorCode());
+        verifyNoInteractions(eventRepository);
+    }
+
+    private LearningEvent event(LearningEventType type, LearnerSkill skill, Long entityId, int hour, Integer score,
+                                Integer durationSeconds, String payload) {
+        try {
+            return LearningEvent.builder().eventType(type).skill(skill).entityId(entityId)
+                    .occurredAt(LocalDateTime.of(DAY, java.time.LocalTime.of(hour, 0)))
+                    .score(score == null ? null : score.shortValue()).durationSeconds(durationSeconds)
+                    .payload(objectMapper.readTree(payload)).build();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static IpaExampleWord word(Long id, String text) {
+        IpaExampleWord word = new IpaExampleWord();
+        word.setId(id);
+        word.setWord(text);
+        return word;
+    }
+
+    private static SpeakingScenario scenario(Integer id, String title) {
+        SpeakingScenario scenario = new SpeakingScenario();
+        scenario.setId(id);
+        scenario.setTitleVi(title);
+        return scenario;
+    }
+}

@@ -9,6 +9,8 @@ import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import lombok.Builder;
 import lombok.Data;
 
+import java.time.LocalDateTime;
+
 /**
  * Learner-wide progress of a student for a teacher of one of their courses. Never carries assignments or grades,
  * which stay visible per course only. Sections are null until the student has the data (no placement, no roadmap).
@@ -27,4 +29,6 @@ public class TeacherStudentProgressResponse {
     private ProgressHistoryResponse history;
     /** Roadmap module completion; null until the roadmap is generated. */
     private RoadmapProgressResponse roadmap;
+    /** When the current roadmap was generated: its week 1 starts that day; null without a roadmap. */
+    private LocalDateTime roadmapStartedAt;
 }

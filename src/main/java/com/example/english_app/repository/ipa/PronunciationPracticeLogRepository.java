@@ -1,6 +1,7 @@
 package com.example.english_app.repository.ipa;
 
 import com.example.english_app.entity.ipa.PronunciationPracticeLog;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +13,32 @@ import java.time.LocalDateTime;
 public interface PronunciationPracticeLogRepository extends JpaRepository<PronunciationPracticeLog, Long> {
 
     long countByStudentIdAndPracticedAtGreaterThanEqual(Long studentId, LocalDateTime since);
+
+    /** Count, average score and latest time of the student's IPA practice (teacher summary). */
+    @Query("SELECT COUNT(l.id) AS practiceCount, AVG(l.overallScore) AS averageScore, MAX(l.practicedAt) AS lastPracticedAt " +
+           "FROM PronunciationPracticeLog l WHERE l.student.id = :studentId AND l.practiceType = 'IPA_PHONEME'")
+    PracticeTotals findTotalsByStudentId(@Param("studentId") Long studentId);
+
+    interface PracticeTotals {
+        Long getPracticeCount();
+
+        Double getAverageScore();
+
+        LocalDateTime getLastPracticedAt();
+    }
+
+    /** The student's IPA attempts with their example word and phoneme, newest first, optionally of one phoneme. */
+    @Query(value = "SELECT l, w, p FROM PronunciationPracticeLog l " +
+                   "JOIN IpaExampleWord w ON l.refId = w.id JOIN w.phoneme p " +
+                   "WHERE l.student.id = :studentId AND l.practiceType = 'IPA_PHONEME' " +
+                   "AND (:phonemeId IS NULL OR p.id = :phonemeId) " +
+                   "ORDER BY l.practicedAt DESC, l.id DESC",
+           countQuery = "SELECT COUNT(l) FROM PronunciationPracticeLog l " +
+                        "JOIN IpaExampleWord w ON l.refId = w.id " +
+                        "WHERE l.student.id = :studentId AND l.practiceType = 'IPA_PHONEME' " +
+                        "AND (:phonemeId IS NULL OR w.phoneme.id = :phonemeId)")
+    Page<Object[]> findPracticesForTeacher(@Param("studentId") Long studentId, @Param("phonemeId") Short phonemeId,
+                                           Pageable pageable);
 
     @Query("SELECT w.phoneme.id AS phonemeId, AVG(l.overallScore) AS avgScore, MAX(l.overallScore) AS maxScore, COUNT(l.id) AS practiceCount " +
            "FROM PronunciationPracticeLog l " +

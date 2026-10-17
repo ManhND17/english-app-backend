@@ -23,6 +23,10 @@ public interface SpeakingSessionRepository extends JpaRepository<SpeakingSession
     List<SpeakingSession> findTop20ByStudentIdAndStatusInOrderByStartedAtDescIdDesc(
             Long studentId, Collection<String> statuses);
 
+    /** Every session of the student, newest first (teacher's list). */
+    @EntityGraph(attributePaths = "scenario")
+    Page<SpeakingSession> findByStudentIdOrderByStartedAtDescIdDesc(Long studentId, Pageable pageable);
+
     @EntityGraph(attributePaths = "scenario")
     Page<SpeakingSession> findByStudentIdAndStatusAndEvaluationJsonIsNotNull(
             Long studentId, String status, Pageable pageable);

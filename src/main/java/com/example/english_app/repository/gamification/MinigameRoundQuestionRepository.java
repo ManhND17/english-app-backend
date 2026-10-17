@@ -18,6 +18,13 @@ public interface MinigameRoundQuestionRepository extends JpaRepository<MinigameR
     /** Questions of these rounds, e.g. to find the game types a word was answered wrong in. */
     List<MinigameRoundQuestion> findByRoundIdIn(Collection<Long> roundIds);
 
+    /** Words the student answered wrong most often, across every topic. */
+    @Query("select new com.example.english_app.dto.response.WrongWordResponse(" +
+           "q.round.vocabulary.id, q.round.vocabulary.word, count(q)) from MinigameRoundQuestion q " +
+           "where q.round.student.id = :studentId and q.correct = false and q.round.vocabulary is not null " +
+           "group by q.round.vocabulary.id, q.round.vocabulary.word order by count(q) desc, q.round.vocabulary.id")
+    List<WrongWordResponse> findMostWrongWordsOfStudent(@Param("studentId") Long studentId, Pageable pageable);
+
     /** Words of the topic the student answered wrong most often. */
     @Query("select new com.example.english_app.dto.response.WrongWordResponse(" +
            "q.round.vocabulary.id, q.round.vocabulary.word, count(q)) from MinigameRoundQuestion q " +
