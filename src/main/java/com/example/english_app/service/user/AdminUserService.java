@@ -50,7 +50,7 @@ public class AdminUserService {
                 .isActive(true)
                 .build();
 
-        return toUserResponse(userRepository.save(user));
+        return toUserResponse(userRepository.saveAndFlush(user));
     }
 
     public UserResponse updateUser(Long id, UserUpdateRequest request) {
@@ -68,21 +68,21 @@ public class AdminUserService {
         if (request.getIsActive() != null)
             user.setIsActive(request.getIsActive());
 
-        return toUserResponse(userRepository.save(user));
+        return toUserResponse(userRepository.saveAndFlush(user));
     }
 
     public UserResponse activate(Long id) {
         User user = userRepository.findById(id).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         user.setIsActive(true);
 
-        return toUserResponse(userRepository.save(user));
+        return toUserResponse(userRepository.saveAndFlush(user));
     }
 
     public UserResponse deactivate(Long id) {
         User user = userRepository.findById(id).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         user.setIsActive(false);
 
-        return toUserResponse(userRepository.save(user));
+        return toUserResponse(userRepository.saveAndFlush(user));
     }
 
     public void deleteUser(Long id) {
@@ -103,6 +103,7 @@ public class AdminUserService {
                 .provider(user.getProvider() != null ? user.getProvider().name() : null)
                 .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
                 .build();
     }
 }

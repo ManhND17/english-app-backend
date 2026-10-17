@@ -30,7 +30,7 @@ public class UserService {
         user.setPhone(request.getPhone());
         user.setAvatarUrl(request.getAvatarUrl());
 
-        return toUserResponse(userRepository.save(user));
+        return toUserResponse(userRepository.saveAndFlush(user));
     }
 
     private UserResponse toUserResponse(User user) {
@@ -44,6 +44,7 @@ public class UserService {
                 .provider(user.getProvider() != null ? user.getProvider().name() : null)
                 .isActive(user.getIsActive())
                 .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
                 .build();
     }
 }
