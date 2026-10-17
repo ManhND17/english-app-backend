@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.dto.response.adaptive.TodayPlanResponse;
 import com.example.english_app.dto.response.classroom.StudentActivityResponse;
 import com.example.english_app.entity.adaptive.LearningEvent;
 import com.example.english_app.entity.classroom.Assignment;
@@ -18,12 +19,14 @@ import com.example.english_app.repository.classroom.AssignmentSubmissionReposito
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
+import com.example.english_app.service.adaptive.recommendation.TodayPlanService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,8 +49,10 @@ class StudentActivityServiceTest {
     private final VocabularyRepository vocabularyRepository = mock(VocabularyRepository.class);
     private final IpaExampleWordRepository exampleWordRepository = mock(IpaExampleWordRepository.class);
     private final SpeakingScenarioRepository scenarioRepository = mock(SpeakingScenarioRepository.class);
+    private final TodayPlanService todayPlanService = mock(TodayPlanService.class);
     private final StudentActivityService service = new StudentActivityService(courseAccessService, eventRepository,
-            submissionRepository, assignmentRepository, vocabularyRepository, exampleWordRepository, scenarioRepository);
+            submissionRepository, assignmentRepository, vocabularyRepository, exampleWordRepository, scenarioRepository,
+            todayPlanService);
 
     @Test
     void listsTheDaysActivitiesNewestFirstWithWhatTheyWereAbout() {
@@ -92,6 +97,19 @@ class StudentActivityServiceTest {
 
         assertThat(day.getItems()).isEmpty();
         assertEquals(0, day.getTotalSeconds());
+        assertThat(day.getPlan()).isNull();
+    }
+
+    @Test
+    void includesThePlanSuggestedThatDayAsStored() {
+        when(eventRepository.findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(any(), any(), any()))
+                .thenReturn(List.of());
+        when(submissionRepository.findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(any(), any(), any()))
+                .thenReturn(List.of());
+        TodayPlanResponse plan = TodayPlanResponse.builder().date(DAY).activities(List.of()).build();
+        when(todayPlanService.storedPlan(7L, DAY)).thenReturn(Optional.of(plan));
+
+        assertThat(service.activities(1L, 7L, DAY).getPlan()).isSameAs(plan);
     }
 
     @Test
