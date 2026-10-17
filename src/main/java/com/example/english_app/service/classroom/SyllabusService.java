@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.example.english_app.dto.request.classroom.SyllabusItemRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.SyllabusItemResponse;
+import com.example.english_app.dto.response.classroom.SyllabusSummaryResponse;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.SyllabusItem;
 import com.example.english_app.entity.classroom.TeachingMaterial;
@@ -70,6 +71,17 @@ public class SyllabusService {
         }
 
         return classroomMapper.toSyllabusItemResponse(syllabusItemRepository.save(item));
+    }
+
+    /** Counters of the whole syllabus for the page's KPI cards; they ignore the list's search and week filter. */
+    public SyllabusSummaryResponse summary(Long actorId, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        courseAccessService.requireCourseViewer(actorId, course);
+        return SyllabusSummaryResponse.builder()
+                .lessons(syllabusItemRepository.countByCourseId(courseId))
+                .lastWeek(syllabusItemRepository.findLastWeek(courseId))
+                .build();
     }
 
     public PageResponse<SyllabusItemResponse> getSyllabusByCourseWithFilters(

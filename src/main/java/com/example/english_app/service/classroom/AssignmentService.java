@@ -18,6 +18,7 @@ import com.example.english_app.dto.request.classroom.AssignmentRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.AssignmentResponse;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionStatsResponse;
+import com.example.english_app.dto.response.classroom.AssignmentSummaryResponse;
 import com.example.english_app.dto.response.classroom.MySubmissionResponse;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.StudentAssignmentFilter;
@@ -107,6 +108,33 @@ public class AssignmentService {
                     counts.getOrDefault(assignment.getId(), Map.of())));
             return response;
         });
+    }
+
+    /** Counters of all the course's assignments for the page's KPI cards; they ignore the list's search. */
+    public AssignmentSummaryResponse summaryForTeacher(Long teacherId, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        courseAccessService.requireCourseTeacher(teacherId, course);
+        List<Assignment> assignments = assignmentRepository.findAllByCourseId(courseId);
+        long activeStudents = courseStudentRepository.countByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE);
+        LocalDateTime now = LocalDateTime.now();
+        long submitted = 0;
+        long pending = 0;
+        for (Map<AssignmentSubmissionStatus, Long> byStatus : countSubmissions(assignments).values()) {
+            AssignmentSubmissionStatsResponse stats = buildStats(activeStudents, byStatus);
+            submitted += stats.getSubmittedCount();
+            pending += stats.getSubmittedCount() - stats.getGradedCount();
+        }
+        return AssignmentSummaryResponse.builder()
+                .total(assignments.size())
+                .open(assignments.stream()
+                        .filter(assignment -> assignment.getDeadlineAt() == null || assignment.getDeadlineAt().isAfter(now))
+                        .count())
+                .activeStudents(activeStudents)
+                .pendingGrading(pending)
+                .submitted(submitted)
+                .expected(assignments.size() * activeStudents)
+                .build();
     }
 
     public PageResponse<AssignmentResponse> getAssignmentsForStudent(Long studentId, Long courseId, String keyword,

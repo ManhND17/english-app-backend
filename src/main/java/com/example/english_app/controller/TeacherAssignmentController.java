@@ -21,6 +21,7 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.VocabularyAssignmentProgressResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.AssignmentResponse;
+import com.example.english_app.dto.response.classroom.AssignmentSummaryResponse;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionDetailResponse;
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionResponse;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
@@ -91,6 +92,12 @@ public class TeacherAssignmentController {
             @PathVariable Long assignmentId) {
         assignmentService.deleteAssignment(getCurrentTeacher().getId(), courseId, assignmentId);
         return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    @Operation(summary = "Số liệu bài tập của lớp", description = "Tổng bài, còn hạn, chờ chấm, tỷ lệ nộp; không theo bộ lọc của danh sách.")
+    @GetMapping("/summary")
+    public ResponseEntity<ApiResponse<AssignmentSummaryResponse>> getSummary(@PathVariable Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(assignmentService.summaryForTeacher(getCurrentTeacher().getId(), courseId)));
     }
 
     @Operation(summary = "Tiến độ bài tập từ vựng của từng học viên",
