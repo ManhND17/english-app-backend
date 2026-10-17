@@ -72,12 +72,16 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Query("SELECT q FROM Question q WHERE " +
            "(:level IS NULL OR q.cefrLevel = :level) AND " +
            "(:skill IS NULL OR q.skill = :skill) AND " +
-           "(:isActive IS NULL OR q.isActive = :isActive) " +
+           "(:isActive IS NULL OR q.isActive = :isActive) AND " +
+           "(:keyword IS NULL OR " +
+           " LOWER(q.correctAnswer) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) OR " +
+           " LOWER(CAST(q.contentJson AS string)) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))) " +
            "ORDER BY q.id DESC")
     org.springframework.data.domain.Page<Question> findByFilters(
             @Param("level") CefrLevel level,
             @Param("skill") Skill skill,
             @Param("isActive") Boolean isActive,
+            @Param("keyword") String keyword,
             org.springframework.data.domain.Pageable pageable);
 
     long countByIsActiveTrue();

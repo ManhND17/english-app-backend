@@ -39,9 +39,10 @@ public class AdminQuestionController {
             @RequestParam(required = false) CefrLevel level,
             @RequestParam(required = false) Skill skill,
             @RequestParam(required = false) Boolean isActive,
+            @RequestParam(required = false) String keyword,
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
-                adminQuestionService.getQuestions(level, skill, isActive, pageable)));
+                adminQuestionService.getQuestions(level, skill, isActive, keyword, pageable)));
     }
 
     @Operation(summary = "Lấy chi tiết một câu hỏi theo ID")
