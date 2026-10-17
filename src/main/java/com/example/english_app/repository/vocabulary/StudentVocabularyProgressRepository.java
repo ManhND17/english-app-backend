@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -98,6 +99,20 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
            Pageable pageable);
 
     // ─── Summary Counts ──────────────────────────────────────────────────────
+
+    /** Teacher's word list of a student: optional status and topic, most recently practised first. */
+    @EntityGraph(attributePaths = {"vocabulary", "vocabulary.topic"})
+    @Query(value = "SELECT p FROM StudentVocabularyProgress p WHERE p.student.id = :studentId " +
+                   "AND (:status IS NULL OR p.status = :status) " +
+                   "AND (:topicId IS NULL OR p.vocabulary.topic.id = :topicId) " +
+                   "ORDER BY p.lastPracticedAt DESC NULLS LAST, p.id DESC",
+           countQuery = "SELECT COUNT(p) FROM StudentVocabularyProgress p WHERE p.student.id = :studentId " +
+                        "AND (:status IS NULL OR p.status = :status) " +
+                        "AND (:topicId IS NULL OR p.vocabulary.topic.id = :topicId)")
+    Page<StudentVocabularyProgress> findForTeacher(@Param("studentId") Long studentId,
+                                                   @Param("status") LearningStatus status,
+                                                   @Param("topicId") Short topicId,
+                                                   Pageable pageable);
 
     /** Đếm theo status – dùng cho Vocabulary Summary */
     @Query("SELECT p.status, COUNT(p) FROM StudentVocabularyProgress p " +

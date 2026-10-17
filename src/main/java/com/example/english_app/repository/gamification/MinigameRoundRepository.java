@@ -1,6 +1,7 @@
 package com.example.english_app.repository.gamification;
 
 import com.example.english_app.entity.vocabulary.MinigameRound;
+import com.example.english_app.entity.vocabulary.Topic;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -69,6 +70,10 @@ public interface MinigameRoundRepository extends JpaRepository<MinigameRound, Lo
            "and (:topicId is null or r.topic.id = :topicId) order by r.startedAt desc, r.id desc")
     Page<MinigameRound> findHistory(@Param("studentId") Long studentId, @Param("vocabularyId") Long vocabularyId,
             @Param("topicId") Short topicId, Pageable pageable);
+
+    /** Topics the student has played word rounds of. */
+    @Query("select distinct r.topic from MinigameRound r where r.student.id = :studentId and r.vocabulary is not null")
+    List<Topic> findPlayedTopics(@Param("studentId") Long studentId);
 
     /** Average score of the student's completed word rounds in the topic; null before the first one. */
     @Query("select avg(r.score) from MinigameRound r where r.student.id = :studentId and r.topic.id = :topicId " +

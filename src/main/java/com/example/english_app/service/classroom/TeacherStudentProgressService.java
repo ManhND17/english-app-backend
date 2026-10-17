@@ -3,6 +3,9 @@ package com.example.english_app.service.classroom;
 import com.example.english_app.dto.response.StudentStatResponse;
 import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.dto.response.classroom.TeacherStudentProgressResponse;
+import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
+import com.example.english_app.entity.adaptive.RoadmapVersion;
+import com.example.english_app.repository.adaptive.RoadmapVersionRepository;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
@@ -36,6 +39,7 @@ public class TeacherStudentProgressService {
     private final ProgressSummaryService progressSummaryService;
     private final ProgressHistoryService progressHistoryService;
     private final OnboardingLifecycleService onboardingLifecycleService;
+    private final RoadmapVersionRepository roadmapVersionRepository;
 
     public TeacherStudentProgressResponse getProgress(Long actorId, Long studentId, String range) {
         courseAccessService.requireStudentViewer(actorId, studentId);
@@ -46,6 +50,7 @@ public class TeacherStudentProgressService {
         boolean hasRoadmap = onboardingRepository.findByStudentId(studentId)
                 .map(onboarding -> onboarding.getRoadmapJson() != null)
                 .orElse(false);
+        RoadmapProgressResponse roadmap = hasRoadmap ? onboardingLifecycleService.getRoadmapProgress(studentId) : null;
 
         return TeacherStudentProgressResponse.builder()
                 .student(UserResponse.builder()
@@ -68,7 +73,11 @@ public class TeacherStudentProgressService {
                 .profile(unlessNoPlacement(() -> learnerProfileService.getProfile(studentId)))
                 .summary(unlessNoPlacement(() -> progressSummaryService.summary(studentId)))
                 .history(progressHistoryService.history(studentId, range))
-                .roadmap(hasRoadmap ? onboardingLifecycleService.getRoadmapProgress(studentId) : null)
+                .roadmap(roadmap)
+                .roadmapStartedAt(roadmap == null ? null : roadmapVersionRepository
+                        .findByStudentIdAndRoadmapVersion(studentId, roadmap.getRoadmapVersion())
+                        .map(RoadmapVersion::getGeneratedAt)
+                        .orElse(null))
                 .build();
     }
 
