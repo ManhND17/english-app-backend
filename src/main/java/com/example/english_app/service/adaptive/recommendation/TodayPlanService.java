@@ -43,6 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -157,6 +158,16 @@ public class TodayPlanService {
      * Read-only fast path: serves today's stored plan when nothing that feeds it has changed. Any change, including
      * an item completed since the last build, falls through to the locking rebuild, so this path never writes.
      */
+    /**
+     * The plan the student was given on {@code date}, exactly as stored: never generated nor refreshed here, so a
+     * teacher looking at it does not change the student's plan. Empty when the student did not open it that day.
+     */
+    @Transactional(readOnly = true)
+    public Optional<TodayPlanResponse> storedPlan(Long studentId, LocalDate date) {
+        return planRepository.findByStudentIdAndPlanDateAndTimezone(studentId, date, AppTimeZone.ID)
+                .map(plan -> response(plan, activeItems(itemRepository.findByPlanIdOrderByPositionAsc(plan.getId()))));
+    }
+
     private TodayPlanResponse storedPlanIfUnchanged(
             Long studentId, LocalDate today, LocalDateTime now, int budget, StudentOnboarding onboarding) {
         TodayPlan plan = planRepository.findByStudentIdAndPlanDateAndTimezone(studentId, today, AppTimeZone.ID)

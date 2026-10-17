@@ -16,6 +16,7 @@ import com.example.english_app.repository.classroom.AssignmentSubmissionReposito
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
+import com.example.english_app.service.adaptive.recommendation.TodayPlanService;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -52,6 +53,7 @@ public class StudentActivityService {
     private final VocabularyRepository vocabularyRepository;
     private final IpaExampleWordRepository exampleWordRepository;
     private final SpeakingScenarioRepository scenarioRepository;
+    private final TodayPlanService todayPlanService;
 
     /** {@code date} null = today (Vietnam time). Same access as the progress endpoint. */
     public StudentActivityResponse activities(Long actorId, Long studentId, LocalDate date) {
@@ -91,6 +93,7 @@ public class StudentActivityService {
                 .totalSeconds(items.stream().map(StudentActivityResponse.Item::getDurationSeconds)
                         .filter(Objects::nonNull).mapToInt(Integer::intValue).sum())
                 .items(items)
+                .plan(todayPlanService.storedPlan(studentId, day).orElse(null))
                 .build();
     }
 
