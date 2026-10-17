@@ -18,6 +18,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class NotificationOutboxService {
     private static final int MAX_ATTEMPTS = 10;
+    /** A PROCESSING claim older than this is taken as abandoned (the worker died) and handed out again. */
+    private static final long STALE_LOCK_MINUTES = 5;
 
     private final NotificationOutboxRepository outboxRepository;
     private final UserRepository userRepository;
@@ -43,8 +45,9 @@ public class NotificationOutboxService {
 
     @Transactional
     public List<NotificationOutboxEvent> claimBatch(int limit) {
-        List<NotificationOutboxEvent> events = outboxRepository.lockDispatchableEvents(limit);
         LocalDateTime now = LocalDateTime.now();
+        List<NotificationOutboxEvent> events = outboxRepository.lockDispatchableEvents(limit, now,
+                now.minusMinutes(STALE_LOCK_MINUTES));
         events.forEach(event -> {
             event.setStatus(OutboxEventStatus.PROCESSING);
             event.setLockedAt(now);
