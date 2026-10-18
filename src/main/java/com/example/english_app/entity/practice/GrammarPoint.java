@@ -1,0 +1,46 @@
+package com.example.english_app.entity.practice;
+
+import com.example.english_app.entity.enums.CefrLevel;
+import jakarta.persistence.*;
+import lombok.*;
+
+/** A grammar topic (e.g. present perfect) that grammar exercises are written for. */
+@Entity
+@Table(name = "grammar_points")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class GrammarPoint {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Short id;
+
+    /** Stable code, e.g. {@code PRESENT_PERFECT}. */
+    @Column(nullable = false, unique = true, length = 50)
+    private String code;
+
+    @Column(name = "name_vi", nullable = false, length = 150)
+    private String nameVi;
+
+    @Column(name = "name_en", nullable = false, length = 150)
+    private String nameEn;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "cefr_level", nullable = false, length = 2)
+    private CefrLevel cefrLevel;
+
+    /** Short reminder of the rule, shown before an exercise. */
+    @Column(name = "summary_vi", columnDefinition = "TEXT")
+    private String summaryVi;
+
+    @Column(name = "sort_order", nullable = false)
+    @Builder.Default
+    private Short sortOrder = 0;
+
+    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    private Boolean isActive = true;
+}
