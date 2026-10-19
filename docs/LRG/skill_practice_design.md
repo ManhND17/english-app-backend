@@ -61,7 +61,6 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 |---|---|
 | `skill_exercises.version SMALLINT NOT NULL DEFAULT 1`, `previous_version_id BIGINT NULL` | Sửa bài đã xuất bản bằng cách tạo phiên bản mới (mục 5.3) |
 | `skill_exercises.estimated_minutes SMALLINT NOT NULL` | Dùng cho Kế hoạch hôm nay và thời gian học ước tính |
-| `skill_exercise_attempts.exercise_version SMALLINT NOT NULL` | Biết lượt làm ứng với phiên bản nào |
 | `skill_exercise_attempts.attempt_no SMALLINT NOT NULL` | Lần làm thứ mấy của học viên với bài này (dùng cho độ tin cậy) |
 | `skill_exercise_attempts.duration_seconds INT` | Thời gian làm bài đo trên server |
 | `skill_exercise_attempts.repeat_within_24h BOOLEAN` | Tính lúc nộp, dùng cho độ tin cậy (mục 7) |
@@ -94,8 +93,8 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 
 ### 4.1 Bắt đầu: `POST /skill-exercises/{id}/attempts`
 
-1. Bài phải `PUBLISHED`, nếu không trả `EXERCISE_NOT_AVAILABLE`.
-2. Có lượt `IN_PROGRESS` của học viên cho bài này (`uk_attempt_open`) thì trả lại lượt đó (idempotent). Nếu lượt đó thuộc phiên bản cũ (bài vừa được thay phiên bản), đóng lượt cũ (xóa) rồi tạo lượt mới.
+1. Bài phải `PUBLISHED`, nếu không trả `EXERCISE_NOT_AVAILABLE`. Ngoại lệ: bài `ARCHIVED` mở được khi học viên đi qua bài tập giáo viên đang trỏ tới đúng bài đó (mục 10).
+2. Có lượt `IN_PROGRESS` của học viên cho bài này (`uk_attempt_open`) thì trả lại lượt đó (idempotent). Lượt dở của phiên bản cũ là một `exercise_id` khác nên không chặn lượt mới; job dọn dẹp xóa nó sau 24 giờ.
 3. Tạo lượt mới: `attempt_no = số lượt đã SUBMITTED + 1`, `started_at = now`.
 4. Trả ngữ liệu và câu hỏi **không** có `expected_answer`, `accepted_answers`, `explanation_vi`; bài Nghe không có `transcript`.
 5. Hai request đồng thời: index `uk_attempt_open` chặn bản thứ hai; bắt `DataIntegrityViolationException` rồi đọc lại lượt đang mở.
@@ -104,7 +103,7 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 
 Trong **một transaction**:
 1. Khóa dòng lượt làm (`PESSIMISTIC_WRITE`). Không phải của học viên thì trả `ATTEMPT_NOT_FOUND`; đã `SUBMITTED` thì trả lại kết quả cũ (nộp hai lần không ghi thêm sự kiện).
-2. Phiên bản bài khác `exercise_version` của lượt thì trả `EXERCISE_CHANGED` (409), client bắt đầu lại.
+2. Bài của lượt đã `ARCHIVED` (có phiên bản mới thay hoặc Admin đã ẩn) và lượt không đi qua bài tập giáo viên thì trả `EXERCISE_CHANGED` (409), client bắt đầu lại với bài đang xuất bản. Phát hiện bằng `status`, không bằng `version`: mỗi phiên bản là một dòng riêng và dòng cũ không bao giờ bị sửa, nên `version` của bài mà lượt trỏ tới không bao giờ đổi (mục 5.3).
 3. Chấm (mục 6). Câu bỏ trống tính là sai. `itemId` lạ hoặc trùng thì trả `INVALID_REQUEST`.
 4. `duration_seconds = min(now − started_at, 1800)`.
 5. Lưu `score`, `correct_count`, `total_count`, `listen_count`, `repeat_within_24h`, `status = SUBMITTED`, `submitted_at`; ghi từng câu trả lời vào `skill_exercise_attempt_answers` (đúng/sai từng câu).
@@ -152,6 +151,12 @@ DRAFT ──(xuất bản, qua kiểm tra)──► PUBLISHED ──(ẩn)──
 - Sửa bài `PUBLISHED` = tạo bản sao `DRAFT` (phiên bản mới). Khi bản mới được xuất bản, bản cũ chuyển `ARCHIVED`. Bài tập giáo viên đang trỏ tới bản cũ vẫn làm được bản cũ cho tới khi hết hạn (mục 10).
 - Bài `ARCHIVED` không hiện trong danh sách học viên, nhưng lịch sử lượt làm vẫn đọc được.
 - Xóa: chỉ bài `DRAFT` chưa từng xuất bản.
+
+Phía học viên dựa vào hai điều sau để phát hiện bài đã đổi khi đang làm (mục 4.2 bước 2), nên phía Admin phải giữ đúng:
+- Xuất bản bản mới và chuyển bản trước (`previous_version_id`) sang `ARCHIVED` trong **cùng transaction**. Nếu không, có lúc hai bản cùng `PUBLISHED`: học viên thấy bài trùng và lượt đang làm bản cũ không bị báo `EXERCISE_CHANGED`.
+- Không sửa nội dung (`passage`, `transcript`, câu hỏi, đáp án, giải thích) của dòng `PUBLISHED` hoặc `ARCHIVED`, kể cả qua API sửa câu hỏi. Lượt đang làm và lịch sử chấm dựa vào nội dung dòng cũ đứng yên.
+
+Ví dụ: 9h00 học viên bắt đầu bài 12 (version 1). 9h05 Admin xuất bản bài 20 (version 2, `previous_version_id = 12`), bài 12 thành `ARCHIVED`. 9h10 học viên nộp lượt của bài 12 → `EXERCISE_CHANGED`; app bắt đầu lại và nhận bài 20.
 
 ### 5.4 Audio bài Nghe (`ListeningAudioService`)
 
