@@ -24,6 +24,7 @@
 | Q1 | Nội dung bài Nghe/Đọc/Ngữ pháp do đâu ra? | AI sinh hoặc Admin thêm tay; Admin duyệt trước khi xuất bản (giống từ vựng) |
 | Q2 | Bài luyện có giới hạn theo gói không? | Không. Gói chỉ giới hạn lượt dùng AI như hiện tại |
 | Q3 | Có thêm kỹ năng Viết không? | Không |
+| Q4 | Có lấy lỗi ngữ pháp trong luyện nói để tính điểm Ngữ pháp không? | Không (chốt 19/10/2026, lý do ở mục 6). Điểm Ngữ pháp chỉ đổi qua bài luyện Ngữ pháp |
 
 ---
 
@@ -47,7 +48,6 @@ Thành phần dùng lại được:
 | Sinh nội dung bằng AI rồi duyệt (`VocabularyGenerationService`: Gemini, trạng thái `DRAFT` → `PUBLISHED`) | Quy trình nội dung |
 | Sự kiện học tập và `LearnerModelConsumer` (cập nhật điểm: `mastery += alpha × reliability × (score − mastery)`, `alpha = 0,2`) | Cập nhật điểm kỹ năng |
 | Kế hoạch hôm nay (`TodayPlanService`, các `*CandidateSource`), mốc kỹ năng 60/80 điểm (F7), thời gian học (`StudyTimeConsumer`) | Tự hoạt động khi có sự kiện mới |
-| Lỗi ngữ pháp AI bắt trong luyện nói (`speaking_turns.grammar_errors_json`) | Nguồn điểm ngữ pháp sớm nhất (mục 6) |
 
 ## 2. Mục tiêu
 
@@ -55,7 +55,6 @@ Thành phần dùng lại được:
 2. Kết quả cập nhật điểm kỹ năng (`source` chuyển sang `PRACTICE`), thời gian học, kế hoạch hôm nay, mốc thành tích.
 3. Nội dung do AI sinh, **Admin duyệt** trước khi học viên thấy.
 4. Giáo viên giao được bài Đọc, Nghe, Ngữ pháp như bài tập hiện có.
-5. Ngữ pháp có điểm thay đổi ngay cả trước khi có bài luyện, nhờ lỗi ngữ pháp trong luyện nói (mục 6).
 
 ## 3. Nội dung bài luyện
 
@@ -98,15 +97,19 @@ Admin chọn kỹ năng + CEFR + chủ đề (hoặc chủ điểm ngữ pháp) 
 | R-05 | Thời gian làm bài đo từ lúc bắt đầu đến lúc nộp (tối đa 30 phút được tính vào thời gian học) |
 | R-06 | Bài Nghe: client gửi số lần đã nghe; quá 2 lần vẫn chấm nhưng độ tin cậy giảm |
 
-## 6. Ngữ pháp từ luyện nói (làm trước, nhỏ)
+## 6. Ngữ pháp từ luyện nói: không làm
 
-Khi phiên luyện nói được chấm (`SPEAKING_SESSION_EVALUATED`), ngoài cập nhật kỹ năng Nói như hiện nay, tạo thêm một quan sát cho **Ngữ pháp**:
+Bản 0.2 đề xuất lấy số lỗi ngữ pháp AI bắt trong luyện nói (`speaking_turns.grammar_errors_json`) để tính điểm Ngữ pháp trước khi có bài luyện. **Đã bỏ (19/10/2026)**, vì số lỗi này không đo được năng lực ngữ pháp:
 
-- `score = 100 × max(0, 1 − số lỗi ngữ pháp / số lượt nói của học viên × 0,5)`; ví dụ 6 lượt nói, 3 lỗi → 75.
-- `reliability` thấp (đề xuất 0,3; cấu hình `adaptive.learner.speaking-grammar-reliability`), vì AI có thể bắt sai và phiên ngắn ít dữ liệu.
-- Bỏ qua phiên có dưới 3 lượt nói của học viên.
+| Vấn đề | Chi tiết |
+|---|---|
+| Lỗi do nhận dạng giọng nói | AI chấm trên transcript do nhận dạng giọng nói tạo ra. Nhận dạng hay nghe sai đúng những chỗ ngữ pháp: đuôi `-s`/`-ed`, mạo từ, `he's`/`he is`. Học viên nói đúng vẫn bị tính lỗi vì giọng hoặc micro |
+| Ngưỡng lỗi theo CEFR | Prompt chỉ báo lỗi mà trình độ đó "đáng lẽ phải nắm", nên cùng một câu sai được tính khác nhau ở A2 và B1 |
+| Thưởng cho nói ít | Câu ngắn hợp ngữ cảnh không bị báo lỗi; học viên trả lời "Yes." cả phiên được 100, học viên cố nói câu khó bị trừ |
+| Phụ thuộc prompt | Chỉnh prompt bắt lỗi chặt hay lỏng là điểm của mọi học viên đổi theo |
+| Độ tin cậy thấp không đủ | Luyện nói làm thường xuyên: sau 20 phiên, điểm Ngữ pháp đã bị kéo ~70% về phía tín hiệu này; `source` thành `PRACTICE`, mốc 60/80 và Kế hoạch hôm nay dựa trên đó |
 
-Sau mục 6, Ngữ pháp có `source = PRACTICE` ngay khi học viên luyện nói, trước khi có bài luyện Ngữ pháp.
+Lợi ích (điểm Ngữ pháp đổi sớm hơn khoảng một tuần, trước khi có bài luyện Ngữ pháp) không bù được. Lỗi ngữ pháp vẫn lưu trong `speaking_turns`; sau này có thể dùng cho việc không ảnh hưởng điểm, như thống kê "lỗi hay gặp khi nói" cho giáo viên hoặc gợi ý chủ điểm nên luyện.
 
 ## 7. Tích hợp học thích ứng
 
@@ -203,6 +206,7 @@ CREATE UNIQUE INDEX uk_attempt_open ON skill_exercise_attempts (exercise_id, stu
 | `POST` | `/api/v1/skill-exercises/{id}/attempts` | Bắt đầu (hoặc lấy lại lượt đang làm); trả ngữ liệu và câu hỏi **không có đáp án**; bài Nghe không trả `transcript` |
 | `POST` | `/api/v1/skill-exercises/attempts/{attemptId}/submit` | Body `{ "answers": [{ "itemId": 1, "answer": "B" }], "listenCount": 2 }`; trả điểm, đúng/sai từng câu, đáp án, giải thích, transcript |
 | `GET` | `/api/v1/skill-exercises/attempts?skill=&page=` | Lịch sử lượt làm |
+| `GET` | `/api/v1/skill-exercises/attempts/{attemptId}` | Kết quả một lượt đã nộp (mở lại từ lịch sử); lượt đang làm thì gọi lại API bắt đầu |
 
 **Admin**
 
@@ -227,7 +231,7 @@ Kỹ năng Viết; chấm câu trả lời tự do bằng AI; bài đọc dài n
 
 ## 13. Tiêu chí nghiệm thu
 
-1. Sau một phiên luyện nói có ≥ 3 lượt nói, kỹ năng Ngữ pháp có `source = PRACTICE` và điểm thay đổi theo công thức mục 6.
+1. Phiên luyện nói không làm đổi điểm Ngữ pháp (mục 6); Ngữ pháp chỉ chuyển `source = PRACTICE` sau lượt nộp bài luyện Ngữ pháp đầu tiên.
 2. Admin sinh 3 bài Đọc A2 chủ đề "Du lịch" bằng AI; bài ở `DRAFT`, học viên không thấy; xuất bản xong học viên thấy.
 3. Bài Nghe không xuất bản được khi chưa có audio.
 4. API bắt đầu làm bài không trả đáp án, không trả transcript.
@@ -240,7 +244,7 @@ Kỹ năng Viết; chấm câu trả lời tự do bằng AI; bài đọc dài n
 
 | Bước | Nội dung | Ước lượng |
 |---|---|---|
-| B-1 | Ngữ pháp từ luyện nói (mục 6), cấu hình, test | 0,5 ngày |
+| B-1 | (Bỏ, mục 6) | – |
 | B-2 | Migration, entity, danh mục chủ điểm ngữ pháp (seed) | 1 ngày |
 | B-3 | Admin: CRUD, sinh bằng AI, sinh audio, kiểm tra trước khi xuất bản | 2–3 ngày |
 | B-4 | Học viên: danh sách, làm bài, nộp, chấm, lịch sử | 1,5 ngày |
@@ -249,4 +253,4 @@ Kỹ năng Viết; chấm câu trả lời tự do bằng AI; bài đọc dài n
 | B-7 | Web Admin và Giáo viên | 2 ngày |
 | B-8 | Tài liệu tích hợp mobile, cập nhật tài liệu Module 5 (F8) | 0,5 ngày |
 
-Thứ tự đề xuất: B-1 trước (nhanh, có kết quả ngay), rồi B-2 → B-5 cho Đọc và Ngữ pháp, sau đó thêm Nghe (phụ thuộc audio), cuối cùng B-6, B-7.
+Thứ tự đề xuất: B-2 → B-5 cho Đọc và Ngữ pháp, sau đó thêm Nghe (phụ thuộc audio), cuối cùng B-6, B-7.

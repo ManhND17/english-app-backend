@@ -27,7 +27,7 @@
   Hồ sơ năng lực · Thời gian học · Tiến bộ theo ngày · Mốc kỹ năng · Kế hoạch hôm nay (nguồn mới)
 ```
 
-Riêng **ngữ pháp từ luyện nói** (mục 8) không cần bảng mới: dùng sự kiện `SPEAKING_SESSION_EVALUATED` đã có.
+Luyện nói **không** cập nhật điểm Ngữ pháp (mục 8); Ngữ pháp chỉ có điểm luyện tập từ bài luyện Ngữ pháp.
 
 **Nguyên tắc**
 1. Không dùng AI lúc học viên làm bài và lúc chấm; AI chỉ dùng khi Admin sinh nội dung.
@@ -61,7 +61,6 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 |---|---|
 | `skill_exercises.version SMALLINT NOT NULL DEFAULT 1`, `previous_version_id BIGINT NULL` | Sửa bài đã xuất bản bằng cách tạo phiên bản mới (mục 5.3) |
 | `skill_exercises.estimated_minutes SMALLINT NOT NULL` | Dùng cho Kế hoạch hôm nay và thời gian học ước tính |
-| `skill_exercise_attempts.exercise_version SMALLINT NOT NULL` | Biết lượt làm ứng với phiên bản nào |
 | `skill_exercise_attempts.attempt_no SMALLINT NOT NULL` | Lần làm thứ mấy của học viên với bài này (dùng cho độ tin cậy) |
 | `skill_exercise_attempts.duration_seconds INT` | Thời gian làm bài đo trên server |
 | `skill_exercise_attempts.repeat_within_24h BOOLEAN` | Tính lúc nộp, dùng cho độ tin cậy (mục 7) |
@@ -94,17 +93,19 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 
 ### 4.1 Bắt đầu: `POST /skill-exercises/{id}/attempts`
 
-1. Bài phải `PUBLISHED`, nếu không trả `EXERCISE_NOT_AVAILABLE`.
-2. Có lượt `IN_PROGRESS` của học viên cho bài này (`uk_attempt_open`) thì trả lại lượt đó (idempotent). Nếu lượt đó thuộc phiên bản cũ (bài vừa được thay phiên bản), đóng lượt cũ (xóa) rồi tạo lượt mới.
+1. Bài phải `PUBLISHED`, nếu không trả `EXERCISE_NOT_AVAILABLE`. Ngoại lệ: bài `ARCHIVED` mở được khi học viên đi qua bài tập giáo viên đang trỏ tới đúng bài đó (mục 10).
+2. Có lượt `IN_PROGRESS` của học viên cho bài này (`uk_attempt_open`) thì trả lại lượt đó (idempotent). Lượt dở của phiên bản cũ là một `exercise_id` khác nên không chặn lượt mới; job dọn dẹp xóa nó sau 24 giờ.
 3. Tạo lượt mới: `attempt_no = số lượt đã SUBMITTED + 1`, `started_at = now`.
 4. Trả ngữ liệu và câu hỏi **không** có `expected_answer`, `accepted_answers`, `explanation_vi`; bài Nghe không có `transcript`.
-5. Hai request đồng thời: index `uk_attempt_open` chặn bản thứ hai; bắt `DataIntegrityViolationException` rồi đọc lại lượt đang mở.
+5. Hai request đồng thời: khóa dòng `users` của học viên (`findByIdForUpdate`, như mini-game) trước khi tìm lượt đang mở, nên request thứ hai đợi rồi nhận lại lượt của request đầu. Không bắt `DataIntegrityViolationException`: trên PostgreSQL lỗi ràng buộc làm hỏng cả transaction, không đọc lại được. `uk_skill_attempt_open` giữ làm lớp chặn cuối.
+
+Danh sách bài (`GET /skill-exercises`) không tự lọc theo CEFR: khi có `skill`, bài ở CEFR hiện tại của học viên trong kỹ năng đó xếp trước, các CEFR khác vẫn hiện (học viên vẫn xem được bài dễ hơn hoặc khó hơn).
 
 ### 4.2 Nộp: `POST /skill-exercises/attempts/{attemptId}/submit`
 
 Trong **một transaction**:
 1. Khóa dòng lượt làm (`PESSIMISTIC_WRITE`). Không phải của học viên thì trả `ATTEMPT_NOT_FOUND`; đã `SUBMITTED` thì trả lại kết quả cũ (nộp hai lần không ghi thêm sự kiện).
-2. Phiên bản bài khác `exercise_version` của lượt thì trả `EXERCISE_CHANGED` (409), client bắt đầu lại.
+2. Bài của lượt đã `ARCHIVED` (có phiên bản mới thay hoặc Admin đã ẩn) và lượt không đi qua bài tập giáo viên thì trả `EXERCISE_CHANGED` (409), client bắt đầu lại với bài đang xuất bản. Phát hiện bằng `status`, không bằng `version`: mỗi phiên bản là một dòng riêng và dòng cũ không bao giờ bị sửa, nên `version` của bài mà lượt trỏ tới không bao giờ đổi (mục 5.3).
 3. Chấm (mục 6). Câu bỏ trống tính là sai. `itemId` lạ hoặc trùng thì trả `INVALID_REQUEST`.
 4. `duration_seconds = min(now − started_at, 1800)`.
 5. Lưu `score`, `correct_count`, `total_count`, `listen_count`, `repeat_within_24h`, `status = SUBMITTED`, `submitted_at`; ghi từng câu trả lời vào `skill_exercise_attempt_answers` (đúng/sai từng câu).
@@ -153,6 +154,12 @@ DRAFT ──(xuất bản, qua kiểm tra)──► PUBLISHED ──(ẩn)──
 - Bài `ARCHIVED` không hiện trong danh sách học viên, nhưng lịch sử lượt làm vẫn đọc được.
 - Xóa: chỉ bài `DRAFT` chưa từng xuất bản.
 
+Phía học viên dựa vào hai điều sau để phát hiện bài đã đổi khi đang làm (mục 4.2 bước 2), nên phía Admin phải giữ đúng:
+- Xuất bản bản mới và chuyển bản trước (`previous_version_id`) sang `ARCHIVED` trong **cùng transaction**. Nếu không, có lúc hai bản cùng `PUBLISHED`: học viên thấy bài trùng và lượt đang làm bản cũ không bị báo `EXERCISE_CHANGED`.
+- Không sửa nội dung (`passage`, `transcript`, câu hỏi, đáp án, giải thích) của dòng `PUBLISHED` hoặc `ARCHIVED`, kể cả qua API sửa câu hỏi. Lượt đang làm và lịch sử chấm dựa vào nội dung dòng cũ đứng yên.
+
+Ví dụ: 9h00 học viên bắt đầu bài 12 (version 1). 9h05 Admin xuất bản bài 20 (version 2, `previous_version_id = 12`), bài 12 thành `ARCHIVED`. 9h10 học viên nộp lượt của bài 12 → `EXERCISE_CHANGED`; app bắt đầu lại và nhận bài 20.
+
 ### 5.4 Audio bài Nghe (`ListeningAudioService`)
 
 - Kịch bản lưu trong `transcript` theo dòng `A: ...` / `B: ...` (hội thoại) hoặc văn bản thường (độc thoại).
@@ -186,19 +193,9 @@ Ví dụ: bài Đọc 6 câu, làm lần đầu: 0,8 × 0,75 = 0,6. Làm lại s
 
 Mức 0,8 đặt giữa phát âm (0,6) và luyện nói (1,0): bài nhiều câu, chấm khách quan, nhưng có thể đoán trắc nghiệm.
 
-## 8. Ngữ pháp từ luyện nói
+## 8. Ngữ pháp từ luyện nói: không làm
 
-Trong `LearnerProfileService.applyPractice`, với sự kiện `SPEAKING_SESSION_EVALUATED`, ngoài quan sát kỹ năng Nói như hiện nay, tạo thêm **một quan sát Ngữ pháp** khi payload có đủ dữ liệu:
-
-```
-studentTurns  = payload.studentTurnCount   (bỏ qua nếu < 3)
-grammarErrors = payload.grammarErrorCount
-score         = 100 × max(0, 1 − grammarErrors / studentTurns × 0,5)
-reliability   = adaptive.learner.speaking-grammar-reliability (mặc định 0,3)
-```
-
-- Cần thêm `studentTurnCount`, `grammarErrorCount` vào payload trong `LearningActivityEvents.speakingSessionEvaluated` (đếm từ `speaking_turns` của phiên: lượt của học viên, tổng số phần tử `grammar_errors_json`). Tăng `schemaVersion` của sự kiện; sự kiện cũ không có hai trường này thì bỏ qua quan sát Ngữ pháp.
-- `applyPractice` hiện xử lý **một** quan sát mỗi sự kiện; đổi `observation(event)` thành trả về danh sách quan sát và cập nhật từng kỹ năng trong cùng transaction. `profileVersion` và `totalActivities` chỉ tăng một lần cho mỗi sự kiện.
+Đã bỏ (19/10/2026), lý do ở [Đặc tả mục 6](skill_practice_spec.md): số lỗi AI bắt trên transcript nhận dạng giọng nói lẫn lỗi nhận dạng, đổi theo CEFR và prompt, và thưởng cho câu trả lời ngắn. `SPEAKING_SESSION_EVALUATED` giữ nguyên: chỉ một quan sát kỹ năng Nói; `LearnerProfileService.applyPractice` vẫn xử lý một quan sát mỗi sự kiện.
 
 ## 9. Tích hợp học thích ứng
 
@@ -284,7 +281,6 @@ Học viên không bao giờ nhận `expected_answer`, `accepted_answers`, `expl
 adaptive:
   learner:
     skill-exercise-reliability: ${ADAPTIVE_LEARNER_SKILL_EXERCISE_RELIABILITY:0.8}
-    speaking-grammar-reliability: ${ADAPTIVE_LEARNER_SPEAKING_GRAMMAR_RELIABILITY:0.3}
   study-time:
     skill-exercise-seconds: ${ADAPTIVE_STUDY_TIME_SKILL_EXERCISE_SECONDS:300}
 practice:
@@ -303,7 +299,7 @@ practice:
 
 | Đợt | Nội dung | Điều kiện lên production |
 |---|---|---|
-| 1 | Ngữ pháp từ luyện nói (mục 8) | Test Learner Model qua |
+| 1 | (Bỏ, mục 8) | – |
 | 2 | Bảng, Admin (thêm tay, sinh AI, xuất bản), Đọc + Ngữ pháp cho học viên, sự kiện và Learner Model, thời gian học | Có ít nhất 5 bài đã duyệt mỗi CEFR A1–B1 cho Đọc và Ngữ pháp |
 | 3 | Nghe (audio) | Kiểm tra chất lượng audio hội thoại |
 | 4 | Kế hoạch hôm nay (mục 9.4) | Sau đợt 2, khi đã có đủ bài để đề xuất |
@@ -315,7 +311,7 @@ Mobile chỉ thấy mục mới khi API của đợt tương ứng đã lên pro
 
 | Loại | Nội dung |
 |---|---|
-| Đơn vị | `ExerciseGrader` cho từng dạng câu (chuẩn hóa, đáp án thay thế, nối sai một cặp); `ExerciseContentValidator` (từng luật ở mục 5.2); công thức độ tin cậy (mục 7) và điểm Ngữ pháp từ luyện nói (mục 8); `SkillExerciseCandidateSource` (yếu/mục tiêu, lọc 7 ngày, hạ CEFR khi hết bài) |
+| Đơn vị | `ExerciseGrader` cho từng dạng câu (chuẩn hóa, đáp án thay thế, nối sai một cặp); `ExerciseContentValidator` (từng luật ở mục 5.2); công thức độ tin cậy (mục 7); `SkillExerciseCandidateSource` (yếu/mục tiêu, lọc 7 ngày, hạ CEFR khi hết bài) |
 | Service | Bắt đầu idempotent; nộp hai lần không ghi thêm sự kiện; `EXERCISE_CHANGED` khi đổi phiên bản; học viên khác không đọc được lượt làm; API "đang làm" không có đáp án |
 | Tích hợp Postgres | Migration và ràng buộc mới (`ck_today_plan_item_type`, `assignments_module_type_check`); `uk_attempt_open` dưới hai request đồng thời; truy vấn chọn bài cho Kế hoạch hôm nay |
 | Luồng sự kiện | Nộp bài → kỹ năng chuyển `PRACTICE`, `mastery` đổi đúng công thức, thời gian học tăng, Kế hoạch hôm nay tính lại, mốc 60/80 được trao khi vượt ngưỡng |
