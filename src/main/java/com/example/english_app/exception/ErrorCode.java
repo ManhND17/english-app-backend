@@ -106,6 +106,12 @@ public enum ErrorCode {
     CUSTOM_SCENARIO_LIMIT_REACHED(8117, "Bạn đã tạo tối đa số kịch bản của gói hiện tại. Hãy xoá bớt hoặc nâng cấp gói Premium", HttpStatus.FORBIDDEN),
     SCENARIO_SUGGESTION_INVALID(8118, "AI chưa tạo được gợi ý hợp lệ, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
 
+    // Skill practice (reading, listening, grammar)
+    EXERCISE_NOT_FOUND(8201, "Bài luyện không tồn tại", HttpStatus.NOT_FOUND),
+    EXERCISE_NOT_AVAILABLE(8202, "Bài luyện chưa được xuất bản hoặc đã bị ẩn", HttpStatus.CONFLICT),
+    EXERCISE_CHANGED(8203, "Bài luyện vừa được cập nhật, vui lòng làm lại bài mới", HttpStatus.CONFLICT),
+    ATTEMPT_NOT_FOUND(8204, "Lượt làm bài không tồn tại", HttpStatus.NOT_FOUND),
+
     // Classroom
     COURSE_NOT_FOUND(9001, "Khóa học không tồn tại", HttpStatus.NOT_FOUND),
     STUDENT_ALREADY_IN_COURSE(9002, "Học viên đã tham gia khóa học này", HttpStatus.BAD_REQUEST),

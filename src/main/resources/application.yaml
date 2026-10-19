@@ -138,6 +138,14 @@ adaptive:
     stuck-after-ms: ${ADAPTIVE_WORKER_STUCK_AFTER_MS:600000}
     max-backoff-seconds: ${ADAPTIVE_WORKER_MAX_BACKOFF_SECONDS:300}
 
+practice:
+  max-attempt-seconds: ${PRACTICE_MAX_ATTEMPT_SECONDS:1800}
+  open-attempt-ttl-hours: ${PRACTICE_OPEN_ATTEMPT_TTL_HOURS:24}
+  repeat-window-hours: ${PRACTICE_REPEAT_WINDOW_HOURS:24}
+  max-listens: ${PRACTICE_MAX_LISTENS:2}
+  # Deletes attempts left open longer than open-attempt-ttl-hours.
+  cleanup-cron: ${PRACTICE_CLEANUP_CRON:0 30 3 * * *}
+
 account:
   deletion:
     # Login identity is released immediately. Polling is only recovery for the after-commit wake-up.
