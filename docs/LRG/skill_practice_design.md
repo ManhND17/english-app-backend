@@ -61,6 +61,9 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 |---|---|
 | `skill_exercises.version SMALLINT NOT NULL DEFAULT 1`, `previous_version_id BIGINT NULL` | Sửa bài đã xuất bản bằng cách tạo phiên bản mới (mục 5.3) |
 | `skill_exercises.estimated_minutes SMALLINT NOT NULL` | Dùng cho Kế hoạch hôm nay và thời gian học ước tính |
+| `skill_exercises.lock_version BIGINT NOT NULL DEFAULT 0` | Optimistic locking, không để hai Admin âm thầm ghi đè cùng bản nháp |
+| `skill_exercises.published_by BIGINT NULL` | Audit Admin đã duyệt và xuất bản đúng phiên bản này |
+| Unique partial index trên `previous_version_id` | Một phiên bản chỉ có tối đa một bản kế tiếp, lịch sử không bị phân nhánh |
 | `skill_exercise_attempts.attempt_no SMALLINT NOT NULL` | Lần làm thứ mấy của học viên với bài này (dùng cho độ tin cậy) |
 | `skill_exercise_attempts.duration_seconds INT` | Thời gian làm bài đo trên server |
 | `skill_exercise_attempts.repeat_within_24h BOOLEAN` | Tính lúc nộp, dùng cho độ tin cậy (mục 7) |
@@ -302,7 +305,7 @@ practice:
 
 ## 13. Mã lỗi mới
 
-`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED`), `EXERCISE_CHANGED` (409, phiên bản đổi khi đang làm), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`.
+`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED` và không được truy cập qua một lượt/bài tập hợp lệ), `EXERCISE_CHANGED` (409, phiên bản của lượt làm đã bị `ARCHIVED`), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`.
 
 ## 14. Triển khai từng phần
 
@@ -321,7 +324,7 @@ Mobile chỉ thấy mục mới khi API của đợt tương ứng đã lên pro
 | Loại | Nội dung |
 |---|---|
 | Đơn vị | `ExerciseGrader` cho từng dạng câu (chuẩn hóa, đáp án thay thế, nối sai một cặp); `ExerciseContentValidator` (từng luật ở mục 5.2); công thức độ tin cậy (mục 7) và điểm Ngữ pháp từ luyện nói (mục 8); `SkillExerciseCandidateSource` (yếu/mục tiêu, lọc 7 ngày, hạ CEFR khi hết bài) |
-| Service | Bắt đầu idempotent; nộp hai lần không ghi thêm sự kiện; `EXERCISE_CHANGED` khi đổi phiên bản; học viên khác không đọc được lượt làm; API "đang làm" không có đáp án |
+| Service | Bắt đầu idempotent; nộp hai lần không ghi thêm sự kiện; nộp lượt của bản vừa bị `ARCHIVED` trả `EXERCISE_CHANGED` trừ luồng assignment; học viên khác không đọc được lượt làm; API "đang làm" không có đáp án |
 | Tích hợp Postgres | Migration và ràng buộc mới (`ck_today_plan_item_type`, `assignments_module_type_check`); `uk_attempt_open` dưới hai request đồng thời; truy vấn chọn bài cho Kế hoạch hôm nay |
 | Luồng sự kiện | Nộp bài → kỹ năng chuyển `PRACTICE`, `mastery` đổi đúng công thức, thời gian học tăng, Kế hoạch hôm nay tính lại, mốc 60/80 được trao khi vượt ngưỡng |
 | Bài tập | Giao bài Đọc → học viên làm → bài nộp `GRADED` với đúng điểm; bản `ARCHIVED` vẫn làm được qua bài tập |
