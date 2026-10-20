@@ -77,11 +77,23 @@ public class SkillExerciseAdminService {
 
     @Transactional
     public AdminSkillExerciseResponse create(SkillExerciseUpsertRequest request) {
+        return createDraft(request, ExerciseOrigin.MANUAL);
+    }
+
+    /** Persists an already validated AI candidate on the authenticated request thread. */
+    @Transactional
+    public AdminSkillExerciseResponse createGeneratedDraft(SkillExerciseUpsertRequest request) {
+        return createDraft(request, ExerciseOrigin.AI);
+    }
+
+    private AdminSkillExerciseResponse createDraft(
+            SkillExerciseUpsertRequest request,
+            ExerciseOrigin origin) {
         User admin = currentAdmin();
         SkillExercise exercise = SkillExercise.builder()
                 .status(ExerciseStatus.DRAFT)
                 .version((short) 1)
-                .origin(ExerciseOrigin.MANUAL)
+                .origin(origin)
                 .createdBy(admin)
                 .build();
         applyEditableFields(exercise, request);
@@ -221,7 +233,7 @@ public class SkillExerciseAdminService {
             SkillExerciseUpsertRequest request) {
         exercise.setSkill(request.skill());
         exercise.setCefrLevel(request.cefrLevel());
-        exercise.setTitle(request.title().trim());
+        exercise.setTitle(trimToNull(request.title()));
         exercise.setEstimatedMinutes(request.estimatedMinutes());
 
         if (request.skill() == PracticeSkill.GRAMMAR) {

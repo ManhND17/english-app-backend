@@ -169,6 +169,40 @@ class ExerciseContentValidatorTest {
     }
 
     @Test
+    void listeningTranscriptMustHaveEnoughWordsForTheSupportedAudioRange() {
+        SkillExercise exercise = listeningExercise();
+        exercise.setTranscript("A: Hello. B: Hi.");
+
+        ExerciseContentValidationResponse result = validator.validate(
+                exercise, multipleChoiceItems(true), ExerciseContentValidator.Phase.DRAFT);
+
+        assertThat(codes(result)).contains("LISTENING_WORD_COUNT");
+    }
+
+    @Test
+    void rejectsMetadataOutsideThePersistenceConstraints() {
+        SkillExercise exercise = readingExercise(words(80));
+        exercise.setTitle("x".repeat(201));
+        exercise.setEstimatedMinutes((short) 31);
+
+        ExerciseContentValidationResponse result = validator.validate(
+                exercise, multipleChoiceItems(true), ExerciseContentValidator.Phase.DRAFT);
+
+        assertThat(codes(result)).contains("TITLE_TOO_LONG", "ESTIMATED_MINUTES");
+    }
+
+    @Test
+    void rejectsAiAnswerThatWouldExceedTheDatabaseColumn() {
+        List<SkillExerciseItem> items = multipleChoiceItems(true);
+        items.getFirst().setExpectedAnswer("x".repeat(501));
+
+        ExerciseContentValidationResponse result = validator.validate(
+                readingExercise(words(80)), items, ExerciseContentValidator.Phase.DRAFT);
+
+        assertThat(codes(result)).contains("EXPECTED_ANSWER_TOO_LONG");
+    }
+
+    @Test
     void missingExplanationIsWarningForDraftAndErrorForPublish() {
         List<SkillExerciseItem> items = multipleChoiceItems(false);
 
@@ -217,7 +251,7 @@ class ExerciseContentValidatorTest {
                 .cefrLevel(CefrLevel.A1)
                 .topic(Topic.builder().id((short) 1).isActive(true).build())
                 .title("At the station")
-                .transcript("A: Where is the train? B: It is on platform two.")
+                .transcript("word ".repeat(80))
                 .estimatedMinutes((short) 5)
                 .build();
     }

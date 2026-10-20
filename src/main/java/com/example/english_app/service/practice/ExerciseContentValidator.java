@@ -86,6 +86,14 @@ public class ExerciseContentValidator {
         }
         if (isBlank(exercise.getTitle())) {
             errors.add(issue("TITLE_REQUIRED", "title", null, "Tiêu đề bài luyện không được để trống"));
+        } else if (exercise.getTitle().length() > 200) {
+            errors.add(issue("TITLE_TOO_LONG", "title", null, "Tiêu đề bài luyện tối đa 200 ký tự"));
+        }
+        if (exercise.getEstimatedMinutes() == null
+                || exercise.getEstimatedMinutes() < 1
+                || exercise.getEstimatedMinutes() > 30) {
+            errors.add(issue("ESTIMATED_MINUTES", "estimatedMinutes", null,
+                    "Thời gian dự kiến phải từ 1 đến 30 phút"));
         }
     }
 
@@ -142,6 +150,12 @@ public class ExerciseContentValidator {
             if (isBlank(exercise.getTranscript())) {
                 errors.add(issue("LISTENING_TRANSCRIPT", "transcript", null,
                         "Bài Nghe phải có kịch bản"));
+            } else {
+                int words = countWords(exercise.getTranscript());
+                if (words < 75 || words > 300) {
+                    errors.add(issue("LISTENING_WORD_COUNT", "transcript", null,
+                            "Kịch bản bài Nghe phải có 75–300 từ; hiện có " + words + " từ"));
+                }
             }
             if (phase == Phase.PUBLISH
                     && (isBlank(exercise.getAudioUrl())
@@ -207,6 +221,9 @@ public class ExerciseContentValidator {
             if (isBlank(item.getExpectedAnswer())) {
                 errors.add(issue("EXPECTED_ANSWER_REQUIRED", "items.expectedAnswer", position,
                         "Đáp án chuẩn không được để trống"));
+            } else if (item.getExpectedAnswer().length() > 500) {
+                errors.add(issue("EXPECTED_ANSWER_TOO_LONG", "items.expectedAnswer", position,
+                        "Đáp án chuẩn tối đa 500 ký tự"));
             }
             validateAcceptedAnswers(item, errors);
             validateByType(skill, item, errors);

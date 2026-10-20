@@ -139,6 +139,7 @@ public enum ErrorCode {
     EXERCISE_CHANGED(9208, "Bài luyện đã có phiên bản mới, vui lòng bắt đầu lại", HttpStatus.CONFLICT),
     EXERCISE_EDIT_CONFLICT(9209, "Bản nháp đã được người khác cập nhật, vui lòng tải lại", HttpStatus.CONFLICT),
     EXERCISE_VERSION_ALREADY_EXISTS(9210, "Bài luyện đã có một phiên bản nháp kế tiếp", HttpStatus.CONFLICT),
+    SKILL_EXERCISE_GENERATION_FAILED(9211, "Không thể sinh bài luyện bằng AI", HttpStatus.BAD_GATEWAY),
 
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);

@@ -1,14 +1,17 @@
 package com.example.english_app.controller;
 
+import com.example.english_app.dto.request.practice.SkillExerciseGenerateRequest;
 import com.example.english_app.dto.request.practice.SkillExerciseUpsertRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.practice.AdminSkillExerciseResponse;
 import com.example.english_app.dto.response.practice.AdminSkillExerciseSummaryResponse;
+import com.example.english_app.dto.response.practice.SkillExerciseGenerationResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.service.practice.SkillExerciseAdminService;
+import com.example.english_app.service.practice.SkillExerciseGenerationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -37,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminSkillExerciseController {
 
     private final SkillExerciseAdminService adminService;
+    private final SkillExerciseGenerationService generationService;
 
     @GetMapping
     @Operation(summary = "Danh sách bài luyện cho Admin")
@@ -64,6 +68,14 @@ public class AdminSkillExerciseController {
             @Valid @RequestBody SkillExerciseUpsertRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(adminService.create(request), "Đã tạo bản nháp bài luyện"));
+    }
+
+    @PostMapping("/generate")
+    @Operation(summary = "Sinh song song 1–3 bản nháp bằng Gemini; mỗi bài sai được sửa tự động một lần")
+    public ResponseEntity<ApiResponse<SkillExerciseGenerationResponse>> generate(
+            @Valid @RequestBody SkillExerciseGenerateRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(generationService.generate(request),
+                "Đã hoàn tất sinh bản nháp bài luyện"));
     }
 
     @PutMapping("/{id}")

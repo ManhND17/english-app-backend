@@ -118,6 +118,24 @@ class SkillExerciseAdminServiceTest {
     }
 
     @Test
+    void createsGeneratedDraftWithAiOriginAndAuthenticatedAdmin() {
+        when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(exerciseRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            SkillExercise saved = invocation.getArgument(0);
+            saved.setId(11L);
+            return saved;
+        });
+        when(itemRepository.saveAllAndFlush(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminSkillExerciseResponse response = service.createGeneratedDraft(request(null));
+
+        assertThat(response.id()).isEqualTo(11L);
+        assertThat(response.origin()).isEqualTo(ExerciseOrigin.AI);
+        assertThat(response.createdBy().id()).isEqualTo(7L);
+    }
+
+    @Test
     void updatingPublishedExerciseCreatesSuccessorDraftWithoutMutatingPublishedRow() {
         SkillExercise published = publishedExercise();
         when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(published));

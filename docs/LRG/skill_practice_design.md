@@ -123,8 +123,50 @@ Lượt `IN_PROGRESS` quá 24 giờ được xóa bởi job dọn dẹp hằng n
 - Mỗi bài một lời gọi `AiTextService.generateSkillExercise(...)`, chạy song song trên virtual thread như `VocabularyGenerationService`; tối đa 3 bài mỗi request để request xong trong ~60 giây.
 - Prompt yêu cầu **trả đúng JSON** theo schema (ngữ liệu, danh sách câu theo mục 3.1, `explanationVi`, `estimatedMinutes`) và nêu ràng buộc theo CEFR: độ dài đoạn (A1 ≈ 80 từ … C1 ≈ 350), độ dài kịch bản Nghe (30–120 giây ≈ 75–300 từ), số câu 5–8, các dạng câu được phép cho từng kỹ năng (đặc tả mục 3).
 - Kết quả qua `ExerciseContentValidator` (mục 5.2). Lỗi thì gọi lại **một lần**, kèm danh sách lỗi trong prompt; vẫn lỗi thì bỏ bài đó và báo trong phản hồi (`generated`, `failed: [{ reason }]`). Không lưu bài lỗi.
-- Bài hợp lệ lưu ở `DRAFT`, `created_by = admin`. Bài Nghe sinh audio ngay sau khi lưu (mục 5.4); lỗi audio không làm mất bài, Admin bấm "Sinh lại audio".
+- Bài hợp lệ lưu ở `DRAFT`, `created_by = admin`. Khi PR audio (mục 5.4) được triển khai, bài Nghe sẽ sinh audio sau khi lưu; lỗi audio không làm mất bài và Admin có thể bấm "Sinh lại audio".
 - Admin thêm tay: cùng API tạo/sửa, cùng bộ kiểm tra khi xuất bản.
+
+#### 5.1.1 Contract đã triển khai ở PR3
+
+Request:
+
+```json
+{
+  "skill": "READING",
+  "cefr": "A2",
+  "topicId": 3,
+  "grammarPointId": null,
+  "count": 3
+}
+```
+
+- `READING`/`LISTENING` nhận đúng `topicId`; `GRAMMAR` nhận đúng `grammarPointId`, và CEFR phải khớp danh mục ngữ pháp.
+- Chỉ hỗ trợ A1–C1 và 1–3 bài mỗi request. Server kiểm tra target trước khi gọi Gemini để không tốn request vô ích.
+- Các lời gọi Gemini chạy song song; mỗi bài sai schema hoặc sai validator được sinh lại đúng một lần. Thao tác lưu chạy tuần tự trên request thread để giữ đúng Admin trong `createdBy`.
+- Quy tắc Ngữ pháp trong bản nháp luôn lấy từ `grammar_points.summary_vi` đã kiểm duyệt, không tin phần quy tắc do AI tự viết.
+- PR3 chỉ sinh `transcript` cho bài Nghe. `audioUrl` và `audioDurationSeconds` vẫn rỗng; validator vì vậy không cho xuất bản bài Nghe trước khi PR audio hoàn tất.
+
+Response `200 OK` hỗ trợ thành công một phần (kể cả khi không variant nào vượt qua kiểm tra):
+
+```json
+{
+  "success": true,
+  "data": {
+    "requestedCount": 3,
+    "generatedCount": 2,
+    "failedCount": 1,
+    "generated": [{ "id": 123, "status": "DRAFT", "origin": "AI" }],
+    "failed": [{
+      "variant": 3,
+      "reasonCode": "AI_CONTENT_INVALID",
+      "reason": "Nội dung AI không vượt qua kiểm tra chất lượng sau 2 lần thử",
+      "validationErrors": []
+    }]
+  }
+}
+```
+
+`generated` luôn là các dòng `DRAFT`, `origin=AI`. Lỗi riêng của một variant không rollback các variant hợp lệ; lỗi DB khi lưu không bị che thành lỗi AI.
 
 ### 5.2 Kiểm tra nội dung (`ExerciseContentValidator`)
 
@@ -139,6 +181,7 @@ Lượt `IN_PROGRESS` quá 24 giờ được xóa bởi job dọn dẹp hằng n
 | Đọc: số từ của đoạn trong khoảng của CEFR (±30%) | ✓ | ✓ |
 | Ngữ pháp: có `grammar_point_id`, `passage` (tóm tắt quy tắc) không rỗng | ✓ | ✓ |
 | Nghe: có `audio_url`, `audio_duration_s` trong khoảng 30–120 giây | – | ✓ |
+| Nghe: transcript có 75–300 từ | ✓ | ✓ |
 | Mọi câu có `explanation_vi` | cảnh báo | ✓ |
 
 Mốc số từ dùng để kiểm tra bài Đọc là A1=80, A2=120, B1=180, B2=250, C1=350; khoảng hợp lệ bằng ±30% quanh mốc. `DRAFT` thủ công dùng cùng kiểm tra cấu trúc như bản AI để không lưu dữ liệu sai schema; thiếu giải thích vẫn lưu được nhưng xuất hiện trong `warnings`. Response chi tiết luôn trả `publishValidation` để Web Admin biết chính xác bài còn thiếu gì trước khi bấm xuất bản.
@@ -319,7 +362,7 @@ practice:
 
 ## 13. Mã lỗi mới
 
-`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED` và không được truy cập qua một lượt/bài tập hợp lệ), `EXERCISE_CHANGED` (409, phiên bản của lượt làm đã bị `ARCHIVED`), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `EXERCISE_EDIT_CONFLICT` (stale `lockVersion`), `EXERCISE_VERSION_ALREADY_EXISTS` (đã có successor `DRAFT`), `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`.
+`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED` và không được truy cập qua một lượt/bài tập hợp lệ), `EXERCISE_CHANGED` (409, phiên bản của lượt làm đã bị `ARCHIVED`), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `EXERCISE_EDIT_CONFLICT` (stale `lockVersion`), `EXERCISE_VERSION_ALREADY_EXISTS` (đã có successor `DRAFT`), `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`, `SKILL_EXERCISE_GENERATION_FAILED` (lỗi Gemini/schema; được retry nội bộ và chỉ trả thành variant thất bại nếu lần hai vẫn lỗi).
 
 ## 14. Triển khai từng phần
 
