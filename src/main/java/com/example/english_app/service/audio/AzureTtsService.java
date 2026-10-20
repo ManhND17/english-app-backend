@@ -56,6 +56,15 @@ public class AzureTtsService {
         return callTtsApi(ssml);
     }
 
+    /** Synthesizes trusted SSML built by an internal service, including multi-voice listening scripts. */
+    public byte[] synthesizeSsml(String ssml) {
+        if (ssml == null || ssml.isBlank() || ssml.length() > 30_000
+                || !ssml.stripLeading().startsWith("<speak")) {
+            throw new IllegalArgumentException("SSML must contain a valid speak document");
+        }
+        return callTtsApi(ssml);
+    }
+
     /**
      * Chuyển đổi âm vị IPA thành âm thanh MP3 chuẩn xác bằng thẻ SSML phoneme.
      *
@@ -73,8 +82,8 @@ public class AzureTtsService {
                 "  </voice>" +
                 "</speak>",
                 voiceName != null ? voiceName : VOICE_MALE_US,
-                cleanIpa,
-                cleanIpa
+                escapeXml(cleanIpa),
+                escapeXml(cleanIpa)
         );
 
         try {
@@ -115,7 +124,7 @@ public class AzureTtsService {
         }
     }
 
-    private String escapeXml(String input) {
+    private static String escapeXml(String input) {
         if (input == null) return "";
         return input.replace("&", "&amp;")
                 .replace("<", "&lt;")

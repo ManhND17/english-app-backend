@@ -156,6 +156,10 @@ public class ExerciseContentValidator {
                     errors.add(issue("LISTENING_WORD_COUNT", "transcript", null,
                             "Kịch bản bài Nghe phải có 75–300 từ; hiện có " + words + " từ"));
                 }
+                if (!ListeningSsmlBuilder.isDialogueFormatValid(exercise.getTranscript())) {
+                    errors.add(issue("LISTENING_DIALOGUE_FORMAT", "transcript", null,
+                            "Nếu dùng hội thoại, mỗi dòng phải bắt đầu bằng A: hoặc B:"));
+                }
             }
             if (phase == Phase.PUBLISH
                     && (isBlank(exercise.getAudioUrl())

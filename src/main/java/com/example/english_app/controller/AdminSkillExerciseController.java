@@ -12,6 +12,7 @@ import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.service.practice.SkillExerciseAdminService;
 import com.example.english_app.service.practice.SkillExerciseGenerationService;
+import com.example.english_app.service.practice.ListeningAudioService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -41,6 +42,7 @@ public class AdminSkillExerciseController {
 
     private final SkillExerciseAdminService adminService;
     private final SkillExerciseGenerationService generationService;
+    private final ListeningAudioService listeningAudioService;
 
     @GetMapping
     @Operation(summary = "Danh sách bài luyện cho Admin")
@@ -103,5 +105,12 @@ public class AdminSkillExerciseController {
     @Operation(summary = "Ẩn một bài đã xuất bản")
     public ResponseEntity<ApiResponse<AdminSkillExerciseResponse>> archive(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(adminService.archive(id), "Đã ẩn bài luyện"));
+    }
+
+    @PostMapping("/{id}/audio")
+    @Operation(summary = "Sinh hoặc sinh lại audio Azure TTS cho một bản nháp bài Nghe")
+    public ResponseEntity<ApiResponse<AdminSkillExerciseResponse>> generateAudio(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(
+                listeningAudioService.generate(id), "Đã sinh audio bài Nghe"));
     }
 }

@@ -54,6 +54,8 @@ class SkillExerciseGenerationServiceTest {
     private TopicRepository topicRepository;
     @Mock
     private GrammarPointRepository grammarPointRepository;
+    @Mock
+    private ListeningAudioService listeningAudioService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private SkillExerciseGenerationService service;
@@ -68,6 +70,7 @@ class SkillExerciseGenerationServiceTest {
                 adminService,
                 topicRepository,
                 grammarPointRepository,
+                listeningAudioService,
                 3);
         topic = Topic.builder()
                 .id((short) 2)
@@ -196,6 +199,52 @@ class SkillExerciseGenerationServiceTest {
     }
 
     @Test
+    void listeningDraftGetsAudioAfterPersistence() {
+        SkillExerciseGenerateRequest request = new SkillExerciseGenerateRequest(
+                PracticeSkill.LISTENING, CefrLevel.A1, (short) 2, null, 1);
+        AdminSkillExerciseResponse draft = adminListeningResponse(30L, null, null);
+        AdminSkillExerciseResponse withAudio = adminListeningResponse(
+                30L, "https://cdn/listening.mp3", (short) 45);
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(promptFactory.initial(request, topic, null, 1)).thenReturn("listening");
+        when(aiTextService.generateSkillExercise("listening")).thenReturn(aiListening());
+        when(contentValidator.validate(any(), any(), any())).thenReturn(valid());
+        when(adminService.createGeneratedDraft(any())).thenReturn(draft);
+        when(listeningAudioService.generate(30L)).thenReturn(withAudio);
+
+        SkillExerciseGenerationResponse response = service.generate(request);
+
+        assertThat(response.generated()).singleElement()
+                .extracting(AdminSkillExerciseResponse::audioUrl)
+                .isEqualTo("https://cdn/listening.mp3");
+        assertThat(response.warnings()).isEmpty();
+        verify(listeningAudioService).generate(30L);
+    }
+
+    @Test
+    void listeningAudioFailureKeepsDraftAndReturnsActionableWarning() {
+        SkillExerciseGenerateRequest request = new SkillExerciseGenerateRequest(
+                PracticeSkill.LISTENING, CefrLevel.A1, (short) 2, null, 1);
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(promptFactory.initial(request, topic, null, 1)).thenReturn("listening");
+        when(aiTextService.generateSkillExercise("listening")).thenReturn(aiListening());
+        when(contentValidator.validate(any(), any(), any())).thenReturn(valid());
+        when(adminService.createGeneratedDraft(any())).thenReturn(adminListeningResponse(31L, null, null));
+        when(listeningAudioService.generate(31L))
+                .thenThrow(ErrorCode.LISTENING_AUDIO_FAILED.toException());
+
+        SkillExerciseGenerationResponse response = service.generate(request);
+
+        assertThat(response.generatedCount()).isEqualTo(1);
+        assertThat(response.failedCount()).isZero();
+        assertThat(response.generated().getFirst().id()).isEqualTo(31L);
+        assertThat(response.warnings()).singleElement().satisfies(warning -> {
+            assertThat(warning.exerciseId()).isEqualTo(31L);
+            assertThat(warning.code()).isEqualTo("LISTENING_AUDIO_FAILED");
+        });
+    }
+
+    @Test
     void grammarUsesCanonicalCatalogSummaryInsteadOfAiRuleText() {
         GrammarPoint grammarPoint = GrammarPoint.builder()
                 .id((short) 5)
@@ -263,6 +312,16 @@ class SkillExerciseGenerationServiceTest {
                 "A day at school", "word ".repeat(80), null, (short) 6, items);
     }
 
+    private AiSkillExerciseResponse aiListening() {
+        AiSkillExerciseResponse reading = aiReading();
+        return new AiSkillExerciseResponse(
+                "At the station",
+                null,
+                "word ".repeat(80),
+                (short) 6,
+                reading.items());
+    }
+
     private AiSkillExerciseResponse withTitle(AiSkillExerciseResponse source, String title) {
         return new AiSkillExerciseResponse(
                 title,
@@ -302,6 +361,39 @@ class SkillExerciseGenerationServiceTest {
                 null,
                 null,
                 null,
+                (short) 6,
+                ExerciseStatus.DRAFT,
+                (short) 1,
+                null,
+                ExerciseOrigin.AI,
+                null,
+                null,
+                null,
+                null,
+                null,
+                0L,
+                List.of(),
+                valid());
+    }
+
+    private AdminSkillExerciseResponse adminListeningResponse(
+            Long id,
+            String audioUrl,
+            Short audioDurationSeconds) {
+        return new AdminSkillExerciseResponse(
+                id,
+                PracticeSkill.LISTENING,
+                CefrLevel.A1,
+                (short) 2,
+                "Đời sống",
+                null,
+                null,
+                null,
+                "At the station",
+                null,
+                "word ".repeat(80),
+                audioUrl,
+                audioDurationSeconds,
                 (short) 6,
                 ExerciseStatus.DRAFT,
                 (short) 1,

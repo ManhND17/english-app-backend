@@ -20,7 +20,20 @@ public class CloudinaryService {
     private final Cloudinary cloudinary;
     private final StorageLifecycleService lifecycle;
 
-    public record UploadedFile(String url, String publicId, String resourceType) {}
+    public record UploadedFile(
+            String url,
+            String publicId,
+            String resourceType,
+            Double durationSeconds,
+            Long storageRecordId) {
+        public UploadedFile(String url, String publicId, String resourceType) {
+            this(url, publicId, resourceType, null, null);
+        }
+
+        public UploadedFile(String url, String publicId, String resourceType, Double durationSeconds) {
+            this(url, publicId, resourceType, durationSeconds, null);
+        }
+    }
 
     public String uploadFile(byte[] fileBytes, String resourceType, String publicId) {
         return uploadWithMetadata(fileBytes, resourceType, publicId).url();
@@ -30,11 +43,25 @@ public class CloudinaryService {
         return uploadWithMetadata(fileBytes, resourceType, keyPrefix, null);
     }
 
+    /** Keeps the stored-file record PENDING until its owning DB aggregate commits. */
+    public UploadedFile uploadWithMetadataStaged(byte[] fileBytes, String resourceType, String keyPrefix) {
+        return upload(fileBytes, resourceType, keyPrefix, null, false);
+    }
+
     /**
      * Raw files need their extension in the public id; otherwise Cloudinary delivers
      * them as an unnamed download and browsers cannot determine how to display them.
      */
     public UploadedFile uploadWithMetadata(byte[] fileBytes, String resourceType, String keyPrefix, String originalFilename) {
+        return upload(fileBytes, resourceType, keyPrefix, originalFilename, true);
+    }
+
+    private UploadedFile upload(
+            byte[] fileBytes,
+            String resourceType,
+            String keyPrefix,
+            String originalFilename,
+            boolean activateImmediately) {
         if (keyPrefix == null || keyPrefix.isBlank()) throw new IllegalArgumentException("Public id is required");
         String publicId = keyPrefix + "_" + UUID.randomUUID() + extensionForRawFile(resourceType, originalFilename);
         StoredFile file = lifecycle.begin("CLOUDINARY", publicId, resourceType, fileBytes);
@@ -47,8 +74,15 @@ public class CloudinaryService {
                 throw new IllegalStateException("Cloudinary returned an unexpected public id");
             }
             String url = uploadResult.get("secure_url").toString();
-            lifecycle.uploaded(file, url);
-            return new UploadedFile(url, publicId, resourceType);
+            Double durationSeconds = uploadResult.get("duration") instanceof Number duration
+                    ? duration.doubleValue()
+                    : null;
+            if (activateImmediately) {
+                lifecycle.uploaded(file, url);
+            } else {
+                lifecycle.uploadedPending(file, url);
+            }
+            return new UploadedFile(url, publicId, resourceType, durationSeconds, file.id());
         } catch (Exception e) {
             lifecycle.failed(file);
             log.error("Failed to upload file to Cloudinary", e);

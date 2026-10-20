@@ -9,6 +9,7 @@ import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.service.practice.SkillExerciseAdminService;
 import com.example.english_app.service.practice.SkillExerciseGenerationService;
+import com.example.english_app.service.practice.ListeningAudioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,12 +33,13 @@ class AdminSkillExerciseControllerTest {
 
     private final SkillExerciseAdminService adminService = mock(SkillExerciseAdminService.class);
     private final SkillExerciseGenerationService generationService = mock(SkillExerciseGenerationService.class);
+    private final ListeningAudioService listeningAudioService = mock(ListeningAudioService.class);
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(
-                new AdminSkillExerciseController(adminService, generationService)).build();
+                new AdminSkillExerciseController(adminService, generationService, listeningAudioService)).build();
     }
 
     @Test
@@ -65,7 +67,7 @@ class AdminSkillExerciseControllerTest {
     @Test
     void generatesAiDraftBatch() throws Exception {
         when(generationService.generate(any())).thenReturn(
-                new SkillExerciseGenerationResponse(1, 1, 0, List.of(response()), List.of()));
+                new SkillExerciseGenerationResponse(1, 1, 0, List.of(response()), List.of(), List.of()));
 
         mvc.perform(post("/api/v1/admin/skill-exercises/generate")
                         .contentType("application/json")
@@ -79,6 +81,18 @@ class AdminSkillExerciseControllerTest {
                 .andExpect(jsonPath("$.data.failedCount").value(0));
 
         verify(generationService).generate(any());
+    }
+
+    @Test
+    void regeneratesListeningAudioForDraft() throws Exception {
+        when(listeningAudioService.generate(12L)).thenReturn(response());
+
+        mvc.perform(post("/api/v1/admin/skill-exercises/12/audio"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.id").value(12));
+
+        verify(listeningAudioService).generate(12L);
     }
 
     private AdminSkillExerciseResponse response() {

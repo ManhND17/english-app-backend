@@ -22,6 +22,7 @@ import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
+import com.example.english_app.service.storage.StoredFileStore;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
@@ -62,6 +63,8 @@ class SkillExerciseAdminServiceTest {
     private UserRepository userRepository;
     @Mock
     private ExerciseContentValidator contentValidator;
+    @Mock
+    private StoredFileStore storedFileStore;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private SkillExerciseAdminService service;
@@ -76,7 +79,8 @@ class SkillExerciseAdminServiceTest {
                 grammarPointRepository,
                 topicRepository,
                 userRepository,
-                contentValidator);
+                contentValidator,
+                storedFileStore);
         admin = User.builder()
                 .id(7L)
                 .email("admin@example.com")
@@ -133,6 +137,55 @@ class SkillExerciseAdminServiceTest {
         assertThat(response.id()).isEqualTo(11L);
         assertThat(response.origin()).isEqualTo(ExerciseOrigin.AI);
         assertThat(response.createdBy().id()).isEqualTo(7L);
+    }
+
+    @Test
+    void changingListeningTranscriptClearsAndQueuesOldServerAudio() {
+        SkillExercise draft = publishedExercise();
+        draft.setSkill(PracticeSkill.LISTENING);
+        draft.setStatus(ExerciseStatus.DRAFT);
+        draft.setPassage(null);
+        draft.setTranscript("old transcript");
+        draft.setAudioUrl("https://cdn/old.mp3");
+        draft.setAudioDurationSeconds((short) 45);
+        when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(draft));
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(exerciseRepository.saveAndFlush(draft)).thenReturn(draft);
+        when(itemRepository.saveAllAndFlush(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminSkillExerciseResponse response = service.update(20L, listeningRequest("new transcript", 0L));
+
+        assertThat(response.audioUrl()).isNull();
+        assertThat(response.audioDurationSeconds()).isNull();
+        verify(storedFileStore).queueDeletionByUrl("https://cdn/old.mp3");
+    }
+
+    @Test
+    void rejectsClientManagedListeningAudio() {
+        SkillExercise draft = publishedExercise();
+        draft.setSkill(PracticeSkill.LISTENING);
+        draft.setStatus(ExerciseStatus.DRAFT);
+        when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(draft));
+        SkillExerciseUpsertRequest request = new SkillExerciseUpsertRequest(
+                PracticeSkill.LISTENING,
+                CefrLevel.A1,
+                (short) 2,
+                null,
+                "Listening exercise",
+                null,
+                "word ".repeat(80),
+                "https://untrusted.example/audio.mp3",
+                (short) 45,
+                (short) 5,
+                0L,
+                request(null).items());
+
+        assertThatThrownBy(() -> service.update(20L, request))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode())
+                                .isEqualTo(ErrorCode.EXERCISE_INVALID_CONTENT));
+
+        verify(exerciseRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -306,6 +359,22 @@ class SkillExerciseAdminServiceTest {
                 (short) 5,
                 lockVersion,
                 items);
+    }
+
+    private SkillExerciseUpsertRequest listeningRequest(String transcript, Long lockVersion) {
+        return new SkillExerciseUpsertRequest(
+                PracticeSkill.LISTENING,
+                CefrLevel.A1,
+                (short) 2,
+                null,
+                "Listening exercise",
+                null,
+                transcript,
+                null,
+                null,
+                (short) 5,
+                lockVersion,
+                request(null).items());
     }
 
     private JsonNode json(String value) {

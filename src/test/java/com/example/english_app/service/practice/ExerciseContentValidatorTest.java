@@ -180,6 +180,17 @@ class ExerciseContentValidatorTest {
     }
 
     @Test
+    void mixedDialogueLinesAreRejectedBeforeTts() {
+        SkillExercise exercise = listeningExercise();
+        exercise.setTranscript("A: Hello there.\n" + "unlabeled words ".repeat(80));
+
+        ExerciseContentValidationResponse result = validator.validate(
+                exercise, multipleChoiceItems(true), ExerciseContentValidator.Phase.DRAFT);
+
+        assertThat(codes(result)).contains("LISTENING_DIALOGUE_FORMAT");
+    }
+
+    @Test
     void rejectsMetadataOutsideThePersistenceConstraints() {
         SkillExercise exercise = readingExercise(words(80));
         exercise.setTitle("x".repeat(201));

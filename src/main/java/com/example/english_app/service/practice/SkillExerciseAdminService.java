@@ -23,6 +23,7 @@ import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
+import com.example.english_app.service.storage.StoredFileStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -36,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -47,6 +49,7 @@ public class SkillExerciseAdminService {
     private final TopicRepository topicRepository;
     private final UserRepository userRepository;
     private final ExerciseContentValidator contentValidator;
+    private final StoredFileStore storedFileStore;
 
     @Transactional(readOnly = true)
     public PageResponse<AdminSkillExerciseSummaryResponse> list(
@@ -181,6 +184,7 @@ public class SkillExerciseAdminService {
         if (exercise.getStatus() != ExerciseStatus.DRAFT) {
             throw ErrorCode.EXERCISE_NOT_EDITABLE.toException();
         }
+        queueAudioDeletion(exercise.getAudioUrl());
         exerciseRepository.delete(exercise);
         exerciseRepository.flush();
     }
@@ -231,6 +235,12 @@ public class SkillExerciseAdminService {
     private void applyEditableFields(
             SkillExercise exercise,
             SkillExerciseUpsertRequest request) {
+        if (request.audioUrl() != null || request.audioDurationSeconds() != null) {
+            throw invalidContent(
+                    "AUDIO_SERVER_MANAGED",
+                    "audioUrl/audioDurationSeconds",
+                    "Audio bài Nghe do server sinh; client không được tự đặt URL hoặc thời lượng");
+        }
         exercise.setSkill(request.skill());
         exercise.setCefrLevel(request.cefrLevel());
         exercise.setTitle(trimToNull(request.title()));
@@ -268,10 +278,16 @@ public class SkillExerciseAdminService {
             exercise.setAudioUrl(null);
             exercise.setAudioDurationSeconds(null);
         } else {
+            String previousTranscript = exercise.getTranscript();
+            String previousAudioUrl = exercise.getAudioUrl();
+            String transcript = trimToNull(request.transcript());
             exercise.setPassage(null);
-            exercise.setTranscript(trimToNull(request.transcript()));
-            exercise.setAudioUrl(trimToNull(request.audioUrl()));
-            exercise.setAudioDurationSeconds(request.audioDurationSeconds());
+            exercise.setTranscript(transcript);
+            if (exercise.getId() == null || !Objects.equals(previousTranscript, transcript)) {
+                exercise.setAudioUrl(null);
+                exercise.setAudioDurationSeconds(null);
+                queueAudioDeletion(previousAudioUrl);
+            }
         }
     }
 
@@ -417,6 +433,12 @@ public class SkillExerciseAdminService {
         ExerciseContentIssueResponse issue = new ExerciseContentIssueResponse(code, field, null, message);
         return ErrorCode.EXERCISE_INVALID_CONTENT.toException(
                 new ExerciseContentValidationResponse(false, List.of(issue), List.of()));
+    }
+
+    private void queueAudioDeletion(String url) {
+        if (url != null && !url.isBlank()) {
+            storedFileStore.queueDeletionByUrl(url);
+        }
     }
 
     private static String normalizeKeyword(String keyword) {

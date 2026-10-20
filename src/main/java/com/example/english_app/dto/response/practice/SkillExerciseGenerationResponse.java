@@ -7,10 +7,12 @@ public record SkillExerciseGenerationResponse(
         int generatedCount,
         int failedCount,
         List<AdminSkillExerciseResponse> generated,
-        List<SkillExerciseGenerationFailureResponse> failed) {
+        List<SkillExerciseGenerationFailureResponse> failed,
+        List<SkillExerciseGenerationWarningResponse> warnings) {
 
     public SkillExerciseGenerationResponse {
         generated = List.copyOf(generated);
         failed = List.copyOf(failed);
+        warnings = List.copyOf(warnings);
     }
 }

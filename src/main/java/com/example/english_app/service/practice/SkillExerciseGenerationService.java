@@ -9,6 +9,7 @@ import com.example.english_app.dto.response.practice.ExerciseContentIssueRespons
 import com.example.english_app.dto.response.practice.ExerciseContentValidationResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseGenerationFailureResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseGenerationResponse;
+import com.example.english_app.dto.response.practice.SkillExerciseGenerationWarningResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
@@ -41,6 +42,7 @@ public class SkillExerciseGenerationService {
     private final SkillExerciseAdminService adminService;
     private final TopicRepository topicRepository;
     private final GrammarPointRepository grammarPointRepository;
+    private final ListeningAudioService listeningAudioService;
     private final int maxCount;
     /** Gemini is blocking network I/O; virtual threads keep servlet and common-pool threads free. */
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
@@ -52,6 +54,7 @@ public class SkillExerciseGenerationService {
             SkillExerciseAdminService adminService,
             TopicRepository topicRepository,
             GrammarPointRepository grammarPointRepository,
+            ListeningAudioService listeningAudioService,
             @Value("${practice.ai-generate-max-count:3}") int maxCount) {
         this.aiTextService = aiTextService;
         this.promptFactory = promptFactory;
@@ -59,6 +62,7 @@ public class SkillExerciseGenerationService {
         this.adminService = adminService;
         this.topicRepository = topicRepository;
         this.grammarPointRepository = grammarPointRepository;
+        this.listeningAudioService = listeningAudioService;
         this.maxCount = Math.max(1, Math.min(3, maxCount));
     }
 
@@ -75,18 +79,39 @@ public class SkillExerciseGenerationService {
                 .toList();
         CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new)).join();
 
-        List<AdminSkillExerciseResponse> generated = new ArrayList<>();
+        List<PersistedDraft> persisted = new ArrayList<>();
         List<SkillExerciseGenerationFailureResponse> failed = new ArrayList<>();
         for (CompletableFuture<GenerationOutcome> future : futures) {
             GenerationOutcome outcome = future.join();
             if (outcome.request() != null) {
-                generated.add(adminService.createGeneratedDraft(outcome.request()));
+                persisted.add(new PersistedDraft(
+                        outcome.variant(), adminService.createGeneratedDraft(outcome.request())));
             } else {
                 failed.add(outcome.failure());
             }
         }
+
+        List<CompletableFuture<AudioOutcome>> audioFutures = persisted.stream()
+                .filter(draft -> draft.response().skill() == PracticeSkill.LISTENING)
+                .map(draft -> CompletableFuture.supplyAsync(() -> generateAudio(draft), executor))
+                .toList();
+        CompletableFuture.allOf(audioFutures.toArray(CompletableFuture[]::new)).join();
+
+        java.util.Map<Long, AudioOutcome> audioByExercise = audioFutures.stream()
+                .map(CompletableFuture::join)
+                .collect(java.util.stream.Collectors.toMap(
+                        outcome -> outcome.response().id(), outcome -> outcome));
+        List<AdminSkillExerciseResponse> generated = new ArrayList<>();
+        List<SkillExerciseGenerationWarningResponse> warnings = new ArrayList<>();
+        for (PersistedDraft draft : persisted) {
+            AudioOutcome audio = audioByExercise.get(draft.response().id());
+            generated.add(audio == null ? draft.response() : audio.response());
+            if (audio != null && audio.warning() != null) {
+                warnings.add(audio.warning());
+            }
+        }
         return new SkillExerciseGenerationResponse(
-                request.count(), generated.size(), failed.size(), generated, failed);
+                request.count(), generated.size(), failed.size(), generated, failed, warnings);
     }
 
     private GenerationOutcome generateCandidate(
@@ -96,13 +121,13 @@ public class SkillExerciseGenerationService {
         String initialPrompt = promptFactory.initial(request, target.topic(), target.grammarPoint(), variant);
         Attempt first = attempt(initialPrompt, request, target);
         if (first.valid()) {
-            return GenerationOutcome.success(first.request());
+            return GenerationOutcome.success(variant, first.request());
         }
 
         String correctionPrompt = promptFactory.correction(initialPrompt, first.errors());
         Attempt corrected = attempt(correctionPrompt, request, target);
         if (corrected.valid()) {
-            return GenerationOutcome.success(corrected.request());
+            return GenerationOutcome.success(variant, corrected.request());
         }
 
         if (corrected.providerFailure()) {
@@ -133,6 +158,18 @@ public class SkillExerciseGenerationService {
         } catch (AppException exception) {
             // AiTextService logs provider/parser details without prompt or generated content.
             return Attempt.failedProvider();
+        }
+    }
+
+    private AudioOutcome generateAudio(PersistedDraft draft) {
+        try {
+            return new AudioOutcome(listeningAudioService.generate(draft.response().id()), null);
+        } catch (AppException exception) {
+            return new AudioOutcome(draft.response(), new SkillExerciseGenerationWarningResponse(
+                    draft.variant(),
+                    draft.response().id(),
+                    ErrorCode.LISTENING_AUDIO_FAILED.name(),
+                    "Đã lưu bản nháp nhưng chưa sinh được audio; Admin có thể thử lại"));
         }
     }
 
@@ -264,16 +301,25 @@ public class SkillExerciseGenerationService {
     }
 
     private record GenerationOutcome(
+            int variant,
             SkillExerciseUpsertRequest request,
             SkillExerciseGenerationFailureResponse failure) {
 
-        private static GenerationOutcome success(SkillExerciseUpsertRequest request) {
-            return new GenerationOutcome(request, null);
+        private static GenerationOutcome success(int variant, SkillExerciseUpsertRequest request) {
+            return new GenerationOutcome(variant, request, null);
         }
 
         private static GenerationOutcome failure(SkillExerciseGenerationFailureResponse failure) {
-            return new GenerationOutcome(null, failure);
+            return new GenerationOutcome(failure.variant(), null, failure);
         }
+    }
+
+    private record PersistedDraft(int variant, AdminSkillExerciseResponse response) {
+    }
+
+    private record AudioOutcome(
+            AdminSkillExerciseResponse response,
+            SkillExerciseGenerationWarningResponse warning) {
     }
 
     private record Attempt(

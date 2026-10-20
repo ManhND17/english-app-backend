@@ -123,7 +123,7 @@ Lượt `IN_PROGRESS` quá 24 giờ được xóa bởi job dọn dẹp hằng n
 - Mỗi bài một lời gọi `AiTextService.generateSkillExercise(...)`, chạy song song trên virtual thread như `VocabularyGenerationService`; tối đa 3 bài mỗi request để request xong trong ~60 giây.
 - Prompt yêu cầu **trả đúng JSON** theo schema (ngữ liệu, danh sách câu theo mục 3.1, `explanationVi`, `estimatedMinutes`) và nêu ràng buộc theo CEFR: độ dài đoạn (A1 ≈ 80 từ … C1 ≈ 350), độ dài kịch bản Nghe (30–120 giây ≈ 75–300 từ), số câu 5–8, các dạng câu được phép cho từng kỹ năng (đặc tả mục 3).
 - Kết quả qua `ExerciseContentValidator` (mục 5.2). Lỗi thì gọi lại **một lần**, kèm danh sách lỗi trong prompt; vẫn lỗi thì bỏ bài đó và báo trong phản hồi (`generated`, `failed: [{ reason }]`). Không lưu bài lỗi.
-- Bài hợp lệ lưu ở `DRAFT`, `created_by = admin`. Khi PR audio (mục 5.4) được triển khai, bài Nghe sẽ sinh audio sau khi lưu; lỗi audio không làm mất bài và Admin có thể bấm "Sinh lại audio".
+- Bài hợp lệ lưu ở `DRAFT`, `created_by = admin`. Với bài Nghe, PR4 sinh audio sau khi mọi draft hợp lệ đã được lưu; lỗi audio không làm mất bài và Admin có thể bấm "Sinh lại audio".
 - Admin thêm tay: cùng API tạo/sửa, cùng bộ kiểm tra khi xuất bản.
 
 #### 5.1.1 Contract đã triển khai ở PR3
@@ -144,7 +144,7 @@ Request:
 - Chỉ hỗ trợ A1–C1 và 1–3 bài mỗi request. Server kiểm tra target trước khi gọi Gemini để không tốn request vô ích.
 - Các lời gọi Gemini chạy song song; mỗi bài sai schema hoặc sai validator được sinh lại đúng một lần. Thao tác lưu chạy tuần tự trên request thread để giữ đúng Admin trong `createdBy`.
 - Quy tắc Ngữ pháp trong bản nháp luôn lấy từ `grammar_points.summary_vi` đã kiểm duyệt, không tin phần quy tắc do AI tự viết.
-- PR3 chỉ sinh `transcript` cho bài Nghe. `audioUrl` và `audioDurationSeconds` vẫn rỗng; validator vì vậy không cho xuất bản bài Nghe trước khi PR audio hoàn tất.
+- PR3 sinh `transcript` cho bài Nghe. Từ PR4, backend tự sinh và gắn `audioUrl`/`audioDurationSeconds`; nếu audio lỗi thì hai trường vẫn rỗng và validator không cho xuất bản cho đến khi Admin retry thành công.
 
 Response `200 OK` hỗ trợ thành công một phần (kể cả khi không variant nào vượt qua kiểm tra):
 
@@ -161,12 +161,18 @@ Response `200 OK` hỗ trợ thành công một phần (kể cả khi không var
       "reasonCode": "AI_CONTENT_INVALID",
       "reason": "Nội dung AI không vượt qua kiểm tra chất lượng sau 2 lần thử",
       "validationErrors": []
+    }],
+    "warnings": [{
+      "variant": 2,
+      "exerciseId": 123,
+      "code": "LISTENING_AUDIO_FAILED",
+      "message": "Đã lưu bản nháp nhưng chưa sinh được audio; Admin có thể thử lại"
     }]
   }
 }
 ```
 
-`generated` luôn là các dòng `DRAFT`, `origin=AI`. Lỗi riêng của một variant không rollback các variant hợp lệ; lỗi DB khi lưu không bị che thành lỗi AI.
+`generated` luôn là các dòng `DRAFT`, `origin=AI`. Lỗi riêng của một variant không rollback các variant hợp lệ; lỗi DB khi lưu không bị che thành lỗi AI. `warnings` chỉ báo lỗi hậu xử lý không làm mất draft (hiện là audio Listening); `failedCount` chỉ đếm variant không tạo được draft.
 
 ### 5.2 Kiểm tra nội dung (`ExerciseContentValidator`)
 
@@ -216,14 +222,18 @@ Ví dụ: 9h00 học viên bắt đầu bài 12 (version 1). 9h05 Admin xuất b
 - `POST /api/v1/admin/skill-exercises/{id}/publish`: validate nghiêm ngặt; nếu có bản trước đang `PUBLISHED`, archive bản trước và publish bản mới trong cùng transaction.
 - `POST /api/v1/admin/skill-exercises/{id}/archive`: chỉ ẩn bản `PUBLISHED`; gọi lại với bản đã `ARCHIVED` là idempotent.
 
-Body create/update chứa `skill`, `cefrLevel`, đúng một trong `topicId`/`grammarPointId`, `title`, `passage` hoặc `transcript`, thông tin audio nếu có, `estimatedMinutes`, `lockVersion` (chỉ update) và `items`. Client không được gửi `status`, `origin`, `version`, `createdBy`, `publishedBy`: các trường lifecycle/audit do server sở hữu.
+Body create/update chứa `skill`, `cefrLevel`, đúng một trong `topicId`/`grammarPointId`, `title`, `passage` hoặc `transcript`, `estimatedMinutes`, `lockVersion` (chỉ update) và `items`. Client không được gửi `audioUrl`, `audioDurationSeconds`, `status`, `origin`, `version`, `createdBy`, `publishedBy`: các trường audio/lifecycle/audit do server sở hữu.
 
 ### 5.4 Audio bài Nghe (`ListeningAudioService`)
 
 - Kịch bản lưu trong `transcript` theo dòng `A: ...` / `B: ...` (hội thoại) hoặc văn bản thường (độc thoại).
 - Dựng **một** SSML với nhiều thẻ `<voice>`: A dùng `AzureTtsService.VOICE_MALE_US`, B dùng `VOICE_FEMALE_US`, nghỉ 400 ms giữa các lượt (`<break>`); gọi Azure một lần, nhận MP3. Thêm hàm `AzureTtsService.synthesizeSsml(String ssml)` (hiện chỉ có hàm cho một từ và một âm).
-- Tải lên Cloudinary qua `CloudinaryService.uploadWithMetadata(bytes, "video", "skill-exercises/listening")`; đọc thời lượng từ kết quả Cloudinary.
-- Sinh lại audio khi `transcript` đổi; file cũ xóa sau khi transaction commit (cách `StorageLifecycleService` đang làm).
+- Escape toàn bộ nội dung trước khi đưa vào SSML; hội thoại không được trộn dòng có nhãn A/B với dòng không nhãn. MP3 phải có MIME hợp lệ trước khi upload.
+- Tải lên Cloudinary dưới `resource_type=video`; thời lượng lấy từ metadata Cloudinary và phải nằm trong 30–120 giây, không dùng ước lượng từ số từ.
+- File mới được ghi vào `stored_files` ở trạng thái `PENDING`. Backend khóa bài `DRAFT`, kiểm tra transcript vẫn đúng với transcript đã dùng để sinh, gắn URL/thời lượng trong transaction rồi mới kích hoạt file. Nếu request chết ở giữa, job cleanup sau một giờ sẽ kích hoạt file đang được bài tham chiếu hoặc xóa file mồ côi.
+- `POST /api/v1/admin/skill-exercises/{id}/audio` sinh hoặc sinh lại audio cho bài Listening `DRAFT`. Bài sai cấu trúc bị chặn trước khi gọi dịch vụ trả phí.
+- Khi transcript của draft đổi, backend xóa liên kết audio cũ ngay trong transaction và đưa file cũ vào hàng đợi cleanup. Xóa draft cũng đưa audio của nó vào hàng đợi; không xóa đồng bộ trong transaction DB.
+- Sau khi Gemini lưu tất cả draft hợp lệ, các bài Listening sinh audio song song. Lỗi Azure/Cloudinary được trả ở `warnings` và không rollback draft, để Admin có thể sửa transcript hoặc retry `/audio`.
 
 ## 6. Chấm điểm (`ExerciseGrader`)
 
