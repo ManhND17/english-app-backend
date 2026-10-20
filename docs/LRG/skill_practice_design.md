@@ -84,7 +84,7 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 | `item_type` | `prompt` | `options` | `expected_answer` | Học viên gửi |
 |---|---|---|---|---|
 | `MULTIPLE_CHOICE` | `{ "question": "..." }` | `[{ "key": "A", "text": "..." }, …]` (4) | `"B"` | `"B"` |
-| `TRUE_FALSE_NG` | `{ "statement": "..." }` | – | `"TRUE"` / `"FALSE"` / `"NOT_GIVEN"` (Ngữ pháp, Nghe: chỉ `TRUE`/`FALSE`) | `"FALSE"` |
+| `TRUE_FALSE_NG` | `{ "statement": "..." }` | – | `"TRUE"` / `"FALSE"` / `"NOT_GIVEN"` (Đọc); Nghe chỉ `TRUE`/`FALSE`; Ngữ pháp không dùng dạng này | `"FALSE"` |
 | `FILL_BLANK` | `{ "sentence": "She ___ to work by bus.", "hint": "(go)" }` | – | `"goes"`; `accepted_answers`: `["goes"]` | `"goes"` |
 | `MATCHING` | `{ "left": [{ "key": "1", "text": "..." }], "right": [{ "key": "a", "text": "..." }] }` | – | `"1-c,2-a,3-b"` | `"1-c,2-a,3-b"` |
 | `ERROR_CORRECTION` | `{ "sentence": "He don't like coffee." }` | – | `"doesn't"` (từ/cụm đúng thay chỗ sai); `accepted_answers`: `["does not"]` | `"doesn't"` |
@@ -138,8 +138,10 @@ Lượt `IN_PROGRESS` quá 24 giờ được xóa bởi job dọn dẹp hằng n
 | `MATCHING`: mỗi khóa trái ghép đúng một khóa phải | ✓ | ✓ |
 | Đọc: số từ của đoạn trong khoảng của CEFR (±30%) | ✓ | ✓ |
 | Ngữ pháp: có `grammar_point_id`, `passage` (tóm tắt quy tắc) không rỗng | ✓ | ✓ |
-| Nghe: có `audio_url` và `audio_duration_s` | – | ✓ |
+| Nghe: có `audio_url`, `audio_duration_s` trong khoảng 30–120 giây | – | ✓ |
 | Mọi câu có `explanation_vi` | cảnh báo | ✓ |
+
+Mốc số từ dùng để kiểm tra bài Đọc là A1=80, A2=120, B1=180, B2=250, C1=350; khoảng hợp lệ bằng ±30% quanh mốc. `DRAFT` thủ công dùng cùng kiểm tra cấu trúc như bản AI để không lưu dữ liệu sai schema; thiếu giải thích vẫn lưu được nhưng xuất hiện trong `warnings`. Response chi tiết luôn trả `publishValidation` để Web Admin biết chính xác bài còn thiếu gì trước khi bấm xuất bản.
 
 ### 5.3 Vòng đời và phiên bản
 
@@ -160,6 +162,18 @@ Phía học viên dựa vào hai điều sau để phát hiện bài đã đổi
 - Không sửa nội dung (`passage`, `transcript`, câu hỏi, đáp án, giải thích) của dòng `PUBLISHED` hoặc `ARCHIVED`, kể cả qua API sửa câu hỏi. Lượt đang làm và lịch sử chấm dựa vào nội dung dòng cũ đứng yên.
 
 Ví dụ: 9h00 học viên bắt đầu bài 12 (version 1). 9h05 Admin xuất bản bài 20 (version 2, `previous_version_id = 12`), bài 12 thành `ARCHIVED`. 9h10 học viên nộp lượt của bài 12 → `EXERCISE_CHANGED`; app bắt đầu lại và nhận bài 20.
+
+#### 5.3.1 Contract Admin CRUD thủ công (PR2)
+
+- `GET /api/v1/admin/skill-exercises`: lọc `skill`, `cefrLevel`, `status`, `topicId`, `grammarPointId`, `keyword`, có phân trang.
+- `GET /api/v1/admin/skill-exercises/{id}`: trả toàn bộ câu hỏi, audit/version và `publishValidation`.
+- `POST /api/v1/admin/skill-exercises`: tạo `DRAFT`, server cố định `origin=MANUAL`, `version=1`, `createdBy` là Admin đang đăng nhập.
+- `PUT /api/v1/admin/skill-exercises/{id}`: body gửi lại toàn bộ aggregate và `lockVersion`. Với `DRAFT`, thay nội dung và câu hỏi trong một transaction; với `PUBLISHED`, tạo successor `DRAFT` có `version+1` và `previousVersionId`; với `ARCHIVED`, trả `EXERCISE_NOT_EDITABLE`.
+- `DELETE /api/v1/admin/skill-exercises/{id}`: chỉ xóa `DRAFT`.
+- `POST /api/v1/admin/skill-exercises/{id}/publish`: validate nghiêm ngặt; nếu có bản trước đang `PUBLISHED`, archive bản trước và publish bản mới trong cùng transaction.
+- `POST /api/v1/admin/skill-exercises/{id}/archive`: chỉ ẩn bản `PUBLISHED`; gọi lại với bản đã `ARCHIVED` là idempotent.
+
+Body create/update chứa `skill`, `cefrLevel`, đúng một trong `topicId`/`grammarPointId`, `title`, `passage` hoặc `transcript`, thông tin audio nếu có, `estimatedMinutes`, `lockVersion` (chỉ update) và `items`. Client không được gửi `status`, `origin`, `version`, `createdBy`, `publishedBy`: các trường lifecycle/audit do server sở hữu.
 
 ### 5.4 Audio bài Nghe (`ListeningAudioService`)
 
@@ -305,7 +319,7 @@ practice:
 
 ## 13. Mã lỗi mới
 
-`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED` và không được truy cập qua một lượt/bài tập hợp lệ), `EXERCISE_CHANGED` (409, phiên bản của lượt làm đã bị `ARCHIVED`), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`.
+`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED` và không được truy cập qua một lượt/bài tập hợp lệ), `EXERCISE_CHANGED` (409, phiên bản của lượt làm đã bị `ARCHIVED`), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `EXERCISE_EDIT_CONFLICT` (stale `lockVersion`), `EXERCISE_VERSION_ALREADY_EXISTS` (đã có successor `DRAFT`), `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`.
 
 ## 14. Triển khai từng phần
 

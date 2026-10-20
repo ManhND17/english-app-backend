@@ -5,7 +5,7 @@
 | Phiên bản | 0.2 (đã chốt phạm vi) |
 | Ngày | 17/10/2026 |
 | Thuộc | Module 5 (Học thích ứng), hạng mục F8 mở rộng thêm Ngữ pháp |
-| Trạng thái | Đang triển khai. Nền tảng bảng/entity ở V89; PR1 danh mục ngữ pháp và hardening phiên bản ở V90. Thiết kế ở [skill_practice_design.md](skill_practice_design.md), CSDL ở [skill_practice_database.md](skill_practice_database.md) |
+| Trạng thái | Đang triển khai. PR1: nền tảng dữ liệu và danh mục ngữ pháp (V89–V90). PR2: validator và Admin CRUD thủ công. Thiết kế ở [skill_practice_design.md](skill_practice_design.md), CSDL ở [skill_practice_database.md](skill_practice_database.md) |
 | Tài liệu liên quan | [module_5/adaptive_learning_scope.md](../module_5/adaptive_learning_scope.md) (F8), [module_5/adaptive_learning_design.md](../module_5/adaptive_learning_design.md), [module_4/teaching_schedule_spec.md](../module_4/teaching_schedule_spec.md) (chức năng mới còn lại) |
 
 ---
@@ -209,9 +209,11 @@ CREATE UNIQUE INDEX uk_attempt_open ON skill_exercise_attempts (exercise_id, stu
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | `POST` | `/api/v1/admin/skill-exercises/generate` | `{ skill, cefr, topicId \| grammarPointId, count }`; sinh bài `DRAFT` |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/v1/admin/skill-exercises[/{id}]` | Quản lý bài và câu hỏi |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/v1/admin/skill-exercises[/{id}]` | Quản lý cả aggregate bài + câu hỏi. `PUT` cần `lockVersion`; sửa bản `PUBLISHED` tạo successor `DRAFT` thay vì ghi đè |
 | `POST` | `/api/v1/admin/skill-exercises/{id}/audio` | Sinh lại audio (Nghe) |
 | `POST` | `/api/v1/admin/skill-exercises/{id}/publish`, `/archive` | Đổi trạng thái (kiểm tra mục 4 trước khi xuất bản) |
+
+PR2 chưa gồm `/generate` và `/audio`; hai API đó thuộc đợt sinh AI/audio tiếp theo. `POST`/`PUT` thủ công nhận toàn bộ `items` trong một request. Response chi tiết có `publishValidation` (`valid`, `errors`, `warnings`) để Web Admin hiển thị lý do chưa thể xuất bản.
 
 **Giáo viên:** dùng API bài tập hiện có với `moduleType` mới (mục 8); `GET /api/v1/teacher/students/{id}/skill-exercises` cho tab mới trong hồ sơ học viên.
 
