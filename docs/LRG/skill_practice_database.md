@@ -2,7 +2,7 @@
 
 > Bộ tài liệu: [Đặc tả](skill_practice_spec.md) · [Thiết kế](skill_practice_design.md) · **CSDL** (tài liệu này)
 > Tài liệu này là bản chính thức cho phần dữ liệu; phác thảo bảng trong Đặc tả mục 9 chỉ để tham khảo.
-> CSDL: PostgreSQL (Neon). Migration bằng Flyway; số phiên bản lấy số kế tiếp lúc làm (hiện mới nhất là `V88`).
+> CSDL: PostgreSQL (Neon). Migration bằng Flyway. `V89` tạo các bảng nền tảng; `V90` harden chuỗi phiên bản và seed 30 chủ điểm ngữ pháp A1–B2.
 
 ---
 
@@ -127,8 +127,10 @@ erDiagram
 | `status` | `VARCHAR(10)` | – | `'DRAFT'` | `DRAFT`, `PUBLISHED`, `ARCHIVED` |
 | `version` | `SMALLINT` | – | `1` | Phiên bản; tăng khi Admin sửa bài đã xuất bản |
 | `previous_version_id` | `BIGINT` | ✓ | | → `skill_exercises.id` của phiên bản trước |
+| `lock_version` | `BIGINT` | – | `0` | Optimistic lock cho thao tác sửa bản nháp của Admin |
 | `origin` | `VARCHAR(10)` | – | | `AI` hoặc `MANUAL`: bài sinh bằng AI hay Admin thêm tay |
 | `created_by` | `BIGINT` | ✓ | | → `users.id` (Admin tạo). `NULL` nếu tài khoản bị xóa |
+| `published_by` | `BIGINT` | ✓ | | → `users.id` (Admin duyệt phiên bản). `NULL` nếu tài khoản bị xóa |
 | `published_at` | `TIMESTAMP` | ✓ | | Lần xuất bản |
 | `created_at`, `updated_at` | `TIMESTAMP` | – | | |
 
@@ -187,6 +189,8 @@ Khóa chính `(attempt_id, item_id)`. Chỉ ghi khi nộp.
 | Đọc, Ngữ pháp phải có `passage`; Nghe phải có `transcript` | `CHECK` `ck_skill_exercise_content` |
 | Bài `PUBLISHED` có `published_at`; bài Nghe đã `PUBLISHED` phải có `audio_url` | `CHECK` `ck_skill_exercise_published` |
 | Mỗi chuỗi phiên bản chỉ có **một** bài `PUBLISHED` | Ứng dụng (khi xuất bản bản mới, chuyển bản cũ sang `ARCHIVED` trong cùng transaction) |
+| Một phiên bản chỉ có tối đa một bản kế tiếp | Unique partial index `uk_skill_exercise_next_version` trên `previous_version_id` |
+| Hai Admin không ghi đè cùng bản nháp | `lock_version` + JPA `@Version` |
 | Câu hỏi có `position` 1–8, duy nhất trong bài | `CHECK` + `UNIQUE (exercise_id, position)` |
 | 5–8 câu mỗi bài; đúng 4 lựa chọn trắc nghiệm; đáp án hợp lệ theo dạng câu | Ứng dụng (`ExerciseContentValidator`) vì phụ thuộc nhiều dòng và JSON |
 | Mỗi học viên chỉ có **một** lượt `IN_PROGRESS` cho mỗi bài | Index duy nhất có điều kiện `uk_skill_attempt_open` |
@@ -242,7 +246,7 @@ LIMIT 1;
 
 ## 5. Script migration
 
-### 5.1 `V__skill_practice_tables.sql`
+### 5.1 `V89__skill_practice_tables.sql`
 
 ```sql
 -- Practice exercises for the skills that only had a placement score so far: reading, listening, grammar.
@@ -372,7 +376,7 @@ CREATE TABLE skill_exercise_attempt_answers (
 CREATE INDEX idx_skill_answers_item ON skill_exercise_attempt_answers (item_id) WHERE is_correct = FALSE;
 ```
 
-### 5.2 `V__skill_practice_existing_constraints.sql`
+### 5.2 `V__skill_practice_existing_constraints.sql` (PR tích hợp sau PR1)
 
 ```sql
 -- Let the today plan and teacher assignments point at the new skill exercises.
@@ -387,22 +391,24 @@ ALTER TABLE assignments ADD CONSTRAINT assignments_module_type_check CHECK (modu
     'PRONUNCIATION', 'VOCABULARY', 'SPEAKING', 'READING', 'LISTENING', 'GRAMMAR'));
 ```
 
-### 5.3 `V__grammar_points_seed.sql` (trích)
+### 5.3 `V90__skill_practice_foundation_and_grammar_catalog.sql`
 
 ```sql
-INSERT INTO grammar_points (code, name_vi, name_en, cefr_level, sort_order, summary_vi) VALUES
-('PRESENT_SIMPLE',     'Thì hiện tại đơn',          'Present simple',       'A1', 1, 'Diễn tả thói quen, sự thật hiển nhiên. Ngôi thứ ba số ít thêm -s/-es.'),
-('ARTICLES',           'Mạo từ a / an / the',       'Articles',             'A1', 2, 'a/an cho danh từ đếm được số ít chưa xác định; the cho thứ đã xác định.'),
-('PRESENT_CONTINUOUS', 'Thì hiện tại tiếp diễn',    'Present continuous',   'A1', 3, 'am/is/are + V-ing: việc đang diễn ra lúc nói.'),
-('PAST_SIMPLE',        'Thì quá khứ đơn',            'Past simple',          'A2', 1, 'Việc đã xảy ra và kết thúc trong quá khứ; động từ thêm -ed hoặc dạng bất quy tắc.'),
-('COMPARATIVES',       'So sánh hơn và so sánh nhất', 'Comparatives and superlatives', 'A2', 2, 'Tính từ ngắn thêm -er/-est; tính từ dài dùng more/most.'),
-('PRESENT_PERFECT',    'Thì hiện tại hoàn thành',   'Present perfect',      'B1', 1, 'have/has + V3: việc bắt đầu trong quá khứ còn liên quan tới hiện tại.'),
-('CONDITIONAL_1',      'Câu điều kiện loại 1',       'First conditional',    'B1', 2, 'If + hiện tại đơn, will + V: điều có thể xảy ra ở tương lai.'),
-('PASSIVE_VOICE',      'Câu bị động',                'Passive voice',        'B1', 3, 'be + V3: nhấn vào đối tượng chịu tác động.');
--- Bộ đầy đủ ~30 chủ điểm A1–B2 soạn khi làm migration.
+-- V90 bổ sung lock_version, published_by và unique partial index cho previous_version_id.
+-- Migration cũng seed 30 chủ điểm đã biên soạn cho A1–B2; dưới đây là phần trích.
+INSERT INTO grammar_points
+    (code, name_vi, name_en, cefr_level, summary_vi, sort_order, is_active)
+VALUES
+('PRESENT_SIMPLE', 'Thì hiện tại đơn', 'Present simple', 'A1',
+ 'Diễn tả thói quen, lịch trình và sự thật; động từ ngôi thứ ba số ít thường thêm -s hoặc -es.', 20, TRUE),
+('PAST_SIMPLE', 'Thì quá khứ đơn', 'Past simple', 'A2',
+ 'Diễn tả sự việc đã xảy ra và kết thúc trong quá khứ bằng động từ có quy tắc hoặc dạng bất quy tắc.', 10, TRUE),
+('PRESENT_PERFECT', 'Thì hiện tại hoàn thành', 'Present perfect', 'B1',
+ 'Dùng have hoặc has với quá khứ phân từ cho trải nghiệm, kết quả hiện tại và sự việc kéo dài đến hiện tại.', 10, TRUE);
+-- Bộ đầy đủ 30 chủ điểm A1–B2 nằm trong migration V90.
 ```
 
-Ba migration có thể gộp làm một; tách ra để dễ xem lại.
+V89 và V90 được giữ riêng vì V89 đã merge trước PR1. Migration tích hợp Today Plan và Assignment sẽ lấy số Flyway kế tiếp ở PR tương ứng, không sửa lại hai migration đã có.
 
 ---
 

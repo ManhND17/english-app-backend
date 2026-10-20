@@ -128,6 +128,19 @@ public enum ErrorCode {
     PRONUNCIATION_RULE_NOT_FOUND(9103, "Không tìm thấy quy tắc phát âm", HttpStatus.NOT_FOUND),
     MINIMAL_PAIR_NOT_FOUND(9104, "Không tìm thấy cặp âm đối lập", HttpStatus.NOT_FOUND),
 
+    // Skill practice: Reading, Listening, Grammar
+    EXERCISE_NOT_FOUND(9201, "Bài luyện kỹ năng không tồn tại", HttpStatus.NOT_FOUND),
+    EXERCISE_NOT_AVAILABLE(9202, "Bài luyện kỹ năng hiện không khả dụng", HttpStatus.CONFLICT),
+    EXERCISE_INVALID_CONTENT(9203, "Nội dung bài luyện chưa hợp lệ", HttpStatus.BAD_REQUEST),
+    EXERCISE_NOT_EDITABLE(9204, "Không thể chỉnh sửa trực tiếp phiên bản bài luyện này", HttpStatus.CONFLICT),
+    ATTEMPT_NOT_FOUND(9205, "Không tìm thấy lượt làm bài", HttpStatus.NOT_FOUND),
+    GRAMMAR_POINT_NOT_FOUND(9206, "Chủ điểm ngữ pháp không tồn tại hoặc đã bị ẩn", HttpStatus.NOT_FOUND),
+    LISTENING_AUDIO_FAILED(9207, "Không thể tạo audio cho bài nghe", HttpStatus.BAD_GATEWAY),
+    EXERCISE_CHANGED(9208, "Bài luyện đã có phiên bản mới, vui lòng bắt đầu lại", HttpStatus.CONFLICT),
+    EXERCISE_EDIT_CONFLICT(9209, "Bản nháp đã được người khác cập nhật, vui lòng tải lại", HttpStatus.CONFLICT),
+    EXERCISE_VERSION_ALREADY_EXISTS(9210, "Bài luyện đã có một phiên bản nháp kế tiếp", HttpStatus.CONFLICT),
+    SKILL_EXERCISE_GENERATION_FAILED(9211, "Không thể sinh bài luyện bằng AI", HttpStatus.BAD_GATEWAY),
+
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);
 

@@ -39,5 +39,10 @@ public class StorageLifecycleService {
         }
     }
 
+    /** Records a staged upload without activating it; the aggregate owner activates after its DB commit. */
+    public void uploadedPending(StoredFile file, String url) {
+        store.uploaded(file.id(), url);
+    }
+
     public void failed(StoredFile file) { store.rollbackUpload(file.id()); }
 }

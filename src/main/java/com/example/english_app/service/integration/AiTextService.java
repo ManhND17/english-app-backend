@@ -10,7 +10,9 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 import com.example.english_app.dto.response.AiVocabularyResponse;
+import com.example.english_app.dto.response.practice.AiSkillExerciseResponse;
 import com.example.english_app.exception.ErrorCode;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -41,9 +43,26 @@ public class AiTextService {
                         "\"dialogueJson\": [ {\"speaker\": \"A\", \"en\": \"...\", \"vi\": \"...\"} ] }",
                 word, topic, cefr);
 
+        return generateJson(prompt, AiVocabularyResponse.class, false, ErrorCode.VOCABULARY_GENERATION_FAILED);
+    }
+
+    /** Generates one skill exercise. Validation and the single correction retry belong to the caller. */
+    public AiSkillExerciseResponse generateSkillExercise(String prompt) {
+        return generateJson(prompt, AiSkillExerciseResponse.class, true,
+                ErrorCode.SKILL_EXERCISE_GENERATION_FAILED);
+    }
+
+    private <T> T generateJson(
+            String prompt,
+            Class<T> responseType,
+            boolean strictSchema,
+            ErrorCode failureCode) {
+        Map<String, Object> generationConfig = strictSchema
+                ? Map.of("responseMimeType", "application/json", "temperature", 0.35)
+                : Map.of("responseMimeType", "application/json");
         Map<String, Object> requestBody = Map.of(
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
-                "generationConfig", Map.of("responseMimeType", "application/json"));
+                "generationConfig", generationConfig);
 
         try {
             // Key in a header, not in the URL, so it never ends up in access or error logs.
@@ -53,20 +72,61 @@ public class AiTextService {
                     .body(requestBody)
                     .retrieve()
                     .body(Map.class);
-
-            List<?> candidates = (List<?>) response.get("candidates");
-            Map<?, ?> candidate = (Map<?, ?>) candidates.get(0);
-            Map<?, ?> content = (Map<?, ?>) candidate.get("content");
-            List<?> parts = (List<?>) content.get("parts");
-            Map<?, ?> part = (Map<?, ?>) parts.get(0);
-            String jsonString = (String) part.get("text");
-
-            jsonString = jsonString.replaceAll("```json", "").replaceAll("```", "").trim();
-            return objectMapper.readValue(jsonString, AiVocabularyResponse.class);
-        } catch (Exception e) {
-            log.error("Gemini vocabulary generation failed: {}", e.getMessage());
-            throw ErrorCode.VOCABULARY_GENERATION_FAILED.toException();
+            String json = extractCandidateText(response);
+            var reader = objectMapper.readerFor(responseType);
+            if (strictSchema) {
+                reader = reader.with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+            }
+            return reader.readValue(stripMarkdownFence(json));
+        } catch (Exception exception) {
+            // Do not log the prompt, generated content or API key.
+            log.error("Gemini JSON generation failed for {}: {}",
+                    responseType.getSimpleName(), exception.getMessage());
+            throw failureCode.toException();
         }
+    }
+
+    private static String extractCandidateText(Map<?, ?> response) {
+        if (response == null) {
+            throw new IllegalStateException("Gemini returned an empty response");
+        }
+        List<?> candidates = asNonEmptyList(response.get("candidates"), "candidates");
+        Map<?, ?> candidate = asMap(candidates.getFirst(), "candidate");
+        Map<?, ?> content = asMap(candidate.get("content"), "content");
+        List<?> parts = asNonEmptyList(content.get("parts"), "parts");
+        Map<?, ?> part = asMap(parts.getFirst(), "part");
+        Object text = part.get("text");
+        if (!(text instanceof String value) || value.isBlank()) {
+            throw new IllegalStateException("Gemini returned no JSON text");
+        }
+        return value;
+    }
+
+    private static List<?> asNonEmptyList(Object value, String field) {
+        if (!(value instanceof List<?> list) || list.isEmpty()) {
+            throw new IllegalStateException("Gemini response has no " + field);
+        }
+        return list;
+    }
+
+    private static Map<?, ?> asMap(Object value, String field) {
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new IllegalStateException("Gemini response has invalid " + field);
+        }
+        return map;
+    }
+
+    private static String stripMarkdownFence(String value) {
+        String stripped = value.trim();
+        if (stripped.startsWith("```json")) {
+            stripped = stripped.substring(7);
+        } else if (stripped.startsWith("```")) {
+            stripped = stripped.substring(3);
+        }
+        if (stripped.endsWith("```")) {
+            stripped = stripped.substring(0, stripped.length() - 3);
+        }
+        return stripped.trim();
     }
 
     private static SimpleClientHttpRequestFactory timeouts(Duration read) {

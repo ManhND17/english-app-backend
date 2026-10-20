@@ -196,6 +196,10 @@ gemini:
   api-key: ${GEMINI_API_KEY:}
   api-url: ${GEMINI_API_URL:https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent}
 
+practice:
+  # Hard-capped at 3 in the API contract to bound Gemini latency and cost per request.
+  ai-generate-max-count: ${PRACTICE_AI_GENERATE_MAX_COUNT:3}
+
 speaking:
   provider: ${SPEAKING_PROVIDER:gemini}
   worker:
