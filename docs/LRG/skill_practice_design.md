@@ -307,7 +307,7 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 Với mỗi kỹ năng `READING`, `LISTENING`, `GRAMMAR`:
 
 1. **Có tạo đề xuất không?** Có khi kỹ năng **yếu** (`mastery < 60`) **hoặc** nằm trong `survey.focusSkills` (`CandidateSupport.goalFocus`). Không thì bỏ qua.
-2. **Chọn bài:** bài `PUBLISHED` của kỹ năng đó, CEFR = CEFR hiện tại của kỹ năng (lấy từ placement; nếu không có thì CEFR chung của hồ sơ), học viên **chưa nộp trong 7 ngày**; ưu tiên chủ đề của tuần lộ trình hiện tại (Đọc, Nghe), hoặc chủ điểm ngữ pháp chưa làm lần nào. Hết bài cùng CEFR thì lấy CEFR thấp hơn một bậc.
+2. **Chọn bài:** bài `PUBLISHED` của kỹ năng đó, CEFR = CEFR hiện tại của kỹ năng (lấy từ placement; nếu không có thì CEFR chung của hồ sơ), học viên **chưa nộp trong 7 ngày**; ưu tiên chủ đề của tuần lộ trình hiện tại (Đọc, Nghe), hoặc chủ điểm ngữ pháp chưa làm lần nào. Hết bài cùng CEFR: kỹ năng **yếu** lấy CEFR thấp hơn một bậc (củng cố); kỹ năng chỉ nằm trong **mục tiêu** (đã ≥ 60) lấy CEFR cao hơn một bậc (tối đa C1), vì bài dễ hơn không còn giúp tiến bộ. Hướng đó cũng hết bài thì không đề xuất.
 3. **Ứng viên:**
 
 | Trường | Giá trị |
@@ -327,7 +327,10 @@ Với mỗi kỹ năng `READING`, `LISTENING`, `GRAMMAR`:
 Tối đa **một** ứng viên mỗi kỹ năng, để kế hoạch không bị lấn bởi một loại.
 
 - `TodayPlanCompletionService.completedUnits`: thêm `case SKILL_EXERCISE`: 1 nếu có lượt `SUBMITTED` của `exerciseId` từ lúc tạo mục kế hoạch, ngược lại 0.
-- `RecommendationScorer` giữ nguyên trọng số.
+- `RecommendationScorer` giữ nguyên trọng số; giới hạn số mục `SKILL_EXERCISE` trong một kế hoạch là 2 (như `PRONUNCIATION`, `ASSIGNMENT`), để học viên yếu cả ba kỹ năng vẫn được hai bài khác kỹ năng thay vì một.
+- "Chủ đề tuần lộ trình hiện tại" = `topicId` của các module trong tuần `currentWeek` của `RoadmapProgressResponse`.
+- Tăng `adaptive.recommendation.rules-version` (2026-10-21.1) để các kế hoạch hôm nay đã tạo được dựng lại với nguồn mới.
+- `TodayPlanCompletionService.hasLearningActivitySince` tính cả lượt nộp bài luyện (dùng cho quy tắc giữ chuỗi ngày học).
 
 ## 10. Bài tập giáo viên giao
 

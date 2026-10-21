@@ -19,7 +19,7 @@ import org.springframework.validation.annotation.Validated;
 public class AdaptiveRecommendationProperties {
 
     @NotBlank
-    private String rulesVersion = "2026-10-09.2";
+    private String rulesVersion = "2026-10-21.1";
 
     @Min(5)
     @Max(120)

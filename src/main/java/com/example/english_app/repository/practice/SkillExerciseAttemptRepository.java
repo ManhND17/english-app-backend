@@ -34,6 +34,9 @@ public interface SkillExerciseAttemptRepository extends JpaRepository<SkillExerc
     boolean existsByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfter(Long exerciseId, Long studentId,
             ExerciseAttemptStatus status, LocalDateTime after);
 
+    boolean existsByStudentIdAndStatusAndSubmittedAtGreaterThanEqual(Long studentId, ExerciseAttemptStatus status,
+            LocalDateTime since);
+
     /** Locks only the attempt row: the exercise is shared by every student and must not be locked with it. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from SkillExerciseAttempt a where a.id = :id and a.student.id = :studentId")

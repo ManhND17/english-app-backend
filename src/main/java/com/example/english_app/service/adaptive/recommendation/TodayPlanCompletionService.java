@@ -4,9 +4,11 @@ import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.entity.adaptive.TodayPlanItem;
+import com.example.english_app.entity.enums.ExerciseAttemptStatus;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
+import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,6 +29,7 @@ public class TodayPlanCompletionService {
     private final PronunciationPracticeLogRepository pronunciationPracticeRepository;
     private final SpeakingSessionRepository speakingSessionRepository;
     private final AssignmentSubmissionRepository assignmentSubmissionRepository;
+    private final SkillExerciseAttemptRepository skillExerciseAttemptRepository;
 
     public boolean reconcile(
             Long studentId,
@@ -67,7 +70,9 @@ public class TodayPlanCompletionService {
                 || pronunciationPracticeRepository
                 .countByStudentIdAndPracticedAtGreaterThanEqual(studentId, since) > 0
                 || speakingSessionRepository
-                .countByStudentIdAndEndedAtGreaterThanEqual(studentId, since) > 0;
+                .countByStudentIdAndEndedAtGreaterThanEqual(studentId, since) > 0
+                || skillExerciseAttemptRepository.existsByStudentIdAndStatusAndSubmittedAtGreaterThanEqual(
+                        studentId, ExerciseAttemptStatus.SUBMITTED, since);
     }
 
     private int completedUnits(
@@ -89,6 +94,10 @@ public class TodayPlanCompletionService {
                             studentId, required(item.getTarget(), "scenarioId").intValue(), since)));
             case ASSIGNMENT -> assignmentSubmissionRepository.findByAssignmentIdAndStudentId(
                     longValue(item.getTarget(), "assignmentId"), studentId).isPresent() ? 1 : 0;
+            case SKILL_EXERCISE -> skillExerciseAttemptRepository
+                    .existsByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfter(
+                            longValue(item.getTarget(), "exerciseId"), studentId,
+                            ExerciseAttemptStatus.SUBMITTED, since) ? 1 : 0;
         };
     }
 

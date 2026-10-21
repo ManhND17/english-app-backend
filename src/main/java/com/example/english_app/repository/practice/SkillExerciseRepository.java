@@ -13,6 +13,9 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Long> {
@@ -45,6 +48,25 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
             @Param("grammarPointId") Short grammarPointId,
             @Param("keyword") String keyword,
             Pageable pageable);
+
+    /**
+     * Published exercises of one skill and level the student has not submitted since {@code since}, best first:
+     * on a topic of the current roadmap week ({@code roadmapTopicIds}, never empty), then on a grammar point the
+     * student has never practised, then the newest (docs/LRG/skill_practice_database.md §4).
+     */
+    @Query("select e from SkillExercise e left join e.topic t left join e.grammarPoint g " +
+           "where e.skill = :skill and e.cefrLevel = :cefr " +
+           "and e.status = com.example.english_app.entity.enums.ExerciseStatus.PUBLISHED " +
+           "and not exists (select 1 from SkillExerciseAttempt a where a.exercise = e and a.student.id = :studentId " +
+           "    and a.status = com.example.english_app.entity.enums.ExerciseAttemptStatus.SUBMITTED " +
+           "    and a.submittedAt >= :since) " +
+           "order by case when t.id in :roadmapTopicIds then 0 else 1 end, " +
+           "case when g.id is not null and not exists (select 1 from SkillExerciseAttempt p " +
+           "    where p.student.id = :studentId and p.exercise.grammarPoint = g) then 0 else 1 end, " +
+           "e.publishedAt desc, e.id desc")
+    List<SkillExercise> findSuggestions(@Param("studentId") Long studentId, @Param("skill") PracticeSkill skill,
+            @Param("cefr") CefrLevel cefr, @Param("since") LocalDateTime since,
+            @Param("roadmapTopicIds") Collection<Short> roadmapTopicIds, Pageable pageable);
 
     String PUBLISHED_FILTERED = "from SkillExercise e left join e.topic t left join e.grammarPoint g " +
             "where e.status = com.example.english_app.entity.enums.ExerciseStatus.PUBLISHED " +
