@@ -86,6 +86,41 @@ class LearnerProfileServiceTest {
     }
 
     @Test
+    void firstSkillExerciseStartsFromThePlacementScore() {
+        LearnerSkillState reading = placementState(LearnerSkill.READING, 50);
+        stubState(reading);
+
+        service.applyPractice(skillExercise(LearnerSkill.READING, 90, exercisePayload(6, false)));
+
+        // reliability 0.8 × 6/8 = 0.6: 50 + 0.2 × 0.6 × (90 − 50); placement stays the starting point
+        assertThat(reading.getMastery()).isEqualByComparingTo("54.80");
+        assertThat(reading.getSource()).isEqualTo(LearnerEvidenceSource.PRACTICE);
+    }
+
+    @Test
+    void repeatWithinTheWindowWeighsHalf() {
+        LearnerSkillState grammar = placementState(LearnerSkill.GRAMMAR, 50);
+        stubState(grammar);
+
+        service.applyPractice(skillExercise(LearnerSkill.GRAMMAR, 90, exercisePayload(6, true)));
+
+        // reliability 0.3: 50 + 0.2 × 0.3 × 40
+        assertThat(grammar.getMastery()).isEqualByComparingTo("52.40");
+    }
+
+    @Test
+    void listeningPlayedTooOftenWeighsHalf() {
+        LearnerSkillState listening = placementState(LearnerSkill.LISTENING, 50);
+        stubState(listening);
+        ObjectNode payload = exercisePayload(8, false).put("listenCount", 3).put("maxListens", 2);
+
+        service.applyPractice(skillExercise(LearnerSkill.LISTENING, 90, payload));
+
+        // reliability 0.8 × 1 × 0.5 = 0.4: 50 + 0.2 × 0.4 × 40
+        assertThat(listening.getMastery()).isEqualByComparingTo("53.20");
+    }
+
+    @Test
     void vocabularyReviewUsesTheRatingScale() {
         LearnerSkillState state = placementState(LearnerSkill.VOCABULARY, 75);
         stubState(state);
@@ -150,6 +185,16 @@ class LearnerProfileServiceTest {
                 .mastery(new BigDecimal(score)).recentScore(new BigDecimal(score))
                 .confidence(new BigDecimal("0.300")).evidenceWeight(BigDecimal.ZERO).evidenceCount(0)
                 .trend(MasteryTrend.STABLE).updatedAt(LocalDateTime.now()).build();
+    }
+
+    private ObjectNode exercisePayload(int totalCount, boolean repeat) {
+        return new ObjectMapper().createObjectNode().put("totalCount", totalCount).put("repeatWithin24h", repeat);
+    }
+
+    private LearningEvent skillExercise(LearnerSkill skill, int score, ObjectNode payload) {
+        LearningEvent event = event(LearningEventType.SKILL_EXERCISE_COMPLETED, (short) score, payload);
+        event.setSkill(skill);
+        return event;
     }
 
     private LearningEvent event(LearningEventType type, Short score, ObjectNode payload) {

@@ -30,6 +30,7 @@ import com.example.english_app.repository.practice.SkillExerciseAttemptRepositor
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -66,6 +67,7 @@ public class SkillExerciseService {
     private final LearnerSkillStateRepository skillStateRepository;
     private final LearnerProfileRepository profileRepository;
     private final SkillPracticeProperties properties;
+    private final LearningActivityEvents learningActivityEvents;
 
     /**
      * Published exercises with the student's best score on each. With a skill, those at the student's current
@@ -158,6 +160,7 @@ public class SkillExerciseService {
         }
         attemptRepository.save(attempt);
         answerRepository.saveAll(graded);
+        learningActivityEvents.skillExerciseCompleted(attempt, properties.getMaxListens());
         return result(attempt, exercise, items, graded);
     }
 

@@ -25,6 +25,7 @@ import com.example.english_app.repository.practice.SkillExerciseAttemptRepositor
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +43,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -65,6 +67,7 @@ class SkillExerciseServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private LearnerSkillStateRepository skillStateRepository;
     @Mock private LearnerProfileRepository profileRepository;
+    @Mock private LearningActivityEvents learningActivityEvents;
 
     private SkillExerciseService service;
     private SkillExercise exercise;
@@ -73,7 +76,8 @@ class SkillExerciseServiceTest {
     @BeforeEach
     void setUp() {
         service = new SkillExerciseService(exerciseRepository, itemRepository, attemptRepository, answerRepository,
-                userRepository, skillStateRepository, profileRepository, new SkillPracticeProperties());
+                userRepository, skillStateRepository, profileRepository, new SkillPracticeProperties(),
+                learningActivityEvents);
         exercise = exercise(PracticeSkill.READING);
         items = List.of(
                 item(101L, 1, ExerciseItemType.MULTIPLE_CHOICE, "B"),
@@ -158,6 +162,7 @@ class SkillExerciseServiceTest {
         ArgumentCaptor<List<SkillExerciseAttemptAnswer>> saved = ArgumentCaptor.forClass(List.class);
         verify(answerRepository).saveAll(saved.capture());
         assertThat(saved.getValue()).hasSize(3);
+        verify(learningActivityEvents).skillExerciseCompleted(attempt, 2);
     }
 
     @Test
@@ -203,6 +208,7 @@ class SkillExerciseServiceTest {
         assertThat(result.getItems().get(0).getAnswer()).isEqualTo("B");
         verify(answerRepository, never()).saveAll(anyList());
         verify(attemptRepository, never()).save(any());
+        verify(learningActivityEvents, never()).skillExerciseCompleted(any(), anyInt());
     }
 
     @Test

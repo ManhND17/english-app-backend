@@ -246,6 +246,10 @@ public class LearnerProfileService {
                     LearnerSkill.SPEAKING,
                     requireScore(event),
                     properties.getSpeakingReliability());
+            case SKILL_EXERCISE_COMPLETED -> new PracticeObservation(
+                    requireSkill(event),
+                    requireScore(event),
+                    skillExerciseReliability(event.getPayload()));
             default -> throw new IllegalArgumentException(
                     "Unsupported learner observation: " + event.getEventType());
         };
@@ -261,6 +265,34 @@ public class LearnerProfileService {
             case "EASY" -> 100;
             default -> throw new IllegalArgumentException("VOCAB_REVIEWED payload has invalid rating");
         };
+    }
+
+    /**
+     * base × min(1, questions / 8), halved for a repeat of the same exercise within the window and halved again
+     * for a listening attempt played more often than allowed (docs/LRG/skill_practice_design.md §7).
+     */
+    private double skillExerciseReliability(JsonNode payload) {
+        if (payload == null || !payload.path("totalCount").canConvertToInt()) {
+            throw new IllegalArgumentException("SKILL_EXERCISE_COMPLETED payload is missing totalCount");
+        }
+        double reliability = properties.getSkillExerciseReliability()
+                * Math.min(1.0, payload.path("totalCount").intValue() / 8.0);
+        if (payload.path("repeatWithin24h").asBoolean(false)) {
+            reliability *= 0.5;
+        }
+        JsonNode listens = payload.path("listenCount");
+        JsonNode maxListens = payload.path("maxListens");
+        if (listens.canConvertToInt() && maxListens.canConvertToInt() && listens.intValue() > maxListens.intValue()) {
+            reliability *= 0.5;
+        }
+        return reliability;
+    }
+
+    private LearnerSkill requireSkill(LearningEvent event) {
+        if (event.getSkill() == null) {
+            throw new IllegalArgumentException(event.getEventType() + " is missing skill");
+        }
+        return event.getSkill();
     }
 
     private double requireScore(LearningEvent event) {

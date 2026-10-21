@@ -21,6 +21,7 @@ public class ProgressSnapshotConsumer implements LearningEventConsumer {
             LearningEventType.VOCAB_ROUND_COMPLETED,
             LearningEventType.PRONUNCIATION_PRACTICED,
             LearningEventType.SPEAKING_SESSION_EVALUATED,
+            LearningEventType.SKILL_EXERCISE_COMPLETED,
             LearningEventType.ASSIGNMENT_GRADED,
             LearningEventType.ROADMAP_GENERATED,
             LearningEventType.ROADMAP_MODULE_COMPLETED,

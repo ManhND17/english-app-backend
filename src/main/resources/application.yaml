@@ -107,12 +107,14 @@ adaptive:
     vocabulary-review-reliability: ${ADAPTIVE_LEARNER_VOCABULARY_RELIABILITY:0.3}
     pronunciation-reliability: ${ADAPTIVE_LEARNER_PRONUNCIATION_RELIABILITY:0.6}
     speaking-reliability: ${ADAPTIVE_LEARNER_SPEAKING_RELIABILITY:1.0}
+    skill-exercise-reliability: ${ADAPTIVE_LEARNER_SKILL_EXERCISE_RELIABILITY:0.8}
   study-time:
     max-seconds-per-activity: ${ADAPTIVE_STUDY_TIME_MAX_SECONDS:900}
     vocabulary-reviewed-seconds: ${ADAPTIVE_STUDY_TIME_VOCABULARY_SECONDS:10}
     vocabulary-round-seconds: ${ADAPTIVE_STUDY_TIME_ROUND_SECONDS:180}
     pronunciation-seconds: ${ADAPTIVE_STUDY_TIME_PRONUNCIATION_SECONDS:60}
     speaking-seconds: ${ADAPTIVE_STUDY_TIME_SPEAKING_SECONDS:480}
+    skill-exercise-seconds: ${ADAPTIVE_STUDY_TIME_SKILL_EXERCISE_SECONDS:300}
   recommendation:
     rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-10-09.2}
     default-budget-minutes: ${ADAPTIVE_RECOMMENDATION_DEFAULT_BUDGET_MINUTES:15}

@@ -46,6 +46,17 @@ class StudyTimeConsumerTest {
     }
 
     @Test
+    void skillExerciseCountsItsMeasuredTimeOrTheEstimate() {
+        stubUpsert(1);
+
+        consumer.apply(event(LearningEventType.SKILL_EXERCISE_COMPLETED, 412, DurationSource.MEASURED));
+        consumer.apply(event(LearningEventType.SKILL_EXERCISE_COMPLETED, null, null));
+
+        verify(repository).accumulate(eq(7L), eq(LocalDate.of(2026, 10, 9)), eq(412), eq(0), any());
+        verify(repository).accumulate(eq(7L), eq(LocalDate.of(2026, 10, 9)), eq(0), eq(300), any());
+    }
+
+    @Test
     void onlyPracticeEventsAreSupported() {
         assertThat(consumer.supports(LearningEventType.PRONUNCIATION_PRACTICED)).isTrue();
         assertThat(consumer.supports(LearningEventType.ASSIGNMENT_GRADED)).isFalse();

@@ -256,7 +256,7 @@ Dùng cho Learner Model (mục 9.2):
 reliability = base × min(1, total / 8) × repeatFactor × listenFactor
   base         = adaptive.learner.skill-exercise-reliability (mặc định 0,8)
   repeatFactor = 0,5 nếu đã có lượt SUBMITTED của cùng bài trong 24 giờ trước; ngược lại 1
-  listenFactor = 0,5 nếu bài Nghe có listen_count > 2; ngược lại 1
+  listenFactor = 0,5 nếu bài Nghe có listen_count > maxListens (practice.max-listens, mặc định 2); ngược lại 1
 ```
 
 Ví dụ: bài Đọc 6 câu, làm lần đầu: 0,8 × 0,75 = 0,6. Làm lại sau 1 giờ: 0,3.
@@ -279,8 +279,9 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 // score           = attempt.score
 // durationSeconds = attempt.durationSeconds, durationSource = MEASURED
 // occurredAt      = attempt.submittedAt
-// payload         = { exerciseId, exerciseVersion, skill, cefr, correctCount, totalCount,
-//                     attemptNo, listenCount, repeatWithin24h, topicId, grammarPointId }
+// payload         = { exerciseId, exerciseVersion, title, skill, cefr, correctCount, totalCount,
+//                     attemptNo, repeatWithin24h, topicId | grammarPointId,
+//                     listenCount, maxListens (chỉ bài Nghe) }
 ```
 
 `repeatWithin24h` tính lúc nộp và ghi vào payload, để consumer không phải truy vấn lại và kết quả không đổi khi xử lý lại sự kiện.
@@ -296,7 +297,9 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 ### 9.3 Thời gian học, tiến bộ, mốc
 
 - `StudyTimeConsumer.SUPPORTED_EVENTS`: thêm sự kiện mới; dùng `durationSeconds` đo được (đã giới hạn 30 phút, và `max-seconds-per-activity` 15 phút áp tiếp). Ước tính khi thiếu: `adaptive.study-time.skill-exercise-seconds` (mặc định 300).
-- Tiến bộ theo ngày (F6), mốc kỹ năng 60/80 (F7), `focusSkills` của Progress Summary: **không phải sửa**, vì đều lọc `source = PRACTICE`, và kỹ năng sẽ chuyển sang `PRACTICE` ở lượt đầu.
+- Tiến bộ theo ngày (F6), mốc kỹ năng 60/80 (F7): logic không đổi (đều lọc `source = PRACTICE`, kỹ năng chuyển sang `PRACTICE` ở lượt đầu), nhưng `ProgressSnapshotConsumer` và `MilestoneConsumer` chọn sự kiện theo danh sách loại, nên phải **thêm `SKILL_EXERCISE_COMPLETED` vào danh sách** của hai consumer này.
+- Dòng hoạt động của học viên trên trang giáo viên (`StudentActivityService`): tiêu đề lấy từ `payload.title`.
+- `RoadmapProgressConsumer` không nhận sự kiện này (lộ trình chưa có module Đọc/Nghe/Ngữ pháp).
 - `TodayPlanInvalidationConsumer.SUPPORTED`: thêm sự kiện mới để Kế hoạch hôm nay tính lại.
 
 ### 9.4 Kế hoạch hôm nay: `SkillExerciseCandidateSource`

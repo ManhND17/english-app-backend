@@ -6,7 +6,10 @@ import com.example.english_app.entity.enums.DurationSource;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningEventSource;
 import com.example.english_app.entity.enums.LearningEventType;
+import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.entity.enums.ReviewRating;
+import com.example.english_app.entity.practice.SkillExercise;
+import com.example.english_app.entity.practice.SkillExerciseAttempt;
 import com.example.english_app.entity.speaking.SpeakingSession;
 import com.example.english_app.entity.vocabulary.MinigameRound;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -136,6 +139,45 @@ public class LearningActivityEvents {
                 .payload(payload)
                 .schemaVersion(SCHEMA_VERSION)
                 .occurredAt(endedAt)
+                .build());
+    }
+
+    /**
+     * A submitted reading, listening or grammar attempt. Everything the learner model weighs it by (repeat within
+     * the window, listens over the limit) is decided at submit time and carried in the payload, so replaying the
+     * event gives the same result even after the settings change.
+     */
+    public void skillExerciseCompleted(SkillExerciseAttempt attempt, int maxListens) {
+        SkillExercise exercise = attempt.getExercise();
+        ObjectNode payload = objectMapper.createObjectNode()
+                .put("exerciseId", exercise.getId())
+                .put("exerciseVersion", exercise.getVersion())
+                .put("title", exercise.getTitle())
+                .put("skill", exercise.getSkill().name())
+                .put("cefr", exercise.getCefrLevel().name())
+                .put("correctCount", attempt.getCorrectCount())
+                .put("totalCount", attempt.getTotalCount())
+                .put("attemptNo", attempt.getAttemptNo())
+                .put("repeatWithin24h", Boolean.TRUE.equals(attempt.getRepeatWithin24h()));
+        if (exercise.getTopic() != null) payload.put("topicId", exercise.getTopic().getId());
+        if (exercise.getGrammarPoint() != null) payload.put("grammarPointId", exercise.getGrammarPoint().getId());
+        if (exercise.getSkill() == PracticeSkill.LISTENING) {
+            payload.put("listenCount", attempt.getListenCount()).put("maxListens", maxListens);
+        }
+        outbox.saveOutbox(LearningEventRequest.builder()
+                .studentId(attempt.getStudent().getId())
+                .eventType(LearningEventType.SKILL_EXERCISE_COMPLETED)
+                .source(LearningEventSource.SKILL_EXERCISE_ATTEMPT)
+                .sourceReference(String.valueOf(attempt.getId()))
+                .skill(LearnerSkill.valueOf(exercise.getSkill().name()))
+                .entityType("SKILL_EXERCISE")
+                .entityId(exercise.getId())
+                .score(attempt.getScore())
+                .durationSeconds(attempt.getDurationSeconds())
+                .durationSource(DurationSource.MEASURED)
+                .payload(payload)
+                .schemaVersion(SCHEMA_VERSION)
+                .occurredAt(attempt.getSubmittedAt())
                 .build());
     }
 

@@ -22,7 +22,8 @@ public class StudyTimeConsumer implements LearningEventConsumer {
             LearningEventType.VOCAB_REVIEWED,
             LearningEventType.VOCAB_ROUND_COMPLETED,
             LearningEventType.PRONUNCIATION_PRACTICED,
-            LearningEventType.SPEAKING_SESSION_EVALUATED);
+            LearningEventType.SPEAKING_SESSION_EVALUATED,
+            LearningEventType.SKILL_EXERCISE_COMPLETED);
 
     private final StudentDailyActivityRepository activityRepository;
     private final AdaptiveStudyTimeProperties properties;
@@ -65,6 +66,7 @@ public class StudyTimeConsumer implements LearningEventConsumer {
             case VOCAB_ROUND_COMPLETED -> properties.getVocabularyRoundSeconds();
             case PRONUNCIATION_PRACTICED -> properties.getPronunciationSeconds();
             case SPEAKING_SESSION_EVALUATED -> properties.getSpeakingSeconds();
+            case SKILL_EXERCISE_COMPLETED -> properties.getSkillExerciseSeconds();
             default -> throw new IllegalArgumentException("No study time estimate for " + type);
         };
     }
