@@ -130,6 +130,7 @@ Mở màn hình theo `navigation.route`; tham số lấy trong `navigation`:
 | `SPEAKING` | `SPEAKING_SESSION` | `scenarioId` |
 | `ASSIGNMENT` | `ASSIGNMENT` | `courseId`, `assignmentId` |
 | `VOCABULARY_TOPIC` | `VOCABULARY_TOPIC` | `topicId` |
+| `SKILL_EXERCISE` | `SKILL_EXERCISE` | `exerciseId`, `skill` ([chi tiết](../LRG/skill_practice_mobile_guide.md)) |
 
 Gặp `route` chưa biết (bản app cũ, backend thêm loại mới) → ẩn nút mở hoặc hiển thị "Cập nhật ứng dụng", không crash.
 

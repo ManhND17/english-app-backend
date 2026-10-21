@@ -5,6 +5,7 @@ Tài liệu này tổng hợp các contract mobile đã thay đổi. Contract ch
 - Onboarding/placement/weekly roadmap: [module_0/README.md](module_0/README.md)
 - Today Plan và adaptive learning: [module_5/mobile_integration_guide.md](module_5/mobile_integration_guide.md)
 - Custom speaking scenarios: [module_3/custom_scenario_mobile_guide.md](module_3/custom_scenario_mobile_guide.md)
+- Luyện Đọc · Nghe · Ngữ pháp: [LRG/skill_practice_mobile_guide.md](LRG/skill_practice_mobile_guide.md)
 
 ## 1. Quy ước chung
 
@@ -29,6 +30,9 @@ Tài liệu này tổng hợp các contract mobile đã thay đổi. Contract ch
 | `POST /users/me/deletion-request` | Xóa tài khoản durable, release identity ngay |
 | `GET /subscription-plans[/{id}]` | Thêm giới hạn scenario và turn |
 | Speaking session responses | Thêm `studentTurnLimit` |
+| `/skill-exercises/**` | Mới: bài luyện Đọc, Nghe, Ngữ pháp (danh sách, làm bài, nộp, lịch sử) |
+| `GET /recommendations/today` | Thêm loại mục `SKILL_EXERCISE`, route `SKILL_EXERCISE` |
+| Bài tập lớp | Thêm `moduleType` `READING`, `LISTENING`, `GRAMMAR`, tự chấm khi nộp |
 
 ## 3. Study time và roadmap history
 
@@ -142,3 +146,4 @@ Subscription plan thêm:
 - Roadmap history không cho điều hướng vào bài học cũ.
 - UI custom speaking hiển thị quota và khóa gửi khi hết turn.
 - Lỗi được xử lý bằng numeric `code`, không so sánh message.
+- Luyện kỹ năng: theo checklist trong [LRG/skill_practice_mobile_guide.md](LRG/skill_practice_mobile_guide.md) mục 9.

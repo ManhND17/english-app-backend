@@ -52,7 +52,7 @@ Backend biết **học viên đang ở đâu, tiến bộ thế nào và nên h�
 | F5a | Goal survey có cấu trúc | Goal survey lưu mục tiêu học (`COMMUNICATION` / `WORK` / `TRAVEL` / `EXAM` / `GENERAL`) và kỹ năng muốn tập trung (`VOCABULARY` / `SPEAKING` / `PRONUNCIATION` / `READING` / `LISTENING` / `GRAMMAR`) dạng mã cố định; thêm `otherGoalText` cho lựa chọn "Khác". | ✓ |
 | F6 | Tiến bộ theo ngày | Ảnh chụp năng lực và thời gian học mỗi ngày; tóm tắt hôm nay học bao lâu, kỹ năng nào tăng/giảm **do kết quả học mới** (điểm không tự giảm theo thời gian), mốc tiếp theo; lịch sử để vẽ biểu đồ. | |
 | F7 | Mốc (milestones) | Streak 7/14/30 ngày, hoàn thành module/tuần/roadmap, kỹ năng vượt 60/80 điểm, số hoạt động đã làm; thông báo khi đạt mốc. | |
-| F8 | Reading & Listening | Bài đọc/nghe theo chủ đề và CEFR, chấm tự động, nội dung sinh bằng AI và được duyệt. | |
+| F8 | Reading & Listening (+ Grammar) | Bài đọc/nghe/ngữ pháp theo chủ đề (chủ điểm) và CEFR, chấm tự động, nội dung sinh bằng AI và được duyệt; vào điểm kỹ năng, thời gian học, Today Plan, bài tập giáo viên. Tài liệu: [docs/LRG](../LRG/skill_practice_spec.md). | ✓ |
 
 **Hoàn thành ≠ thành thạo:** F1 đo học viên đã **làm** được bao nhiêu nội dung; F3/F6 đo học viên **giỏi lên** bao nhiêu. Module đã hoàn thành nhưng điểm thấp vẫn được Today Plan đề xuất luyện thêm.
 

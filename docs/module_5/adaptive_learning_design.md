@@ -182,6 +182,7 @@ Module phát âm không còn là một module 44 âm mà chia theo cột `ipa_ph
 |---|:-:|:-:|:-:|:-:|:-:|
 | `PLACEMENT_COMPLETED` | – | ✓ khởi tạo | – | – | ✓ |
 | `VOCAB_REVIEWED`, `VOCAB_ROUND_COMPLETED`, `PRONUNCIATION_PRACTICED`, `SPEAKING_SESSION_EVALUATED` | ✓ | ✓ | ✓ | ✓ streak, mastery, số hoạt động | ✓ |
+| `SKILL_EXERCISE_COMPLETED` (F8) | – | ✓ | ✓ | ✓ mastery, số hoạt động | ✓ |
 | `ASSIGNMENT_GRADED` | – | – (sau MVP) | – | – | ✓ |
 | `ROADMAP_GENERATED` | ✓ toàn bộ | – | – | – | ✓ |
 | `ROADMAP_MODULE_COMPLETED`, `ROADMAP_WEEK_COMPLETED`, `ROADMAP_COMPLETED` | ✗ | ✗ | ✗ | ✓ | ✓ |
