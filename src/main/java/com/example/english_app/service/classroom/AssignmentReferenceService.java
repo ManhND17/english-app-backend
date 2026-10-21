@@ -4,6 +4,8 @@ import com.example.english_app.dto.response.classroom.SubmissionResultResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
+import com.example.english_app.entity.enums.ExerciseAttemptStatus;
+import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.PracticeType;
 import com.example.english_app.exception.ErrorCode;
@@ -13,10 +15,14 @@ import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
+import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
+import com.example.english_app.repository.practice.SkillExerciseRepository;
+import com.example.english_app.service.practice.SkillExerciseService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
@@ -32,6 +38,9 @@ public class AssignmentReferenceService {
     /** VOCABULARY results are whole mini-game rounds, not single answers. */
     private final MinigameRoundRepository roundRepository;
     private final SpeakingSessionRepository sessionRepository;
+    private final SkillExerciseRepository exerciseRepository;
+    private final SkillExerciseAttemptRepository attemptRepository;
+    private final SkillExerciseService skillExerciseService;
 
     /** Practice logs whose refId points to an IPA example word; IPA practice currently writes IPA_PHONEME. */
     private static final Set<PracticeType> WORD_PRACTICE_TYPES = EnumSet.of(PracticeType.WORD, PracticeType.IPA_PHONEME);
@@ -43,6 +52,11 @@ public class AssignmentReferenceService {
             case VOCABULARY -> refId <= Short.MAX_VALUE && topicRepository.existsById(refId.shortValue());
             // Learner-created scenarios are private and cannot be assigned to a class.
             case SPEAKING -> refId <= Integer.MAX_VALUE && scenarioRepository.existsByIdAndOwnerIdIsNull(refId.intValue());
+            // The version picked now stays the one assigned, even after the admin publishes a newer one.
+            case READING, LISTENING, GRAMMAR -> exerciseRepository.findById(refId)
+                    .filter(exercise -> exercise.getStatus() == ExerciseStatus.PUBLISHED
+                            && exercise.getSkill().name().equals(moduleType.name()))
+                    .isPresent();
         };
         if (!exists) throw ErrorCode.INVALID_REQUEST.toException();
     }
@@ -60,6 +74,12 @@ public class AssignmentReferenceService {
                     .filter(result -> result.getStudent().getId().equals(studentId)
                             && result.getScenario().getId().longValue() == assignment.getRefId()
                             && "COMPLETED".equals(result.getStatus())).isPresent();
+            // Only an attempt submitted after the content was assigned counts, not an earlier practice of it.
+            case READING, LISTENING, GRAMMAR -> attemptRepository.findById(resultId)
+                    .filter(result -> result.getStudent().getId().equals(studentId)
+                            && result.getStatus() == ExerciseAttemptStatus.SUBMITTED
+                            && result.getExercise().getId().equals(assignment.getRefId())
+                            && result.getSubmittedAt().isAfter(assignedAt(assignment))).isPresent();
         };
         if (!matches) throw ErrorCode.INVALID_REQUEST.toException();
     }
@@ -117,7 +137,23 @@ public class AssignmentReferenceService {
                     .intonationScore(toInteger(session.getIntonationScore()))
                     .xpEarned(toInteger(session.getXpEarned()))
                     .build());
+            case READING, LISTENING, GRAMMAR -> skillExerciseService.submittedResult(resultId)
+                    .map(result -> SubmissionResultResponse.builder()
+                            .moduleType(moduleType)
+                            .resultId(result.getAttemptId())
+                            .completedAt(result.getSubmittedAt())
+                            .overallScore(toInteger(result.getScore()))
+                            .correctCount(toInteger(result.getCorrectCount()))
+                            .totalQuestions(toInteger(result.getTotalCount()))
+                            .durationSeconds(result.getDurationSeconds())
+                            .skillExerciseResult(result)
+                            .build());
         };
+    }
+
+    /** When the content was assigned: the latest content change, else creation. */
+    private static LocalDateTime assignedAt(Assignment assignment) {
+        return assignment.getContentUpdatedAt() != null ? assignment.getContentUpdatedAt() : assignment.getCreatedAt();
     }
 
     private static Integer toInteger(Short value) {

@@ -7,7 +7,11 @@ import com.example.english_app.dto.response.classroom.StudentActivityResponse;
 import com.example.english_app.dto.response.classroom.StudentPronunciationResponse;
 import com.example.english_app.dto.response.classroom.StudentSpeakingSessionResponse;
 import com.example.english_app.dto.response.classroom.StudentVocabularyResponse;
+import com.example.english_app.dto.response.practice.SkillExerciseAttemptSummaryResponse;
+import com.example.english_app.dto.response.practice.SkillExerciseResultResponse;
+import com.example.english_app.dto.response.practice.StudentSkillPracticeResponse;
 import com.example.english_app.entity.enums.LearningStatus;
+import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.dto.response.classroom.TeacherStudentProgressResponse;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
@@ -17,6 +21,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.PageRequest;
 import com.example.english_app.service.classroom.TeacherStudentProgressService;
+import com.example.english_app.service.practice.SkillPracticeTeacherService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -39,6 +44,7 @@ public class TeacherStudentController {
     private final TeacherStudentProgressService progressService;
     private final StudentActivityService activityService;
     private final StudentLearningService learningService;
+    private final SkillPracticeTeacherService skillPracticeService;
     private final UserRepository userRepository;
 
     @Operation(summary = "Tiến bộ, streak, CEFR, lộ trình của học viên",
@@ -138,6 +144,37 @@ public class TeacherStudentController {
                                                                                  Authentication authentication) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(learningService.speakingSession(actorId(authentication), studentId, sessionId)));
+    }
+
+    @Operation(summary = "Đọc · Nghe · Ngữ pháp của học viên",
+            description = "Theo từng kỹ năng: số lượt đã nộp, số bài khác nhau, điểm trung bình, lần nộp gần nhất.")
+    @GetMapping("/{studentId}/skill-exercises")
+    public ResponseEntity<ApiResponse<StudentSkillPracticeResponse>> skillExercises(@PathVariable Long studentId,
+                                                                                  Authentication authentication) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(skillPracticeService.overview(actorId(authentication), studentId)));
+    }
+
+    @Operation(summary = "Lịch sử làm bài luyện kỹ năng", description = "Các lượt đã nộp, mới nhất trước, lọc theo skill.")
+    @GetMapping("/{studentId}/skill-exercises/attempts")
+    public ResponseEntity<ApiResponse<PageResponse<SkillExerciseAttemptSummaryResponse>>> skillExerciseAttempts(
+            @PathVariable Long studentId,
+            @RequestParam(required = false) PracticeSkill skill,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            Authentication authentication) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(skillPracticeService.attempts(actorId(authentication), studentId, skill,
+                        page, size)));
+    }
+
+    @Operation(summary = "Kết quả một lượt làm bài luyện kỹ năng", description = "Đúng/sai, đáp án và giải thích từng câu.")
+    @GetMapping("/{studentId}/skill-exercises/attempts/{attemptId}")
+    public ResponseEntity<ApiResponse<SkillExerciseResultResponse>> skillExerciseAttempt(@PathVariable Long studentId,
+                                                                                       @PathVariable Long attemptId,
+                                                                                       Authentication authentication) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(skillPracticeService.attempt(actorId(authentication), studentId, attemptId)));
     }
 
     private Long actorId(Authentication authentication) {

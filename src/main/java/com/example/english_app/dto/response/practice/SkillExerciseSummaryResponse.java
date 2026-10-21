@@ -2,6 +2,7 @@ package com.example.english_app.dto.response.practice;
 
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.practice.SkillExercise;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,6 +31,21 @@ public class SkillExerciseSummaryResponse {
 
     /** Null until the student has submitted it once. */
     private Short bestScore;
-    private long submittedCount;
+    private Long submittedCount;
     private LocalDateTime lastSubmittedAt;
+
+    /** The exercise fields; the student's results are added by the caller when there is a student. */
+    public static SkillExerciseSummaryResponseBuilder of(SkillExercise exercise) {
+        return SkillExerciseSummaryResponse.builder()
+                .id(exercise.getId())
+                .skill(exercise.getSkill())
+                .cefrLevel(exercise.getCefrLevel())
+                .title(exercise.getTitle())
+                .topicId(exercise.getTopic() == null ? null : exercise.getTopic().getId())
+                .topicName(exercise.getTopic() == null ? null : exercise.getTopic().getNameVi())
+                .grammarPointId(exercise.getGrammarPoint() == null ? null : exercise.getGrammarPoint().getId())
+                .grammarPointName(exercise.getGrammarPoint() == null ? null : exercise.getGrammarPoint().getNameVi())
+                .estimatedMinutes(exercise.getEstimatedMinutes())
+                .audioDurationSeconds(exercise.getAudioDurationSeconds());
+    }
 }

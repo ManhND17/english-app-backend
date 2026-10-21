@@ -335,9 +335,11 @@ Tối đa **một** ứng viên mỗi kỹ năng, để kế hoạch không bị
 ## 10. Bài tập giáo viên giao
 
 - `ModuleType`: thêm `READING`, `LISTENING`, `GRAMMAR`; `ref_id = exercise_id`.
-- `AssignmentReferenceService.validateTarget`: bài phải `PUBLISHED`, kỹ năng khớp `moduleType`. Bài tập lưu **id của phiên bản** lúc giao, nên học viên làm đúng phiên bản giáo viên đã chọn kể cả khi bài sau đó có phiên bản mới (bản `ARCHIVED` vẫn mở được qua bài tập).
-- `AssignmentReferenceService.validateResult`: `resultId = attemptId`; lượt phải của học viên, `SUBMITTED`, cùng `exercise_id` của bài tập, `submitted_at` sau thời điểm giao bài.
-- **Chấm tự động** trong `AssignmentSubmissionService.submit`: với ba `moduleType` mới, sau khi lưu bài nộp, đặt `status = GRADED`, `score = attempt.score`, ghi `resultSnapshot` (điểm, đúng/sai từng câu). Giáo viên vẫn thêm nhận xét được (sửa nhận xét không đổi điểm, trừ khi giáo viên chủ động sửa điểm). Ghi sự kiện `ASSIGNMENT_GRADED` như khi giáo viên chấm.
+- `AssignmentReferenceService.validateTarget`: bài phải `PUBLISHED`, kỹ năng khớp `moduleType`. Bài tập lưu **id của phiên bản** lúc giao, nên học viên làm đúng phiên bản giáo viên đã chọn kể cả khi bài sau đó có phiên bản mới.
+- Bản `ARCHIVED` vẫn mở và nộp được khi bài đó đang được giao cho học viên (`AssignmentRepository.isSkillExerciseAssigned`: bài tập thuộc lớp đang hoạt động mà học viên `ACTIVE`). API học viên **không** cần tham số thêm: app gọi `POST /skill-exercises/{refId}/attempts` như bài thường.
+- `AssignmentReferenceService.validateResult`: `resultId = attemptId`; lượt phải của học viên, `SUBMITTED`, cùng `exercise_id` của bài tập, `submitted_at` sau thời điểm giao bài (`content_updated_at`, thiếu thì `created_at`).
+- **Chấm tự động** trong `AssignmentSubmissionService.submit`: với ba `moduleType` mới, sau khi lưu bài nộp, đặt `status = GRADED`, `score = attempt.score`, tăng `grading_revision`. Không ghi `resultSnapshot` (cột đó dành cho danh sách từ của bài Từ vựng): lượt làm đã nộp không bao giờ đổi, nên `describeResult` đọc thẳng lượt làm và trả `skillExerciseResult` (đúng/sai, đáp án, giải thích từng câu). Thông báo cho giáo viên vẫn ghi "Bài nộp trễ" nếu nộp sau hạn. Giáo viên vẫn thêm nhận xét được (sửa nhận xét không đổi điểm, trừ khi giáo viên chủ động sửa điểm). Ghi sự kiện `ASSIGNMENT_GRADED` như khi giáo viên chấm.
+- API giáo viên: `GET /api/v1/teacher/skill-exercises` (bài `PUBLISHED` để chọn khi giao); `GET /api/v1/teacher/students/{id}/skill-exercises` (theo kỹ năng: số lượt, số bài, điểm trung bình), `.../skill-exercises/attempts` (lịch sử), `.../skill-exercises/attempts/{attemptId}` (chi tiết một lượt).
 - Nộp lại: chỉ khi bài nộp chưa `GRADED` như quy tắc hiện tại. Vì bài mới tự `GRADED` ngay, học viên **chỉ nộp được một lần**; lượt làm thêm sau đó vẫn tính vào luyện tập, không vào bài tập.
 
 ## 11. Bảo mật và phân quyền

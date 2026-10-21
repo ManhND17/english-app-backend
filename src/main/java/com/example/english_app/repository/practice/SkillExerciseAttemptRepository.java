@@ -65,6 +65,17 @@ public interface SkillExerciseAttemptRepository extends JpaRepository<SkillExerc
     List<ExerciseStats> statsByExercise(@Param("studentId") Long studentId,
             @Param("exerciseIds") Collection<Long> exerciseIds);
 
+    /** A student's submitted attempts summed up per skill. */
+    record SkillStats(PracticeSkill skill, Long attemptCount, Long exerciseCount, Double averageScore,
+            LocalDateTime lastSubmittedAt) {
+    }
+
+    @Query("select new com.example.english_app.repository.practice.SkillExerciseAttemptRepository$SkillStats(" +
+           "e.skill, count(a), count(distinct e.id), avg(a.score), max(a.submittedAt)) " +
+           "from SkillExerciseAttempt a join a.exercise e where a.student.id = :studentId " +
+           "and a.status = " + SUBMITTED + " group by e.skill")
+    List<SkillStats> statsBySkill(@Param("studentId") Long studentId);
+
     /** Attempts left open since before {@code cutoff}; never graded, so nothing else points at them. */
     @Modifying
     @Query("delete from SkillExerciseAttempt a where a.status = " + IN_PROGRESS + " and a.startedAt < :cutoff")

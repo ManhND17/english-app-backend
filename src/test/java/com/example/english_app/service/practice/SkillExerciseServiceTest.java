@@ -20,6 +20,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
+import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptAnswerRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
@@ -68,6 +69,7 @@ class SkillExerciseServiceTest {
     @Mock private LearnerSkillStateRepository skillStateRepository;
     @Mock private LearnerProfileRepository profileRepository;
     @Mock private LearningActivityEvents learningActivityEvents;
+    @Mock private AssignmentRepository assignmentRepository;
 
     private SkillExerciseService service;
     private SkillExercise exercise;
@@ -77,7 +79,7 @@ class SkillExerciseServiceTest {
     void setUp() {
         service = new SkillExerciseService(exerciseRepository, itemRepository, attemptRepository, answerRepository,
                 userRepository, skillStateRepository, profileRepository, new SkillPracticeProperties(),
-                learningActivityEvents);
+                learningActivityEvents, assignmentRepository);
         exercise = exercise(PracticeSkill.READING);
         items = List.of(
                 item(101L, 1, ExerciseItemType.MULTIPLE_CHOICE, "B"),
@@ -228,6 +230,27 @@ class SkillExerciseServiceTest {
         assertThatThrownBy(() -> service.submit(STUDENT, ATTEMPT, request(answer(101L, "B"))))
                 .extracting("errorCode").isEqualTo(ErrorCode.EXERCISE_CHANGED);
         verify(answerRepository, never()).saveAll(anyList());
+    }
+
+    @Test
+    void archivedExerciseStaysOpenToAStudentItIsAssignedTo() {
+        exercise.setStatus(ExerciseStatus.ARCHIVED);
+        when(assignmentRepository.isSkillExerciseAssigned(STUDENT, EXERCISE)).thenReturn(true);
+        when(attemptRepository.findByExerciseIdAndStudentIdAndStatus(EXERCISE, STUDENT,
+                ExerciseAttemptStatus.IN_PROGRESS)).thenReturn(Optional.empty());
+        SkillExerciseAttempt attempt = attempt(ExerciseAttemptStatus.IN_PROGRESS);
+        when(attemptRepository.findByIdAndStudentIdForUpdate(ATTEMPT, STUDENT)).thenReturn(Optional.of(attempt));
+
+        assertThat(service.start(STUDENT, EXERCISE).getExerciseId()).isEqualTo(EXERCISE);
+        assertThat(service.submit(STUDENT, ATTEMPT, request(answer(101L, "B"))).getScore()).isEqualTo((short) 33);
+    }
+
+    @Test
+    void archivedExerciseNotAssignedCannotBeStarted() {
+        exercise.setStatus(ExerciseStatus.ARCHIVED);
+
+        assertThatThrownBy(() -> service.start(STUDENT, EXERCISE))
+                .extracting("errorCode").isEqualTo(ErrorCode.EXERCISE_NOT_AVAILABLE);
     }
 
     @Test

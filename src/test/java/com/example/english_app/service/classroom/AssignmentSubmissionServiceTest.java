@@ -17,6 +17,8 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
+import com.example.english_app.entity.practice.SkillExerciseAttempt;
+import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import org.junit.jupiter.api.Test;
@@ -49,6 +51,7 @@ class AssignmentSubmissionServiceTest {
     @Mock private AssignmentReferenceService referenceService;
     @Mock private VocabularyAssignmentService vocabularyAssignmentService;
     @Mock private LearningActivityEvents learningActivityEvents;
+    @Mock private SkillExerciseAttemptRepository skillExerciseAttemptRepository;
     @InjectMocks private AssignmentSubmissionService service;
 
     @Test
@@ -244,6 +247,53 @@ class AssignmentSubmissionServiceTest {
         verify(submissionRepository).save(argThat(submission -> submission.getResultRefId().equals(8L)
                 && submission.getResultSnapshot() == null));
         verifyNoInteractions(vocabularyAssignmentService);
+    }
+
+    @Test
+    void skillExerciseSubmissionIsGradedAtOnceWithTheAttemptScore() {
+        Assignment assignment = assignment(3L, 10L);
+        assignment.setModuleType(ModuleType.READING);
+        assignment.setRefId(12L);
+        assignment.setDeadlineAt(LocalDateTime.now().minusMinutes(1));
+        assignment.setTeacher(User.builder().id(2L).build());
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).fullName("Binh").build()));
+        when(submissionRepository.findByAssignmentIdAndStudentId(3L, 7L)).thenReturn(Optional.empty());
+        when(submissionRepository.save(any(AssignmentSubmission.class))).thenAnswer(invocation -> {
+            AssignmentSubmission saved = invocation.getArgument(0);
+            saved.setId(5L);
+            return saved;
+        });
+        when(skillExerciseAttemptRepository.findById(501L)).thenReturn(Optional.of(
+                SkillExerciseAttempt.builder().id(501L).score((short) 67).build()));
+        when(classroomMapper.toAssignmentSubmissionResponse(any())).thenReturn(AssignmentSubmissionResponse.builder().build());
+
+        service.submitAssignment(7L, 10L, 3L, AssignmentSubmissionRequest.builder().resultRefId(501L).build());
+
+        verify(referenceService).validateResult(assignment, 7L, 501L);
+        verify(learningActivityEvents).assignmentGraded(argThat(submission ->
+                submission.getStatus() == AssignmentSubmissionStatus.GRADED
+                        && submission.getScore().compareTo(BigDecimal.valueOf(67)) == 0
+                        && submission.getGradingRevision() == 1L
+                        && submission.getResultRefId() == 501L));
+        // The teacher still learns it came in after the deadline.
+        verify(notificationOutboxService).enqueue(eq(2L), any(), eq("Bài nộp trễ"), any(), any());
+    }
+
+    @Test
+    void gradedSkillExerciseCannotBeResubmitted() {
+        Assignment assignment = assignment(3L, 10L);
+        assignment.setModuleType(ModuleType.GRAMMAR);
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).build()));
+        when(submissionRepository.findByAssignmentIdAndStudentId(3L, 7L)).thenReturn(Optional.of(
+                AssignmentSubmission.builder().id(5L).status(AssignmentSubmissionStatus.GRADED).build()));
+
+        AppException error = assertThrows(AppException.class, () -> service.submitAssignment(7L, 10L, 3L,
+                AssignmentSubmissionRequest.builder().resultRefId(502L).build()));
+
+        assertEquals(ErrorCode.INVALID_REQUEST, error.getErrorCode());
+        verify(learningActivityEvents, never()).assignmentGraded(any());
     }
 
     private static final com.fasterxml.jackson.databind.JsonNode SNAPSHOT =

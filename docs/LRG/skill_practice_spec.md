@@ -219,7 +219,7 @@ CREATE UNIQUE INDEX uk_attempt_open ON skill_exercise_attempts (exercise_id, stu
 
 PR3 đã bổ sung `/generate`; PR4 bổ sung `/audio` và tự sinh audio cho từng draft Listening do Gemini tạo. Nếu Azure/Cloudinary lỗi, draft vẫn được giữ và `/generate` trả thêm `warnings`; Web Admin gọi lại `/audio` để retry. `POST`/`PUT` thủ công nhận toàn bộ `items` trong một request, nhưng không được tự gán `audioUrl`/`audioDurationSeconds` vì hai trường này do server quản lý. Response chi tiết có `publishValidation` (`valid`, `errors`, `warnings`) để Web Admin hiển thị lý do chưa thể xuất bản.
 
-**Giáo viên:** dùng API bài tập hiện có với `moduleType` mới (mục 8); `GET /api/v1/teacher/students/{id}/skill-exercises` cho tab mới trong hồ sơ học viên.
+**Giáo viên:** dùng API bài tập hiện có với `moduleType` mới (mục 8); `GET /api/v1/teacher/skill-exercises` để chọn bài khi giao; `GET /api/v1/teacher/students/{id}/skill-exercises` (+ `/attempts`, `/attempts/{attemptId}`) cho tab mới trong hồ sơ học viên.
 
 ## 11. Giao diện
 

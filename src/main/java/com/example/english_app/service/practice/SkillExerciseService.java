@@ -25,6 +25,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
+import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptAnswerRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
@@ -44,6 +45,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -68,6 +70,7 @@ public class SkillExerciseService {
     private final LearnerProfileRepository profileRepository;
     private final SkillPracticeProperties properties;
     private final LearningActivityEvents learningActivityEvents;
+    private final AssignmentRepository assignmentRepository;
 
     /**
      * Published exercises with the student's best score on each. With a skill, those at the student's current
@@ -90,7 +93,7 @@ public class SkillExerciseService {
     public SkillExerciseAttemptResponse start(Long studentId, Long exerciseId) {
         SkillExercise exercise = exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> ErrorCode.EXERCISE_NOT_FOUND.toException());
-        if (exercise.getStatus() != ExerciseStatus.PUBLISHED) {
+        if (!available(exercise, studentId)) {
             throw ErrorCode.EXERCISE_NOT_AVAILABLE.toException();
         }
         // Serializes the student's starts, so two devices cannot open two attempts (uk_skill_attempt_open).
@@ -110,7 +113,8 @@ public class SkillExerciseService {
 
     /**
      * Grades the whole attempt once. Submitting again returns the stored result. An attempt whose exercise has
-     * been archived meanwhile (replaced by a new version or hidden) is refused, so the app starts the current one.
+     * been archived meanwhile (replaced by a new version or hidden) is refused, so the app starts the current one,
+     * unless that version is assigned to the student.
      */
     @Transactional
     public SkillExerciseResultResponse submit(Long studentId, Long attemptId, SkillExerciseSubmitRequest request) {
@@ -121,7 +125,7 @@ public class SkillExerciseService {
         if (attempt.getStatus() == ExerciseAttemptStatus.SUBMITTED) {
             return result(attempt, exercise, items, answerRepository.findByIdAttemptId(attemptId));
         }
-        if (exercise.getStatus() != ExerciseStatus.PUBLISHED) {
+        if (!available(exercise, studentId)) {
             throw ErrorCode.EXERCISE_CHANGED.toException();
         }
         Map<Long, String> answers = answersByItem(request, items);
@@ -174,6 +178,15 @@ public class SkillExerciseService {
                 answerRepository.findByIdAttemptId(attemptId));
     }
 
+    /** Any student's submitted attempt, for a teacher reviewing an assignment; empty if not submitted. */
+    public Optional<SkillExerciseResultResponse> submittedResult(Long attemptId) {
+        return attemptRepository.findById(attemptId)
+                .filter(attempt -> attempt.getStatus() == ExerciseAttemptStatus.SUBMITTED)
+                .map(attempt -> result(attempt, attempt.getExercise(),
+                        itemRepository.findAllByExerciseIdOrderByPositionAsc(attempt.getExercise().getId()),
+                        answerRepository.findByIdAttemptId(attemptId)));
+    }
+
     /** The student's submitted attempts, newest first. */
     public PageResponse<SkillExerciseAttemptSummaryResponse> history(Long studentId, PracticeSkill skill, int page,
             int size) {
@@ -185,6 +198,16 @@ public class SkillExerciseService {
     @Transactional
     public int deleteAbandonedAttempts() {
         return attemptRepository.deleteOpenStartedBefore(now().minusHours(properties.getOpenAttemptTtlHours()));
+    }
+
+    /**
+     * Published exercises are open to everyone. An archived one (replaced by a newer version or hidden) stays open
+     * to a student it is assigned to, who must do the exact version the teacher picked. Drafts never are.
+     */
+    private boolean available(SkillExercise exercise, Long studentId) {
+        return exercise.getStatus() == ExerciseStatus.PUBLISHED
+                || exercise.getStatus() == ExerciseStatus.ARCHIVED
+                        && assignmentRepository.isSkillExerciseAssigned(studentId, exercise.getId());
     }
 
     /** The student's level in the skill from placement, else the overall level of the profile. */
@@ -270,24 +293,14 @@ public class SkillExerciseService {
     }
 
     private static SkillExerciseSummaryResponse summary(SkillExercise exercise, ExerciseStats stats) {
-        return SkillExerciseSummaryResponse.builder()
-                .id(exercise.getId())
-                .skill(exercise.getSkill())
-                .cefrLevel(exercise.getCefrLevel())
-                .title(exercise.getTitle())
-                .topicId(exercise.getTopic() == null ? null : exercise.getTopic().getId())
-                .topicName(exercise.getTopic() == null ? null : exercise.getTopic().getNameVi())
-                .grammarPointId(exercise.getGrammarPoint() == null ? null : exercise.getGrammarPoint().getId())
-                .grammarPointName(exercise.getGrammarPoint() == null ? null : exercise.getGrammarPoint().getNameVi())
-                .estimatedMinutes(exercise.getEstimatedMinutes())
-                .audioDurationSeconds(exercise.getAudioDurationSeconds())
+        return SkillExerciseSummaryResponse.of(exercise)
                 .bestScore(stats == null ? null : stats.bestScore())
-                .submittedCount(stats == null ? 0 : stats.submittedCount())
+                .submittedCount(stats == null ? 0L : stats.submittedCount())
                 .lastSubmittedAt(stats == null ? null : stats.lastSubmittedAt())
                 .build();
     }
 
-    private static <T> PageResponse<T> page(Page<T> page) {
+    static <T> PageResponse<T> page(Page<T> page) {
         return PageResponse.<T>builder()
                 .content(page.getContent())
                 .currentPage(page.getNumber() + 1)

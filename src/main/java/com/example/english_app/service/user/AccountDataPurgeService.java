@@ -63,6 +63,8 @@ public class AccountDataPurgeService {
             "DELETE FROM minigame_rounds WHERE student_id = ?",
             "DELETE FROM student_vocabulary_progress WHERE student_id = ?",
             "DELETE FROM pronunciation_practice_logs WHERE student_id = ?",
+            // Answers go with their attempt (ON DELETE CASCADE).
+            "DELETE FROM skill_exercise_attempts WHERE student_id = ?",
             "DELETE FROM student_phoneme_bookmarks WHERE student_id = ?",
             "DELETE FROM daily_goals WHERE student_id = ?",
             "DELETE FROM xp_transactions WHERE student_id = ?",

@@ -61,6 +61,7 @@ public class AssignmentCandidateSource implements TodayPlanCandidateSource {
             case SPEAKING -> 8;
             case PRONUNCIATION -> 3;
             case VOCABULARY -> 5;
+            case READING, LISTENING, GRAMMAR -> 6;
         };
         var reasonParams = objectMapper.createObjectNode();
         if (priority == RecommendationPriority.P0) {
@@ -100,6 +101,9 @@ public class AssignmentCandidateSource implements TodayPlanCandidateSource {
             case PRONUNCIATION -> LearnerSkill.PRONUNCIATION;
             case SPEAKING -> LearnerSkill.SPEAKING;
             case VOCABULARY -> LearnerSkill.VOCABULARY;
+            case READING -> LearnerSkill.READING;
+            case LISTENING -> LearnerSkill.LISTENING;
+            case GRAMMAR -> LearnerSkill.GRAMMAR;
         };
     }
 }
