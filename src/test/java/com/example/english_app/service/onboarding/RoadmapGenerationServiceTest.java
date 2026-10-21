@@ -1,5 +1,6 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.entity.enums.CefrLevel;
@@ -14,7 +15,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import org.springframework.data.domain.PageRequest;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +37,7 @@ class RoadmapGenerationServiceTest {
     @Mock private GoalSurveyParser goalSurveyParser;
     @Mock private TopicRepository topicRepository;
     @Mock private RoadmapContentSnapshotService contentSnapshotService;
+    @Spy private AdaptiveRoadmapProperties roadmapProperties = new AdaptiveRoadmapProperties();
     @InjectMocks private RoadmapGenerationService service;
 
     private Topic topic;
@@ -43,6 +49,19 @@ class RoadmapGenerationServiceTest {
         topic.setNameEn("Work");
         topic.setNameVi("Công việc");
         topic.setCefrLevel(CefrLevel.B1);
+    }
+
+    @Test
+    void picksAtMostTheConfiguredNumberOfWeeks() {
+        when(goalSurveyParser.parse("{}")).thenReturn(survey(LearningGoal.GENERAL, List.of()));
+        when(topicRepository.findForRoadmap(any(), any(), any())).thenReturn(List.of());
+
+        service.generateRoadmap(CefrLevel.B1, "{}");
+        roadmapProperties.setMaxWeeks(8);
+        service.generateRoadmap(CefrLevel.B1, "{}");
+
+        verify(topicRepository, atLeastOnce()).findForRoadmap(eq(CefrLevel.B1), any(), eq(PageRequest.of(0, 12)));
+        verify(topicRepository, atLeastOnce()).findForRoadmap(eq(CefrLevel.B1), any(), eq(PageRequest.of(0, 8)));
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningGoal;
 import com.example.english_app.entity.enums.TopicCategory;
 import com.example.english_app.entity.vocabulary.Topic;
+import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.service.adaptive.roadmap.RoadmapContentSnapshotService;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class RoadmapGenerationService {
     private final GoalSurveyParser goalSurveyParser;
     private final TopicRepository topicRepository;
     private final RoadmapContentSnapshotService contentSnapshotService;
+    private final AdaptiveRoadmapProperties roadmapProperties;
 
     /** Builds a stable weekly roadmap. Daily allocation belongs to Today Plan. */
     @Transactional(readOnly = true)
@@ -62,12 +64,13 @@ public class RoadmapGenerationService {
     }
 
     private List<Topic> selectTopics(CefrLevel level, List<String> categories) {
-        List<Topic> topics = topicRepository.findForRoadmap(level, categories, PageRequest.of(0, 5));
+        PageRequest weeks = PageRequest.of(0, roadmapProperties.getMaxWeeks());
+        List<Topic> topics = topicRepository.findForRoadmap(level, categories, weeks);
         if (topics.isEmpty()) {
-            topics = topicRepository.findForRoadmap(level, null, PageRequest.of(0, 5));
+            topics = topicRepository.findForRoadmap(level, null, weeks);
         }
         if (topics.isEmpty()) {
-            topics = topicRepository.findForRoadmap(null, null, PageRequest.of(0, 5));
+            topics = topicRepository.findForRoadmap(null, null, weeks);
         }
         return topics;
     }

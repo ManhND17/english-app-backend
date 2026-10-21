@@ -101,6 +101,8 @@ onboarding:
 adaptive:
   roadmap:
     ipa-max-per-module: ${ADAPTIVE_ROADMAP_IPA_MAX_PER_MODULE:12}
+    # Longest generated roadmap, in weeks (one topic per week).
+    max-weeks: ${ADAPTIVE_ROADMAP_MAX_WEEKS:12}
   learner:
     alpha: ${ADAPTIVE_LEARNER_ALPHA:0.2}
     placement-confidence: ${ADAPTIVE_LEARNER_PLACEMENT_CONFIDENCE:0.3}
