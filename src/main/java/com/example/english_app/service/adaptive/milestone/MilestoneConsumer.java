@@ -38,6 +38,7 @@ public class MilestoneConsumer implements LearningEventConsumer {
             LearningEventType.VOCAB_ROUND_COMPLETED,
             LearningEventType.PRONUNCIATION_PRACTICED,
             LearningEventType.SPEAKING_SESSION_EVALUATED,
+            LearningEventType.SKILL_EXERCISE_COMPLETED,
             LearningEventType.ASSIGNMENT_GRADED);
     private static final Set<LearningEventType> ROADMAP_EVENTS = EnumSet.of(
             LearningEventType.ROADMAP_MODULE_COMPLETED,

@@ -7,7 +7,11 @@ import com.example.english_app.entity.enums.DurationSource;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningEventSource;
 import com.example.english_app.entity.enums.LearningEventType;
+import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.practice.SkillExercise;
+import com.example.english_app.entity.practice.SkillExerciseAttempt;
 import com.example.english_app.entity.enums.ReviewRating;
 import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.entity.speaking.SpeakingSession;
@@ -103,6 +107,36 @@ class LearningActivityEventsTest {
         assertThat(request.getScore()).isEqualTo((short) 70);
         assertThat(request.getDurationSeconds()).isEqualTo(360);
         assertThat(request.getEntityId()).isEqualTo(3L);
+    }
+
+    @Test
+    void skillExerciseCarriesWhatTheLearnerModelWeighsItBy() {
+        LocalDateTime submitted = LocalDateTime.of(2026, 10, 21, 9, 7);
+        SkillExercise exercise = SkillExercise.builder()
+                .id(12L).skill(PracticeSkill.LISTENING).cefrLevel(CefrLevel.A2).title("At the market")
+                .version((short) 2).topic(Topic.builder().id((short) 3).build()).build();
+        SkillExerciseAttempt attempt = SkillExerciseAttempt.builder()
+                .id(501L).exercise(exercise).student(User.builder().id(7L).build()).attemptNo((short) 2)
+                .score((short) 67).correctCount((short) 4).totalCount((short) 6).durationSeconds(412)
+                .listenCount((short) 3).repeatWithin24h(true).submittedAt(submitted).build();
+
+        events.skillExerciseCompleted(attempt, 2);
+
+        LearningEventRequest request = captured();
+        assertThat(request.getEventType()).isEqualTo(LearningEventType.SKILL_EXERCISE_COMPLETED);
+        assertThat(request.getSource()).isEqualTo(LearningEventSource.SKILL_EXERCISE_ATTEMPT);
+        assertThat(request.getSourceReference()).isEqualTo("501");
+        assertThat(request.getSkill()).isEqualTo(LearnerSkill.LISTENING);
+        assertThat(request.getScore()).isEqualTo((short) 67);
+        assertThat(request.getDurationSeconds()).isEqualTo(412);
+        assertThat(request.getDurationSource()).isEqualTo(DurationSource.MEASURED);
+        assertThat(request.getOccurredAt()).isEqualTo(submitted);
+        assertThat(request.getPayload().path("totalCount").asInt()).isEqualTo(6);
+        assertThat(request.getPayload().path("repeatWithin24h").asBoolean()).isTrue();
+        assertThat(request.getPayload().path("listenCount").asInt()).isEqualTo(3);
+        assertThat(request.getPayload().path("maxListens").asInt()).isEqualTo(2);
+        assertThat(request.getPayload().path("topicId").asInt()).isEqualTo(3);
+        assertThat(request.getPayload().path("title").asText()).isEqualTo("At the market");
     }
 
     @Test

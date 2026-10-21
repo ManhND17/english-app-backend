@@ -28,4 +28,8 @@ public class AdaptiveStudyTimeProperties {
 
     @Min(1)
     private int speakingSeconds = 480;
+
+    /** Skill exercises are measured on the server; this only covers an event without a duration. */
+    @Min(1)
+    private int skillExerciseSeconds = 300;
 }

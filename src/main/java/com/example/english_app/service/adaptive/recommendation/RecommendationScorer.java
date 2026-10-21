@@ -102,7 +102,8 @@ public class RecommendationScorer {
     private boolean canAdd(TodayPlanCandidate candidate, int remaining, SelectionState state) {
         if (candidate.estimatedMinutes() > remaining) return false;
         int typeLimit = candidate.type() == TodayPlanItemType.PRONUNCIATION
-                || candidate.type() == TodayPlanItemType.ASSIGNMENT ? 2 : 1;
+                || candidate.type() == TodayPlanItemType.ASSIGNMENT
+                || candidate.type() == TodayPlanItemType.SKILL_EXERCISE ? 2 : 1;
         if (state.typeCounts.getOrDefault(candidate.type(), 0) >= typeLimit) return false;
         return candidate.skill() == null || state.skillCounts.getOrDefault(candidate.skill(), 0) < 2;
     }

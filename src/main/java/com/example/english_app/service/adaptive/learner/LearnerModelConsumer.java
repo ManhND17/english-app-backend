@@ -18,7 +18,8 @@ public class LearnerModelConsumer implements LearningEventConsumer {
             LearningEventType.VOCAB_REVIEWED,
             LearningEventType.VOCAB_ROUND_COMPLETED,
             LearningEventType.PRONUNCIATION_PRACTICED,
-            LearningEventType.SPEAKING_SESSION_EVALUATED);
+            LearningEventType.SPEAKING_SESSION_EVALUATED,
+            LearningEventType.SKILL_EXERCISE_COMPLETED);
 
     private final LearnerProfileService learnerProfileService;
 

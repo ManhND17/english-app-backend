@@ -25,6 +25,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
+import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import com.example.english_app.entity.enums.NotificationType;
@@ -44,6 +45,7 @@ public class AssignmentSubmissionService {
     private final AssignmentReferenceService referenceService;
     private final VocabularyAssignmentService vocabularyAssignmentService;
     private final LearningActivityEvents learningActivityEvents;
+    private final SkillExerciseAttemptRepository skillExerciseAttemptRepository;
 
     @Transactional
     public AssignmentSubmissionResponse submitAssignment(Long studentId, Long courseId, Long assignmentId,
@@ -88,14 +90,35 @@ public class AssignmentSubmissionService {
         submission.setSubmittedAt(submittedAt);
 
         AssignmentSubmission saved = submissionRepository.save(submission);
+        // Read before auto-grading replaces LATE with GRADED.
+        boolean late = saved.getStatus() == AssignmentSubmissionStatus.LATE;
+        if (assignment.getModuleType().isSkillExercise()) {
+            saved = gradeSkillExercise(saved, resultRefId);
+        }
         if (assignment.getTeacher() != null) {
-            boolean late = saved.getStatus() == AssignmentSubmissionStatus.LATE;
             notificationOutboxService.enqueue(assignment.getTeacher().getId(), NotificationType.ASSIGNMENT,
                     late ? "Bài nộp trễ" : "Bài nộp mới",
                     student.getFullName() + " đã nộp bài \"" + assignment.getTitle() + "\"" + (late ? " (sau hạn nộp)." : "."),
                     "submission-received:" + saved.getId() + ":" + submittedAt);
         }
         return classroomMapper.toAssignmentSubmissionResponse(saved);
+    }
+
+    /**
+     * Reading, listening and grammar answers are graded by the server, so the submission is GRADED at once with the
+     * attempt's score; the teacher can still add comments or change the score. Like a teacher's grading, it is a
+     * learning event, and it blocks resubmitting.
+     */
+    private AssignmentSubmission gradeSkillExercise(AssignmentSubmission submission, Long attemptId) {
+        Short score = skillExerciseAttemptRepository.findById(attemptId)
+                .map(attempt -> attempt.getScore())
+                .orElseThrow(() -> ErrorCode.INVALID_REQUEST.toException());
+        submission.setScore(BigDecimal.valueOf(score));
+        submission.setStatus(AssignmentSubmissionStatus.GRADED);
+        submission.setGradingRevision(submission.getGradingRevision() + 1);
+        AssignmentSubmission graded = submissionRepository.save(submission);
+        learningActivityEvents.assignmentGraded(graded);
+        return graded;
     }
 
     @Transactional

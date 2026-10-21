@@ -123,6 +123,7 @@ public class StudentActivityService {
                 case VOCAB_REVIEWED, VOCAB_ROUND_COMPLETED -> words.get(service.vocabularyId(event));
                 case PRONUNCIATION_PRACTICED -> exampleWords.get(event.getEntityId());
                 case SPEAKING_SESSION_EVALUATED -> scenarios.get(event.getEntityId());
+                case SKILL_EXERCISE_COMPLETED -> text(event.getPayload(), "title");
                 case ASSIGNMENT_GRADED -> assignments.get(event.getEntityId());
                 case PLACEMENT_COMPLETED -> text(event.getPayload(), "overallCefr");
                 case ROADMAP_MODULE_COMPLETED, ROADMAP_WEEK_COMPLETED -> {

@@ -4,7 +4,16 @@ import com.example.english_app.dto.response.classroom.SubmissionResultResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
+import com.example.english_app.dto.response.practice.SkillExerciseResultResponse;
+import com.example.english_app.entity.enums.ExerciseAttemptStatus;
+import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.practice.SkillExercise;
+import com.example.english_app.entity.practice.SkillExerciseAttempt;
+import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
+import com.example.english_app.repository.practice.SkillExerciseRepository;
+import com.example.english_app.service.practice.SkillExerciseService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.english_app.entity.vocabulary.MinigameRound;
@@ -26,6 +35,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,6 +50,9 @@ class AssignmentReferenceServiceTest {
     @Mock private PronunciationPracticeLogRepository practiceRepository;
     @Mock private MinigameRoundRepository roundRepository;
     @Mock private SpeakingSessionRepository sessionRepository;
+    @Mock private SkillExerciseRepository exerciseRepository;
+    @Mock private SkillExerciseAttemptRepository attemptRepository;
+    @Mock private SkillExerciseService skillExerciseService;
     @InjectMocks private AssignmentReferenceService service;
 
     @Test
@@ -115,6 +128,67 @@ class AssignmentReferenceServiceTest {
         when(sessionRepository.findById(9L)).thenReturn(Optional.empty());
 
         assertTrue(service.describeResult(submission(speaking, 9L)).isEmpty());
+    }
+
+    @Test
+    void skillAssignmentTakesAPublishedExerciseOfTheSameSkill() {
+        when(exerciseRepository.findById(12L)).thenReturn(Optional.of(exercise(PracticeSkill.READING,
+                ExerciseStatus.PUBLISHED)));
+
+        assertDoesNotThrow(() -> service.validateTarget(ModuleType.READING, 12L));
+        AppException wrongSkill = assertThrows(AppException.class,
+                () -> service.validateTarget(ModuleType.GRAMMAR, 12L));
+        assertEquals(ErrorCode.INVALID_REQUEST, wrongSkill.getErrorCode());
+    }
+
+    @Test
+    void draftOrArchivedExerciseCannotBeAssigned() {
+        when(exerciseRepository.findById(12L)).thenReturn(Optional.of(exercise(PracticeSkill.READING,
+                ExerciseStatus.ARCHIVED)));
+
+        assertThrows(AppException.class, () -> service.validateTarget(ModuleType.READING, 12L));
+    }
+
+    @Test
+    void skillAssignmentTakesOnlyTheStudentsAttemptSubmittedAfterItWasAssigned() {
+        LocalDateTime assignedAt = LocalDateTime.of(2026, 10, 20, 8, 0);
+        Assignment assignment = Assignment.builder().id(6L).moduleType(ModuleType.READING).refId(12L)
+                .createdAt(assignedAt).build();
+        when(attemptRepository.findById(501L)).thenReturn(Optional.of(attempt(7L, 12L, assignedAt.plusHours(1))));
+        when(attemptRepository.findById(502L)).thenReturn(Optional.of(attempt(7L, 12L, assignedAt.minusDays(1))));
+        when(attemptRepository.findById(503L)).thenReturn(Optional.of(attempt(8L, 12L, assignedAt.plusHours(1))));
+        when(attemptRepository.findById(504L)).thenReturn(Optional.of(attempt(7L, 13L, assignedAt.plusHours(1))));
+
+        assertDoesNotThrow(() -> service.validateResult(assignment, 7L, 501L));
+        assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 502L));
+        assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 503L));
+        assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 504L));
+    }
+
+    @Test
+    void describesTheGradedAttemptOfASkillAssignment() {
+        Assignment assignment = Assignment.builder().id(6L).moduleType(ModuleType.LISTENING).refId(12L).build();
+        SkillExerciseResultResponse graded = SkillExerciseResultResponse.builder()
+                .attemptId(501L).score((short) 67).correctCount((short) 4).totalCount((short) 6)
+                .durationSeconds(412).build();
+        when(skillExerciseService.submittedResult(501L)).thenReturn(Optional.of(graded));
+
+        SubmissionResultResponse result = service.describeResult(submission(assignment, 501L)).orElseThrow();
+
+        assertEquals(67, result.getOverallScore());
+        assertEquals(4, result.getCorrectCount());
+        assertEquals(6, result.getTotalQuestions());
+        assertSame(graded, result.getSkillExerciseResult());
+    }
+
+    private static SkillExercise exercise(PracticeSkill skill, ExerciseStatus status) {
+        return SkillExercise.builder().id(12L).skill(skill).status(status).build();
+    }
+
+    private static SkillExerciseAttempt attempt(Long studentId, Long exerciseId, LocalDateTime submittedAt) {
+        return SkillExerciseAttempt.builder().student(User.builder().id(studentId).build())
+                .exercise(SkillExercise.builder().id(exerciseId).build())
+                .status(ExerciseAttemptStatus.SUBMITTED).submittedAt(submittedAt).build();
     }
 
     private static AssignmentSubmission submission(Assignment assignment, Long resultRefId) {

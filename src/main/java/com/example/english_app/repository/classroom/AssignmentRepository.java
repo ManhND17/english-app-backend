@@ -82,6 +82,16 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             Pageable pageable);
 
     /**
+     * Whether the exercise is assigned to the student in one of the active courses they are ACTIVE in: such a
+     * student may still do that exact version after it has been archived (replaced or hidden).
+     */
+    @Query("SELECT CASE WHEN COUNT(a) > 0 THEN true ELSE false END " + STUDENT_SCOPE +
+           "AND a.moduleType IN (com.example.english_app.entity.enums.ModuleType.READING, " +
+           "com.example.english_app.entity.enums.ModuleType.LISTENING, " +
+           "com.example.english_app.entity.enums.ModuleType.GRAMMAR) AND a.refId = :exerciseId")
+    boolean isSkillExerciseAssigned(@Param("studentId") Long studentId, @Param("exerciseId") Long exerciseId);
+
+    /**
      * Word-list assignments of the topic in the active courses the student is ACTIVE in, not yet graded for the
      * student, nearest deadline first: the reminder on the topic screen.
      */

@@ -1,10 +1,12 @@
 package com.example.english_app.service.adaptive.recommendation;
 
 import com.example.english_app.entity.adaptive.TodayPlanItem;
+import com.example.english_app.entity.enums.ExerciseAttemptStatus;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
 import com.example.english_app.entity.enums.TodayPlanItemType;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
+import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -18,7 +20,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
@@ -29,6 +30,7 @@ class TodayPlanCompletionServiceTest {
     @Mock private PronunciationPracticeLogRepository pronunciationRepository;
     @Mock private SpeakingSessionRepository speakingRepository;
     @Mock private AssignmentSubmissionRepository assignmentRepository;
+    @Mock private SkillExerciseAttemptRepository skillExerciseAttemptRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TodayPlanCompletionService service;
@@ -39,7 +41,8 @@ class TodayPlanCompletionServiceTest {
                 vocabularyRepository,
                 pronunciationRepository,
                 speakingRepository,
-                assignmentRepository);
+                assignmentRepository,
+                skillExerciseAttemptRepository);
     }
 
     @Test
@@ -83,6 +86,27 @@ class TodayPlanCompletionServiceTest {
                 1L, startOfDay)).thenReturn(0L);
         when(pronunciationRepository.countByStudentIdAndPracticedAtGreaterThanEqual(
                 1L, startOfDay)).thenReturn(1L);
+
+        assertThat(service.hasLearningActivitySince(1L, startOfDay)).isTrue();
+    }
+
+    @Test
+    void skillExerciseIsDoneOnceSubmittedAfterThePlanItemWasCreated() {
+        LocalDateTime createdAt = LocalDateTime.now().minusMinutes(20);
+        TodayPlanItem item = baseItem(TodayPlanItemType.SKILL_EXERCISE, createdAt);
+        item.setTarget(objectMapper.createObjectNode().put("exerciseId", 12L));
+        when(skillExerciseAttemptRepository.existsByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfter(
+                12L, 1L, ExerciseAttemptStatus.SUBMITTED, createdAt)).thenReturn(true);
+
+        assertThat(service.reconcile(1L, List.of(item), null, LocalDateTime.now())).isTrue();
+        assertThat(item.getStatus()).isEqualTo(TodayPlanItemStatus.COMPLETED);
+    }
+
+    @Test
+    void submittedSkillExerciseCountsAsStudyingToday() {
+        LocalDateTime startOfDay = LocalDateTime.now().toLocalDate().atStartOfDay();
+        when(skillExerciseAttemptRepository.existsByStudentIdAndStatusAndSubmittedAtGreaterThanEqual(
+                1L, ExerciseAttemptStatus.SUBMITTED, startOfDay)).thenReturn(true);
 
         assertThat(service.hasLearningActivitySince(1L, startOfDay)).isTrue();
     }

@@ -27,7 +27,7 @@
   Hồ sơ năng lực · Thời gian học · Tiến bộ theo ngày · Mốc kỹ năng · Kế hoạch hôm nay (nguồn mới)
 ```
 
-Riêng **ngữ pháp từ luyện nói** (mục 8) không cần bảng mới: dùng sự kiện `SPEAKING_SESSION_EVALUATED` đã có.
+Luyện nói **không** cập nhật điểm Ngữ pháp (mục 8); Ngữ pháp chỉ có điểm luyện tập từ bài luyện Ngữ pháp.
 
 **Nguyên tắc**
 1. Không dùng AI lúc học viên làm bài và lúc chấm; AI chỉ dùng khi Admin sinh nội dung.
@@ -100,7 +100,9 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 2. Có lượt `IN_PROGRESS` của học viên cho bài này (`uk_attempt_open`) thì trả lại lượt đó (idempotent). Lượt dở của phiên bản cũ là một `exercise_id` khác nên không chặn lượt mới; job dọn dẹp xóa nó sau 24 giờ.
 3. Tạo lượt mới: `attempt_no = số lượt đã SUBMITTED + 1`, `started_at = now`.
 4. Trả ngữ liệu và câu hỏi **không** có `expected_answer`, `accepted_answers`, `explanation_vi`; bài Nghe không có `transcript`.
-5. Hai request đồng thời: index `uk_attempt_open` chặn bản thứ hai; bắt `DataIntegrityViolationException` rồi đọc lại lượt đang mở.
+5. Hai request đồng thời: khóa dòng `users` của học viên (`findByIdForUpdate`, như mini-game) trước khi tìm lượt đang mở, nên request thứ hai đợi rồi nhận lại lượt của request đầu. Không bắt `DataIntegrityViolationException`: trên PostgreSQL lỗi ràng buộc làm hỏng cả transaction, không đọc lại được. `uk_skill_attempt_open` giữ làm lớp chặn cuối.
+
+Danh sách bài (`GET /skill-exercises`) không tự lọc theo CEFR: khi có `skill`, bài ở CEFR hiện tại của học viên trong kỹ năng đó xếp trước, các CEFR khác vẫn hiện (học viên vẫn xem được bài dễ hơn hoặc khó hơn).
 
 ### 4.2 Nộp: `POST /skill-exercises/attempts/{attemptId}/submit`
 
@@ -254,26 +256,16 @@ Dùng cho Learner Model (mục 9.2):
 reliability = base × min(1, total / 8) × repeatFactor × listenFactor
   base         = adaptive.learner.skill-exercise-reliability (mặc định 0,8)
   repeatFactor = 0,5 nếu đã có lượt SUBMITTED của cùng bài trong 24 giờ trước; ngược lại 1
-  listenFactor = 0,5 nếu bài Nghe có listen_count > 2; ngược lại 1
+  listenFactor = 0,5 nếu bài Nghe có listen_count > maxListens (practice.max-listens, mặc định 2); ngược lại 1
 ```
 
 Ví dụ: bài Đọc 6 câu, làm lần đầu: 0,8 × 0,75 = 0,6. Làm lại sau 1 giờ: 0,3.
 
 Mức 0,8 đặt giữa phát âm (0,6) và luyện nói (1,0): bài nhiều câu, chấm khách quan, nhưng có thể đoán trắc nghiệm.
 
-## 8. Ngữ pháp từ luyện nói
+## 8. Ngữ pháp từ luyện nói: không làm
 
-Trong `LearnerProfileService.applyPractice`, với sự kiện `SPEAKING_SESSION_EVALUATED`, ngoài quan sát kỹ năng Nói như hiện nay, tạo thêm **một quan sát Ngữ pháp** khi payload có đủ dữ liệu:
-
-```
-studentTurns  = payload.studentTurnCount   (bỏ qua nếu < 3)
-grammarErrors = payload.grammarErrorCount
-score         = 100 × max(0, 1 − grammarErrors / studentTurns × 0,5)
-reliability   = adaptive.learner.speaking-grammar-reliability (mặc định 0,3)
-```
-
-- Cần thêm `studentTurnCount`, `grammarErrorCount` vào payload trong `LearningActivityEvents.speakingSessionEvaluated` (đếm từ `speaking_turns` của phiên: lượt của học viên, tổng số phần tử `grammar_errors_json`). Tăng `schemaVersion` của sự kiện; sự kiện cũ không có hai trường này thì bỏ qua quan sát Ngữ pháp.
-- `applyPractice` hiện xử lý **một** quan sát mỗi sự kiện; đổi `observation(event)` thành trả về danh sách quan sát và cập nhật từng kỹ năng trong cùng transaction. `profileVersion` và `totalActivities` chỉ tăng một lần cho mỗi sự kiện.
+Đã bỏ (19/10/2026), lý do ở [Đặc tả mục 6](skill_practice_spec.md): số lỗi AI bắt trên transcript nhận dạng giọng nói lẫn lỗi nhận dạng, đổi theo CEFR và prompt, và thưởng cho câu trả lời ngắn. `SPEAKING_SESSION_EVALUATED` giữ nguyên: chỉ một quan sát kỹ năng Nói; `LearnerProfileService.applyPractice` vẫn xử lý một quan sát mỗi sự kiện.
 
 ## 9. Tích hợp học thích ứng
 
@@ -287,8 +279,9 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 // score           = attempt.score
 // durationSeconds = attempt.durationSeconds, durationSource = MEASURED
 // occurredAt      = attempt.submittedAt
-// payload         = { exerciseId, exerciseVersion, skill, cefr, correctCount, totalCount,
-//                     attemptNo, listenCount, repeatWithin24h, topicId, grammarPointId }
+// payload         = { exerciseId, exerciseVersion, title, skill, cefr, correctCount, totalCount,
+//                     attemptNo, repeatWithin24h, topicId | grammarPointId,
+//                     listenCount, maxListens (chỉ bài Nghe) }
 ```
 
 `repeatWithin24h` tính lúc nộp và ghi vào payload, để consumer không phải truy vấn lại và kết quả không đổi khi xử lý lại sự kiện.
@@ -304,7 +297,9 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 ### 9.3 Thời gian học, tiến bộ, mốc
 
 - `StudyTimeConsumer.SUPPORTED_EVENTS`: thêm sự kiện mới; dùng `durationSeconds` đo được (đã giới hạn 30 phút, và `max-seconds-per-activity` 15 phút áp tiếp). Ước tính khi thiếu: `adaptive.study-time.skill-exercise-seconds` (mặc định 300).
-- Tiến bộ theo ngày (F6), mốc kỹ năng 60/80 (F7), `focusSkills` của Progress Summary: **không phải sửa**, vì đều lọc `source = PRACTICE`, và kỹ năng sẽ chuyển sang `PRACTICE` ở lượt đầu.
+- Tiến bộ theo ngày (F6), mốc kỹ năng 60/80 (F7): logic không đổi (đều lọc `source = PRACTICE`, kỹ năng chuyển sang `PRACTICE` ở lượt đầu), nhưng `ProgressSnapshotConsumer` và `MilestoneConsumer` chọn sự kiện theo danh sách loại, nên phải **thêm `SKILL_EXERCISE_COMPLETED` vào danh sách** của hai consumer này.
+- Dòng hoạt động của học viên trên trang giáo viên (`StudentActivityService`): tiêu đề lấy từ `payload.title`.
+- `RoadmapProgressConsumer` không nhận sự kiện này (lộ trình chưa có module Đọc/Nghe/Ngữ pháp).
 - `TodayPlanInvalidationConsumer.SUPPORTED`: thêm sự kiện mới để Kế hoạch hôm nay tính lại.
 
 ### 9.4 Kế hoạch hôm nay: `SkillExerciseCandidateSource`
@@ -312,7 +307,7 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 Với mỗi kỹ năng `READING`, `LISTENING`, `GRAMMAR`:
 
 1. **Có tạo đề xuất không?** Có khi kỹ năng **yếu** (`mastery < 60`) **hoặc** nằm trong `survey.focusSkills` (`CandidateSupport.goalFocus`). Không thì bỏ qua.
-2. **Chọn bài:** bài `PUBLISHED` của kỹ năng đó, CEFR = CEFR hiện tại của kỹ năng (lấy từ placement; nếu không có thì CEFR chung của hồ sơ), học viên **chưa nộp trong 7 ngày**; ưu tiên chủ đề của tuần lộ trình hiện tại (Đọc, Nghe), hoặc chủ điểm ngữ pháp chưa làm lần nào. Hết bài cùng CEFR thì lấy CEFR thấp hơn một bậc.
+2. **Chọn bài:** bài `PUBLISHED` của kỹ năng đó, CEFR = CEFR hiện tại của kỹ năng (lấy từ placement; nếu không có thì CEFR chung của hồ sơ), học viên **chưa nộp trong 7 ngày**; ưu tiên chủ đề của tuần lộ trình hiện tại (Đọc, Nghe), hoặc chủ điểm ngữ pháp chưa làm lần nào. Hết bài cùng CEFR: kỹ năng **yếu** lấy CEFR thấp hơn một bậc (củng cố); kỹ năng chỉ nằm trong **mục tiêu** (đã ≥ 60) lấy CEFR cao hơn một bậc (tối đa C1), vì bài dễ hơn không còn giúp tiến bộ. Hướng đó cũng hết bài thì không đề xuất.
 3. **Ứng viên:**
 
 | Trường | Giá trị |
@@ -332,14 +327,19 @@ Với mỗi kỹ năng `READING`, `LISTENING`, `GRAMMAR`:
 Tối đa **một** ứng viên mỗi kỹ năng, để kế hoạch không bị lấn bởi một loại.
 
 - `TodayPlanCompletionService.completedUnits`: thêm `case SKILL_EXERCISE`: 1 nếu có lượt `SUBMITTED` của `exerciseId` từ lúc tạo mục kế hoạch, ngược lại 0.
-- `RecommendationScorer` giữ nguyên trọng số.
+- `RecommendationScorer` giữ nguyên trọng số; giới hạn số mục `SKILL_EXERCISE` trong một kế hoạch là 2 (như `PRONUNCIATION`, `ASSIGNMENT`), để học viên yếu cả ba kỹ năng vẫn được hai bài khác kỹ năng thay vì một.
+- "Chủ đề tuần lộ trình hiện tại" = `topicId` của các module trong tuần `currentWeek` của `RoadmapProgressResponse`.
+- Tăng `adaptive.recommendation.rules-version` (2026-10-21.1) để các kế hoạch hôm nay đã tạo được dựng lại với nguồn mới.
+- `TodayPlanCompletionService.hasLearningActivitySince` tính cả lượt nộp bài luyện (dùng cho quy tắc giữ chuỗi ngày học).
 
 ## 10. Bài tập giáo viên giao
 
 - `ModuleType`: thêm `READING`, `LISTENING`, `GRAMMAR`; `ref_id = exercise_id`.
-- `AssignmentReferenceService.validateTarget`: bài phải `PUBLISHED`, kỹ năng khớp `moduleType`. Bài tập lưu **id của phiên bản** lúc giao, nên học viên làm đúng phiên bản giáo viên đã chọn kể cả khi bài sau đó có phiên bản mới (bản `ARCHIVED` vẫn mở được qua bài tập).
-- `AssignmentReferenceService.validateResult`: `resultId = attemptId`; lượt phải của học viên, `SUBMITTED`, cùng `exercise_id` của bài tập, `submitted_at` sau thời điểm giao bài.
-- **Chấm tự động** trong `AssignmentSubmissionService.submit`: với ba `moduleType` mới, sau khi lưu bài nộp, đặt `status = GRADED`, `score = attempt.score`, ghi `resultSnapshot` (điểm, đúng/sai từng câu). Giáo viên vẫn thêm nhận xét được (sửa nhận xét không đổi điểm, trừ khi giáo viên chủ động sửa điểm). Ghi sự kiện `ASSIGNMENT_GRADED` như khi giáo viên chấm.
+- `AssignmentReferenceService.validateTarget`: bài phải `PUBLISHED`, kỹ năng khớp `moduleType`. Bài tập lưu **id của phiên bản** lúc giao, nên học viên làm đúng phiên bản giáo viên đã chọn kể cả khi bài sau đó có phiên bản mới.
+- Bản `ARCHIVED` vẫn mở và nộp được khi bài đó đang được giao cho học viên (`AssignmentRepository.isSkillExerciseAssigned`: bài tập thuộc lớp đang hoạt động mà học viên `ACTIVE`). API học viên **không** cần tham số thêm: app gọi `POST /skill-exercises/{refId}/attempts` như bài thường.
+- `AssignmentReferenceService.validateResult`: `resultId = attemptId`; lượt phải của học viên, `SUBMITTED`, cùng `exercise_id` của bài tập, `submitted_at` sau thời điểm giao bài (`content_updated_at`, thiếu thì `created_at`).
+- **Chấm tự động** trong `AssignmentSubmissionService.submit`: với ba `moduleType` mới, sau khi lưu bài nộp, đặt `status = GRADED`, `score = attempt.score`, tăng `grading_revision`. Không ghi `resultSnapshot` (cột đó dành cho danh sách từ của bài Từ vựng): lượt làm đã nộp không bao giờ đổi, nên `describeResult` đọc thẳng lượt làm và trả `skillExerciseResult` (đúng/sai, đáp án, giải thích từng câu). Thông báo cho giáo viên vẫn ghi "Bài nộp trễ" nếu nộp sau hạn. Giáo viên vẫn thêm nhận xét được (sửa nhận xét không đổi điểm, trừ khi giáo viên chủ động sửa điểm). Ghi sự kiện `ASSIGNMENT_GRADED` như khi giáo viên chấm.
+- API giáo viên: `GET /api/v1/teacher/skill-exercises` (bài `PUBLISHED` để chọn khi giao); `GET /api/v1/teacher/students/{id}/skill-exercises` (theo kỹ năng: số lượt, số bài, điểm trung bình), `.../skill-exercises/attempts` (lịch sử), `.../skill-exercises/attempts/{attemptId}` (chi tiết một lượt).
 - Nộp lại: chỉ khi bài nộp chưa `GRADED` như quy tắc hiện tại. Vì bài mới tự `GRADED` ngay, học viên **chỉ nộp được một lần**; lượt làm thêm sau đó vẫn tính vào luyện tập, không vào bài tập.
 
 ## 11. Bảo mật và phân quyền
@@ -359,7 +359,6 @@ Học viên không bao giờ nhận `expected_answer`, `accepted_answers`, `expl
 adaptive:
   learner:
     skill-exercise-reliability: ${ADAPTIVE_LEARNER_SKILL_EXERCISE_RELIABILITY:0.8}
-    speaking-grammar-reliability: ${ADAPTIVE_LEARNER_SPEAKING_GRAMMAR_RELIABILITY:0.3}
   study-time:
     skill-exercise-seconds: ${ADAPTIVE_STUDY_TIME_SKILL_EXERCISE_SECONDS:300}
 practice:
@@ -378,7 +377,7 @@ practice:
 
 | Đợt | Nội dung | Điều kiện lên production |
 |---|---|---|
-| 1 | Ngữ pháp từ luyện nói (mục 8) | Test Learner Model qua |
+| 1 | (Bỏ, mục 8) | – |
 | 2 | Bảng, Admin (thêm tay, sinh AI, xuất bản), Đọc + Ngữ pháp cho học viên, sự kiện và Learner Model, thời gian học | Có ít nhất 5 bài đã duyệt mỗi CEFR A1–B1 cho Đọc và Ngữ pháp |
 | 3 | Nghe (audio) | Kiểm tra chất lượng audio hội thoại |
 | 4 | Kế hoạch hôm nay (mục 9.4) | Sau đợt 2, khi đã có đủ bài để đề xuất |
@@ -390,7 +389,7 @@ Mobile chỉ thấy mục mới khi API của đợt tương ứng đã lên pro
 
 | Loại | Nội dung |
 |---|---|
-| Đơn vị | `ExerciseGrader` cho từng dạng câu (chuẩn hóa, đáp án thay thế, nối sai một cặp); `ExerciseContentValidator` (từng luật ở mục 5.2); công thức độ tin cậy (mục 7) và điểm Ngữ pháp từ luyện nói (mục 8); `SkillExerciseCandidateSource` (yếu/mục tiêu, lọc 7 ngày, hạ CEFR khi hết bài) |
+| Đơn vị | `ExerciseGrader` cho từng dạng câu (chuẩn hóa, đáp án thay thế, nối sai một cặp); `ExerciseContentValidator` (từng luật ở mục 5.2); công thức độ tin cậy (mục 7); `SkillExerciseCandidateSource` (yếu/mục tiêu, lọc 7 ngày, hạ CEFR khi hết bài) |
 | Service | Bắt đầu idempotent; nộp hai lần không ghi thêm sự kiện; nộp lượt của bản vừa bị `ARCHIVED` trả `EXERCISE_CHANGED` trừ luồng assignment; học viên khác không đọc được lượt làm; API "đang làm" không có đáp án |
 | Tích hợp Postgres | Migration và ràng buộc mới (`ck_today_plan_item_type`, `assignments_module_type_check`); `uk_attempt_open` dưới hai request đồng thời; truy vấn chọn bài cho Kế hoạch hôm nay |
 | Luồng sự kiện | Nộp bài → kỹ năng chuyển `PRACTICE`, `mastery` đổi đúng công thức, thời gian học tăng, Kế hoạch hôm nay tính lại, mốc 60/80 được trao khi vượt ngưỡng |
