@@ -28,6 +28,8 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
 
     List<Assignment> findAllByTeacherId(Long teacherId);
 
+    boolean existsByTeacherId(Long teacherId);
+
     @Query("SELECT a FROM Assignment a WHERE a.course.id = :courseId " +
             "AND(:keyword IS NULL OR LOWER(a.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))")
     Page<Assignment> findAllByCourseIdWithKeyword(

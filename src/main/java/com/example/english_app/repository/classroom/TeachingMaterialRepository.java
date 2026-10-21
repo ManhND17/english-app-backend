@@ -10,4 +10,6 @@ import java.util.List;
 public interface TeachingMaterialRepository extends JpaRepository<TeachingMaterial, Long> {
     List<TeachingMaterial> findAllByCourseId(Long courseId);
     List<TeachingMaterial> findAllByTeacherId(Long teacherId);
+
+    boolean existsByTeacherId(Long teacherId);
 }

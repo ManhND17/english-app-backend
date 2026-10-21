@@ -106,4 +106,9 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
     List<Vocabulary> findByTopicIdAndStatusOrderById(Short topicId, VocabularyStatus status);
 
     List<Vocabulary> findByIdInAndStatusOrderById(Collection<Long> ids, VocabularyStatus status);
+
+    /** Words written by a deleted account stay in the library, without an author. */
+    @org.springframework.data.jpa.repository.Modifying
+    @Query("update Vocabulary v set v.createdBy = null where v.createdBy.id = :userId")
+    int clearCreatedBy(@Param("userId") Long userId);
 }

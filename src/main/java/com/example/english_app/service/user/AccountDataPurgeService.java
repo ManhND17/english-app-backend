@@ -4,6 +4,7 @@ import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.storage.StoredFileStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -73,7 +74,22 @@ public class AccountDataPurgeService {
             "DELETE FROM idempotency_keys WHERE user_id = ?"
     );
 
+    /** Records kept by the self-service purge (billing, the request itself) that a hard delete must remove too. */
+    private static final List<String> DELETE_ACCOUNT_RECORDS_SQL = List.of(
+            "DELETE FROM payment_transactions WHERE user_id = ?",
+            "DELETE FROM store_subscriptions WHERE user_id = ?",
+            "DELETE FROM user_subscriptions WHERE user_id = ?",
+            "DELETE FROM account_deletion_requests WHERE user_id = ?"
+    );
+
     private final UserRepository userRepository;
+    private final VocabularyRepository vocabularyRepository;
+
+    /** Every DELETE a hard delete runs, in order; exposed so a schema test can check no user table is missed. */
+    public static List<String> hardDeleteStatements() {
+        return java.util.stream.Stream.concat(DELETE_PERSONAL_DATA_SQL.stream(), DELETE_ACCOUNT_RECORDS_SQL.stream())
+                .toList();
+    }
     private final JdbcTemplate jdbcTemplate;
     private final StoredFileStore storedFileStore;
     private final AccountIdentityAnonymizer identityAnonymizer;
@@ -89,12 +105,7 @@ public class AccountDataPurgeService {
             throw ErrorCode.ACCESS_DENIED.toException();
         }
 
-        queueOwnedFilesForDeletion(userId, user.getAvatarUrl());
-
-        int deletedRows = 0;
-        for (String sql : DELETE_PERSONAL_DATA_SQL) {
-            deletedRows += jdbcTemplate.update(sql, userId);
-        }
+        int deletedRows = deletePersonalData(user);
 
         // Billing records are retained, but any active entitlement is cancelled.
         jdbcTemplate.update("""
@@ -108,6 +119,37 @@ public class AccountDataPurgeService {
         user.setDeletedAt(LocalDateTime.now());
 
         log.info("Account data purge completed: userId={}, deletedRows={}", userId, deletedRows);
+    }
+
+    /**
+     * Admin hard delete: the account's learning data, billing records and the users row itself, so nothing of the
+     * person remains (unlike {@link #purge}, which keeps an anonymous row). Not reversible. Content the account
+     * authored for everyone (vocabulary, skill exercises) stays, without an author. The caller has checked that the
+     * account owns no classroom data.
+     */
+    @Transactional
+    public void hardDelete(Long userId) {
+        User user = userRepository.findByIdForUpdate(userId)
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+        int deletedRows = deletePersonalData(user);
+        for (String sql : DELETE_ACCOUNT_RECORDS_SQL) {
+            deletedRows += jdbcTemplate.update(sql, userId);
+        }
+        vocabularyRepository.clearCreatedBy(userId);
+        userRepository.delete(user);
+        userRepository.flush();
+
+        log.info("Account hard-deleted by admin: userId={}, deletedRows={}", userId, deletedRows);
+    }
+
+    /** What both deletions share: the account's files and its learning data. Returns the rows deleted. */
+    private int deletePersonalData(User user) {
+        queueOwnedFilesForDeletion(user.getId(), user.getAvatarUrl());
+        int deletedRows = 0;
+        for (String sql : DELETE_PERSONAL_DATA_SQL) {
+            deletedRows += jdbcTemplate.update(sql, user.getId());
+        }
+        return deletedRows;
     }
 
     private void queueOwnedFilesForDeletion(Long userId, String avatarUrl) {

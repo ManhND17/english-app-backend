@@ -14,6 +14,9 @@ import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.user.UserRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -23,6 +26,10 @@ import lombok.RequiredArgsConstructor;
 public class AdminUserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CourseRepository courseRepository;
+    private final AssignmentRepository assignmentRepository;
+    private final TeachingMaterialRepository teachingMaterialRepository;
+    private final AccountDataPurgeService accountDataPurgeService;
 
     public PageResponse<UserResponse> getUsers(String keyword, Role role, Pageable pageable) {
         Page<User> userPage = userRepository.searchUsers(keyword, role, pageable);
@@ -85,11 +92,22 @@ public class AdminUserService {
         return toUserResponse(userRepository.saveAndFlush(user));
     }
 
-    public void deleteUser(Long id) {
-        User user = userRepository.findById(id).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-        // Đổi thành Soft Delete để tránh lỗi Foreign Key Constraint (người dùng đã có dữ liệu học tập)
-        user.setIsActive(false);
-        userRepository.save(user);
+    /**
+     * Permanently deletes the account and everything it owns (AccountDataPurgeService#hardDelete). A teacher who
+     * still has courses, assignments or materials is refused: those belong to classes other people use.
+     */
+    public void deleteUser(Long id, Long actorId) {
+        if (id.equals(actorId)) {
+            throw ErrorCode.CANNOT_DELETE_OWN_ACCOUNT.toException();
+        }
+        if (!userRepository.existsById(id)) {
+            throw ErrorCode.USER_NOT_FOUND.toException();
+        }
+        if (courseRepository.existsByTeacherId(id) || assignmentRepository.existsByTeacherId(id)
+                || teachingMaterialRepository.existsByTeacherId(id)) {
+            throw ErrorCode.USER_OWNS_CLASSROOM_DATA.toException();
+        }
+        accountDataPurgeService.hardDelete(id);
     }
 
     private UserResponse toUserResponse(User user) {

@@ -22,6 +22,8 @@ public enum ErrorCode {
     PHONE_ALREADY_EXISTS(2003, "Số điện thoại đã được sử dụng", HttpStatus.BAD_REQUEST),
 
     INVALID_ACCOUNT_DELETION_TOKEN(2004, "Liên kết xác minh xóa tài khoản không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+    CANNOT_DELETE_OWN_ACCOUNT(2005, "Không thể tự xóa tài khoản đang đăng nhập", HttpStatus.CONFLICT),
+    USER_OWNS_CLASSROOM_DATA(2006, "Giáo viên đang phụ trách khóa học, bài tập hoặc tài liệu; hãy chuyển cho giáo viên khác trước khi xóa", HttpStatus.CONFLICT),
 
     // Google OAuth
     GOOGLE_LOGIN_RESTRICTED(3001, "Tài khoản này chỉ được đăng nhập bằng Google", HttpStatus.BAD_REQUEST),

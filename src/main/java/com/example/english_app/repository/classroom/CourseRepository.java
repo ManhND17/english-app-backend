@@ -28,5 +28,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     Page<Course> findAllByTeacherId(Long teacherId, Pageable pageable);
 
+    boolean existsByTeacherId(Long teacherId);
+
     List<Course> findAllByIsActiveTrue();
 }

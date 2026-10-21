@@ -10,7 +10,10 @@ import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.dto.request.UserCreateRequest;
 import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.entity.enums.Role;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.user.AdminUserService;
+import org.springframework.security.core.Authentication;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
@@ -26,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 public class AdminUserController {
 
     private final AdminUserService adminUserService;
+    private final UserRepository userRepository;
 
     @Operation(summary = "Lấy danh sách user")
     @GetMapping
@@ -61,10 +65,15 @@ public class AdminUserController {
         return ResponseEntity.ok(ApiResponse.success(adminUserService.deactivate(id)));
     }
 
-    @Operation(summary = "Xóa user")
+    @Operation(summary = "Xóa vĩnh viễn user",
+            description = "Xóa hẳn tài khoản và toàn bộ dữ liệu của tài khoản, không khôi phục được. "
+                    + "Chặn khi tự xóa mình (2005) hoặc giáo viên còn khóa học, bài tập, tài liệu (2006)")
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
-        adminUserService.deleteUser(id);
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id, Authentication authentication) {
+        Long actorId = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException())
+                .getId();
+        adminUserService.deleteUser(id, actorId);
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 }
