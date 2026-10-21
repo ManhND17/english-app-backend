@@ -68,6 +68,7 @@ public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Lo
                         @Param("status") String status, @Param("error") String error);
 
         @Query(value = "SELECT * FROM stored_files WHERE (status='DELETE_PENDING' AND available_at<=NOW()) OR " +
+                        "(status='PENDING' AND updated_at<NOW()-INTERVAL '1 hour') OR " +
                         "(status='PROCESSING' AND locked_at<NOW()-INTERVAL '10 minutes') " +
                         "ORDER BY id LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
         List<StoredFileRecord> lockCleanup(@Param("limit") int limit);
@@ -100,7 +101,8 @@ public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Lo
                                 Math.min(3600, 1L << Math.min(attempts, 10)));
         }
 
-        // Only protect shared teaching materials; no schema-wide URL/JSON scanning.
-        @Query(value = "SELECT EXISTS(SELECT 1 FROM teaching_materials WHERE file_url=:url)", nativeQuery = true)
+        // Protect every durable Cloudinary URL currently referenced by a supported aggregate.
+        @Query(value = "SELECT EXISTS(SELECT 1 FROM teaching_materials WHERE file_url=:url) " +
+                        "OR EXISTS(SELECT 1 FROM skill_exercises WHERE audio_url=:url)", nativeQuery = true)
         boolean hasReferences(@Param("url") String url);
 }

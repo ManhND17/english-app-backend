@@ -61,6 +61,9 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 |---|---|
 | `skill_exercises.version SMALLINT NOT NULL DEFAULT 1`, `previous_version_id BIGINT NULL` | Sửa bài đã xuất bản bằng cách tạo phiên bản mới (mục 5.3) |
 | `skill_exercises.estimated_minutes SMALLINT NOT NULL` | Dùng cho Kế hoạch hôm nay và thời gian học ước tính |
+| `skill_exercises.lock_version BIGINT NOT NULL DEFAULT 0` | Optimistic locking, không để hai Admin âm thầm ghi đè cùng bản nháp |
+| `skill_exercises.published_by BIGINT NULL` | Audit Admin đã duyệt và xuất bản đúng phiên bản này |
+| Unique partial index trên `previous_version_id` | Một phiên bản chỉ có tối đa một bản kế tiếp, lịch sử không bị phân nhánh |
 | `skill_exercise_attempts.attempt_no SMALLINT NOT NULL` | Lần làm thứ mấy của học viên với bài này (dùng cho độ tin cậy) |
 | `skill_exercise_attempts.duration_seconds INT` | Thời gian làm bài đo trên server |
 | `skill_exercise_attempts.repeat_within_24h BOOLEAN` | Tính lúc nộp, dùng cho độ tin cậy (mục 7) |
@@ -81,7 +84,7 @@ Chi tiết bảng, cột, ràng buộc, index và script migration ở **[skill_
 | `item_type` | `prompt` | `options` | `expected_answer` | Học viên gửi |
 |---|---|---|---|---|
 | `MULTIPLE_CHOICE` | `{ "question": "..." }` | `[{ "key": "A", "text": "..." }, …]` (4) | `"B"` | `"B"` |
-| `TRUE_FALSE_NG` | `{ "statement": "..." }` | – | `"TRUE"` / `"FALSE"` / `"NOT_GIVEN"` (Ngữ pháp, Nghe: chỉ `TRUE`/`FALSE`) | `"FALSE"` |
+| `TRUE_FALSE_NG` | `{ "statement": "..." }` | – | `"TRUE"` / `"FALSE"` / `"NOT_GIVEN"` (Đọc); Nghe chỉ `TRUE`/`FALSE`; Ngữ pháp không dùng dạng này | `"FALSE"` |
 | `FILL_BLANK` | `{ "sentence": "She ___ to work by bus.", "hint": "(go)" }` | – | `"goes"`; `accepted_answers`: `["goes"]` | `"goes"` |
 | `MATCHING` | `{ "left": [{ "key": "1", "text": "..." }], "right": [{ "key": "a", "text": "..." }] }` | – | `"1-c,2-a,3-b"` | `"1-c,2-a,3-b"` |
 | `ERROR_CORRECTION` | `{ "sentence": "He don't like coffee." }` | – | `"doesn't"` (từ/cụm đúng thay chỗ sai); `accepted_answers`: `["does not"]` | `"doesn't"` |
@@ -122,8 +125,56 @@ Lượt `IN_PROGRESS` quá 24 giờ được xóa bởi job dọn dẹp hằng n
 - Mỗi bài một lời gọi `AiTextService.generateSkillExercise(...)`, chạy song song trên virtual thread như `VocabularyGenerationService`; tối đa 3 bài mỗi request để request xong trong ~60 giây.
 - Prompt yêu cầu **trả đúng JSON** theo schema (ngữ liệu, danh sách câu theo mục 3.1, `explanationVi`, `estimatedMinutes`) và nêu ràng buộc theo CEFR: độ dài đoạn (A1 ≈ 80 từ … C1 ≈ 350), độ dài kịch bản Nghe (30–120 giây ≈ 75–300 từ), số câu 5–8, các dạng câu được phép cho từng kỹ năng (đặc tả mục 3).
 - Kết quả qua `ExerciseContentValidator` (mục 5.2). Lỗi thì gọi lại **một lần**, kèm danh sách lỗi trong prompt; vẫn lỗi thì bỏ bài đó và báo trong phản hồi (`generated`, `failed: [{ reason }]`). Không lưu bài lỗi.
-- Bài hợp lệ lưu ở `DRAFT`, `created_by = admin`. Bài Nghe sinh audio ngay sau khi lưu (mục 5.4); lỗi audio không làm mất bài, Admin bấm "Sinh lại audio".
+- Bài hợp lệ lưu ở `DRAFT`, `created_by = admin`. Với bài Nghe, PR4 sinh audio sau khi mọi draft hợp lệ đã được lưu; lỗi audio không làm mất bài và Admin có thể bấm "Sinh lại audio".
 - Admin thêm tay: cùng API tạo/sửa, cùng bộ kiểm tra khi xuất bản.
+
+#### 5.1.1 Contract đã triển khai ở PR3
+
+Request:
+
+```json
+{
+  "skill": "READING",
+  "cefr": "A2",
+  "topicId": 3,
+  "grammarPointId": null,
+  "count": 3
+}
+```
+
+- `READING`/`LISTENING` nhận đúng `topicId`; `GRAMMAR` nhận đúng `grammarPointId`, và CEFR phải khớp danh mục ngữ pháp.
+- Chỉ hỗ trợ A1–C1 và 1–3 bài mỗi request. Server kiểm tra target trước khi gọi Gemini để không tốn request vô ích.
+- Các lời gọi Gemini chạy song song; mỗi bài sai schema hoặc sai validator được sinh lại đúng một lần. Thao tác lưu chạy tuần tự trên request thread để giữ đúng Admin trong `createdBy`.
+- Quy tắc Ngữ pháp trong bản nháp luôn lấy từ `grammar_points.summary_vi` đã kiểm duyệt, không tin phần quy tắc do AI tự viết.
+- PR3 sinh `transcript` cho bài Nghe. Từ PR4, backend tự sinh và gắn `audioUrl`/`audioDurationSeconds`; nếu audio lỗi thì hai trường vẫn rỗng và validator không cho xuất bản cho đến khi Admin retry thành công.
+
+Response `200 OK` hỗ trợ thành công một phần (kể cả khi không variant nào vượt qua kiểm tra):
+
+```json
+{
+  "success": true,
+  "data": {
+    "requestedCount": 3,
+    "generatedCount": 2,
+    "failedCount": 1,
+    "generated": [{ "id": 123, "status": "DRAFT", "origin": "AI" }],
+    "failed": [{
+      "variant": 3,
+      "reasonCode": "AI_CONTENT_INVALID",
+      "reason": "Nội dung AI không vượt qua kiểm tra chất lượng sau 2 lần thử",
+      "validationErrors": []
+    }],
+    "warnings": [{
+      "variant": 2,
+      "exerciseId": 123,
+      "code": "LISTENING_AUDIO_FAILED",
+      "message": "Đã lưu bản nháp nhưng chưa sinh được audio; Admin có thể thử lại"
+    }]
+  }
+}
+```
+
+`generated` luôn là các dòng `DRAFT`, `origin=AI`. Lỗi riêng của một variant không rollback các variant hợp lệ; lỗi DB khi lưu không bị che thành lỗi AI. `warnings` chỉ báo lỗi hậu xử lý không làm mất draft (hiện là audio Listening); `failedCount` chỉ đếm variant không tạo được draft.
 
 ### 5.2 Kiểm tra nội dung (`ExerciseContentValidator`)
 
@@ -137,8 +188,11 @@ Lượt `IN_PROGRESS` quá 24 giờ được xóa bởi job dọn dẹp hằng n
 | `MATCHING`: mỗi khóa trái ghép đúng một khóa phải | ✓ | ✓ |
 | Đọc: số từ của đoạn trong khoảng của CEFR (±30%) | ✓ | ✓ |
 | Ngữ pháp: có `grammar_point_id`, `passage` (tóm tắt quy tắc) không rỗng | ✓ | ✓ |
-| Nghe: có `audio_url` và `audio_duration_s` | – | ✓ |
+| Nghe: có `audio_url`, `audio_duration_s` trong khoảng 30–120 giây | – | ✓ |
+| Nghe: transcript có 75–300 từ | ✓ | ✓ |
 | Mọi câu có `explanation_vi` | cảnh báo | ✓ |
+
+Mốc số từ dùng để kiểm tra bài Đọc là A1=80, A2=120, B1=180, B2=250, C1=350; khoảng hợp lệ bằng ±30% quanh mốc. `DRAFT` thủ công dùng cùng kiểm tra cấu trúc như bản AI để không lưu dữ liệu sai schema; thiếu giải thích vẫn lưu được nhưng xuất hiện trong `warnings`. Response chi tiết luôn trả `publishValidation` để Web Admin biết chính xác bài còn thiếu gì trước khi bấm xuất bản.
 
 ### 5.3 Vòng đời và phiên bản
 
@@ -160,12 +214,28 @@ Phía học viên dựa vào hai điều sau để phát hiện bài đã đổi
 
 Ví dụ: 9h00 học viên bắt đầu bài 12 (version 1). 9h05 Admin xuất bản bài 20 (version 2, `previous_version_id = 12`), bài 12 thành `ARCHIVED`. 9h10 học viên nộp lượt của bài 12 → `EXERCISE_CHANGED`; app bắt đầu lại và nhận bài 20.
 
+#### 5.3.1 Contract Admin CRUD thủ công (PR2)
+
+- `GET /api/v1/admin/skill-exercises`: lọc `skill`, `cefrLevel`, `status`, `topicId`, `grammarPointId`, `keyword`, có phân trang.
+- `GET /api/v1/admin/skill-exercises/{id}`: trả toàn bộ câu hỏi, audit/version và `publishValidation`.
+- `POST /api/v1/admin/skill-exercises`: tạo `DRAFT`, server cố định `origin=MANUAL`, `version=1`, `createdBy` là Admin đang đăng nhập.
+- `PUT /api/v1/admin/skill-exercises/{id}`: body gửi lại toàn bộ aggregate và `lockVersion`. Với `DRAFT`, thay nội dung và câu hỏi trong một transaction; với `PUBLISHED`, tạo successor `DRAFT` có `version+1` và `previousVersionId`; với `ARCHIVED`, trả `EXERCISE_NOT_EDITABLE`.
+- `DELETE /api/v1/admin/skill-exercises/{id}`: chỉ xóa `DRAFT`.
+- `POST /api/v1/admin/skill-exercises/{id}/publish`: validate nghiêm ngặt; nếu có bản trước đang `PUBLISHED`, archive bản trước và publish bản mới trong cùng transaction.
+- `POST /api/v1/admin/skill-exercises/{id}/archive`: chỉ ẩn bản `PUBLISHED`; gọi lại với bản đã `ARCHIVED` là idempotent.
+
+Body create/update chứa `skill`, `cefrLevel`, đúng một trong `topicId`/`grammarPointId`, `title`, `passage` hoặc `transcript`, `estimatedMinutes`, `lockVersion` (chỉ update) và `items`. Client không được gửi `audioUrl`, `audioDurationSeconds`, `status`, `origin`, `version`, `createdBy`, `publishedBy`: các trường audio/lifecycle/audit do server sở hữu.
+
 ### 5.4 Audio bài Nghe (`ListeningAudioService`)
 
 - Kịch bản lưu trong `transcript` theo dòng `A: ...` / `B: ...` (hội thoại) hoặc văn bản thường (độc thoại).
 - Dựng **một** SSML với nhiều thẻ `<voice>`: A dùng `AzureTtsService.VOICE_MALE_US`, B dùng `VOICE_FEMALE_US`, nghỉ 400 ms giữa các lượt (`<break>`); gọi Azure một lần, nhận MP3. Thêm hàm `AzureTtsService.synthesizeSsml(String ssml)` (hiện chỉ có hàm cho một từ và một âm).
-- Tải lên Cloudinary qua `CloudinaryService.uploadWithMetadata(bytes, "video", "skill-exercises/listening")`; đọc thời lượng từ kết quả Cloudinary.
-- Sinh lại audio khi `transcript` đổi; file cũ xóa sau khi transaction commit (cách `StorageLifecycleService` đang làm).
+- Escape toàn bộ nội dung trước khi đưa vào SSML; hội thoại không được trộn dòng có nhãn A/B với dòng không nhãn. MP3 phải có MIME hợp lệ trước khi upload.
+- Tải lên Cloudinary dưới `resource_type=video`; thời lượng lấy từ metadata Cloudinary và phải nằm trong 30–120 giây, không dùng ước lượng từ số từ.
+- File mới được ghi vào `stored_files` ở trạng thái `PENDING`. Backend khóa bài `DRAFT`, kiểm tra transcript vẫn đúng với transcript đã dùng để sinh, gắn URL/thời lượng trong transaction rồi mới kích hoạt file. Nếu request chết ở giữa, job cleanup sau một giờ sẽ kích hoạt file đang được bài tham chiếu hoặc xóa file mồ côi.
+- `POST /api/v1/admin/skill-exercises/{id}/audio` sinh hoặc sinh lại audio cho bài Listening `DRAFT`. Bài sai cấu trúc bị chặn trước khi gọi dịch vụ trả phí.
+- Khi transcript của draft đổi, backend xóa liên kết audio cũ ngay trong transaction và đưa file cũ vào hàng đợi cleanup. Xóa draft cũng đưa audio của nó vào hàng đợi; không xóa đồng bộ trong transaction DB.
+- Sau khi Gemini lưu tất cả draft hợp lệ, các bài Listening sinh audio song song. Lỗi Azure/Cloudinary được trả ở `warnings` và không rollback draft, để Admin có thể sửa transcript hoặc retry `/audio`.
 
 ## 6. Chấm điểm (`ExerciseGrader`)
 
@@ -293,7 +363,7 @@ practice:
 
 ## 13. Mã lỗi mới
 
-`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED`), `EXERCISE_CHANGED` (409, phiên bản đổi khi đang làm), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`.
+`EXERCISE_NOT_FOUND`, `EXERCISE_NOT_AVAILABLE` (không `PUBLISHED` và không được truy cập qua một lượt/bài tập hợp lệ), `EXERCISE_CHANGED` (409, phiên bản của lượt làm đã bị `ARCHIVED`), `EXERCISE_INVALID_CONTENT` (kèm danh sách lỗi kiểm tra), `EXERCISE_NOT_EDITABLE`, `EXERCISE_EDIT_CONFLICT` (stale `lockVersion`), `EXERCISE_VERSION_ALREADY_EXISTS` (đã có successor `DRAFT`), `ATTEMPT_NOT_FOUND`, `GRAMMAR_POINT_NOT_FOUND`, `LISTENING_AUDIO_FAILED`, `SKILL_EXERCISE_GENERATION_FAILED` (lỗi Gemini/schema; được retry nội bộ và chỉ trả thành variant thất bại nếu lần hai vẫn lỗi).
 
 ## 14. Triển khai từng phần
 
@@ -312,7 +382,7 @@ Mobile chỉ thấy mục mới khi API của đợt tương ứng đã lên pro
 | Loại | Nội dung |
 |---|---|
 | Đơn vị | `ExerciseGrader` cho từng dạng câu (chuẩn hóa, đáp án thay thế, nối sai một cặp); `ExerciseContentValidator` (từng luật ở mục 5.2); công thức độ tin cậy (mục 7); `SkillExerciseCandidateSource` (yếu/mục tiêu, lọc 7 ngày, hạ CEFR khi hết bài) |
-| Service | Bắt đầu idempotent; nộp hai lần không ghi thêm sự kiện; `EXERCISE_CHANGED` khi đổi phiên bản; học viên khác không đọc được lượt làm; API "đang làm" không có đáp án |
+| Service | Bắt đầu idempotent; nộp hai lần không ghi thêm sự kiện; nộp lượt của bản vừa bị `ARCHIVED` trả `EXERCISE_CHANGED` trừ luồng assignment; học viên khác không đọc được lượt làm; API "đang làm" không có đáp án |
 | Tích hợp Postgres | Migration và ràng buộc mới (`ck_today_plan_item_type`, `assignments_module_type_check`); `uk_attempt_open` dưới hai request đồng thời; truy vấn chọn bài cho Kế hoạch hôm nay |
 | Luồng sự kiện | Nộp bài → kỹ năng chuyển `PRACTICE`, `mastery` đổi đúng công thức, thời gian học tăng, Kế hoạch hôm nay tính lại, mốc 60/80 được trao khi vượt ngưỡng |
 | Bài tập | Giao bài Đọc → học viên làm → bài nộp `GRADED` với đúng điểm; bản `ARCHIVED` vẫn làm được qua bài tập |

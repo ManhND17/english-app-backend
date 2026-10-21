@@ -5,7 +5,7 @@
 | Phiên bản | 0.2 (đã chốt phạm vi) |
 | Ngày | 17/10/2026 |
 | Thuộc | Module 5 (Học thích ứng), hạng mục F8 mở rộng thêm Ngữ pháp |
-| Trạng thái | Chưa làm. Phạm vi đã chốt (mục 0); thiết kế ở [skill_practice_design.md](skill_practice_design.md), CSDL ở [skill_practice_database.md](skill_practice_database.md) |
+| Trạng thái | Đang triển khai. PR1: nền tảng dữ liệu và danh mục ngữ pháp (V89–V90). PR2: validator và Admin CRUD thủ công. PR3: sinh bản nháp bằng Gemini, validate và retry một lần. PR4: sinh audio Listening bằng Azure TTS, lưu Cloudinary và quản lý vòng đời file. Thiết kế ở [skill_practice_design.md](skill_practice_design.md), CSDL ở [skill_practice_database.md](skill_practice_database.md) |
 | Tài liệu liên quan | [module_5/adaptive_learning_scope.md](../module_5/adaptive_learning_scope.md) (F8), [module_5/adaptive_learning_design.md](../module_5/adaptive_learning_design.md), [module_4/teaching_schedule_spec.md](../module_4/teaching_schedule_spec.md) (chức năng mới còn lại) |
 
 ---
@@ -204,7 +204,7 @@ CREATE UNIQUE INDEX uk_attempt_open ON skill_exercise_attempts (exercise_id, stu
 | `GET` | `/api/v1/skill-exercises?skill=READING&cefr=A2&topicId=&grammarPointId=&page=` | Danh sách bài `PUBLISHED`, kèm điểm cao nhất của học viên |
 | `GET` | `/api/v1/grammar-points?cefr=` | Danh mục chủ điểm ngữ pháp |
 | `POST` | `/api/v1/skill-exercises/{id}/attempts` | Bắt đầu (hoặc lấy lại lượt đang làm); trả ngữ liệu và câu hỏi **không có đáp án**; bài Nghe không trả `transcript` |
-| `POST` | `/api/v1/skill-exercises/attempts/{attemptId}/submit` | Body `{ "answers": [{ "itemId": 1, "answer": "B" }], "listenCount": 2 }`; trả điểm, đúng/sai từng câu, đáp án, giải thích, transcript |
+| `POST` | `/api/v1/skill-exercises/attempts/{attemptId}/submit` | Body `{ "answers": [{ "itemId": 1, "answer": "B" }], "listenCount": 2 }`; trả điểm, đúng/sai từng câu, đáp án, giải thích, transcript; trả `409 EXERCISE_CHANGED` nếu bản của lượt làm đã bị `ARCHIVED` (trừ luồng assignment) |
 | `GET` | `/api/v1/skill-exercises/attempts?skill=&page=` | Lịch sử lượt làm |
 | `GET` | `/api/v1/skill-exercises/attempts/{attemptId}` | Kết quả một lượt đã nộp (mở lại từ lịch sử); lượt đang làm thì gọi lại API bắt đầu |
 
@@ -213,9 +213,11 @@ CREATE UNIQUE INDEX uk_attempt_open ON skill_exercise_attempts (exercise_id, stu
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | `POST` | `/api/v1/admin/skill-exercises/generate` | `{ skill, cefr, topicId \| grammarPointId, count }`; sinh bài `DRAFT` |
-| `GET` / `POST` / `PUT` / `DELETE` | `/api/v1/admin/skill-exercises[/{id}]` | Quản lý bài và câu hỏi |
+| `GET` / `POST` / `PUT` / `DELETE` | `/api/v1/admin/skill-exercises[/{id}]` | Quản lý cả aggregate bài + câu hỏi. `PUT` cần `lockVersion`; sửa bản `PUBLISHED` tạo successor `DRAFT` thay vì ghi đè |
 | `POST` | `/api/v1/admin/skill-exercises/{id}/audio` | Sinh lại audio (Nghe) |
 | `POST` | `/api/v1/admin/skill-exercises/{id}/publish`, `/archive` | Đổi trạng thái (kiểm tra mục 4 trước khi xuất bản) |
+
+PR3 đã bổ sung `/generate`; PR4 bổ sung `/audio` và tự sinh audio cho từng draft Listening do Gemini tạo. Nếu Azure/Cloudinary lỗi, draft vẫn được giữ và `/generate` trả thêm `warnings`; Web Admin gọi lại `/audio` để retry. `POST`/`PUT` thủ công nhận toàn bộ `items` trong một request, nhưng không được tự gán `audioUrl`/`audioDurationSeconds` vì hai trường này do server quản lý. Response chi tiết có `publishValidation` (`valid`, `errors`, `warnings`) để Web Admin hiển thị lý do chưa thể xuất bản.
 
 **Giáo viên:** dùng API bài tập hiện có với `moduleType` mới (mục 8); `GET /api/v1/teacher/students/{id}/skill-exercises` cho tab mới trong hồ sơ học viên.
 

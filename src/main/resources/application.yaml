@@ -145,6 +145,8 @@ practice:
   max-listens: ${PRACTICE_MAX_LISTENS:2}
   # Deletes attempts left open longer than open-attempt-ttl-hours.
   cleanup-cron: ${PRACTICE_CLEANUP_CRON:0 30 3 * * *}
+  # Hard-capped at 3 in the API contract to bound Gemini latency and cost per request.
+  ai-generate-max-count: ${PRACTICE_AI_GENERATE_MAX_COUNT:3}
 
 account:
   deletion:

@@ -8,6 +8,8 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.Topic;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 
@@ -90,12 +92,25 @@ public class SkillExercise {
     @JoinColumn(name = "created_by")
     private User createdBy;
 
+    /** Admin who approved this exact version for publication. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "published_by")
+    private User publishedBy;
+
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
 
-    @Column(name = "created_at", nullable = false)
+    /** Prevents two Admin editors from silently overwriting the same draft. */
+    @Version
+    @Column(name = "lock_version", nullable = false)
+    @Builder.Default
+    private Long lockVersion = 0L;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @UpdateTimestamp
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 }

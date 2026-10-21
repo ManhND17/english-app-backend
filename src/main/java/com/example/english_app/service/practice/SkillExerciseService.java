@@ -103,7 +103,7 @@ public class SkillExerciseService {
                                 exerciseId, studentId, ExerciseAttemptStatus.SUBMITTED) + 1))
                         .startedAt(now())
                         .build()));
-        return inProgress(attempt, exercise, itemRepository.findByExerciseIdOrderByPositionAsc(exerciseId));
+        return inProgress(attempt, exercise, itemRepository.findAllByExerciseIdOrderByPositionAsc(exerciseId));
     }
 
     /**
@@ -115,7 +115,7 @@ public class SkillExerciseService {
         SkillExerciseAttempt attempt = attemptRepository.findByIdAndStudentIdForUpdate(attemptId, studentId)
                 .orElseThrow(() -> ErrorCode.ATTEMPT_NOT_FOUND.toException());
         SkillExercise exercise = attempt.getExercise();
-        List<SkillExerciseItem> items = itemRepository.findByExerciseIdOrderByPositionAsc(exercise.getId());
+        List<SkillExerciseItem> items = itemRepository.findAllByExerciseIdOrderByPositionAsc(exercise.getId());
         if (attempt.getStatus() == ExerciseAttemptStatus.SUBMITTED) {
             return result(attempt, exercise, items, answerRepository.findByIdAttemptId(attemptId));
         }
@@ -167,7 +167,7 @@ public class SkillExerciseService {
                 .findByIdAndStudentIdAndStatus(attemptId, studentId, ExerciseAttemptStatus.SUBMITTED)
                 .orElseThrow(() -> ErrorCode.ATTEMPT_NOT_FOUND.toException());
         SkillExercise exercise = attempt.getExercise();
-        return result(attempt, exercise, itemRepository.findByExerciseIdOrderByPositionAsc(exercise.getId()),
+        return result(attempt, exercise, itemRepository.findAllByExerciseIdOrderByPositionAsc(exercise.getId()),
                 answerRepository.findByIdAttemptId(attemptId));
     }
 

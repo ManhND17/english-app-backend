@@ -42,6 +42,12 @@ class StorageLifecycleServiceTest {
         verify(store).activate(1L);
     }
 
+    @Test void stagedUploadRemainsPendingUntilOwnerCommits() {
+        service.uploadedPending(file,"https://file");
+        verify(store).uploaded(1L,"https://file");
+        verify(store,never()).activate(any());
+    }
+
     @Test void rejectsEmptyUploadBeforeDatabase() {
         assertThrows(IllegalArgumentException.class, () -> service.begin("CLOUDINARY","key","raw",new byte[0]));
         verifyNoInteractions(store);

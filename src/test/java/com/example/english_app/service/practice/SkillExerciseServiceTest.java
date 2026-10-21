@@ -80,7 +80,7 @@ class SkillExerciseServiceTest {
                 item(102L, 2, ExerciseItemType.TRUE_FALSE_NG, "NOT_GIVEN"),
                 item(103L, 3, ExerciseItemType.FILL_BLANK, "waterfall"));
         when(exerciseRepository.findById(EXERCISE)).thenReturn(Optional.of(exercise));
-        when(itemRepository.findByExerciseIdOrderByPositionAsc(EXERCISE)).thenReturn(items);
+        when(itemRepository.findAllByExerciseIdOrderByPositionAsc(EXERCISE)).thenReturn(items);
         when(userRepository.findByIdForUpdate(STUDENT)).thenReturn(Optional.of(User.builder().id(STUDENT).build()));
         when(attemptRepository.save(any())).thenAnswer(invocation -> {
             SkillExerciseAttempt attempt = invocation.getArgument(0);
