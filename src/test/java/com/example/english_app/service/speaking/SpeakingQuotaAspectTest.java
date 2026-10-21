@@ -2,7 +2,7 @@ package com.example.english_app.service.speaking;
 
 import com.example.english_app.annotation.RateLimitedAi;
 import com.example.english_app.aspect.RateLimitAspect;
-import com.example.english_app.controller.SpeakingSessionController;
+import com.example.english_app.controller.speaking.SpeakingSessionController;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;

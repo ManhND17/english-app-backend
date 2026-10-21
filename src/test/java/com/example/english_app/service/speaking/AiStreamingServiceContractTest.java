@@ -1,6 +1,6 @@
 package com.example.english_app.service.speaking;
 
-import com.example.english_app.controller.SpeakingSessionController;
+import com.example.english_app.controller.speaking.SpeakingSessionController;
 import com.example.english_app.dto.response.SessionEvaluationResponse;
 import com.example.english_app.dto.response.SpeakingTurnResponse;
 import com.example.english_app.entity.enums.SpeakerRole;
