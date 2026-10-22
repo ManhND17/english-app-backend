@@ -29,4 +29,14 @@ public record SkillExerciseItemRequest(
         JsonNode acceptedAnswers,
 
         String explanationVi) {
+
+    public SkillExerciseItemRequest {
+        prompt = nullIfJsonNull(prompt);
+        options = nullIfJsonNull(options);
+        acceptedAnswers = nullIfJsonNull(acceptedAnswers);
+    }
+
+    private static JsonNode nullIfJsonNull(JsonNode node) {
+        return node == null || node.isNull() || node.isMissingNode() ? null : node;
+    }
 }

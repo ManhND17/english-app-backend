@@ -109,6 +109,43 @@ class SkillExerciseGenerationServiceTest {
     }
 
     @Test
+    void deserializingJsonNullOptionsAndAcceptedAnswersNormalizesToJavaNull() throws Exception {
+        String rawJson = """
+                {
+                  "title": "Present Simple Practice",
+                  "passage": null,
+                  "transcript": null,
+                  "estimatedMinutes": 5,
+                  "items": [
+                    {
+                      "position": 1,
+                      "itemType": "MULTIPLE_CHOICE",
+                      "prompt": {"question": "My brother _____ to school every morning."},
+                      "options": [{"key": "A", "text": "go"}, {"key": "B", "text": "goes"}, {"key": "C", "text": "going"}, {"key": "D", "text": "went"}],
+                      "expectedAnswer": "B",
+                      "acceptedAnswers": null,
+                      "explanationVi": "Giải thích"
+                    },
+                    {
+                      "position": 2,
+                      "itemType": "FILL_BLANK",
+                      "prompt": {"sentence": "She ___ to work."},
+                      "options": null,
+                      "expectedAnswer": "walks",
+                      "acceptedAnswers": null,
+                      "explanationVi": "Giải thích"
+                    }
+                  ]
+                }
+                """;
+        AiSkillExerciseResponse parsed = objectMapper.readValue(rawJson, AiSkillExerciseResponse.class);
+
+        assertThat(parsed.items().get(0).acceptedAnswers()).isNull();
+        assertThat(parsed.items().get(1).options()).isNull();
+        assertThat(parsed.items().get(1).acceptedAnswers()).isNull();
+    }
+
+    @Test
     void invalidFirstAttemptIsCorrectedExactlyOnceThenPersisted() {
         SkillExerciseGenerateRequest request = readingRequest(CefrLevel.A1);
         ExerciseContentValidationResponse invalid = invalid("ITEM_COUNT", "items");

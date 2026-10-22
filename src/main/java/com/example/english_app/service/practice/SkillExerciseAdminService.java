@@ -24,6 +24,7 @@ import com.example.english_app.repository.practice.SkillExerciseRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.service.storage.StoredFileStore;
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -304,10 +305,10 @@ public class SkillExerciseAdminService {
                         .exercise(exercise)
                         .position(request.position())
                         .itemType(request.itemType())
-                        .prompt(request.prompt())
-                        .options(request.options())
+                        .prompt(nullIfJsonNull(request.prompt()))
+                        .options(nullIfJsonNull(request.options()))
                         .expectedAnswer(trimToNull(request.expectedAnswer()))
-                        .acceptedAnswers(request.acceptedAnswers())
+                        .acceptedAnswers(nullIfJsonNull(request.acceptedAnswers()))
                         .explanationVi(trimToNull(request.explanationVi()))
                         .build())
                 .toList();
@@ -449,5 +450,9 @@ public class SkillExerciseAdminService {
 
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static JsonNode nullIfJsonNull(JsonNode node) {
+        return node == null || node.isNull() || node.isMissingNode() ? null : node;
     }
 }
