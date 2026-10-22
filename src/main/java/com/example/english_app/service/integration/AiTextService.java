@@ -3,11 +3,14 @@ package com.example.english_app.service.integration;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
 
 import com.example.english_app.dto.response.AiVocabularyResponse;
 import com.example.english_app.dto.response.practice.AiSkillExerciseResponse;
@@ -15,23 +18,35 @@ import com.example.english_app.exception.ErrorCode;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class AiTextService {
-    @Value("${gemini.api-key}")
+    @Value("${gemini.api-key:}")
     private String apiKey;
 
-    @Value("${gemini.api-url}")
+    @Value("${gemini.api-url:https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent}")
     private String geminiApiUrl;
 
     private final ObjectMapper objectMapper;
-    private final RestClient restClient = RestClient.builder()
-            .requestFactory(timeouts(Duration.ofSeconds(60)))
-            .build();
+    private final RestClient restClient;
+
+    public AiTextService(ObjectMapper objectMapper) {
+        this(objectMapper, RestClient.builder()
+                .requestFactory(timeouts(Duration.ofSeconds(60)))
+                .build());
+    }
+
+    AiTextService(ObjectMapper objectMapper, RestClient restClient) {
+        this.objectMapper = objectMapper;
+        this.restClient = restClient;
+    }
+
+    void setApiConfig(String apiKey, String geminiApiUrl) {
+        this.apiKey = apiKey;
+        this.geminiApiUrl = geminiApiUrl;
+    }
 
     public AiVocabularyResponse generateVocabularyData(String word, String topic, String cefr) {
         String prompt = String.format(
@@ -64,25 +79,65 @@ public class AiTextService {
                 "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
                 "generationConfig", generationConfig);
 
-        try {
-            // Key in a header, not in the URL, so it never ends up in access or error logs.
-            Map<?, ?> response = restClient.post()
-                    .uri(geminiApiUrl)
-                    .header("x-goog-api-key", apiKey)
-                    .body(requestBody)
-                    .retrieve()
-                    .body(Map.class);
-            String json = extractCandidateText(response);
-            var reader = objectMapper.readerFor(responseType);
-            if (strictSchema) {
-                reader = reader.with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+        int maxAttempts = 3;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                // Key in a header, not in the URL, so it never ends up in access or error logs.
+                Map<?, ?> response = restClient.post()
+                        .uri(geminiApiUrl)
+                        .header("x-goog-api-key", apiKey)
+                        .body(requestBody)
+                        .retrieve()
+                        .body(Map.class);
+                String json = extractCandidateText(response);
+                var reader = objectMapper.readerFor(responseType);
+                if (strictSchema) {
+                    reader = reader.with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+                }
+                return reader.readValue(stripMarkdownFence(json));
+            } catch (RestClientResponseException exception) {
+                int status = exception.getStatusCode().value();
+                boolean isTransient = status == 503 || status == 429 || (status >= 500 && status < 600);
+                if (!isTransient || attempt == maxAttempts) {
+                    log.error("Gemini JSON generation failed for {} with HTTP {} on attempt {}/{}: {}",
+                            responseType.getSimpleName(), status, attempt, maxAttempts, exception.getMessage());
+                    throw failureCode.toException();
+                }
+                long delayMs = calculateBackoffMs(attempt);
+                log.warn("Gemini HTTP {} transient error for {} on attempt {}/{}. Retrying in {}ms...",
+                        status, responseType.getSimpleName(), attempt, maxAttempts, delayMs);
+                sleepQuietly(delayMs);
+            } catch (ResourceAccessException exception) {
+                if (attempt == maxAttempts) {
+                    log.error("Gemini network error for {} on attempt {}/{}: {}",
+                            responseType.getSimpleName(), attempt, maxAttempts, exception.getMessage());
+                    throw failureCode.toException();
+                }
+                long delayMs = calculateBackoffMs(attempt);
+                log.warn("Gemini network transient error for {} on attempt {}/{}: {}. Retrying in {}ms...",
+                        responseType.getSimpleName(), attempt, maxAttempts, exception.getMessage(), delayMs);
+                sleepQuietly(delayMs);
+            } catch (Exception exception) {
+                // Do not log the prompt, generated content or API key.
+                log.error("Gemini JSON generation failed for {}: {}",
+                        responseType.getSimpleName(), exception.getMessage());
+                throw failureCode.toException();
             }
-            return reader.readValue(stripMarkdownFence(json));
-        } catch (Exception exception) {
-            // Do not log the prompt, generated content or API key.
-            log.error("Gemini JSON generation failed for {}: {}",
-                    responseType.getSimpleName(), exception.getMessage());
-            throw failureCode.toException();
+        }
+        throw failureCode.toException();
+    }
+
+    private static long calculateBackoffMs(int attempt) {
+        long base = (long) Math.pow(2, attempt - 1) * 1200L;
+        long jitter = ThreadLocalRandom.current().nextLong(400L);
+        return base + jitter;
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
