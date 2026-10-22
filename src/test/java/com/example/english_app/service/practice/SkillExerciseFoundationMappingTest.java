@@ -21,6 +21,8 @@ class SkillExerciseFoundationMappingTest {
 
         assertThat(lockVersion.getAnnotation(Version.class)).isNotNull();
         assertThat(lockVersion.getAnnotation(Column.class).name()).isEqualTo("lock_version");
+        assertThat(SkillExercise.builder().build().getLockVersion()).isNull();
+        assertThat(new SkillExercise().getLockVersion()).isNull();
         assertThat(publishedBy.getAnnotation(JoinColumn.class).name()).isEqualTo("published_by");
         assertThat(createdAt.getAnnotation(CreationTimestamp.class)).isNotNull();
         assertThat(createdAt.getAnnotation(Column.class).updatable()).isFalse();

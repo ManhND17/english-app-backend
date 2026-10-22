@@ -129,8 +129,9 @@ public class SkillExerciseAdminService {
         try {
             SkillExercise saved = exerciseRepository.saveAndFlush(current);
             itemRepository.deleteAllByExerciseId(saved.getId());
-            itemRepository.saveAllAndFlush(items);
-            return toResponse(saved, items);
+            items.forEach(item -> item.setExercise(saved));
+            List<SkillExerciseItem> savedItems = itemRepository.saveAllAndFlush(items);
+            return toResponse(saved, savedItems);
         } catch (ObjectOptimisticLockingFailureException exception) {
             throw ErrorCode.EXERCISE_EDIT_CONFLICT.toException();
         }
@@ -228,8 +229,9 @@ public class SkillExerciseAdminService {
             SkillExercise exercise,
             List<SkillExerciseItem> items) {
         SkillExercise saved = exerciseRepository.saveAndFlush(exercise);
-        itemRepository.saveAllAndFlush(items);
-        return toResponse(saved, items);
+        items.forEach(item -> item.setExercise(saved));
+        List<SkillExerciseItem> savedItems = itemRepository.saveAllAndFlush(items);
+        return toResponse(saved, savedItems);
     }
 
     private void applyEditableFields(
