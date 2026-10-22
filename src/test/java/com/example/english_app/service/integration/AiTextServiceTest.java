@@ -33,7 +33,8 @@ class AiTextServiceTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         mockServer = MockRestServiceServer.bindTo(builder).build();
-        aiTextService = new AiTextService(objectMapper, builder.build());
+        aiTextService = new AiTextService(objectMapper);
+        aiTextService.setRestClient(builder.build());
         aiTextService.setApiConfig(TEST_KEY, TEST_URL);
     }
 

@@ -18,9 +18,11 @@ import com.example.english_app.exception.ErrorCode;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Service
+@RequiredArgsConstructor
 @Slf4j
 public class AiTextService {
     @Value("${gemini.api-key:}")
@@ -30,16 +32,11 @@ public class AiTextService {
     private String geminiApiUrl;
 
     private final ObjectMapper objectMapper;
-    private final RestClient restClient;
+    private RestClient restClient = RestClient.builder()
+            .requestFactory(timeouts(Duration.ofSeconds(60)))
+            .build();
 
-    public AiTextService(ObjectMapper objectMapper) {
-        this(objectMapper, RestClient.builder()
-                .requestFactory(timeouts(Duration.ofSeconds(60)))
-                .build());
-    }
-
-    AiTextService(ObjectMapper objectMapper, RestClient restClient) {
-        this.objectMapper = objectMapper;
+    void setRestClient(RestClient restClient) {
         this.restClient = restClient;
     }
 
