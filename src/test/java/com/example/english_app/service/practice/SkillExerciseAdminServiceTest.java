@@ -126,9 +126,24 @@ class SkillExerciseAdminServiceTest {
         when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
         when(exerciseRepository.saveAndFlush(any())).thenAnswer(invocation -> {
-            SkillExercise saved = invocation.getArgument(0);
-            saved.setId(11L);
-            return saved;
+            SkillExercise incoming = invocation.getArgument(0);
+            assertThat(incoming.getLockVersion()).isNull();
+            return SkillExercise.builder()
+                    .id(11L)
+                    .skill(incoming.getSkill())
+                    .cefrLevel(incoming.getCefrLevel())
+                    .topic(incoming.getTopic())
+                    .grammarPoint(incoming.getGrammarPoint())
+                    .title(incoming.getTitle())
+                    .passage(incoming.getPassage())
+                    .transcript(incoming.getTranscript())
+                    .estimatedMinutes(incoming.getEstimatedMinutes())
+                    .status(incoming.getStatus())
+                    .version(incoming.getVersion())
+                    .origin(incoming.getOrigin())
+                    .createdBy(incoming.getCreatedBy())
+                    .lockVersion(0L)
+                    .build();
         });
         when(itemRepository.saveAllAndFlush(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -137,6 +152,9 @@ class SkillExerciseAdminServiceTest {
         assertThat(response.id()).isEqualTo(11L);
         assertThat(response.origin()).isEqualTo(ExerciseOrigin.AI);
         assertThat(response.createdBy().id()).isEqualTo(7L);
+        ArgumentCaptor<List<SkillExerciseItem>> itemCaptor = ArgumentCaptor.forClass(List.class);
+        verify(itemRepository).saveAllAndFlush(itemCaptor.capture());
+        assertThat(itemCaptor.getValue()).hasSize(5).allMatch(item -> Long.valueOf(11L).equals(item.getExercise().getId()));
     }
 
     @Test

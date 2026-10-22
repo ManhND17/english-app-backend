@@ -103,8 +103,7 @@ public class SkillExercise {
     /** Prevents two Admin editors from silently overwriting the same draft. */
     @Version
     @Column(name = "lock_version", nullable = false)
-    @Builder.Default
-    private Long lockVersion = 0L;
+    private Long lockVersion;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
