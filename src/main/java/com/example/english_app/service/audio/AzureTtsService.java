@@ -62,7 +62,8 @@ public class AzureTtsService {
                 || !ssml.stripLeading().startsWith("<speak")) {
             throw new IllegalArgumentException("SSML must contain a valid speak document");
         }
-        return callTtsApi(ssml);
+        Duration timeout = Duration.ofSeconds(azureSpeechConfig.effectiveLongFormTimeoutSeconds());
+        return callTtsApiWithRetry(ssml, timeout);
     }
 
     /**
@@ -95,33 +96,72 @@ public class AzureTtsService {
     }
 
     private byte[] callTtsApi(String ssml) {
+        return callTtsApiWithRetry(ssml, defaultTimeout());
+    }
+
+    private Duration defaultTimeout() {
+        return Duration.ofSeconds(Math.max(azureSpeechConfig.timeoutSeconds() * 2L, 10L));
+    }
+
+    private byte[] callTtsApiWithRetry(String ssml, Duration timeout) {
         if (azureSpeechConfig.subscriptionKey() == null || azureSpeechConfig.subscriptionKey().isBlank()) {
             throw new IllegalStateException("Azure Speech Subscription Key is missing. Please set AZURE_SPEECH_KEY in your environment.");
         }
 
-        try {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(azureSpeechConfig.ttsEndpoint()))
-                    .timeout(Duration.ofSeconds(azureSpeechConfig.timeoutSeconds() * 2L))
-                    .header("Ocp-Apim-Subscription-Key", azureSpeechConfig.subscriptionKey())
-                    .header("Content-Type", "application/ssml+xml")
-                    .header("X-Microsoft-OutputFormat", "audio-16khz-128kbitrate-mono-mp3")
-                    .header("User-Agent", "EnglishAppBackend")
-                    .POST(HttpRequest.BodyPublishers.ofString(ssml))
-                    .build();
+        int maxAttempts = 2;
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(azureSpeechConfig.ttsEndpoint()))
+                        .timeout(timeout)
+                        .header("Ocp-Apim-Subscription-Key", azureSpeechConfig.subscriptionKey())
+                        .header("Content-Type", "application/ssml+xml")
+                        .header("X-Microsoft-OutputFormat", "audio-16khz-128kbitrate-mono-mp3")
+                        .header("User-Agent", "EnglishAppBackend")
+                        .POST(HttpRequest.BodyPublishers.ofString(ssml))
+                        .build();
 
-            HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                HttpResponse<byte[]> response = httpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                int status = response.statusCode();
 
-            if (response.statusCode() != 200) {
-                log.error("Azure TTS API returned HTTP {}: {}", response.statusCode(), new String(response.body()));
-                throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
+                if (status == 200) {
+                    return response.body();
+                }
+
+                String responseBody = response.body() != null
+                        ? new String(response.body(), java.nio.charset.StandardCharsets.UTF_8)
+                        : "";
+                log.error("Azure TTS API returned HTTP {} on attempt {}/{}: {}",
+                        status, attempt, maxAttempts, responseBody);
+
+                boolean isTransient = status == 429 || (status >= 500 && status < 600);
+                if (!isTransient || attempt == maxAttempts) {
+                    throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
+                }
+
+                try {
+                    Thread.sleep(500L);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
+                }
+            } catch (AppException e) {
+                throw e;
+            } catch (Exception e) {
+                log.warn("Azure TTS call error on attempt {}/{}: {}", attempt, maxAttempts, e.getMessage());
+                if (attempt == maxAttempts) {
+                    log.error("Azure TTS failed after {} attempts: {}", maxAttempts, e.getMessage(), e);
+                    throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
+                }
+                try {
+                    Thread.sleep(500L);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
+                }
             }
-
-            return response.body();
-        } catch (Exception e) {
-            log.error("Error synthesizing speech with Azure TTS: {}", e.getMessage(), e);
-            throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
         }
+        throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
     }
 
     private static String escapeXml(String input) {

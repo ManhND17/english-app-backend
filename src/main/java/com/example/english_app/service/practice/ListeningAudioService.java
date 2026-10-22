@@ -25,17 +25,38 @@ public class ListeningAudioService {
     private final StoredFileStore storedFileStore;
     private final SkillExerciseAdminService adminService;
 
+    public enum GenerationStage {
+        LOAD_SOURCE,
+        BUILD_SSML,
+        SYNTHESIZE_TTS,
+        VALIDATE_MP3,
+        UPLOAD_MEDIA,
+        VALIDATE_DURATION,
+        ATTACH_METADATA
+    }
+
     public AdminSkillExerciseResponse generate(Long exerciseId) {
+        GenerationStage stage = GenerationStage.LOAD_SOURCE;
         SkillExerciseAudioStore.AudioSource source = audioStore.loadSource(exerciseId);
         CloudinaryService.UploadedFile uploaded = null;
         try {
+            stage = GenerationStage.BUILD_SSML;
             String ssml = ssmlBuilder.build(source.transcript());
+
+            stage = GenerationStage.SYNTHESIZE_TTS;
             byte[] mp3 = azureTtsService.synthesizeSsml(ssml);
+
+            stage = GenerationStage.VALIDATE_MP3;
             requireValidMp3(mp3);
 
+            stage = GenerationStage.UPLOAD_MEDIA;
             uploaded = cloudinaryService.uploadWithMetadataStaged(
                     mp3, "video", "skill-exercises/listening");
+
+            stage = GenerationStage.VALIDATE_DURATION;
             short duration = requireSupportedDuration(uploaded.durationSeconds());
+
+            stage = GenerationStage.ATTACH_METADATA;
             audioStore.attach(source.exerciseId(), source.transcript(), uploaded.url(), duration);
         } catch (AppException exception) {
             queueUploadedForDeletion(uploaded);
@@ -45,11 +66,13 @@ public class ListeningAudioService {
                     || exception.getErrorCode() == ErrorCode.EXERCISE_NOT_FOUND) {
                 throw exception;
             }
+            log.error("Listening audio generation failed at stage [{}] for exercise {}: errorCode={}",
+                    stage, exerciseId, exception.getErrorCode(), exception);
             throw ErrorCode.LISTENING_AUDIO_FAILED.toException();
         } catch (RuntimeException exception) {
             queueUploadedForDeletion(uploaded);
-            log.error("Listening audio generation failed for exercise {}: {}",
-                    exerciseId, exception.getClass().getSimpleName());
+            log.error("Listening audio generation failed at stage [{}] for exercise {}: {}",
+                    stage, exerciseId, exception.getMessage(), exception);
             throw ErrorCode.LISTENING_AUDIO_FAILED.toException();
         }
         activateAttachedUpload(uploaded);
@@ -58,18 +81,26 @@ public class ListeningAudioService {
     }
 
     private static void requireValidMp3(byte[] audio) {
-        if (audio == null || audio.length < MIN_MP3_BYTES
-                || !"audio/mpeg".equals(AudioMetricsService.detectMime(audio))) {
+        if (audio == null || audio.length < MIN_MP3_BYTES) {
+            log.warn("Synthesized audio is empty or too small: bytes={}", audio == null ? 0 : audio.length);
+            throw ErrorCode.LISTENING_AUDIO_FAILED.toException();
+        }
+        String mime = AudioMetricsService.detectMime(audio);
+        if (!"audio/mpeg".equals(mime)) {
+            log.warn("Synthesized audio has invalid MIME type: actual='{}', expected='audio/mpeg'", mime);
             throw ErrorCode.LISTENING_AUDIO_FAILED.toException();
         }
     }
 
     private static short requireSupportedDuration(Double durationSeconds) {
         if (durationSeconds == null || !Double.isFinite(durationSeconds) || durationSeconds <= 0) {
+            log.warn("Listening audio duration is missing or non-positive: durationSeconds={}", durationSeconds);
             throw ErrorCode.LISTENING_AUDIO_FAILED.toException();
         }
         long roundedUp = (long) Math.ceil(durationSeconds);
         if (roundedUp < 30 || roundedUp > 120) {
+            log.warn("Listening audio duration {}s is outside allowed range [30, 120]s (measured={})",
+                    roundedUp, durationSeconds);
             throw ErrorCode.LISTENING_AUDIO_FAILED.toException();
         }
         return (short) roundedUp;

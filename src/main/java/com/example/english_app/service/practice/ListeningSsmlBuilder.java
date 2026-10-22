@@ -27,7 +27,7 @@ public class ListeningSsmlBuilder {
                 "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>");
         boolean dialogue = lines.stream().anyMatch(ListeningSsmlBuilder::isDialogueLine);
         if (!dialogue) {
-            appendVoice(ssml, AzureTtsService.VOICE_FEMALE_US, transcript.strip());
+            appendVoice(ssml, AzureTtsService.VOICE_FEMALE_US, transcript.strip(), false);
         } else {
             for (int index = 0; index < lines.size(); index++) {
                 Matcher matcher = DIALOGUE_LINE.matcher(lines.get(index));
@@ -35,10 +35,8 @@ public class ListeningSsmlBuilder {
                 String voice = "A".equals(matcher.group(1))
                         ? AzureTtsService.VOICE_MALE_US
                         : AzureTtsService.VOICE_FEMALE_US;
-                appendVoice(ssml, voice, matcher.group(2));
-                if (index < lines.size() - 1) {
-                    ssml.append("<break time='400ms'/>");
-                }
+                boolean hasNext = index < lines.size() - 1;
+                appendVoice(ssml, voice, matcher.group(2), hasNext);
             }
         }
         return ssml.append("</speak>").toString();
@@ -64,10 +62,13 @@ public class ListeningSsmlBuilder {
         return DIALOGUE_LINE.matcher(line).matches();
     }
 
-    private static void appendVoice(StringBuilder ssml, String voice, String text) {
+    private static void appendVoice(StringBuilder ssml, String voice, String text, boolean trailingBreak) {
         ssml.append("<voice name='").append(voice).append("'><prosody rate='-5%'>")
-                .append(escapeXml(text))
-                .append("</prosody></voice>");
+                .append(escapeXml(text));
+        if (trailingBreak) {
+            ssml.append("<break time='400ms'/>");
+        }
+        ssml.append("</prosody></voice>");
     }
 
     private static String escapeXml(String value) {

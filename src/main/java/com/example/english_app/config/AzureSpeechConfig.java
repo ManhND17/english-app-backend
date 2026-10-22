@@ -23,9 +23,21 @@ public record AzureSpeechConfig(
         /** Region của Azure resource, ví dụ: "southeastasia", "eastus" */
         String region,
 
-        /** Timeout tối đa (giây) khi gọi Azure API. Mặc định: 5 */
-        int timeoutSeconds
+        /** Timeout tối đa (giây) khi gọi Azure API. Mặc định: 10 */
+        int timeoutSeconds,
+
+        /** Timeout tối đa (giây) khi gọi tổng hợp audio dài (SSML bài nghe). Mặc định: 60 */
+        Integer longFormTimeoutSeconds
 ) {
+    public AzureSpeechConfig(String subscriptionKey, String region, int timeoutSeconds) {
+        this(subscriptionKey, region, timeoutSeconds, 60);
+    }
+
+    public int effectiveLongFormTimeoutSeconds() {
+        return longFormTimeoutSeconds != null && longFormTimeoutSeconds > 0
+                ? longFormTimeoutSeconds
+                : Math.max(60, timeoutSeconds * 4);
+    }
     /** Trả về base URL của Speech-to-Text REST API cho region hiện tại */
     public String sttEndpoint() {
         return String.format("https://%s.stt.speech.microsoft.com", region);

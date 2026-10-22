@@ -117,9 +117,9 @@ public class SkillExercisePromptFactory {
                         + " words. transcript must be null. Allowed itemType values: "
                         + "MULTIPLE_CHOICE, TRUE_FALSE_NG, FILL_BLANK, MATCHING.";
             }
-            case LISTENING -> "- LISTENING: transcript must contain 75 to 300 words and be suitable for "
-                    + "30 to 120 seconds of clear spoken English. passage must be null. For dialogue, use lines "
-                    + "starting with A: and B:. Allowed itemType values: MULTIPLE_CHOICE, TRUE_FALSE_NG, FILL_BLANK. "
+            case LISTENING -> "- LISTENING: transcript must contain 75 to 300 words (recommended 90 to 260 words for optimal 30 to 120 seconds duration) and be suitable for "
+                    + "30 to 120 seconds of clear spoken English. passage must be null. For dialogue, each turn must start with "
+                    + "A: or B: on its own line. Allowed itemType values: MULTIPLE_CHOICE, TRUE_FALSE_NG, FILL_BLANK. "
                     + "Do not mention audio URLs; the server generates audio later.";
             case GRAMMAR -> "- GRAMMAR: passage must be the exact canonical_rule_vi from reference_data. "
                     + "transcript must be null. Test only the named grammar point. Allowed itemType values: "
