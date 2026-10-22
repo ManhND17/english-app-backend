@@ -231,6 +231,7 @@ azure:
     subscription-key: ${AZURE_SPEECH_KEY:}
     region: ${AZURE_SPEECH_REGION:japaneast}
     timeout-seconds: 10
+    long-form-timeout-seconds: ${AZURE_SPEECH_LONG_FORM_TIMEOUT:60}
   storage:
     connection-string: ${AZURE_STORAGE_CONNECTION_STRING:}
     container-name: ${AZURE_STORAGE_CONTAINER_NAME:english-app-media}

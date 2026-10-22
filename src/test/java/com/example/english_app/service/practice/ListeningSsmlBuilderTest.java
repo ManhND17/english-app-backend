@@ -25,10 +25,10 @@ class ListeningSsmlBuilderTest {
         String ssml = builder.build("A: It's time to go.\nB: Yes, let's leave.");
 
         assertThat(ssml)
-                .contains("<voice name='" + AzureTtsService.VOICE_MALE_US + "'>")
-                .contains("<voice name='" + AzureTtsService.VOICE_FEMALE_US + "'>")
-                .contains("It&apos;s time to go.")
-                .contains("<break time='400ms'/>");
+                .contains("<voice name='" + AzureTtsService.VOICE_MALE_US + "'><prosody rate='-5%'>It&apos;s time to go.<break time='400ms'/></prosody></voice>")
+                .contains("<voice name='" + AzureTtsService.VOICE_FEMALE_US + "'><prosody rate='-5%'>Yes, let&apos;s leave.</prosody></voice>")
+                .doesNotContain("</voice><break")
+                .doesNotContain("<break time='400ms'/></prosody></voice></speak>");
     }
 
     @Test
