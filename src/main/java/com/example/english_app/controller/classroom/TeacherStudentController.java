@@ -64,7 +64,7 @@ public class TeacherStudentController {
     }
 
     @Operation(summary = "Hoạt động học của học viên trong một ngày",
-            description = "Flashcard, mini-game, phát âm, luyện nói, nộp bài, được chấm, lộ trình; mới nhất trước. "
+            description = "Flashcard, mini-game, phát âm, luyện nói, bài luyện, nộp bài; mới nhất trước, kèm các mốc đạt được. "
                     + "date dạng yyyy-MM-dd, bỏ trống = hôm nay. Quyền như API tiến bộ.")
     @GetMapping("/{studentId}/activities")
     public ResponseEntity<ApiResponse<StudentActivityResponse>> activities(

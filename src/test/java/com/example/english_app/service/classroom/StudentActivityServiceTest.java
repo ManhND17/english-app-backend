@@ -2,19 +2,23 @@ package com.example.english_app.service.classroom;
 
 import com.example.english_app.dto.response.adaptive.TodayPlanResponse;
 import com.example.english_app.dto.response.classroom.StudentActivityResponse;
+import com.example.english_app.entity.adaptive.LearnerMilestone;
 import com.example.english_app.entity.adaptive.LearningEvent;
+import com.example.english_app.entity.adaptive.StudentDailyActivity;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningEventType;
+import com.example.english_app.entity.enums.MilestoneType;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.entity.vocabulary.Vocabulary;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.adaptive.LearnerMilestoneRepository;
 import com.example.english_app.repository.adaptive.LearningEventRepository;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
@@ -45,14 +49,15 @@ class StudentActivityServiceTest {
     private final CourseAccessService courseAccessService = mock(CourseAccessService.class);
     private final LearningEventRepository eventRepository = mock(LearningEventRepository.class);
     private final AssignmentSubmissionRepository submissionRepository = mock(AssignmentSubmissionRepository.class);
-    private final AssignmentRepository assignmentRepository = mock(AssignmentRepository.class);
     private final VocabularyRepository vocabularyRepository = mock(VocabularyRepository.class);
     private final IpaExampleWordRepository exampleWordRepository = mock(IpaExampleWordRepository.class);
     private final SpeakingScenarioRepository scenarioRepository = mock(SpeakingScenarioRepository.class);
     private final TodayPlanService todayPlanService = mock(TodayPlanService.class);
+    private final LearnerMilestoneRepository milestoneRepository = mock(LearnerMilestoneRepository.class);
+    private final StudentDailyActivityRepository dailyActivityRepository = mock(StudentDailyActivityRepository.class);
     private final StudentActivityService service = new StudentActivityService(courseAccessService, eventRepository,
-            submissionRepository, assignmentRepository, vocabularyRepository, exampleWordRepository, scenarioRepository,
-            todayPlanService);
+            submissionRepository, vocabularyRepository, exampleWordRepository, scenarioRepository,
+            todayPlanService, milestoneRepository, dailyActivityRepository, objectMapper);
 
     @Test
     void listsTheDaysActivitiesNewestFirstWithWhatTheyWereAbout() {
@@ -64,7 +69,10 @@ class StudentActivityServiceTest {
                 event(LearningEventType.PRONUNCIATION_PRACTICED, LearnerSkill.PRONUNCIATION, 30L, 10, 88, null, "{}"),
                 event(LearningEventType.SPEAKING_SESSION_EVALUATED, LearnerSkill.SPEAKING, 5L, 14, 70, 300, "{}"),
                 event(LearningEventType.ROADMAP_GENERATED, null, null, 7, null, null, "{}"),
-                event(LearningEventType.ROADMAP_WEEK_COMPLETED, null, null, 15, null, null, "{\"weekNumber\": 1}")));
+                event(LearningEventType.ROADMAP_WEEK_COMPLETED, null, null, 15, null, null, "{\"weekNumber\": 1}"),
+                event(LearningEventType.ASSIGNMENT_GRADED, null, 3L, 16, 90, null, "{}")));
+        when(dailyActivityRepository.findByStudentIdAndActivityDate(7L, DAY)).thenReturn(Optional.of(
+                StudentDailyActivity.builder().measuredSeconds(340).estimatedSeconds(30).activityCount(4).build()));
         when(submissionRepository.findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(
                 7L, DAY.atStartOfDay(), DAY.plusDays(1).atStartOfDay())).thenReturn(List.of(
                 AssignmentSubmission.builder().submittedAt(DAY.atTime(16, 0)).assignment(Assignment.builder().id(3L)
@@ -73,17 +81,42 @@ class StudentActivityServiceTest {
                 Vocabulary.builder().id(11L).word("luggage").build(), Vocabulary.builder().id(12L).word("ticket").build()));
         when(exampleWordRepository.findAllById(any())).thenReturn(List.of(word(30L, "cat")));
         when(scenarioRepository.findAllById(any())).thenReturn(List.of(scenario(5, "Đặt phòng khách sạn")));
-        when(assignmentRepository.findAllById(any())).thenReturn(List.of());
 
         StudentActivityResponse day = service.activities(1L, 7L, DAY);
 
         assertThat(day.getItems()).extracting(StudentActivityResponse.Item::getType).containsExactly(
-                StudentActivityService.ASSIGNMENT_SUBMITTED, "ROADMAP_WEEK_COMPLETED", "SPEAKING_SESSION_EVALUATED",
+                StudentActivityService.ASSIGNMENT_SUBMITTED, "SPEAKING_SESSION_EVALUATED",
                 "PRONUNCIATION_PRACTICED", "VOCAB_ROUND_COMPLETED", "VOCAB_REVIEWED");
         assertThat(day.getItems()).extracting(StudentActivityResponse.Item::getTitle).containsExactly(
-                "Unit 3", "Tuần 1", "Đặt phòng khách sạn", "cat", "luggage", "ticket");
-        assertEquals(340, day.getTotalSeconds());
+                "Unit 3", "Đặt phòng khách sạn", "cat", "luggage", "ticket");
+        assertEquals(370, day.getTotalSeconds());
         assertEquals(DAY, day.getDate());
+    }
+
+    @Test
+    void listsTheDaysMilestonesSeparatelyFromActivities() {
+        LocalDateTime from = DAY.atStartOfDay();
+        LocalDateTime to = DAY.plusDays(1).atStartOfDay();
+        when(eventRepository.findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(7L, from, to))
+                .thenReturn(List.of());
+        when(submissionRepository.findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(7L, from, to))
+                .thenReturn(List.of());
+        when(milestoneRepository
+                .findByStudentIdAndAchievedAtGreaterThanEqualAndAchievedAtLessThanOrderByAchievedAtDescIdDesc(7L, from, to))
+                .thenReturn(List.of(
+                        LearnerMilestone.builder().studentId(7L).milestoneType(MilestoneType.SKILL_MASTERY)
+                                .milestoneKey("READING:60").achievedAt(DAY.atTime(19, 8))
+                                .payload("{\"skill\": \"READING\", \"threshold\": 60}").build(),
+                        LearnerMilestone.builder().studentId(7L).milestoneType(MilestoneType.STREAK)
+                                .milestoneKey("7").achievedAt(DAY.atTime(8, 0))
+                                .payload("{\"streak\": 7}").build()));
+
+        StudentActivityResponse day = service.activities(1L, 7L, DAY);
+
+        assertThat(day.getItems()).isEmpty();
+        assertThat(day.getMilestones()).extracting(milestone -> milestone.type())
+                .containsExactly("SKILL_MASTERY", "STREAK");
+        assertThat(day.getMilestones().get(0).payload()).containsEntry("skill", "READING").containsEntry("threshold", 60);
     }
 
     @Test

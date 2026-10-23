@@ -1,5 +1,6 @@
 package com.example.english_app.dto.response.classroom;
 
+import com.example.english_app.dto.response.adaptive.AchievedMilestoneResponse;
 import com.example.english_app.dto.response.adaptive.TodayPlanResponse;
 import com.example.english_app.entity.enums.LearnerSkill;
 import lombok.Builder;
@@ -17,6 +18,8 @@ public class StudentActivityResponse {
     /** Sum of the measured durations of the day's activities. */
     private int totalSeconds;
     private List<Item> items;
+    /** Milestones reached that day, newest first (streaks, activity counts, skill scores, roadmap steps). */
+    private List<AchievedMilestoneResponse> milestones;
     /** The plan suggested to the student that day, as stored; null when the student did not open it. */
     private TodayPlanResponse plan;
 

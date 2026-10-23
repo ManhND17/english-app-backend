@@ -1,23 +1,30 @@
 package com.example.english_app.service.classroom;
 
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.dto.response.adaptive.AchievedMilestoneResponse;
 import com.example.english_app.dto.response.classroom.StudentActivityResponse;
+import com.example.english_app.entity.adaptive.LearnerMilestone;
+import com.example.english_app.entity.adaptive.StudentDailyActivity;
 import com.example.english_app.entity.adaptive.LearningEvent;
-import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
+import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningEventType;
 import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.entity.vocabulary.Vocabulary;
+import com.example.english_app.repository.adaptive.LearnerMilestoneRepository;
 import com.example.english_app.repository.adaptive.LearningEventRepository;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.adaptive.recommendation.TodayPlanService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,16 +51,29 @@ public class StudentActivityService {
 
     static final String ASSIGNMENT_SUBMITTED = "ASSIGNMENT_SUBMITTED";
     /** Bookkeeping events the student did not do themselves. */
-    private static final Set<LearningEventType> HIDDEN = Set.of(LearningEventType.ROADMAP_GENERATED);
+    /**
+     * Not shown as activities: generating a roadmap is not studying, grading is the teacher's action (its score is
+     * shown on the student's submission instead), and roadmap steps are listed as milestones.
+     */
+    private static final Set<LearningEventType> HIDDEN = Set.of(
+            LearningEventType.ROADMAP_GENERATED,
+            LearningEventType.ASSIGNMENT_GRADED,
+            LearningEventType.ROADMAP_MODULE_COMPLETED,
+            LearningEventType.ROADMAP_WEEK_COMPLETED,
+            LearningEventType.ROADMAP_COMPLETED);
+    private static final TypeReference<Map<String, Object>> PAYLOAD_TYPE = new TypeReference<>() {
+    };
 
     private final CourseAccessService courseAccessService;
     private final LearningEventRepository learningEventRepository;
     private final AssignmentSubmissionRepository submissionRepository;
-    private final AssignmentRepository assignmentRepository;
     private final VocabularyRepository vocabularyRepository;
     private final IpaExampleWordRepository exampleWordRepository;
     private final SpeakingScenarioRepository scenarioRepository;
     private final TodayPlanService todayPlanService;
+    private final LearnerMilestoneRepository milestoneRepository;
+    private final StudentDailyActivityRepository dailyActivityRepository;
+    private final ObjectMapper objectMapper;
 
     /** {@code date} null = today (Vietnam time). Same access as the progress endpoint. */
     public StudentActivityResponse activities(Long actorId, Long studentId, LocalDate date) {
@@ -85,19 +105,39 @@ public class StudentActivityService {
                 .skill(submission.getAssignment().getModuleType() == null ? null
                         : LearnerSkill.valueOf(submission.getAssignment().getModuleType().name()))
                 .title(submission.getAssignment().getTitle())
+                .score(submission.getStatus() == AssignmentSubmissionStatus.GRADED && submission.getScore() != null
+                        ? (short) Math.round(submission.getScore().doubleValue()) : null)
                 .build()));
         items.sort(Comparator.comparing(StudentActivityResponse.Item::getOccurredAt).reversed());
 
         return StudentActivityResponse.builder()
                 .date(day)
-                .totalSeconds(items.stream().map(StudentActivityResponse.Item::getDurationSeconds)
-                        .filter(Objects::nonNull).mapToInt(Integer::intValue).sum())
+                // The study time chart's own figure (capped, estimated when unmeasured), so the two never disagree.
+                .totalSeconds(dailyActivityRepository.findByStudentIdAndActivityDate(studentId, day)
+                        .map(activity -> activity.getMeasuredSeconds() + activity.getEstimatedSeconds())
+                        .orElse(0))
                 .items(items)
+                .milestones(milestoneRepository
+                        .findByStudentIdAndAchievedAtGreaterThanEqualAndAchievedAtLessThanOrderByAchievedAtDescIdDesc(
+                                studentId, from, to).stream()
+                        .map(this::toMilestone)
+                        .toList())
                 .plan(todayPlanService.storedPlan(studentId, day).orElse(null))
                 .build();
     }
 
-    /** Loads the names of the words, scenarios and assignments the events point at, one query per kind. */
+    private AchievedMilestoneResponse toMilestone(LearnerMilestone milestone) {
+        Map<String, Object> payload;
+        try {
+            payload = milestone.getPayload() == null ? Map.of() : objectMapper.readValue(milestone.getPayload(), PAYLOAD_TYPE);
+        } catch (JsonProcessingException exception) {
+            payload = Map.of();
+        }
+        return new AchievedMilestoneResponse(milestone.getMilestoneType().name(), milestone.getMilestoneKey(),
+                milestone.getAchievedAt(), payload);
+    }
+
+    /** Loads the names of the words and scenarios the events point at, one query per kind. */
     private Titles titles(List<LearningEvent> events) {
         Map<Long, String> words = vocabularyRepository.findAllById(ids(events, this::vocabularyId)).stream()
                 .collect(Collectors.toMap(Vocabulary::getId, Vocabulary::getWord));
@@ -109,27 +149,18 @@ public class StudentActivityService {
                 .findAllById(ids(events, event -> event.getEventType() == LearningEventType.SPEAKING_SESSION_EVALUATED
                         ? event.getEntityId() : null).stream().map(Long::intValue).toList()).stream()
                 .collect(Collectors.toMap(scenario -> scenario.getId().longValue(), SpeakingScenario::getTitleVi));
-        Map<Long, String> assignments = assignmentRepository
-                .findAllById(ids(events, event -> event.getEventType() == LearningEventType.ASSIGNMENT_GRADED
-                        ? event.getEntityId() : null)).stream()
-                .collect(Collectors.toMap(Assignment::getId, Assignment::getTitle));
-        return new Titles(this, words, exampleWords, scenarios, assignments);
+        return new Titles(this, words, exampleWords, scenarios);
     }
 
     private record Titles(StudentActivityService service, Map<Long, String> words, Map<Long, String> exampleWords,
-                          Map<Long, String> scenarios, Map<Long, String> assignments) {
+                          Map<Long, String> scenarios) {
         String of(LearningEvent event) {
             return switch (event.getEventType()) {
                 case VOCAB_REVIEWED, VOCAB_ROUND_COMPLETED -> words.get(service.vocabularyId(event));
                 case PRONUNCIATION_PRACTICED -> exampleWords.get(event.getEntityId());
                 case SPEAKING_SESSION_EVALUATED -> scenarios.get(event.getEntityId());
                 case SKILL_EXERCISE_COMPLETED -> text(event.getPayload(), "title");
-                case ASSIGNMENT_GRADED -> assignments.get(event.getEntityId());
                 case PLACEMENT_COMPLETED -> text(event.getPayload(), "overallCefr");
-                case ROADMAP_MODULE_COMPLETED, ROADMAP_WEEK_COMPLETED -> {
-                    JsonNode week = event.getPayload() == null ? null : event.getPayload().get("weekNumber");
-                    yield week == null ? null : "Tuần " + week.asInt();
-                }
                 default -> null;
             };
         }
