@@ -81,6 +81,9 @@ cloudinary:
 
 jwt:
   issuer: ${JWT_ISSUER}
+  # RSA signing key, PKCS#8 PEM (line breaks may be written as 
+). Unset = temporary key: every restart logs everybody out.
+  private-key: ${JWT_PRIVATE_KEY:}
   # Đơn vị: GIÂY (seconds). VD: 3600 = 1 giờ, 86400 = 1 ngày
   access-token-expiration: ${JWT_ACCESS_TOKEN_EXPIRATION:3600}
   # Đơn vị: GIÂY (seconds). VD: 604800 = 7 ngày

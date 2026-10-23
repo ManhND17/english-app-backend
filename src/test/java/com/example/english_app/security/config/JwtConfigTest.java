@@ -5,9 +5,12 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 
+import java.security.KeyPairGenerator;
 import java.time.Instant;
+import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,7 +19,7 @@ class JwtConfigTest {
 
     private static final String ISSUER = "english-app-test";
 
-    private final JwtConfig config = new JwtConfig(ISSUER);
+    private final JwtConfig config = new JwtConfig(ISSUER, "");
     private final JwtEncoder encoder = config.jwtEncoder();
     private final JwtDecoder apiDecoder = config.jwtDecoder();
     private final JwtDecoder anyTokenDecoder = config.anyTokenDecoder();
@@ -47,7 +50,42 @@ class JwtConfigTest {
         assertThrows(JwtValidationException.class, () -> anyTokenDecoder.decode(token("refresh", "someone-else")));
     }
 
+    @Test
+    void aConfiguredKeyIsSharedAcrossRestartsAndInstances() throws Exception {
+        String pem = pem();
+        JwtConfig before = new JwtConfig(ISSUER, pem);
+        JwtConfig after = new JwtConfig(ISSUER, pem.replace("\n", "\\n")); // as a single-line app setting
+
+        String issued = token(before.jwtEncoder(), "access", ISSUER);
+
+        assertEquals("teacher@example.com", after.jwtDecoder().decode(issued).getSubject());
+    }
+
+    @Test
+    void aTemporaryKeyDoesNotSurviveARestart() {
+        String issued = token("access", ISSUER);
+
+        assertThrows(JwtException.class, () -> new JwtConfig(ISSUER, "").jwtDecoder().decode(issued));
+    }
+
+    @Test
+    void anInvalidKeyStopsTheStartup() {
+        assertThrows(IllegalStateException.class, () -> new JwtConfig(ISSUER, "not-a-key"));
+    }
+
+    private static String pem() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        String base64 = Base64.getMimeEncoder(64, "\n".getBytes())
+                .encodeToString(generator.generateKeyPair().getPrivate().getEncoded());
+        return "-----BEGIN PRIVATE KEY-----\n" + base64 + "\n-----END PRIVATE KEY-----\n";
+    }
+
     private String token(String type, String issuer) {
+        return token(encoder, type, issuer);
+    }
+
+    private static String token(JwtEncoder encoder, String type, String issuer) {
         Instant now = Instant.now();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(issuer)
