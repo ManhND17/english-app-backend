@@ -1,6 +1,5 @@
 package com.example.english_app.service.ipa;
 
-import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.ipa.FailedJob;
 import com.example.english_app.event.PronunciationCompletedEvent;
 import com.example.english_app.repository.gamification.StudentStatRepository;
@@ -43,17 +42,8 @@ public class RetryableGamificationService {
     )
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void addXp(PronunciationCompletedEvent event) {
-        StudentStat stat = studentStatRepository
-                .findByStudentId(event.getStudentId())
-                .orElseGet(() -> {
-                    log.warn("StudentStat not found for studentId={} — skipping XP add", event.getStudentId());
-                    return null;
-                });
-
-        if (stat == null) return;
-
-        stat.setTotalXp(stat.getTotalXp() + event.getXpReward());
-        studentStatRepository.save(stat);
+        // One atomic statement (creates the row if missing): never overwrites XP added concurrently elsewhere.
+        studentStatRepository.addXp(event.getStudentId(), event.getXpReward());
 
         log.info("XP added: studentId={}, +{}xp, logId={}",
                 event.getStudentId(), event.getXpReward(), event.getLogId());

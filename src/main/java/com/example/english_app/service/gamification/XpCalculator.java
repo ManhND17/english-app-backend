@@ -1,9 +1,7 @@
 package com.example.english_app.service.gamification;
 
 import com.example.english_app.entity.enums.GameType;
-import com.example.english_app.entity.gamification.StudentStat;
 
-import java.time.LocalDate;
 
 import static com.example.english_app.constant.MinigameConstants.*;
 
@@ -28,21 +26,5 @@ public final class XpCalculator {
             xp += SPEED_BONUS_XP;
         }
         return (short) xp;
-    }
-
-    /** First activity of a day: +1 after studying yesterday, back to 1 after a missed day; keeps the longest streak. */
-    public static void updateStreak(StudentStat stat, LocalDate today) {
-        LocalDate lastDate = stat.getLastActivityDate();
-        if (lastDate == null) {
-            stat.setCurrentStreak((short) 1);
-        } else if (lastDate.equals(today.minusDays(1))) {
-            stat.setCurrentStreak((short) (stat.getCurrentStreak() + 1));
-        } else if (!lastDate.equals(today)) {
-            stat.setCurrentStreak((short) 1);
-        }
-        stat.setLastActivityDate(today);
-        if (stat.getCurrentStreak() > stat.getLongestStreak()) {
-            stat.setLongestStreak(stat.getCurrentStreak());
-        }
     }
 }

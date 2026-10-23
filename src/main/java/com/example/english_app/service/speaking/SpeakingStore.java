@@ -15,6 +15,7 @@ import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
 import com.example.english_app.repository.speaking.SpeakingTurnRepository;
 import com.example.english_app.repository.speaking.SpeakingJobRepository;
+import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.speaking.SpeakingRewardRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -47,6 +48,7 @@ public class SpeakingStore {
     private final UserRepository users;
     private final SpeakingJobRepository jobs;
     private final SpeakingRewardRepository rewards;
+    private final StudentStatRepository stats;
     private final SpeakingJson json;
     private final org.springframework.context.ApplicationEventPublisher publisher;
     private final LearningActivityEvents learningActivityEvents;
@@ -455,9 +457,9 @@ public class SpeakingStore {
                 ? CUSTOM_SCENARIO_XP
                 : (short) (20 + Math.max(0, 10 - s.getHintUsedCount() * 2));
         if (rewards.insertOnce(s.getId(), s.getStudent().getId(), xp) > 0) {
-            rewards.incrementXp(s.getStudent().getId(), xp);
+            stats.addXp(s.getStudent().getId(), xp);
             // A completed speaking session is a learning day, like mini-games and vocabulary reviews.
-            rewards.recordActivityDay(s.getStudent().getId(), LocalDate.now(AppTimeZone.ZONE));
+            stats.recordActivityDay(s.getStudent().getId(), LocalDate.now(AppTimeZone.ZONE));
         }
 
         s.setXpEarned(xp);

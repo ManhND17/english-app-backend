@@ -148,11 +148,10 @@ public class MinigameRoundService {
         round.setDurationSeconds(round.getDurationSeconds() + countedSeconds(question.getIssuedAt(), now));
         roundRepository.save(round);
 
-        StudentStat stat = studentStat(student);
-        stat.setTotalXp(stat.getTotalXp() + xp);
-        XpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
-        studentStatRepository.save(stat);
-        return answerResult(question, questions, stat);
+        // Atomic statements: a concurrent reward (flashcards, speaking, IPA) is never overwritten.
+        studentStatRepository.addXp(student.getId(), xp);
+        studentStatRepository.recordActivityDay(student.getId(), LocalDate.now(AppTimeZone.ZONE));
+        return answerResult(question, questions, studentStat(student));
     }
 
     /** Closes a fully answered round: score, the word's review schedule, learning event. Repeating it is harmless. */

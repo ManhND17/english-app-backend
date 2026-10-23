@@ -1,6 +1,5 @@
 package com.example.english_app.scheduler;
 
-import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.ipa.FailedJob;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.ipa.FailedJobRepository;
@@ -71,17 +70,8 @@ public class FailedJobReprocessScheduler {
         // Parse xpReward từ payload JSON — simple string parsing, không cần ObjectMapper
         int xpReward = extractXpFromPayload(job.getPayloadJson());
 
-        StudentStat stat = studentStatRepository.findByStudentId(studentId)
-                .orElse(null);
-
-        if (stat == null) {
-            log.warn("[DLQ-Cron] StudentStat not found for studentId={}, marking as DEAD.", studentId);
-            markAsDead(job, "StudentStat not found");
-            return;
-        }
-
-        stat.setTotalXp(stat.getTotalXp() + xpReward);
-        studentStatRepository.save(stat);
+        // One atomic statement (creates the row if missing): never overwrites XP added concurrently elsewhere.
+        studentStatRepository.addXp(studentId, xpReward);
 
         // Mark as PROCESSED
         job.setStatus("PROCESSED");

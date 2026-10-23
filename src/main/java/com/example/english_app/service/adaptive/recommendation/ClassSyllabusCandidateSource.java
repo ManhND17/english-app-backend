@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,11 +32,9 @@ public class ClassSyllabusCandidateSource implements TodayPlanCandidateSource {
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
         List<TodayPlanCandidate> candidates = new ArrayList<>();
         for (Course course : courseStudentRepository.findActiveCoursesByStudentId(context.studentId())) {
-            if (course.getStartDate() == null) continue;
-            long days = ChronoUnit.DAYS.between(course.getStartDate(), context.planDate());
-            short week = (short) (Math.max(0, days) / 7 + 1);
-            List<Long> topicIds = syllabusItemRepository.findTopicIdsByCoursesAndWeeks(
-                    List.of(course.getId()), List.of(week));
+            Short week = course.weekOn(context.planDate());
+            if (week == null) continue;
+            List<Long> topicIds = syllabusItemRepository.findTopicIdsByCourseAndWeek(course.getId(), week);
             if (topicIds.isEmpty()) continue;
             List<Vocabulary> words = vocabularyRepository.findDeterministicNewVocabularies(
                     topicIds, context.studentId(), PageRequest.of(0, properties.getClassSyllabusWords()));

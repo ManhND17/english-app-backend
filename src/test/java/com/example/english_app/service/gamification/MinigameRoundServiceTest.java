@@ -1,5 +1,6 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.MinigameRoundStartRequest;
 import com.example.english_app.dto.request.QuestionAnswerRequest;
 import com.example.english_app.dto.response.AnswerResultResponse;
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +44,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -73,6 +79,11 @@ class MinigameRoundServiceTest {
                 new UsernamePasswordAuthenticationToken("student@example.com", null, List.of()));
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
         when(statRepository.findByStudentId(7L)).thenReturn(Optional.of(stat));
+        // the atomic UPDATE, as the database would apply it
+        doAnswer(invocation -> {
+            stat.setTotalXp(stat.getTotalXp() + invocation.<Integer>getArgument(1));
+            return null;
+        }).when(statRepository).addXp(eq(7L), anyInt());
     }
 
     @AfterEach
@@ -134,7 +145,9 @@ class MinigameRoundServiceTest {
         assertThat(result.getNextQuestion().getPosition()).isEqualTo((short) 2);
         assertThat(questions.get(0).getAttemptId()).isEqualTo("a1");
         assertThat(questions.get(1).getIssuedAt()).isEqualTo(questions.get(0).getAnsweredAt());
-        verify(statRepository).save(stat);
+        verify(statRepository).addXp(7L, 15);
+        verify(statRepository).recordActivityDay(7L, LocalDate.now(AppTimeZone.ZONE));
+        verify(statRepository, never()).save(any());
     }
 
     @Test
@@ -191,7 +204,7 @@ class MinigameRoundServiceTest {
         assertThat(result.getAnswered().getCorrect()).isTrue();
         assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 15);
         assertThat(result.getTotalXp()).isEqualTo(100);
-        verify(statRepository, never()).save(any());
+        verify(statRepository, never()).addXp(anyLong(), anyInt());
     }
 
     @Test

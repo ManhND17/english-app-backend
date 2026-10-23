@@ -57,23 +57,6 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
             @Param("wordSearch") String wordSearch,
             Pageable pageable);
 
-    @Query(value = """
-        SELECT v.* FROM vocabularies v
-        WHERE v.topic_id IN (:topicIds)
-        AND v.status = 'PUBLISHED'
-        AND EXISTS (SELECT 1 FROM topics t WHERE t.id = v.topic_id AND t.is_active = true)
-        AND NOT EXISTS (
-            SELECT 1 FROM student_vocabulary_progress svp 
-            WHERE svp.vocabulary_id = v.id AND svp.student_id = :studentId
-        )
-        ORDER BY RANDOM()
-        LIMIT :limit
-        """, nativeQuery = true)
-    List<Vocabulary> findRandomNewVocabularies(
-        @Param("topicIds") List<Long> topicIds, 
-        @Param("studentId") Long studentId, 
-        @Param("limit") int limit);
-
     @Query("SELECT v FROM Vocabulary v JOIN FETCH v.topic t " +
            "WHERE t.id IN :topicIds " +
            "AND v.status = com.example.english_app.entity.enums.VocabularyStatus.PUBLISHED " +

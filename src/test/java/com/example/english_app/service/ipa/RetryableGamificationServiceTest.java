@@ -47,22 +47,11 @@ class RetryableGamificationServiceTest {
     }
 
     @Test
-    @DisplayName("addXp: studentStat tồn tại → cộng XP chính xác")
-    void addXp_statExists_addsCorrectXp() {
-        given(studentStatRepository.findByStudentId(1L)).willReturn(Optional.of(mockStat));
-
+    @DisplayName("addXp: cộng XP bằng một câu UPDATE nguyên tử, không đọc-cộng-ghi")
+    void addXp_addsWithOneAtomicStatement() {
         gamificationService.addXp(event);
 
-        assertThat(mockStat.getTotalXp()).isEqualTo(120); // 100 + 20
-        verify(studentStatRepository).save(mockStat);
-    }
-
-    @Test
-    @DisplayName("addXp: studentStat không tồn tại → return sớm, không save, không throw")
-    void addXp_statNotExists_returnsGracefully() {
-        given(studentStatRepository.findByStudentId(1L)).willReturn(Optional.empty());
-
-        assertThatCode(() -> gamificationService.addXp(event)).doesNotThrowAnyException();
+        verify(studentStatRepository).addXp(1L, 20);
         verify(studentStatRepository, never()).save(any());
     }
 

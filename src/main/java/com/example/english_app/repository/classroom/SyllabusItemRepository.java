@@ -31,9 +31,8 @@ public interface SyllabusItemRepository extends JpaRepository<SyllabusItem, Long
             @Param("weekNumber") Short weekNumber,
             Pageable pageable);
 
+    /** Topics of one course's syllabus week. One course per call: course and week must be matched as a pair. */
     @Query("SELECT t.id FROM SyllabusItem si JOIN si.topics t " +
-           "WHERE si.course.id IN :courseIds AND si.weekNumber IN :weekNumbers")
-    List<Long> findTopicIdsByCoursesAndWeeks(
-           @Param("courseIds") List<Long> courseIds, 
-           @Param("weekNumbers") List<Short> weekNumbers);
+           "WHERE si.course.id = :courseId AND si.weekNumber = :weekNumber")
+    List<Long> findTopicIdsByCourseAndWeek(@Param("courseId") Long courseId, @Param("weekNumber") Short weekNumber);
 }

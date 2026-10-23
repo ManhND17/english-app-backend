@@ -4,8 +4,9 @@ import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
-import java.time.temporal.ChronoUnit;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -130,11 +131,11 @@ public class GameficationService {
             case EASY  -> 8;
         };
 
+        // Atomic statements: a concurrent reward (mini-game, speaking, IPA) is never overwritten.
+        studentStatRepository.addXp(user.getId(), xpEarned);
+        studentStatRepository.recordActivityDay(user.getId(), LocalDate.now(AppTimeZone.ZONE));
         StudentStat stat = studentStatRepository.findByStudentId(user.getId())
-                .orElse(StudentStat.builder().student(user).build());
-        stat.setTotalXp(stat.getTotalXp() + xpEarned);
-        XpCalculator.updateStreak(stat, LocalDate.now(AppTimeZone.ZONE));
-        studentStatRepository.save(stat);
+                .orElseThrow(() -> new IllegalStateException("student_stats row missing after addXp"));
 
         ReviewSubmitResponse response = ReviewSubmitResponse.builder()
                 .vocabularyId(vocab.getId())
@@ -326,25 +327,19 @@ public class GameficationService {
         List<Course> activeCourses = courseStudentRepository.findActiveCoursesByStudentId(studentId);
         List<Vocabulary> newVocabs = new ArrayList<>();
 
-        if (!activeCourses.isEmpty()) {
-            List<Long> courseIds = new ArrayList<>();
-            List<Short> weekNumbers = new ArrayList<>();
-
-            for (Course c : activeCourses) {
-                if (c.getStartDate() != null) {
-                    long daysBetween = ChronoUnit.DAYS.between(c.getStartDate(), LocalDate.now(AppTimeZone.ZONE));
-                    short weekNum = (short) ((Math.max(0, daysBetween) / 7) + 1);
-                    courseIds.add(c.getId());
-                    weekNumbers.add(weekNum);
-                }
+        // Each course contributes the topics of ITS current week (course and week paired, not crossed).
+        LocalDate today = LocalDate.now(AppTimeZone.ZONE);
+        Set<Long> topicIds = new LinkedHashSet<>();
+        for (Course course : activeCourses) {
+            Short week = course.weekOn(today);
+            if (week != null) {
+                topicIds.addAll(syllabusItemRepository.findTopicIdsByCourseAndWeek(course.getId(), week));
             }
-
-            if (!courseIds.isEmpty()) {
-                List<Long> topicIds = syllabusItemRepository.findTopicIdsByCoursesAndWeeks(courseIds, weekNumbers);
-                if (!topicIds.isEmpty()) {
-                    newVocabs = vocabularyRepository.findRandomNewVocabularies(topicIds, studentId, newWordsLimit);
-                }
-            }
+        }
+        if (!topicIds.isEmpty()) {
+            // Same stable order as the today plan, so the mission does not reshuffle on every reload.
+            newVocabs = vocabularyRepository.findDeterministicNewVocabularies(
+                    List.copyOf(topicIds), studentId, PageRequest.of(0, newWordsLimit));
         }
 
         return DailyMissionResponse.builder()

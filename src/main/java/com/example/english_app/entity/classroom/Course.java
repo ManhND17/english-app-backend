@@ -61,4 +61,11 @@ public class Course {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    /** Syllabus week the course is in on {@code date}: week 1 until 6 days after the start, then +1 every 7 days; null without a start date. */
+    public Short weekOn(LocalDate date) {
+        if (startDate == null) return null;
+        long days = java.time.temporal.ChronoUnit.DAYS.between(startDate, date);
+        return (short) (Math.max(0, days) / 7 + 1);
+    }
 }

@@ -2,6 +2,7 @@ package com.example.english_app.service.speaking;
 
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.entity.speaking.*;
+import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.speaking.*;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,7 +36,8 @@ class SpeakingStorePostgresTest {
     JdbcTemplate jdbc;
     Integer scenarioId;
     @Configuration @EnableTransactionManagement
-    @EnableJpaRepositories(basePackages={"com.example.english_app.repository.speaking","com.example.english_app.repository.user"})
+    @EnableJpaRepositories(basePackageClasses={com.example.english_app.repository.speaking.SpeakingSessionRepository.class,
+            com.example.english_app.repository.user.UserRepository.class, StudentStatRepository.class})
     static class Config {
         @Bean DataSource dataSource() { return source; }
         @Bean LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource ds) {
@@ -52,9 +54,9 @@ class SpeakingStorePostgresTest {
         @Bean SpeakingStore store(SpeakingSessionRepository sessions, SpeakingScenarioRepository scenarios,
                                   SpeakingStartRequestRepository startRequests, SpeakingTurnRepository turns,
                                   UserRepository users, SpeakingJobRepository jobs,
-                                  SpeakingRewardRepository rewards, SpeakingJson json,
+                                  SpeakingRewardRepository rewards, StudentStatRepository stats, SpeakingJson json,
                                   org.springframework.context.ApplicationEventPublisher publisher) {
-            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,json, publisher,
+            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,stats,json, publisher,
                     org.mockito.Mockito.mock(LearningActivityEvents.class));
         }
     }
