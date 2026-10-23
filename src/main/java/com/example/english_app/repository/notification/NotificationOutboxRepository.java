@@ -15,6 +15,20 @@ import org.springframework.data.jpa.repository.Modifying;
 public interface NotificationOutboxRepository extends JpaRepository<NotificationOutboxEvent, Long> {
         boolean existsByIdempotencyKey(String idempotencyKey);
 
+        /**
+         * Queues one notification unless its idempotency key is already queued: one atomic statement, so two
+         * concurrent requests cannot both pass a check and break the UNIQUE key. Returns 1 if queued, 0 if not.
+         * Times come from the app clock (Vietnam time), like the dispatcher compares them.
+         */
+        @Modifying
+        @Query(value = "INSERT INTO notification_outbox (idempotency_key, recipient_id, notification_type, title, body, " +
+                        "target, status, attempt_count, available_at, created_at) " +
+                        "VALUES (:key, :recipientId, :type, :title, :body, CAST(:target AS jsonb), 'PENDING', 0, :now, :now) " +
+                        "ON CONFLICT (idempotency_key) DO NOTHING", nativeQuery = true)
+        int insertIfAbsent(@Param("key") String idempotencyKey, @Param("recipientId") Long recipientId,
+                        @Param("type") String type, @Param("title") String title, @Param("body") String body,
+                        @Param("target") String target, @Param("now") LocalDateTime now);
+
         @Modifying
         @Query("update NotificationOutboxEvent e set e.status = :status, e.lockedAt = null, " +
                         "e.claimToken = null, e.sentAt = :sentAt, e.lastError = :error, " +

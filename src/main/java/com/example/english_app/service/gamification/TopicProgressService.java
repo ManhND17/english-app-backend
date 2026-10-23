@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
 
 import static com.example.english_app.constant.MinigameConstants.HISTORY_RECENT_ROUNDS;
 import static com.example.english_app.constant.MinigameConstants.HISTORY_WRONG_WORDS;
+import com.example.english_app.service.subscription.PlanAccessService;
 
 /**
  * A student's progress in a topic: the word list with each word's status, the counts, and the topic history.
@@ -64,13 +65,15 @@ public class TopicProgressService {
     private final UserRepository userRepository;
     private final AssignmentRepository assignmentRepository;
     private final MinigameQuestions minigameQuestions;
+    private final PlanAccessService planAccessService;
 
     /** Free play: the topic's words in play with the student's status of each, and its open assignments. */
     public WordListResponse topicWords(Short topicId) {
         Topic topic = activeTopic(topicId);
         Long studentId = currentUser().getId();
         WordListResponse list = wordList(studentId, topic, wordsInPlay(topicId), null);
-        list.setActiveAssignments(assignmentRepository.findOpenVocabularyAssignments(studentId, topicId.longValue())
+        list.setActiveAssignments(assignmentRepository.findOpenVocabularyAssignments(studentId, topicId.longValue(),
+                        planAccessService.attendablePlans(studentId))
                 .stream()
                 .map(assignment -> {
                     List<Vocabulary> assigned = assignmentWords(assignment);

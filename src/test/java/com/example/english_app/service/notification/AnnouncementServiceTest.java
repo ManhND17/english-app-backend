@@ -53,12 +53,11 @@ class AnnouncementServiceTest {
     private final AssignmentSubmissionRepository submissionRepository = mock(AssignmentSubmissionRepository.class);
     private final CourseAccessService courseAccessService = mock(CourseAccessService.class);
     private final NotificationOutboxService outboxService = mock(NotificationOutboxService.class);
-    private final NotificationOutboxRepository outboxRepository = mock(NotificationOutboxRepository.class);
     private final com.example.english_app.service.subscription.PlanAccessService planAccessService =
             mock(com.example.english_app.service.subscription.PlanAccessService.class);
     private final AnnouncementService service = new AnnouncementService(announcementRepository, userRepository,
             courseRepository, courseStudentRepository, assignmentRepository, submissionRepository,
-            courseAccessService, outboxService, outboxRepository, planAccessService);
+            courseAccessService, outboxService, planAccessService);
 
     private final User admin = user(1L, Role.ADMIN);
     private final User teacher = user(2L, Role.TEACHER);
@@ -68,6 +67,7 @@ class AnnouncementServiceTest {
 
     @BeforeEach
     void setUp() {
+        when(outboxService.enqueue(anyLong(), any(), anyString(), anyString(), anyString(), any())).thenReturn(true);
         when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
         when(userRepository.findById(2L)).thenReturn(Optional.of(teacher));
         when(courseRepository.findById(5L)).thenReturn(Optional.of(course));
@@ -137,8 +137,7 @@ class AnnouncementServiceTest {
     void remindsOnlyTheStudentsWhoHaveNotSubmitted() {
         Assignment assignment = assignment(LocalDateTime.now().plusDays(1));
         when(assignmentRepository.findById(7L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.findByAssignmentId(7L)).thenReturn(List.of(
-                AssignmentSubmission.builder().student(lan).assignment(assignment).build()));
+        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 10L)));
 
         AnnouncementResponse.ReminderResult result = service.remind(2L,
                 new AnnouncementRequest.Reminder(7L, null, "Cố lên nhé"));
@@ -158,8 +157,10 @@ class AnnouncementServiceTest {
     void aStudentRemindedThisHourIsSkipped() {
         Assignment assignment = assignment(null);
         when(assignmentRepository.findById(7L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.findByAssignmentId(7L)).thenReturn(List.of());
-        when(outboxRepository.existsByIdempotencyKey(startsWith("assignment-reminder:7:10:"))).thenReturn(true);
+        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of());
+        // Already queued this hour: the outbox does not queue it again.
+        when(outboxService.enqueue(eq(10L), any(), anyString(), anyString(), startsWith("assignment-reminder:7:10:"), any()))
+                .thenReturn(false);
 
         AnnouncementResponse.ReminderResult result = service.remind(2L, new AnnouncementRequest.Reminder(7L, List.of(10L), null));
 
@@ -173,8 +174,8 @@ class AnnouncementServiceTest {
     void remindingWhenEveryoneSubmittedIsRejected() {
         Assignment assignment = assignment(null);
         when(assignmentRepository.findById(7L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.findByAssignmentId(7L)).thenReturn(List.of(
-                AssignmentSubmission.builder().student(lan).build(), AssignmentSubmission.builder().student(minh).build()));
+        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(
+                new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 10L), new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 11L)));
 
         assertThatThrownBy(() -> service.remind(2L, new AnnouncementRequest.Reminder(7L, null, null)))
                 .isInstanceOfSatisfying(AppException.class, exception -> assertThat(exception.getErrorCode())
@@ -185,8 +186,7 @@ class AnnouncementServiceTest {
     void listsTheCourseAssignmentsWithHowManyStudentsStillHaveToSubmit() {
         Assignment open = assignment(LocalDateTime.now().plusDays(2));
         when(assignmentRepository.findAllByCourseId(5L)).thenReturn(List.of(open));
-        when(submissionRepository.findByAssignmentId(7L)).thenReturn(List.of(
-                AssignmentSubmission.builder().student(minh).build()));
+        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 11L)));
 
         assertThat(service.courseAssignments(2L, 5L)).singleElement()
                 .satisfies(item -> {

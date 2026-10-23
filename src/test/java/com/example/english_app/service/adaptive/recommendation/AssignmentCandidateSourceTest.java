@@ -30,14 +30,20 @@ class AssignmentCandidateSourceTest {
 
     private final AssignmentRepository repository = mock(AssignmentRepository.class);
     private final AdaptiveRecommendationProperties properties = new AdaptiveRecommendationProperties();
+    private final com.example.english_app.service.subscription.PlanAccessService planAccess = mock(com.example.english_app.service.subscription.PlanAccessService.class);
     private final AssignmentCandidateSource source =
-            new AssignmentCandidateSource(repository, properties, new ObjectMapper());
+            new AssignmentCandidateSource(repository, properties, new ObjectMapper(), planAccess);
+
+    @org.junit.jupiter.api.BeforeEach
+    void basicPlan() {
+        when(planAccess.attendablePlans(7L)).thenReturn(java.util.List.of(com.example.english_app.entity.enums.PlanName.BASIC));
+    }
 
     @Test
     void overdueAssignmentsAreCappedAndDueSoonOnesAreAlwaysIncluded() {
-        when(repository.findNotSubmittedOverdue(eq(7L), eq(NOW), argThat(page -> page.getPageSize() == 2)))
+        when(repository.findNotSubmittedOverdue(eq(7L), eq(java.util.List.of(com.example.english_app.entity.enums.PlanName.BASIC)), eq(NOW), argThat(page -> page.getPageSize() == 2)))
                 .thenReturn(List.of(assignment(1L, NOW.minusDays(1)), assignment(2L, NOW.minusDays(5))));
-        when(repository.findNotSubmittedDueBetween(eq(7L), eq(NOW), eq(NOW.plusDays(3)), any(Pageable.class)))
+        when(repository.findNotSubmittedDueBetween(eq(7L), eq(java.util.List.of(com.example.english_app.entity.enums.PlanName.BASIC)), eq(NOW), eq(NOW.plusDays(3)), any(Pageable.class)))
                 .thenReturn(List.of(assignment(3L, NOW.plusHours(3)), assignment(4L, NOW.plusDays(2))));
 
         List<TodayPlanCandidate> candidates = source.collect(context());
@@ -49,11 +55,11 @@ class AssignmentCandidateSourceTest {
     @Test
     void overdueCanBeTurnedOff() {
         properties.setMaxOverdueAssignments(0);
-        when(repository.findNotSubmittedDueBetween(any(), any(), any(), any())).thenReturn(List.of());
+        when(repository.findNotSubmittedDueBetween(any(), any(), any(), any(), any())).thenReturn(List.of());
 
         source.collect(context());
 
-        verify(repository, never()).findNotSubmittedOverdue(any(), any(), any());
+        verify(repository, never()).findNotSubmittedOverdue(any(), any(), any(), any());
     }
 
     private Assignment assignment(Long id, LocalDateTime deadline) {

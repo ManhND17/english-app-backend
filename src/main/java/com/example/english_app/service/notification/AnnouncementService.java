@@ -17,7 +17,6 @@ import com.example.english_app.repository.classroom.AssignmentSubmissionReposito
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.notification.AnnouncementRepository;
-import com.example.english_app.repository.notification.NotificationOutboxRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.classroom.CourseAccessService;
 import lombok.RequiredArgsConstructor;
@@ -33,9 +32,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.service.subscription.PlanAccessService;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.Map;
 
 /**
  * Messages a teacher or an admin sends by hand: free announcements and reminders to submit an assignment. Every
@@ -57,7 +56,6 @@ public class AnnouncementService {
     private final AssignmentSubmissionRepository submissionRepository;
     private final CourseAccessService courseAccessService;
     private final NotificationOutboxService notificationOutboxService;
-    private final NotificationOutboxRepository outboxRepository;
     private final PlanAccessService planAccessService;
 
     /** Admins see everything that was sent; a teacher sees what they sent. */
@@ -124,11 +122,18 @@ public class AnnouncementService {
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         courseAccessService.requireTeacherOrAdmin(actorId, course);
         List<User> students = activeStudents(courseId);
-        return assignmentRepository.findAllByCourseId(courseId).stream()
+        List<Assignment> assignments = assignmentRepository.findAllByCourseId(courseId);
+        // Every submission of the course's assignments in one query, not one query per assignment.
+        Map<Long, Set<Long>> submitted = assignments.isEmpty() ? Map.of()
+                : submissionRepository.findSubmitters(assignments.stream().map(Assignment::getId).toList()).stream()
+                        .collect(Collectors.groupingBy(AssignmentSubmissionRepository.Submitter::assignmentId,
+                                Collectors.mapping(AssignmentSubmissionRepository.Submitter::studentId, Collectors.toSet())));
+        return assignments.stream()
                 .sorted(Comparator.comparing(Assignment::getDeadlineAt, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(Assignment::getId, Comparator.reverseOrder()))
                 .map(assignment -> new AnnouncementResponse.ReminderAssignment(assignment.getId(), assignment.getTitle(),
-                        assignment.getModuleType(), assignment.getDeadlineAt(), pending(assignment, students).size()))
+                        assignment.getModuleType(), assignment.getDeadlineAt(),
+                        notIn(students, submitted.getOrDefault(assignment.getId(), Set.of())).size()))
                 .toList();
     }
 
@@ -162,13 +167,12 @@ public class AnnouncementService {
         int skipped = 0;
         for (User student : targets) {
             String key = "assignment-reminder:" + assignment.getId() + ":" + student.getId() + ":" + window;
-            if (outboxRepository.existsByIdempotencyKey(key)) {
+            if (notificationOutboxService.enqueue(student.getId(), NotificationType.ASSIGNMENT_DUE, title, body, key,
+                    NotificationOutboxService.assignmentTarget(assignment))) {
+                reminded.add(student.getId());
+            } else {
                 skipped++;
-                continue;
             }
-            notificationOutboxService.enqueue(student.getId(), NotificationType.ASSIGNMENT_DUE, title, body, key,
-                    NotificationOutboxService.assignmentTarget(assignment));
-            reminded.add(student.getId());
         }
         if (reminded.isEmpty()) {
             return new AnnouncementResponse.ReminderResult(0, skipped, null);
@@ -194,8 +198,11 @@ public class AnnouncementService {
     @Transactional
     public void notifyCourseStudents(Course course, NotificationType type, String title, String body, String keyPrefix,
                                      JsonNode target) {
-        activeStudents(course.getId()).stream()
-                .filter(student -> planAccessService.canAttend(student.getId(), course.getRequiredPlan()))
+        List<User> students = activeStudents(course.getId());
+        Set<Long> attending = planAccessService.canAttend(students.stream().map(User::getId).toList(),
+                course.getRequiredPlan());
+        students.stream()
+                .filter(student -> attending.contains(student.getId()))
                 .forEach(student -> notificationOutboxService.enqueue(student.getId(), type, title, body,
                         keyPrefix + ":" + student.getId(), target));
     }
@@ -204,9 +211,11 @@ public class AnnouncementService {
     @Transactional
     public void notifyPendingStudents(Assignment assignment, NotificationType type, String title, String body,
                                       String keyPrefix, JsonNode target) {
-        PlanName required = assignment.getCourse().getRequiredPlan();
-        pending(assignment).stream()
-                .filter(student -> planAccessService.canAttend(student.getId(), required))
+        List<User> pending = pending(assignment);
+        Set<Long> attending = planAccessService.canAttend(pending.stream().map(User::getId).toList(),
+                assignment.getCourse().getRequiredPlan());
+        pending.stream()
+                .filter(student -> attending.contains(student.getId()))
                 .forEach(student -> notificationOutboxService.enqueue(student.getId(), type, title, body,
                         keyPrefix + ":" + student.getId(), target));
     }
@@ -236,13 +245,13 @@ public class AnnouncementService {
     }
 
     private List<User> pending(Assignment assignment) {
-        return pending(assignment, activeStudents(assignment.getCourse().getId()));
+        Set<Long> submitted = submissionRepository.findSubmitters(List.of(assignment.getId())).stream()
+                .map(AssignmentSubmissionRepository.Submitter::studentId)
+                .collect(Collectors.toSet());
+        return notIn(activeStudents(assignment.getCourse().getId()), submitted);
     }
 
-    private List<User> pending(Assignment assignment, List<User> students) {
-        Set<Long> submitted = submissionRepository.findByAssignmentId(assignment.getId()).stream()
-                .map(submission -> submission.getStudent().getId())
-                .collect(Collectors.toSet());
+    private static List<User> notIn(List<User> students, Set<Long> submitted) {
         return students.stream()
                 .filter(student -> !submitted.contains(student.getId()))
                 .toList();

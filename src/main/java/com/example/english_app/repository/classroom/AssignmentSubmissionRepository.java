@@ -33,12 +33,18 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
     @Query("select s from AssignmentSubmission s where s.id = :id")
     Optional<AssignmentSubmission> findByIdForUpdate(@Param("id") Long id);
     
-    @EntityGraph(attributePaths = {"student"})
-    Page<AssignmentSubmission> findAllByAssignmentId(Long assignmentId, Pageable pageable);
+    /** Submissions of the students still ACTIVE in the course, like the statistics count them. */
+    String OF_ACTIVE_STUDENTS = "FROM AssignmentSubmission s WHERE s.assignment.id = :assignmentId "
+            + "AND (:status IS NULL OR s.status = :status) "
+            + "AND EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course.id = s.assignment.course.id "
+            + "AND cs.student.id = s.student.id "
+            + "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE)";
 
+    /** {@code status} null = every status. */
     @EntityGraph(attributePaths = {"student"})
-    Page<AssignmentSubmission> findAllByAssignmentIdAndStatus(Long assignmentId, AssignmentSubmissionStatus status,
-            Pageable pageable);
+    @Query(value = "SELECT s " + OF_ACTIVE_STUDENTS, countQuery = "SELECT COUNT(s) " + OF_ACTIVE_STUDENTS)
+    Page<AssignmentSubmission> findOfActiveStudents(@Param("assignmentId") Long assignmentId,
+            @Param("status") AssignmentSubmissionStatus status, Pageable pageable);
 
     /**
      * Counts submissions per assignment and status, only for students whose enrollment has the given status;
@@ -79,6 +85,14 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
     Optional<AssignmentSubmission> findByAssignmentIdAndStudentId(Long assignmentId, Long studentId);
 
     List<AssignmentSubmission> findByAssignmentId(Long assignmentId);
+
+    /** Who submitted what, for many assignments in one query. */
+    record Submitter(Long assignmentId, Long studentId) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$Submitter("
+            + "s.assignment.id, s.student.id) FROM AssignmentSubmission s WHERE s.assignment.id IN :assignmentIds")
+    List<Submitter> findSubmitters(@Param("assignmentIds") Collection<Long> assignmentIds);
 
     List<AssignmentSubmission> findAllByStudentIdAndAssignmentIdIn(Long studentId, Collection<Long> assignmentIds);
 

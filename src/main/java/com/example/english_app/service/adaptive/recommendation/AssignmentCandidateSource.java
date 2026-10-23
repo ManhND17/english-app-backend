@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.service.subscription.PlanAccessService;
 
 @Component
 @RequiredArgsConstructor
@@ -24,6 +26,7 @@ public class AssignmentCandidateSource implements TodayPlanCandidateSource {
     private final AssignmentRepository assignmentRepository;
     private final AdaptiveRecommendationProperties properties;
     private final ObjectMapper objectMapper;
+    private final PlanAccessService planAccessService;
 
     /** Upcoming assignments considered per day; nearest deadline first, so the ones due within 24 h come first. */
     private static final int UPCOMING_LIMIT = 10;
@@ -35,11 +38,12 @@ public class AssignmentCandidateSource implements TodayPlanCandidateSource {
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
         List<Assignment> assignments = new ArrayList<>();
+        List<PlanName> plans = planAccessService.attendablePlans(context.studentId());
         if (properties.getMaxOverdueAssignments() > 0) {
-            assignments.addAll(assignmentRepository.findNotSubmittedOverdue(context.studentId(), context.now(),
+            assignments.addAll(assignmentRepository.findNotSubmittedOverdue(context.studentId(), plans, context.now(),
                     PageRequest.of(0, properties.getMaxOverdueAssignments())));
         }
-        assignments.addAll(assignmentRepository.findNotSubmittedDueBetween(context.studentId(), context.now(),
+        assignments.addAll(assignmentRepository.findNotSubmittedDueBetween(context.studentId(), plans, context.now(),
                 context.now().plusDays(properties.getAssignmentHorizonDays()), PageRequest.of(0, UPCOMING_LIMIT)));
         List<TodayPlanCandidate> candidates = new ArrayList<>();
         for (Assignment assignment : assignments) {

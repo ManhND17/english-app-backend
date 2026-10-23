@@ -42,6 +42,8 @@ import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
 import com.example.english_app.service.notification.AnnouncementService;
 import java.util.Objects;
+import com.example.english_app.entity.enums.PlanName;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -85,9 +87,11 @@ public class AssignmentService {
         Assignment savedAssignment = assignmentRepository.save(assignment);
 
         List<CourseStudent> students = courseStudentRepository.findByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE);
+        // Students whose plan no longer covers the course cannot open it, so they are not notified either.
+        Set<Long> attending = planAccessService.canAttend(
+                students.stream().map(cs -> cs.getStudent().getId()).toList(), course.getRequiredPlan());
         for (CourseStudent cs : students) {
-            // Students whose plan no longer covers the course cannot open it, so they are not notified either.
-            if (!planAccessService.canAttend(cs.getStudent().getId(), course.getRequiredPlan())) continue;
+            if (!attending.contains(cs.getStudent().getId())) continue;
              notificationOutboxService.enqueue(cs.getStudent().getId(), NotificationType.ASSIGNMENT,
                 "Bài tập mới", 
                 "Giáo viên vừa giao bài tập: " + savedAssignment.getTitle(), 
@@ -165,12 +169,13 @@ public class AssignmentService {
     /** Assignments of every course the student is ACTIVE in, nearest deadline first, filtered by the student's progress. */
     public PageResponse<AssignmentResponse> getStudentAssignments(Long studentId, StudentAssignmentFilter filter,
             Pageable pageable) {
+        List<PlanName> plans = planAccessService.attendablePlans(studentId);
         Page<Assignment> pageResult = switch (filter == null ? StudentAssignmentFilter.ALL : filter) {
-            case ALL -> assignmentRepository.findAllForStudent(studentId, pageable);
-            case TODO -> assignmentRepository.findNotSubmittedForStudent(studentId, pageable);
-            case SUBMITTED -> assignmentRepository.findForStudentBySubmissionStatus(studentId,
+            case ALL -> assignmentRepository.findAllForStudent(studentId, plans, pageable);
+            case TODO -> assignmentRepository.findNotSubmittedForStudent(studentId, plans, pageable);
+            case SUBMITTED -> assignmentRepository.findForStudentBySubmissionStatus(studentId, plans,
                     EnumSet.of(AssignmentSubmissionStatus.SUBMITTED, AssignmentSubmissionStatus.LATE), pageable);
-            case GRADED -> assignmentRepository.findForStudentBySubmissionStatus(studentId,
+            case GRADED -> assignmentRepository.findForStudentBySubmissionStatus(studentId, plans,
                     EnumSet.of(AssignmentSubmissionStatus.GRADED), pageable);
         };
         return toStudentPage(studentId, pageResult, true);

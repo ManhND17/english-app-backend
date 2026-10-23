@@ -164,9 +164,12 @@ public class CourseStudentService {
                 .summarizeStudentsInCourse(courseId, enrollments.stream().map(cs -> cs.getStudent().getId()).toList())
                 .stream()
                 .collect(Collectors.toMap(StudentAssignmentSummary::studentId, Function.identity()));
+        Map<Long, StudentStat> stats = studentStatRepository
+                .findByStudentIdIn(enrollments.stream().map(cs -> cs.getStudent().getId()).toList()).stream()
+                .collect(Collectors.toMap(StudentStat::getStudentId, Function.identity()));
         return enrollments.stream().map(cs -> {
             User student = cs.getStudent();
-            StudentStat stat = studentStatRepository.findByStudentId(student.getId()).orElse(null);
+            StudentStat stat = stats.get(student.getId());
 
             UserResponse userInfo = UserResponse.builder()
                     .id(student.getId())

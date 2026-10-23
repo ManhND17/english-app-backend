@@ -161,7 +161,8 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
         jdbc.update("INSERT INTO assignment_submissions (assignment_id, student_id, status, result_snapshot) "
                 + "VALUES (?, ?, 'GRADED', '{\"version\":1,\"wordCount\":1}'::jsonb)", graded, student);
 
-        List<Assignment> found = assignments.findOpenVocabularyAssignments(student, topicId.longValue());
+        List<Assignment> found = assignments.findOpenVocabularyAssignments(student, topicId.longValue(),
+                List.of(com.example.english_app.entity.enums.PlanName.BASIC));
 
         assertThat(found).extracting(Assignment::getId).containsExactly(open, noDeadline);
         assertThat(found.get(0).getVocabularyIds()).containsExactly(done, beforeOnly);

@@ -21,5 +21,17 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
     List<PlanName> findActivePlanNames(@Param("userId") Long userId,
                                        @Param("status") SubscriptionStatus status,
                                        @Param("now") LocalDateTime now);
+
+    /** One user's plan from one of their subscriptions. */
+    record UserPlan(Long userId, PlanName plan) {
+    }
+
+    /** Same, for many users at once: one row per (user, plan) still running. */
+    @Query("SELECT DISTINCT new com.example.english_app.repository.subscription.UserSubscriptionRepository$UserPlan("
+            + "us.user.id, us.plan.name) FROM UserSubscription us "
+            + "WHERE us.user.id IN :userIds AND us.status = :status AND us.endDate > :now")
+    List<UserPlan> findActivePlans(@Param("userIds") java.util.Collection<Long> userIds,
+                                   @Param("status") SubscriptionStatus status,
+                                   @Param("now") LocalDateTime now);
 }
 

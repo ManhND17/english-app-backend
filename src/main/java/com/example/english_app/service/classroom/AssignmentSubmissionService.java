@@ -191,9 +191,8 @@ public class AssignmentSubmissionService {
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
         }
         courseAccessService.requireCourseTeacher(teacherId, assignment.getCourse());
-        Page<AssignmentSubmission> pageResult = status == null
-                ? submissionRepository.findAllByAssignmentId(assignmentId, pageable)
-                : submissionRepository.findAllByAssignmentIdAndStatus(assignmentId, status, pageable);
+        // Only students still in the class, so the list matches the submitted / graded counts.
+        Page<AssignmentSubmission> pageResult = submissionRepository.findOfActiveStudents(assignmentId, status, pageable);
         List<AssignmentSubmissionResponse> content = pageResult.getContent().stream()
                 .map(classroomMapper::toAssignmentSubmissionResponse)
                 .collect(Collectors.toList());

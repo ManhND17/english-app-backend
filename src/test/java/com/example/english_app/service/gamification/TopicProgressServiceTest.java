@@ -56,7 +56,7 @@ class TopicProgressServiceTest {
     private final MinigameQuestions minigameQuestions = mock(MinigameQuestions.class);
     private final TopicProgressService service = new TopicProgressService(topicRepository, vocabularyRepository,
             roundRepository, questionRepository, progressRepository, userRepository, assignmentRepository,
-            minigameQuestions);
+            minigameQuestions, mock(com.example.english_app.service.subscription.PlanAccessService.class));
 
     private final Topic topic = Topic.builder().id((short) 4).nameEn("Travel").nameVi("Du lịch").build();
     private final Vocabulary luggage = word(1L, "luggage");

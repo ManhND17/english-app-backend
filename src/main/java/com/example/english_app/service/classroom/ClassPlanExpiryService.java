@@ -42,7 +42,9 @@ public class ClassPlanExpiryService {
             if (required != PlanName.BASIC) {
                 List<PlanName> covering = PlanAccessService.plansCovering(required);
                 List<CourseStudent> leaving = courseStudentRepository.findActiveWithoutPlan(required, covering, coveredSince);
-                removed += courseStudentRepository.deactivateWithoutPlan(required, covering, coveredSince);
+                // updatedAt from the app clock: CURRENT_TIMESTAMP follows the DB session time zone (may be UTC).
+                removed += courseStudentRepository.deactivateWithoutPlan(required, covering, coveredSince,
+                        LocalDateTime.now());
                 leaving.forEach(this::notifyRemoved);
             }
         }

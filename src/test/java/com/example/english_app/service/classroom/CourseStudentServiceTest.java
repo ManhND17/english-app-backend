@@ -63,7 +63,8 @@ class CourseStudentServiceTest {
                 .status(ClassStudentStatus.INACTIVE).build();
         when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(enrollment));
-        when(studentStatRepository.findByStudentId(7L)).thenReturn(Optional.empty());
+        // The whole page's stats come in one query (no lookup per student).
+        when(studentStatRepository.findByStudentIdIn(List.of(7L))).thenReturn(List.of());
         when(assignmentRepository.countByCourseId(10L)).thenReturn(4L);
         when(submissionRepository.summarizeStudentsInCourse(10L, List.of(7L))).thenReturn(List.of(
                 new AssignmentSubmissionRepository.StudentAssignmentSummary(7L, 3L, 82.456)));

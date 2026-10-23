@@ -5,9 +5,7 @@ import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.OutboxEventStatus;
 import com.example.english_app.entity.notification.NotificationOutboxEvent;
-import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.notification.NotificationOutboxRepository;
-import com.example.english_app.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,12 +24,12 @@ public class NotificationOutboxService {
     private static final long STALE_LOCK_MINUTES = 5;
 
     private final NotificationOutboxRepository outboxRepository;
-    private final UserRepository userRepository;
     private final org.springframework.context.ApplicationEventPublisher publisher;
 
+    /** Returns whether it was queued now; false when the same idempotency key was queued before. */
     @Transactional
-    public void enqueue(Long recipientId, NotificationType type, String title, String body, String idempotencyKey) {
-        enqueue(recipientId, type, title, body, idempotencyKey, null);
+    public boolean enqueue(Long recipientId, NotificationType type, String title, String body, String idempotencyKey) {
+        return enqueue(recipientId, type, title, body, idempotencyKey, null);
     }
 
     /**
@@ -39,23 +37,15 @@ public class NotificationOutboxService {
      * its own screen. Kept on the notification and sent with the push.
      */
     @Transactional
-    public void enqueue(Long recipientId, NotificationType type, String title, String body, String idempotencyKey,
-                        JsonNode target) {
-        if (outboxRepository.existsByIdempotencyKey(idempotencyKey)) {
-            return;
+    public boolean enqueue(Long recipientId, NotificationType type, String title, String body, String idempotencyKey,
+                           JsonNode target) {
+        int queued = outboxRepository.insertIfAbsent(idempotencyKey, recipientId, type.name(), title, body,
+                target == null ? null : target.toString(), LocalDateTime.now());
+        if (queued == 0) {
+            return false;
         }
-        User recipient = userRepository.getReferenceById(recipientId);
-        outboxRepository.save(NotificationOutboxEvent.builder()
-                .idempotencyKey(idempotencyKey)
-                .recipient(recipient)
-                .notificationType(type)
-                .title(title)
-                .body(body)
-                .target(target)
-                .status(OutboxEventStatus.PENDING)
-                .availableAt(LocalDateTime.now())
-                .build());
         publisher.publishEvent(new NotificationOutboxEventCreatedEvent(this));
+        return true;
     }
 
     /** The assignment, for its student: where a grade or a reminder leads. */

@@ -65,7 +65,8 @@ class VocabularyAssignmentServiceTest {
     private final CourseAccessService courseAccessService = mock(CourseAccessService.class);
     private final TopicProgressService topicProgressService = new TopicProgressService(topicRepository,
             vocabularyRepository, roundRepository, questionRepository, mock(StudentVocabularyProgressRepository.class),
-            mock(UserRepository.class), assignmentRepository, minigameQuestions);
+            mock(UserRepository.class), assignmentRepository, minigameQuestions,
+            mock(com.example.english_app.service.subscription.PlanAccessService.class));
     private final VocabularyAssignmentService service = new VocabularyAssignmentService(assignmentRepository,
             submissionRepository, courseStudentRepository, topicRepository, vocabularyRepository, roundRepository,
             questionRepository, topicProgressService, minigameQuestions, courseAccessService,

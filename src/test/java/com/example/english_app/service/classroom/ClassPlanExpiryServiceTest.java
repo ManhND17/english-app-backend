@@ -28,15 +28,15 @@ class ClassPlanExpiryServiceTest {
     void removesStudentsOfEachPaidTierWhosePlanLapsedPastTheGrace() {
         ReflectionTestUtils.setField(service, "grace", Duration.ofHours(24));
         LocalDateTime graceStart = LocalDateTime.now().minusHours(24);
-        when(courseStudents.deactivateWithoutPlan(eq(PlanName.PREMIUM), any(), any())).thenReturn(2);
-        when(courseStudents.deactivateWithoutPlan(eq(PlanName.PRO_MAX), any(), any())).thenReturn(1);
+        when(courseStudents.deactivateWithoutPlan(eq(PlanName.PREMIUM), any(), any(), any())).thenReturn(2);
+        when(courseStudents.deactivateWithoutPlan(eq(PlanName.PRO_MAX), any(), any(), any())).thenReturn(1);
 
         assertEquals(3, service.removeStudentsWithoutPlan());
 
         verify(courseStudents).deactivateWithoutPlan(eq(PlanName.PREMIUM),
-                eq(List.of(PlanName.PREMIUM, PlanName.PRO_MAX)), argThat(since -> !since.isBefore(graceStart)));
-        verify(courseStudents).deactivateWithoutPlan(eq(PlanName.PRO_MAX), eq(List.of(PlanName.PRO_MAX)), any());
-        verify(courseStudents, never()).deactivateWithoutPlan(eq(PlanName.BASIC), any(), any());
+                eq(List.of(PlanName.PREMIUM, PlanName.PRO_MAX)), argThat(since -> !since.isBefore(graceStart)), any());
+        verify(courseStudents).deactivateWithoutPlan(eq(PlanName.PRO_MAX), eq(List.of(PlanName.PRO_MAX)), any(), any());
+        verify(courseStudents, never()).deactivateWithoutPlan(eq(PlanName.BASIC), any(), any(), any());
     }
 
     @Test
@@ -48,7 +48,7 @@ class ClassPlanExpiryServiceTest {
                         .course(com.example.english_app.entity.classroom.Course.builder().id(10L).name("IELTS 6.5").build())
                         .build();
         when(courseStudents.findActiveWithoutPlan(eq(PlanName.PREMIUM), any(), any())).thenReturn(List.of(leaving));
-        when(courseStudents.deactivateWithoutPlan(eq(PlanName.PREMIUM), any(), any())).thenReturn(1);
+        when(courseStudents.deactivateWithoutPlan(eq(PlanName.PREMIUM), any(), any(), any())).thenReturn(1);
 
         service.removeStudentsWithoutPlan();
 

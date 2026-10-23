@@ -15,6 +15,9 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import com.example.english_app.entity.enums.PlanName;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Automatic reminders, checked every hour: a student about to lose their study streak (once a day, at a set hour),
@@ -75,9 +78,12 @@ public class ReminderService {
      */
     int remindDueAssignments(LocalDateTime now) {
         int sent = 0;
-        for (AssignmentRepository.DueReminder due : assignmentRepository.findDueReminders(now, now.plusHours(lookaheadHours))) {
-            // Students whose plan no longer covers the course cannot open it, so they are not reminded either.
-            if (!planAccessService.canAttend(due.studentId(), due.requiredPlan())) continue;
+        List<AssignmentRepository.DueReminder> dues = assignmentRepository.findDueReminders(now, now.plusHours(lookaheadHours));
+        // Every student's plan in one query; those whose plan no longer covers the course cannot open it.
+        Map<Long, PlanName> plans = planAccessService.currentPlans(
+                dues.stream().map(AssignmentRepository.DueReminder::studentId).distinct().toList());
+        for (AssignmentRepository.DueReminder due : dues) {
+            if (!plans.getOrDefault(due.studentId(), PlanName.BASIC).covers(due.requiredPlan())) continue;
             notificationOutboxService.enqueue(due.studentId(), NotificationType.ASSIGNMENT_DUE,
                     "Bài tập sắp hết hạn",
                     "Bài tập \"" + due.title() + "\" hết hạn lúc " + due.deadlineAt().format(DEADLINE) + ", bạn chưa nộp.",

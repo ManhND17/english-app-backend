@@ -1,6 +1,7 @@
 # Mobile API integration notes
 
-Tài liệu này tổng hợp các contract mobile đã thay đổi. Contract chuyên biệt:
+Tài liệu này tổng hợp các contract mobile đã thay đổi. Đợt sửa lỗi 23/10/2026 (việc app phải sửa / kiểm tra):
+[mobile_changes_2026-10-23.md](mobile_changes_2026-10-23.md). Contract chuyên biệt:
 
 - Onboarding/placement/weekly roadmap: [module_0/README.md](module_0/README.md)
 - Today Plan và adaptive learning: [module_5/mobile_integration_guide.md](module_5/mobile_integration_guide.md)

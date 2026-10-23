@@ -81,7 +81,7 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
 
     @Modifying
     @Query("UPDATE CourseStudent cs SET cs.status = com.example.english_app.entity.enums.ClassStudentStatus.INACTIVE, " +
-           "cs.updatedAt = CURRENT_TIMESTAMP " +
+           "cs.updatedAt = :now " +
            "WHERE cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE " +
            "AND cs.course.id IN (SELECT c.id FROM Course c WHERE c.requiredPlan = :required) " +
            "AND NOT EXISTS (SELECT 1 FROM UserSubscription us WHERE us.user.id = cs.student.id " +
@@ -89,5 +89,6 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
            "    AND us.plan.name IN :covering AND us.endDate > :coveredSince)")
     int deactivateWithoutPlan(@Param("required") PlanName required,
            @Param("covering") Collection<PlanName> covering,
-           @Param("coveredSince") LocalDateTime coveredSince);
+           @Param("coveredSince") LocalDateTime coveredSince,
+           @Param("now") LocalDateTime now);
 }

@@ -121,7 +121,8 @@ class AssignmentServiceTest {
         AssignmentSubmission graded = AssignmentSubmission.builder().id(9L).assignment(open)
                 .status(AssignmentSubmissionStatus.GRADED).score(java.math.BigDecimal.valueOf(85))
                 .teacherCommentText("Tốt").build();
-        when(assignmentRepository.findForStudentBySubmissionStatus(eq(7L), any(), eq(pageable)))
+        when(planAccessService.attendablePlans(7L)).thenReturn(java.util.List.of(com.example.english_app.entity.enums.PlanName.BASIC));
+        when(assignmentRepository.findForStudentBySubmissionStatus(eq(7L), eq(java.util.List.of(com.example.english_app.entity.enums.PlanName.BASIC)), any(), eq(pageable)))
                 .thenReturn(new PageImpl<>(List.of(open), pageable, 1));
         when(submissionRepository.findAllByStudentIdAndAssignmentIdIn(7L, List.of(3L))).thenReturn(List.of(graded));
         when(classroomMapper.toAssignmentResponse(open)).thenReturn(AssignmentResponse.builder().id(3L).build());
@@ -138,7 +139,8 @@ class AssignmentServiceTest {
     @Test
     void studentTodoFilterUsesNotSubmittedQuery() {
         Pageable pageable = PageRequest.of(0, 20);
-        when(assignmentRepository.findNotSubmittedForStudent(7L, pageable)).thenReturn(new PageImpl<>(List.of(), pageable, 0));
+        when(planAccessService.attendablePlans(7L)).thenReturn(java.util.List.of(com.example.english_app.entity.enums.PlanName.BASIC));
+        when(assignmentRepository.findNotSubmittedForStudent(7L, java.util.List.of(com.example.english_app.entity.enums.PlanName.BASIC), pageable)).thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
         PageResponse<AssignmentResponse> page = service.getStudentAssignments(7L, StudentAssignmentFilter.TODO, pageable);
 

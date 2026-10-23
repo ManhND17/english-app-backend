@@ -174,13 +174,13 @@ class AssignmentSubmissionServiceTest {
         Assignment assignment = assignment(3L, 10L);
         Pageable pageable = PageRequest.of(0, 10);
         when(assignmentRepository.findById(3L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.findAllByAssignmentIdAndStatus(3L, AssignmentSubmissionStatus.LATE, pageable))
+        when(submissionRepository.findOfActiveStudents(3L, AssignmentSubmissionStatus.LATE, pageable))
                 .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
         service.getSubmissionsByAssignment(1L, 10L, 3L, AssignmentSubmissionStatus.LATE, pageable);
 
         verify(courseAccessService).requireCourseTeacher(1L, assignment.getCourse());
-        verify(submissionRepository, never()).findAllByAssignmentId(any(), any());
+        verify(submissionRepository).findOfActiveStudents(3L, AssignmentSubmissionStatus.LATE, pageable);
     }
 
     @Test

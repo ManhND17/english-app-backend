@@ -59,33 +59,45 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             "AND EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course = c AND cs.student.id = :studentId " +
             "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE) ";
     String NEAREST_DEADLINE_FIRST = " ORDER BY a.deadlineAt ASC NULLS LAST, a.id DESC";
+    /**
+     * STUDENT_SCOPE limited to the courses the student's plan lets them open ({@code attendablePlans}): after a plan
+     * lapses and before the nightly job deactivates the enrollment, such a course would otherwise be listed and
+     * then refused with STUDENT_PLAN_TOO_LOW.
+     */
+    String ATTENDABLE_SCOPE = STUDENT_SCOPE + "AND c.requiredPlan IN :attendablePlans ";
 
     /** Assignments of every active course the student is ACTIVE in, nearest deadline first. */
-    @Query(value = "SELECT a " + STUDENT_SCOPE + NEAREST_DEADLINE_FIRST,
-            countQuery = "SELECT COUNT(a) " + STUDENT_SCOPE)
-    Page<Assignment> findAllForStudent(@Param("studentId") Long studentId, Pageable pageable);
+    @Query(value = "SELECT a " + ATTENDABLE_SCOPE + NEAREST_DEADLINE_FIRST,
+            countQuery = "SELECT COUNT(a) " + ATTENDABLE_SCOPE)
+    Page<Assignment> findAllForStudent(@Param("studentId") Long studentId,
+            @Param("attendablePlans") java.util.Collection<com.example.english_app.entity.enums.PlanName> attendablePlans,
+            Pageable pageable);
 
     /** Same scope, only assignments the student has not submitted yet. */
-    @Query(value = "SELECT a " + STUDENT_SCOPE + "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s " +
+    @Query(value = "SELECT a " + ATTENDABLE_SCOPE + "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s " +
             "WHERE s.assignment = a AND s.student.id = :studentId)" + NEAREST_DEADLINE_FIRST,
-            countQuery = "SELECT COUNT(a) " + STUDENT_SCOPE + "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s " +
+            countQuery = "SELECT COUNT(a) " + ATTENDABLE_SCOPE + "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s " +
                     "WHERE s.assignment = a AND s.student.id = :studentId)")
-    Page<Assignment> findNotSubmittedForStudent(@Param("studentId") Long studentId, Pageable pageable);
+    Page<Assignment> findNotSubmittedForStudent(@Param("studentId") Long studentId,
+            @Param("attendablePlans") java.util.Collection<com.example.english_app.entity.enums.PlanName> attendablePlans,
+            Pageable pageable);
 
     String NOT_SUBMITTED = "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s "
             + "WHERE s.assignment = a AND s.student.id = :studentId) ";
 
     /** Not-submitted assignments due in [from, until), nearest deadline first (read-only, used by Today Plan). */
-    @Query("SELECT a " + STUDENT_SCOPE + NOT_SUBMITTED
+    @Query("SELECT a " + ATTENDABLE_SCOPE + NOT_SUBMITTED
             + "AND a.deadlineAt >= :from AND a.deadlineAt < :until ORDER BY a.deadlineAt ASC, a.id ASC")
     List<Assignment> findNotSubmittedDueBetween(@Param("studentId") Long studentId,
+            @Param("attendablePlans") java.util.Collection<com.example.english_app.entity.enums.PlanName> attendablePlans,
             @Param("from") java.time.LocalDateTime from, @Param("until") java.time.LocalDateTime until,
             Pageable pageable);
 
     /** Not-submitted assignments already past their deadline, most recently overdue first (read-only). */
-    @Query("SELECT a " + STUDENT_SCOPE + NOT_SUBMITTED
+    @Query("SELECT a " + ATTENDABLE_SCOPE + NOT_SUBMITTED
             + "AND a.deadlineAt < :now ORDER BY a.deadlineAt DESC, a.id DESC")
     List<Assignment> findNotSubmittedOverdue(@Param("studentId") Long studentId,
+            @Param("attendablePlans") java.util.Collection<com.example.english_app.entity.enums.PlanName> attendablePlans,
             @Param("now") java.time.LocalDateTime now, Pageable pageable);
 
     /** Latest create/update time among assignments of the student's active courses (read-only). */
@@ -93,11 +105,12 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     java.time.LocalDateTime findLatestChangeForStudent(@Param("studentId") Long studentId);
 
     /** Same scope, only assignments whose submission by the student has one of the given statuses. */
-    @Query(value = "SELECT a " + STUDENT_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
+    @Query(value = "SELECT a " + ATTENDABLE_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
             "WHERE s.assignment = a AND s.student.id = :studentId AND s.status IN :statuses)" + NEAREST_DEADLINE_FIRST,
-            countQuery = "SELECT COUNT(a) " + STUDENT_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
+            countQuery = "SELECT COUNT(a) " + ATTENDABLE_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
                     "WHERE s.assignment = a AND s.student.id = :studentId AND s.status IN :statuses)")
     Page<Assignment> findForStudentBySubmissionStatus(@Param("studentId") Long studentId,
+            @Param("attendablePlans") java.util.Collection<com.example.english_app.entity.enums.PlanName> attendablePlans,
             @Param("statuses") java.util.Collection<com.example.english_app.entity.enums.AssignmentSubmissionStatus> statuses,
             Pageable pageable);
 
@@ -117,11 +130,12 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
      */
     @Query("SELECT a FROM Assignment a JOIN a.course c WHERE a.moduleType = " +
            "com.example.english_app.entity.enums.ModuleType.VOCABULARY AND a.refId = :topicId " +
-           "AND a.vocabularyIds IS NOT NULL AND c.isActive = true " +
+           "AND a.vocabularyIds IS NOT NULL AND c.isActive = true AND c.requiredPlan IN :attendablePlans " +
            "AND EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course = c AND cs.student.id = :studentId " +
            "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE) " +
            "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s WHERE s.assignment = a " +
            "AND s.student.id = :studentId AND s.status = com.example.english_app.entity.enums.AssignmentSubmissionStatus.GRADED) " +
            "ORDER BY a.deadlineAt ASC NULLS LAST, a.id")
-    List<Assignment> findOpenVocabularyAssignments(@Param("studentId") Long studentId, @Param("topicId") Long topicId);
+    List<Assignment> findOpenVocabularyAssignments(@Param("studentId") Long studentId, @Param("topicId") Long topicId,
+            @Param("attendablePlans") java.util.Collection<com.example.english_app.entity.enums.PlanName> attendablePlans);
 }

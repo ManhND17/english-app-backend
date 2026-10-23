@@ -16,6 +16,8 @@ import java.util.List;
 public interface StudentStatRepository extends JpaRepository<StudentStat, Long> {
     Optional<StudentStat> findByStudentId(Long studentId);
 
+    List<StudentStat> findByStudentIdIn(java.util.Collection<Long> studentIds);
+
     /** Streaks that end tonight: studied yesterday, nothing recorded today, account usable. */
     @Query("SELECT s FROM StudentStat s JOIN FETCH s.student u WHERE s.currentStreak >= :minStreak "
             + "AND s.lastActivityDate = :yesterday AND u.isActive = true AND u.deletedAt IS NULL "

@@ -24,8 +24,8 @@ import static org.mockito.Mockito.when;
 class NotificationOutboxServiceTest {
 
     private final NotificationOutboxRepository outboxRepository = mock(NotificationOutboxRepository.class);
-    private final NotificationOutboxService service = new NotificationOutboxService(outboxRepository,
-            mock(UserRepository.class), mock(ApplicationEventPublisher.class));
+    private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+    private final NotificationOutboxService service = new NotificationOutboxService(outboxRepository, publisher);
 
     @Test
     void keepsWhereTheNotificationLeads() {
@@ -33,10 +33,20 @@ class NotificationOutboxServiceTest {
                 "submission-received:5:x", new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode()
                         .put("route", "SUBMISSION").put("submissionId", 5));
 
-        ArgumentCaptor<NotificationOutboxEvent> saved = ArgumentCaptor.forClass(NotificationOutboxEvent.class);
-        verify(outboxRepository).save(saved.capture());
-        assertEquals("SUBMISSION", saved.getValue().getTarget().path("route").asText());
-        assertEquals(5, saved.getValue().getTarget().path("submissionId").asInt());
+        ArgumentCaptor<String> target = ArgumentCaptor.forClass(String.class);
+        verify(outboxRepository).insertIfAbsent(eq("submission-received:5:x"), eq(7L), eq("ASSIGNMENT"), eq("Bài nộp mới"),
+                eq("Lan đã nộp bài"), target.capture(), any());
+        assertEquals("{\"route\":\"SUBMISSION\",\"submissionId\":5}", target.getValue());
+    }
+
+    @Test
+    void aKeyQueuedBeforeIsNotQueuedNorDispatchedAgain() {
+        when(outboxRepository.insertIfAbsent(any(), any(), any(), any(), any(), any(), any())).thenReturn(0);
+
+        boolean queued = service.enqueue(7L, com.example.english_app.entity.enums.NotificationType.SYSTEM, "T", "B", "k");
+
+        assertEquals(false, queued);
+        org.mockito.Mockito.verifyNoInteractions(publisher);
     }
 
     @Test
