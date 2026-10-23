@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -21,6 +22,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByIdForUpdate(@Param("id") Long id);
 
     Optional<User> findByEmail(String email);
+
+    /** Ids of the usable accounts with this role: active and not deleted (announcement recipients). */
+    @Query("SELECT u.id FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
+    List<Long> findActiveIdsByRole(@Param("role") Role role);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.email = :email")

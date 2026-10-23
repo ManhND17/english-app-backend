@@ -143,6 +143,10 @@ public enum ErrorCode {
     EXERCISE_VERSION_ALREADY_EXISTS(9210, "Bài luyện đã có một phiên bản nháp kế tiếp", HttpStatus.CONFLICT),
     SKILL_EXERCISE_GENERATION_FAILED(9211, "Không thể sinh bài luyện bằng AI", HttpStatus.BAD_GATEWAY),
 
+    // Announcements
+    ANNOUNCEMENT_AUDIENCE_NOT_ALLOWED(9301, "Bạn không được gửi thông báo tới nhóm người nhận này", HttpStatus.FORBIDDEN),
+    ANNOUNCEMENT_NO_RECIPIENTS(9302, "Không có người nhận phù hợp", HttpStatus.BAD_REQUEST),
+
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);
 

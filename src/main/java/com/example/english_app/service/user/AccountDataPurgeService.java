@@ -26,6 +26,7 @@ public class AccountDataPurgeService {
             "DELETE FROM notifications WHERE user_id = ?",
             "DELETE FROM notification_outbox WHERE recipient_id = ?",
             "DELETE FROM user_device_tokens WHERE user_id = ?",
+            "DELETE FROM announcements WHERE sender_id = ?",
 
             "DELETE FROM assignment_submissions WHERE student_id = ?",
             "DELETE FROM class_students WHERE student_id = ?",

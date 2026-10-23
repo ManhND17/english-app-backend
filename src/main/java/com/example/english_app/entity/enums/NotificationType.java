@@ -7,5 +7,7 @@ public enum NotificationType {
     TEACHER_COMMENT,
     SYSTEM,
     ASSIGNMENT,
-    GRADE
+    GRADE,
+    /** Sent by a teacher or an admin from the announcements screen. */
+    ANNOUNCEMENT
 }
