@@ -25,7 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -94,12 +93,6 @@ public class NotificationService {
     public void markAllAsRead() {
         Long userId = getCurrentUserId();
         notificationRepository.markAllAsReadByUserId(userId);
-    }
-
-    @Transactional
-    public void sendToUser(Long userId, String title, String message, String type) {
-        notificationOutboxService.enqueue(userId, NotificationType.valueOf(type), title, message,
-                "notification-api:" + UUID.randomUUID());
     }
 
     /** Sent once per account when it is created: self sign-up, first Google sign-in, or created by an admin. */

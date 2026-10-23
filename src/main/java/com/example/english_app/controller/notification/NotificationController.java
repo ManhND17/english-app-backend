@@ -73,21 +73,6 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.success("All notifications marked as read"));
     }
 
-    @PostMapping("/test-send")
-    @Operation(summary = "Test sending a push notification to yourself (dùng để test FCM)")
-    public ResponseEntity<ApiResponse<String>> testSendNotification(
-            @RequestParam String title, 
-            @RequestParam String message, 
-            @RequestParam(defaultValue = "SYSTEM") String type) {
-        // Gửi thử thông báo tới chính user đang đăng nhập
-        Long currentUserId = notificationService.getCurrentUserId();
-        if (currentUserId == null) {
-            return ResponseEntity.status(401).body(ApiResponse.error("Vui lòng đăng nhập để test"));
-        }
-        notificationService.sendToUser(currentUserId, title, message, type);
-        return ResponseEntity.ok(ApiResponse.success("Đã đưa thông báo vào hàng đợi (Outbox), chuẩn bị bắn Push Notification tới app!"));
-    }
-
     // Announcements and assignment reminders sent by teachers and admins.
 
     @GetMapping("/announcements")
