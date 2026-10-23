@@ -194,13 +194,7 @@ public class AssignmentSubmissionService {
         List<AssignmentSubmissionResponse> content = pageResult.getContent().stream()
                 .map(classroomMapper::toAssignmentSubmissionResponse)
                 .collect(Collectors.toList());
-        return PageResponse.<AssignmentSubmissionResponse>builder()
-                .content(content)
-                .currentPage(pageResult.getNumber() + 1)
-                .pageSize(pageResult.getSize())
-                .totalElements(pageResult.getTotalElements())
-                .totalPages(pageResult.getTotalPages())
-                .build();
+        return PageResponse.of(pageResult, content);
     }
 
     public AssignmentSubmissionDetailResponse getSubmissionDetail(Long teacherId, Long courseId, Long assignmentId,
@@ -246,12 +240,6 @@ public class AssignmentSubmissionService {
         List<AssignmentSubmissionResponse> content = pageResult.getContent().stream()
                 .map(classroomMapper::toAssignmentSubmissionResponse)
                 .collect(Collectors.toList());
-        return PageResponse.<AssignmentSubmissionResponse>builder()
-                .content(content)
-                .currentPage(pageResult.getNumber() + 1)
-                .pageSize(pageResult.getSize())
-                .totalElements(pageResult.getTotalElements())
-                .totalPages(pageResult.getTotalPages())
-                .build();
+        return PageResponse.of(pageResult, content);
     }
 }

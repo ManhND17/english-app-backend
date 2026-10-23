@@ -265,20 +265,14 @@ public class GameficationService {
                         .build())
                 .toList();
 
-        return PageResponse.<StudentVocabularyProgressResponse>builder()
-                .content(responses)
-                .currentPage(page.getNumber())
-                .pageSize(page.getSize())
-                .totalElements(page.getTotalElements())
-                .totalPages(page.getTotalPages())
-                .build();
+        return PageResponse.of(page, responses);
     }
 
     public StudentVocabularyProgressResponse getVocabularyProgress(Long id) {
         User user = getCurrentUser();
         StudentVocabularyProgress p = studentVocabularyProgressRepository
                 .findByIdAndStudentId(id, user.getId())
-                .orElseThrow(() -> new RuntimeException("Vocabulary progress not found"));
+                .orElseThrow(ErrorCode.VOCABULARY_PROGRESS_NOT_FOUND::toException);
         return StudentVocabularyProgressResponse.builder()
                 .id(p.getId())
                 .vocabularyId(p.getVocabulary().getId())

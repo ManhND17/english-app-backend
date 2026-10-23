@@ -123,13 +123,7 @@ public class CourseStudentService {
                 pageable);
         List<CourseStudentDetailResponse> content = toDetails(courseId, coursePage.getContent());
 
-        return PageResponse.<CourseStudentDetailResponse>builder()
-                .content(content)
-                .pageSize(coursePage.getSize())
-                .currentPage(coursePage.getNumber() + 1)
-                .totalElements(coursePage.getTotalElements())
-                .totalPages(coursePage.getTotalPages())
-                .build();
+        return PageResponse.of(coursePage, content);
     }
 
     /** Counters of the whole course for the student list's KPI cards; they ignore the list's search and filter. */
@@ -224,13 +218,7 @@ public class CourseStudentService {
                         .isActive(student.getIsActive())
                         .build())
                 .collect(Collectors.toList());
-        return PageResponse.<UserResponse>builder()
-                .content(content)
-                .pageSize(userPage.getSize())
-                .currentPage(userPage.getNumber() + 1)
-                .totalElements(userPage.getTotalElements())
-                .totalPages(userPage.getTotalPages())
-                .build();
+        return PageResponse.of(userPage, content);
     }
 
     public PageResponse<CourseResponse> getCoursesByStudent(Long studentId, Pageable pageable) {
@@ -241,13 +229,7 @@ public class CourseStudentService {
                 .map(cs -> classroomMapper.toCourseResponse(cs.getCourse()))
                 .collect(Collectors.toList());
 
-        return PageResponse.<CourseResponse>builder()
-                .content(content)
-                .pageSize(coursePage.getSize())
-                .currentPage(coursePage.getNumber() + 1)
-                .totalElements(coursePage.getTotalElements())
-                .totalPages(coursePage.getTotalPages())
-                .build();
+        return PageResponse.of(coursePage, content);
     }
 
     /** A course is open to its required plan and every higher one (BASIC courses to everyone). */

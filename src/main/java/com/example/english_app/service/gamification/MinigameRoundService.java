@@ -94,13 +94,7 @@ public class MinigameRoundService {
     public PageResponse<MinigameRoundResponse> history(Long vocabularyId, Short topicId, int page, int size) {
         Page<MinigameRound> rounds = roundRepository.findHistory(currentUser().getId(), vocabularyId, topicId,
                 PageRequest.of(page, size));
-        return PageResponse.<MinigameRoundResponse>builder()
-                .content(rounds.map(round -> MinigameRoundResponse.of(round).build()).getContent())
-                .currentPage(rounds.getNumber() + 1)
-                .pageSize(rounds.getSize())
-                .totalElements(rounds.getTotalElements())
-                .totalPages(rounds.getTotalPages())
-                .build();
+        return PageResponse.of(rounds.map(round -> MinigameRoundResponse.of(round).build()));
     }
 
     /**

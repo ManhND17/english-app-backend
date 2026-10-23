@@ -34,7 +34,7 @@ Flashcard (`/gamification/vocabulary-reviews/*`), tiến độ từ, daily missi
   App xử lý theo `code` (mục 7), không theo `message`. `data` chỉ có ở vài lỗi.
 - **Thời gian:** chuỗi ISO **không có múi giờ** (`2026-10-15T09:41:00.123456`), là giờ Việt Nam (`Asia/Ho_Chi_Minh`). Đọc như giờ địa phương VN, không cộng/trừ UTC.
 - **Trường null:** ở `MinigameRoundResponse`, `QuestionResponse`, `TopicProgressResponse` trường null **không xuất hiện** trong JSON. Parser phải coi "thiếu trường" = `null`.
-- **Phân trang:** tham số `page` bắt đầu từ **0**; trong response `currentPage` bắt đầu từ **1**.
+- **Phân trang:** tham số `page` và `currentPage` trong response đều bắt đầu từ **0**.
 - **Enum** (chuỗi):
 
 | Enum | Giá trị |

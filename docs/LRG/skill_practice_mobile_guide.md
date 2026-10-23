@@ -37,7 +37,7 @@ GET /api/v1/skill-exercises?skill=READING&cefr=A2&topicId=3&grammarPointId=&page
 
 ```json
 {
-  "currentPage": 1, "pageSize": 20, "totalPages": 1, "totalElements": 2,
+  "currentPage": 0, "pageSize": 20, "totalPages": 1, "totalElements": 2,
   "content": [
     {
       "id": 12, "skill": "READING", "cefrLevel": "A2", "title": "A weekend in Da Lat",
@@ -48,7 +48,7 @@ GET /api/v1/skill-exercises?skill=READING&cefr=A2&topicId=3&grammarPointId=&page
 }
 ```
 
-`bestScore`, `lastSubmittedAt` không có khi học viên chưa nộp bài đó (`submittedCount = 0`). Lưu ý `currentPage` trong response bắt đầu từ 1.
+`bestScore`, `lastSubmittedAt` không có khi học viên chưa nộp bài đó (`submittedCount = 0`). Lưu ý `currentPage` trong response bắt đầu từ 0, giống tham số `page`.
 
 ## 3. Làm bài
 

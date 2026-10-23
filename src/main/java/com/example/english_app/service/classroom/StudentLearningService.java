@@ -234,12 +234,6 @@ public class StudentLearningService {
     }
 
     private static <T, R> PageResponse<R> toPage(Page<T> page, Function<T, R> mapper) {
-        return PageResponse.<R>builder()
-                .content(page.getContent().stream().map(mapper).toList())
-                .currentPage(page.getNumber() + 1)
-                .pageSize(page.getSize())
-                .totalElements(page.getTotalElements())
-                .totalPages(page.getTotalPages())
-                .build();
+        return PageResponse.of(page.map(mapper));
     }
 }

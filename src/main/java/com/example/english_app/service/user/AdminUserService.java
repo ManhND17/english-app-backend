@@ -1,6 +1,5 @@
 package com.example.english_app.service.user;
 
-import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,13 +35,7 @@ public class AdminUserService {
     public PageResponse<UserResponse> getUsers(String keyword, Role role, Pageable pageable) {
         Page<User> userPage = userRepository.searchUsers(keyword, role, pageable);
 
-        return PageResponse.<UserResponse>builder()
-                .content(userPage.getContent().stream().map(this::toUserResponse).collect(Collectors.toList()))
-                .pageSize(userPage.getSize())
-                .currentPage(userPage.getNumber() + 1)
-                .totalElements(userPage.getTotalElements())
-                .totalPages(userPage.getTotalPages())
-                .build();
+        return PageResponse.of(userPage.map(this::toUserResponse));
     }
 
     public UserResponse create(UserCreateRequest request) {

@@ -4,6 +4,8 @@ import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.Vocabulary;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.SyllabusItemRepository;
 import com.example.english_app.repository.gamification.IdempotencyKeyRepository;
@@ -27,6 +29,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -89,6 +92,14 @@ class GameficationServiceTest {
         assertThat(service.getDailyMission().getNewWords()).isEmpty();
 
         verify(vocabularyRepository, never()).findDeterministicNewVocabularies(any(), any(), any());
+    }
+
+    @Test
+    void progressOfAnotherStudentIsNotFound() {
+        when(progressRepository.findByIdAndStudentId(99L, 7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.getVocabularyProgress(99L)).isInstanceOfSatisfying(AppException.class,
+                e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.VOCABULARY_PROGRESS_NOT_FOUND));
     }
 
     @Test

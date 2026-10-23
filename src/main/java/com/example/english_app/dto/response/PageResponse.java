@@ -19,13 +19,19 @@ public class PageResponse<T> {
     private long totalElements;
     private List<T> content;
 
+    /** {@code currentPage} counts from 0, like the {@code page} request parameter: the page sent is the page returned. */
     public static <T> PageResponse<T> of(Page<T> page) {
+        return of(page, page.getContent());
+    }
+
+    /** The page's numbers with content mapped separately (e.g. in one batch for the whole page). */
+    public static <T> PageResponse<T> of(Page<?> page, List<T> content) {
         return PageResponse.<T>builder()
                 .currentPage(page.getNumber())
                 .pageSize(page.getSize())
                 .totalPages(page.getTotalPages())
                 .totalElements(page.getTotalElements())
-                .content(page.getContent())
+                .content(content)
                 .build();
     }
 }

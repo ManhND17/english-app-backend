@@ -110,7 +110,7 @@ class StudentLearningServiceTest {
             assertEquals("Du lịch", word.getTopicName());
             assertEquals((short) 1, word.getIncorrectCount());
         });
-        assertEquals(1, page.getCurrentPage());
+        assertEquals(0, page.getCurrentPage()); // counts from 0, like the page request parameter
     }
 
     @Test

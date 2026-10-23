@@ -71,13 +71,7 @@ public class TopicService {
             return toResponse(topic, vCount, mCount);
         }).toList();
 
-        return PageResponse.<TopicResponse>builder()
-                .content(responses)
-                .currentPage(topics.getNumber())
-                .pageSize(topics.getSize())
-                .totalElements(topics.getTotalElements())
-                .totalPages(topics.getTotalPages())
-                .build();
+        return PageResponse.of(topics, responses);
     }
 
     public TopicResponse getById(Short id) {

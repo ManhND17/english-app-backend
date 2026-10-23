@@ -319,13 +319,7 @@ public class SkillExerciseService {
     }
 
     static <T> PageResponse<T> page(Page<T> page) {
-        return PageResponse.<T>builder()
-                .content(page.getContent())
-                .currentPage(page.getNumber() + 1)
-                .pageSize(page.getSize())
-                .totalElements(page.getTotalElements())
-                .totalPages(page.getTotalPages())
-                .build();
+        return PageResponse.of(page);
     }
 
     /** Kept at PostgreSQL's microsecond precision, so a resent submit returns exactly the stored times. */

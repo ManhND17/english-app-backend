@@ -97,13 +97,7 @@ public class SyllabusService {
                 .map(classroomMapper::toSyllabusItemResponse)
                 .collect(Collectors.toList());
 
-        return PageResponse.<SyllabusItemResponse>builder()
-                .content(items)
-                .currentPage(pageResult.getNumber() + 1)
-                .pageSize(pageResult.getSize())
-                .totalElements(pageResult.getTotalElements())
-                .totalPages(pageResult.getTotalPages())
-                .build();
+        return PageResponse.of(pageResult, items);
     }
 
     @Transactional

@@ -241,13 +241,7 @@ public class AssignmentService {
         List<AssignmentResponse> content = pageResult.getContent().stream()
                 .map(mapper)
                 .collect(Collectors.toList());
-        return PageResponse.<AssignmentResponse>builder()
-                .content(content)
-                .currentPage(pageResult.getNumber() + 1)
-                .pageSize(pageResult.getSize())
-                .totalElements(pageResult.getTotalElements())
-                .totalPages(pageResult.getTotalPages())
-                .build();
+        return PageResponse.of(pageResult, content);
     }
 
     @Transactional

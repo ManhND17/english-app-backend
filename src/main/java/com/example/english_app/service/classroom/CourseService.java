@@ -1,6 +1,5 @@
 package com.example.english_app.service.classroom;
 
-import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
@@ -129,29 +128,13 @@ public class CourseService {
     public PageResponse<CourseResponse> getAllCourses(Pageable pageable) {
         Page<Course> coursePage = courseRepository.findAll(pageable);
 
-        return PageResponse.<CourseResponse>builder()
-                .content(coursePage.getContent().stream().map(classroomMapper::toCourseResponse)
-                        .collect(Collectors.toList()))
-                .pageSize(coursePage.getSize())
-                .currentPage(coursePage.getNumber() + 1)
-                .totalElements(coursePage.getTotalElements())
-                .totalPages(coursePage.getTotalPages())
-                .build();
+        return PageResponse.of(coursePage.map(classroomMapper::toCourseResponse));
     }
 
     public PageResponse<CourseResponse> getCoursesByTeacher(Long teacherId, Pageable pageable) {
         Page<Course> coursePage = courseRepository.findAllByTeacherId(teacherId, pageable);
 
-        return PageResponse.<CourseResponse>builder()
-                .content(coursePage.getContent()
-                        .stream()
-                        .map(classroomMapper::toCourseResponse)
-                        .collect(Collectors.toList()))
-                .pageSize(coursePage.getSize())
-                .currentPage(coursePage.getNumber() + 1)
-                .totalElements(coursePage.getTotalElements())
-                .totalPages(coursePage.getTotalPages())
-                .build();
+        return PageResponse.of(coursePage.map(classroomMapper::toCourseResponse));
     }
 
 }

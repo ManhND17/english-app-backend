@@ -1,5 +1,6 @@
 package com.example.english_app.service.notification;
 
+import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.dto.request.DeviceTokenRequest;
 import com.example.english_app.dto.response.NotificationResponse;
 import com.example.english_app.entity.enums.NotificationType;
@@ -41,11 +42,6 @@ public class NotificationService {
     @Transactional
     public void registerDeviceToken(DeviceTokenRequest request) {
         Long currentUserId = getCurrentUserId();
-        if (currentUserId == null) {
-            log.warn("Attempt to register device token without authentication");
-            return;
-        }
-
         userDeviceTokenRepository.findByUserIdAndToken(currentUserId, request.getToken())
                 .orElseGet(() -> {
                     User user = userRepository.getReferenceById(currentUserId);
@@ -62,7 +58,6 @@ public class NotificationService {
     @Transactional
     public void removeDeviceToken(String token) {
         Long currentUserId = getCurrentUserId();
-        if (currentUserId == null) return;
         userDeviceTokenRepository.findByUserIdAndToken(currentUserId, token)
                 .ifPresent(userDeviceTokenRepository::delete);
         log.info("Device token removed for user: {}", currentUserId);
@@ -80,7 +75,7 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public long countUnread() {
         Long userId = getCurrentUserId();
-        return userId == null ? 0 : notificationRepository.countByUserIdAndIsReadFalse(userId);
+        return notificationRepository.countByUserIdAndIsReadFalse(userId);
     }
 
     @Transactional
@@ -128,15 +123,15 @@ public class NotificationService {
         pushDeliveryRepository.createDeliveries(event.getId(), tokens);
     }
 
+    /** The signed-in user; never null: without one the request fails with 401 instead of running with no user. */
     public Long getCurrentUserId() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated() || "anonymousUser".equals(authentication.getPrincipal())) {
-            return null;
+            throw ErrorCode.UNAUTHORIZED.toException();
         }
-        String email = authentication.getName();
-        return userRepository.findByEmail(email)
+        return userRepository.findByEmail(authentication.getName())
                 .map(User::getId)
-                .orElse(null);
+                .orElseThrow(ErrorCode.UNAUTHORIZED::toException);
     }
 
 }
