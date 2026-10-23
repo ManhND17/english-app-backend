@@ -57,7 +57,9 @@ class LearningActivityEventsTest {
         MinigameRound round = MinigameRound.builder()
                 .id(11L).student(User.builder().id(7L).build()).topic(Topic.builder().id((short) 5).build())
                 .vocabulary(Vocabulary.builder().id(41L).build()).totalQuestions(4).correctCount(3).score((short) 75)
-                .startedAt(started).completedAt(started.plusMinutes(2)).build();
+                .durationSeconds(95)
+                // opened in the morning, finished at night: only the time spent answering counts
+                .startedAt(started).completedAt(started.plusHours(10)).build();
 
         events.minigameRoundCompleted(round);
 
@@ -67,9 +69,9 @@ class LearningActivityEventsTest {
         assertThat(request.getPayload().path("totalQuestions").asInt()).isEqualTo(4);
         assertThat(request.getPayload().path("vocabularyId").asLong()).isEqualTo(41L);
         assertThat(request.getPayload().has("gameType")).isFalse();
-        assertThat(request.getDurationSeconds()).isEqualTo(120);
+        assertThat(request.getDurationSeconds()).isEqualTo(95);
         assertThat(request.getDurationSource()).isEqualTo(DurationSource.MEASURED);
-        assertThat(request.getOccurredAt()).isEqualTo(started.plusMinutes(2));
+        assertThat(request.getOccurredAt()).isEqualTo(started.plusHours(10));
         assertThat(request.getEntityId()).isEqualTo(5L);
     }
 

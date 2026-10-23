@@ -145,8 +145,7 @@ public class MinigameRoundService {
         round.setTotalQuestions(round.getTotalQuestions() + 1);
         round.setCorrectCount(round.getCorrectCount() + (correct ? 1 : 0));
         round.setXpEarned(round.getXpEarned() + xp);
-        round.setDurationSeconds(round.getDurationSeconds()
-                + (int) Duration.between(question.getIssuedAt(), now).toSeconds());
+        round.setDurationSeconds(round.getDurationSeconds() + countedSeconds(question.getIssuedAt(), now));
         roundRepository.save(round);
 
         StudentStat stat = studentStat(student);
@@ -235,6 +234,12 @@ public class MinigameRoundService {
     /** The first unanswered question; empty once all four are answered. */
     private static Optional<MinigameRoundQuestion> currentQuestion(List<MinigameRoundQuestion> questions) {
         return questions.stream().filter(question -> question.getAnsweredAt() == null).findFirst();
+    }
+
+    /** Study time of one answer: time on the question, capped so an abandoned question adds at most a few minutes. */
+    private static int countedSeconds(LocalDateTime issuedAt, LocalDateTime answeredAt) {
+        long seconds = Duration.between(issuedAt, answeredAt).toSeconds();
+        return (int) Math.max(0, Math.min(seconds, MAX_COUNTED_QUESTION_SECONDS));
     }
 
     /** Answer time on the server clock, minus the network allowance; never negative. */

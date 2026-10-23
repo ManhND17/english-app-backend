@@ -59,7 +59,7 @@ public class LearningActivityEvents {
                 .build());
     }
 
-    /** First transition of a mini-game round to COMPLETED; duration is measured on the server. */
+    /** First transition of a mini-game round to COMPLETED; duration is the time spent answering, measured on the server. */
     public void minigameRoundCompleted(MinigameRound round) {
         Long topicId = round.getTopic().getId().longValue();
         ObjectNode payload = objectMapper.createObjectNode()
@@ -77,7 +77,9 @@ public class LearningActivityEvents {
                 .entityType("TOPIC")
                 .entityId(topicId)
                 .score(round.getScore())
-                .durationSeconds(measuredSeconds(round.getStartedAt(), round.getCompletedAt()))
+                // Sum of the time spent on each question (capped per question), not start-to-completion: a round
+                // opened in the morning and finished at night took minutes, not hours.
+                .durationSeconds(round.getDurationSeconds())
                 .durationSource(DurationSource.MEASURED)
                 .payload(payload)
                 .schemaVersion(SCHEMA_VERSION)

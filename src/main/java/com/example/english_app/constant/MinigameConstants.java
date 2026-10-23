@@ -39,6 +39,11 @@ public final class MinigameConstants {
     public static final int SPEED_BONUS_XP = 5;
     /** Taken off the measured answer time to make up for network delay. */
     public static final int NETWORK_ALLOWANCE_SECONDS = 1;
+    /**
+     * Study time counted for one question at most: a question left open (app closed, round resumed hours later)
+     * must not add hours to the round's study time.
+     */
+    public static final int MAX_COUNTED_QUESTION_SECONDS = 120;
 
     // ── Topic history ──
     public static final int HISTORY_RECENT_ROUNDS = 10;

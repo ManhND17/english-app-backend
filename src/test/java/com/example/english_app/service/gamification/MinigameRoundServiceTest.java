@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static com.example.english_app.constant.MinigameConstants.MAX_COUNTED_QUESTION_SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -145,6 +146,16 @@ class MinigameRoundServiceTest {
 
         assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 10);
         assertThat(result.getSpeedBonus()).isFalse();
+    }
+
+    @Test
+    void aQuestionLeftOpenForHoursAddsAtMostTwoMinutesOfStudyTime() {
+        List<MinigameRoundQuestion> questions = givenOpenRound();
+        questions.get(0).setIssuedAt(LocalDateTime.now().minusHours(5));
+
+        service.answer(11L, 101L, answerRequest("B", "a1"));
+
+        assertThat(questions.get(0).getRound().getDurationSeconds()).isEqualTo(MAX_COUNTED_QUESTION_SECONDS);
     }
 
     @Test
