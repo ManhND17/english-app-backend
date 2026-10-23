@@ -12,6 +12,7 @@ import com.example.english_app.entity.speaking.SpeakingTurn;
 import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.SpeakingMapper;
+import com.example.english_app.repository.speaking.SpeakingTurnSummary;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.service.integration.CloudinaryService;
 import com.example.english_app.service.subscription.AiPlanLimits;
@@ -138,9 +139,9 @@ public class SpeakingSessionService {
     @Transactional(readOnly = true)
     public StreamingSnapshot streamingSnapshot(Long id, Long userId) {
         SpeakingSession session = store.owned(id, userId);
-        List<SpeakingTurn> history = store.history(id);
+        List<SpeakingTurnSummary> history = store.historySummaries(id);
         List<SpeakingTurnResponse> turns = history.stream()
-                .map(this::turnResponse)
+                .map(turn -> turnResponse(id, turn))
                 .toList();
 
         var report = SessionEvaluationResponse.builder()
@@ -156,16 +157,16 @@ public class SpeakingSessionService {
                 .turns(turns)
                 .build();
         var finalizedIds = history.stream()
-                .filter(t -> t.getSpeaker() == SpeakerRole.AI
-                        && (t.isResponseTextReady() || "COMPLETED".equals(t.getStatus())))
-                .map(SpeakingTurn::getId).collect(Collectors.toSet());
+                .filter(t -> t.speaker() == SpeakerRole.AI
+                        && (t.responseTextReady() || "COMPLETED".equals(t.status())))
+                .map(SpeakingTurnSummary::id).collect(Collectors.toSet());
         return new StreamingSnapshot(report, finalizedIds);
     }
 
-    private SpeakingTurnResponse turnResponse(SpeakingTurn turn) {
-        SpeakingTurnResponse response = mapper.toTurnResponse(turn);
-        if (turn.getAudioData() != null && (turn.getAudioUrl() == null || turn.getAudioUrl().isBlank())) {
-            response.setAudioUrl("/api/v1/speaking-session/" + turn.getSession().getId() + "/turns/" + turn.getId() + "/audio");
+    private SpeakingTurnResponse turnResponse(Long sessionId, SpeakingTurnSummary turn) {
+        SpeakingTurnResponse response = mapper.toTurnResponse(turn.toTurn());
+        if (turn.hasStoredAudio() && (turn.audioUrl() == null || turn.audioUrl().isBlank())) {
+            response.setAudioUrl("/api/v1/speaking-session/" + sessionId + "/turns/" + turn.id() + "/audio");
         }
         return response;
     }

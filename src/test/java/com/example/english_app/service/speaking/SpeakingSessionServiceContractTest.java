@@ -8,6 +8,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.SpeakingMapper;
+import com.example.english_app.repository.speaking.SpeakingTurnSummary;
 import com.example.english_app.service.integration.CloudinaryService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -76,15 +77,21 @@ class SpeakingSessionServiceContractTest {
     }
 
     @Test void finalTextSnapshotIsConsistentAndHasDbAudioFallback() {
-        var turn = SpeakingTurn.builder().id(2L).session(session).turnIndex(1).speaker(SpeakerRole.AI)
-                .responseTextReady(true).transcriptText("Final text while TTS is pending").build();
-        when(store.history(1L)).thenReturn(List.of(turn));
+        when(store.historySummaries(1L)).thenReturn(List.of(aiTurn(false)));
         var snapshot = service.streamingSnapshot(1L, 7L);
         assertThat(snapshot.finalizedAiTurnIds()).containsExactly(2L);
         assertThat(snapshot.report().getTurns().getFirst().getStatus()).isEqualTo("PENDING");
-        turn.setAudioData(new byte[]{1});
+        assertThat(snapshot.report().getTurns().getFirst().getAudioUrl()).isNull();
+        when(store.historySummaries(1L)).thenReturn(List.of(aiTurn(true)));
         assertThat(service.report(1L).getTurns().getFirst().getAudioUrl())
                 .isEqualTo("/api/v1/speaking-session/1/turns/2/audio");
+        // The snapshot is polled every 300 ms per client: it never loads the turns with their audio bytes.
+        verify(store, never()).history(1L);
+    }
+
+    private static SpeakingTurnSummary aiTurn(boolean hasStoredAudio) {
+        return new SpeakingTurnSummary(2L, 1, SpeakerRole.AI, "PENDING", "PENDING", null, "PENDING", null, "PENDING",
+                null, "Final text while TTS is pending", null, null, null, null, true, null, hasStoredAudio);
     }
 
     @Test void startKeyRecoveryIsReadOnly() {

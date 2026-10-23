@@ -14,6 +14,7 @@ import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
 import com.example.english_app.repository.speaking.SpeakingTurnRepository;
+import com.example.english_app.repository.speaking.SpeakingTurnSummary;
 import com.example.english_app.repository.speaking.SpeakingJobRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.speaking.SpeakingRewardRepository;
@@ -85,6 +86,11 @@ public class SpeakingStore {
 
     public List<SpeakingTurn> history(Long id) {
         return turns.findBySessionIdOrderByTurnIndexAscIdAsc(id);
+    }
+
+    /** {@link #history} without the recorded audio: for the streaming snapshot, polled every 300 ms per client. */
+    public List<SpeakingTurnSummary> historySummaries(Long id) {
+        return turns.findSummariesBySessionId(id);
     }
 
     public SpeakingSession recover(Long userId, String key) {
