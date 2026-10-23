@@ -37,6 +37,7 @@ class TeachingMaterialServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private ClassroomMapper classroomMapper;
     @Mock private TeachingMaterialRepository teachingMaterialRepository;
+    @Mock private com.example.english_app.repository.classroom.SyllabusItemRepository syllabusItemRepository;
     @Mock private CourseAccessService courseAccessService;
     @Mock private StoredFileStore storedFileStore;
     @Mock private FileContentValidator contentValidator;

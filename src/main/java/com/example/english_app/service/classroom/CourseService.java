@@ -5,6 +5,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
+import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.dto.request.classroom.CourseRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
@@ -75,8 +76,12 @@ public class CourseService {
             course.setCefrTarget(request.getCefrTarget());
         if (request.getRequiredPlan() != null)
             course.setRequiredPlan(request.getRequiredPlan());
-        if (request.getIsActive() != null)
+        if (request.getIsActive() != null) {
+            if (!request.getIsActive() && Boolean.TRUE.equals(course.getIsActive())) {
+                requireNoActiveStudents(id);
+            }
             course.setIsActive(request.getIsActive());
+        }
         if (request.getStartDate() != null)
             course.setStartDate(request.getStartDate());
         if (request.getEndDate() != null)
@@ -89,6 +94,16 @@ public class CourseService {
             course.setTeacher(teacher);
         }
         return classroomMapper.toCourseResponse(courseRepository.save(course));
+    }
+
+    /**
+     * The one rule for turning a course off, whichever endpoint does it: not while students are still ACTIVE in it
+     * (they would lose access without being told); students who left or are suspended do not block it.
+     */
+    private void requireNoActiveStudents(Long courseId) {
+        if (courseStudentRepository.existsByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE)) {
+            throw ErrorCode.COURSE_HAS_STUDENTS.toException();
+        }
     }
 
     @Transactional
@@ -106,10 +121,7 @@ public class CourseService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
 
-        if (courseStudentRepository.existsByCourseId(id)) {
-            throw ErrorCode.COURSE_HAS_STUDENTS.toException();
-        }
-
+        requireNoActiveStudents(id);
         course.setIsActive(false);
 
         return classroomMapper.toCourseResponse(courseRepository.save(course));

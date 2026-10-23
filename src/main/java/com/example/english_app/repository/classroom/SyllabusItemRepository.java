@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -14,6 +15,11 @@ import java.util.List;
 
 @Repository
 public interface SyllabusItemRepository extends JpaRepository<SyllabusItem, Long> {
+
+    /** Lessons keep existing without the material when it is deleted. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE SyllabusItem s SET s.material = null WHERE s.material.id = :materialId")
+    int detachMaterial(@Param("materialId") Long materialId);
     @EntityGraph(attributePaths = {"topics"})
     List<SyllabusItem> findAllByCourseId(Long courseId);
 

@@ -76,7 +76,10 @@ class StudentActivityServiceTest {
         when(submissionRepository.findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(
                 7L, DAY.atStartOfDay(), DAY.plusDays(1).atStartOfDay())).thenReturn(List.of(
                 AssignmentSubmission.builder().submittedAt(DAY.atTime(16, 0)).assignment(Assignment.builder().id(3L)
-                        .title("Unit 3").moduleType(ModuleType.VOCABULARY).build()).build()));
+                        .course(courseOf(1L)).title("Unit 3").moduleType(ModuleType.VOCABULARY).build()).build(),
+                // A course taught by someone else: its assignment and grade are not shown to teacher 1.
+                AssignmentSubmission.builder().submittedAt(DAY.atTime(17, 0)).assignment(Assignment.builder().id(4L)
+                        .course(courseOf(9L)).title("Other class").moduleType(ModuleType.VOCABULARY).build()).build()));
         when(vocabularyRepository.findAllById(any())).thenReturn(List.of(
                 Vocabulary.builder().id(11L).word("luggage").build(), Vocabulary.builder().id(12L).word("ticket").build()));
         when(exampleWordRepository.findAllById(any())).thenReturn(List.of(word(30L, "cat")));
@@ -143,6 +146,11 @@ class StudentActivityServiceTest {
         when(todayPlanService.storedPlan(7L, DAY)).thenReturn(Optional.of(plan));
 
         assertThat(service.activities(1L, 7L, DAY).getPlan()).isSameAs(plan);
+    }
+
+    private static com.example.english_app.entity.classroom.Course courseOf(Long teacherId) {
+        return com.example.english_app.entity.classroom.Course.builder()
+                .teacher(com.example.english_app.entity.user.User.builder().id(teacherId).build()).build();
     }
 
     @Test

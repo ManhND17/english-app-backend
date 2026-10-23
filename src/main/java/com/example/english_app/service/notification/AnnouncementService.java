@@ -110,8 +110,10 @@ public class AnnouncementService {
                 .body(body)
                 .recipientCount(recipients.size())
                 .build());
+        // A course announcement opens the course; a system-wide one has nowhere specific to go.
+        JsonNode target = course != null ? NotificationOutboxService.target("COURSE", "courseId", course.getId()) : null;
         recipients.forEach(recipientId -> notificationOutboxService.enqueue(recipientId, NotificationType.ANNOUNCEMENT,
-                title, body, "announcement:" + saved.getId() + ":" + recipientId));
+                title, body, "announcement:" + saved.getId() + ":" + recipientId, target));
         return toResponse(saved);
     }
 
@@ -164,7 +166,8 @@ public class AnnouncementService {
                 skipped++;
                 continue;
             }
-            notificationOutboxService.enqueue(student.getId(), NotificationType.ASSIGNMENT_DUE, title, body, key);
+            notificationOutboxService.enqueue(student.getId(), NotificationType.ASSIGNMENT_DUE, title, body, key,
+                    NotificationOutboxService.assignmentTarget(assignment));
             reminded.add(student.getId());
         }
         if (reminded.isEmpty()) {

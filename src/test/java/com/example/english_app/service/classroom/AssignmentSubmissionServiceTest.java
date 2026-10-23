@@ -90,7 +90,9 @@ class AssignmentSubmissionServiceTest {
     @Test
     void submitNotifiesTheCourseTeacher() {
         Assignment assignment = assignment(3L, 10L);
-        assignment.setTeacher(User.builder().id(2L).build());
+        // Created by teacher 1; the course was handed over to teacher 2, who grades it now.
+        assignment.setTeacher(User.builder().id(1L).build());
+        assignment.getCourse().setTeacher(User.builder().id(2L).build());
         User student = User.builder().id(7L).fullName("Trần Thị Bình").build();
         when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
         when(userRepository.findById(7L)).thenReturn(Optional.of(student));
@@ -128,7 +130,9 @@ class AssignmentSubmissionServiceTest {
 
         assertEquals("https://audio.test/comment.mp3", submission.getTeacherAudioCommentUrl());
         assertEquals(AssignmentSubmissionStatus.GRADED, submission.getStatus());
-        verify(notificationOutboxService).enqueue(eq(7L), any(), any(), any(), eq("submission-graded:4:1"));
+        verify(notificationOutboxService).enqueue(eq(7L), any(), any(), any(), eq("submission-graded:4:1"),
+                argThat(target -> "ASSIGNMENT".equals(target.path("route").asText())
+                        && target.path("assignmentId").asLong() == 3L));
         verify(learningActivityEvents).assignmentGraded(submission);
     }
 
@@ -144,7 +148,7 @@ class AssignmentSubmissionServiceTest {
                 .status(AssignmentSubmissionStatus.GRADED).score(new BigDecimal("95")).build());
         assertEquals(new BigDecimal("95"),submission.getScore());
         assertEquals(2L,submission.getGradingRevision());
-        verify(notificationOutboxService).enqueue(eq(7L),any(),any(),any(),eq("submission-graded:4:2"));
+        verify(notificationOutboxService).enqueue(eq(7L),any(),any(),any(),eq("submission-graded:4:2"),any());
     }
 
     @Test
@@ -162,7 +166,7 @@ class AssignmentSubmissionServiceTest {
         assertEquals(1L, submission.getGradingRevision());
         verify(submissionRepository, never()).save(any());
         verify(learningActivityEvents, never()).assignmentGraded(any());
-        verify(notificationOutboxService, never()).enqueue(any(), any(), any(), any(), any());
+        verify(notificationOutboxService, never()).enqueue(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -276,7 +280,9 @@ class AssignmentSubmissionServiceTest {
         assignment.setModuleType(ModuleType.READING);
         assignment.setRefId(12L);
         assignment.setDeadlineAt(LocalDateTime.now().minusMinutes(1));
-        assignment.setTeacher(User.builder().id(2L).build());
+        // Created by teacher 1; the course was handed over to teacher 2, who grades it now.
+        assignment.setTeacher(User.builder().id(1L).build());
+        assignment.getCourse().setTeacher(User.builder().id(2L).build());
         when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
         when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).fullName("Binh").build()));
         when(submissionRepository.findByAssignmentIdAndStudentId(3L, 7L)).thenReturn(Optional.empty());

@@ -1,5 +1,7 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.dto.request.classroom.CourseRequest;
+import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
@@ -29,7 +31,7 @@ class CourseServiceTest {
         CourseStudentRepository courseStudentRepository = mock(CourseStudentRepository.class);
         CourseService service = new CourseService(mock(UserRepository.class), repository, courseStudentRepository, mock(ClassroomMapper.class), mock(CourseAccessService.class));
         when(repository.findById(1L)).thenReturn(Optional.of(Course.builder().id(1L).isActive(true).build()));
-        when(courseStudentRepository.existsByCourseId(1L)).thenReturn(true);
+        when(courseStudentRepository.existsByCourseIdAndStatus(1L, ClassStudentStatus.ACTIVE)).thenReturn(true);
 
         AppException error = assertThrows(AppException.class, () -> service.deactivate(1L));
         assertEquals(ErrorCode.COURSE_HAS_STUDENTS, error.getErrorCode());
@@ -43,12 +45,27 @@ class CourseServiceTest {
         CourseService service = new CourseService(mock(UserRepository.class), repository, courseStudentRepository, mapper, mock(CourseAccessService.class));
         Course course = Course.builder().id(1L).isActive(true).build();
         when(repository.findById(1L)).thenReturn(Optional.of(course));
-        when(courseStudentRepository.existsByCourseId(1L)).thenReturn(false);
+        // Only students who left or are suspended remain: they do not block it.
+        when(courseStudentRepository.existsByCourseIdAndStatus(1L, ClassStudentStatus.ACTIVE)).thenReturn(false);
         when(repository.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
 
         service.deactivate(1L);
         assertFalse(course.getIsActive());
         verify(repository).save(course);
+    }
+
+    @Test void turningACourseOffThroughUpdateFollowsTheSameRule() {
+        CourseRepository repository = mock(CourseRepository.class);
+        CourseStudentRepository courseStudentRepository = mock(CourseStudentRepository.class);
+        CourseService service = new CourseService(mock(UserRepository.class), repository, courseStudentRepository, mock(ClassroomMapper.class), mock(CourseAccessService.class));
+        when(repository.findById(1L)).thenReturn(Optional.of(Course.builder().id(1L).isActive(true).build()));
+        when(courseStudentRepository.existsByCourseIdAndStatus(1L, ClassStudentStatus.ACTIVE)).thenReturn(true);
+        CourseRequest request = new CourseRequest();
+        request.setIsActive(false);
+
+        AppException error = assertThrows(AppException.class, () -> service.updateCourse(1L, request));
+        assertEquals(ErrorCode.COURSE_HAS_STUDENTS, error.getErrorCode());
+        verify(repository, never()).save(any());
     }
 
     @Test void getCourseChecksTeacherOwnership() {

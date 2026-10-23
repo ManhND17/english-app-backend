@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.dto.response.classroom.SubmissionResultResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -41,6 +42,7 @@ public class AssignmentReferenceService {
     private final SkillExerciseRepository exerciseRepository;
     private final SkillExerciseAttemptRepository attemptRepository;
     private final SkillExerciseService skillExerciseService;
+    private final AssignmentSubmissionRepository submissionRepository;
 
     /** Practice logs whose refId points to an IPA example word; IPA practice currently writes IPA_PHONEME. */
     private static final Set<PracticeType> WORD_PRACTICE_TYPES = EnumSet.of(PracticeType.WORD, PracticeType.IPA_PHONEME);
@@ -61,19 +63,29 @@ public class AssignmentReferenceService {
         if (!exists) throw ErrorCode.INVALID_REQUEST.toException();
     }
 
+    /**
+     * The result must be the student's own, of the assigned content, done after it was assigned (not an earlier
+     * practice), and not already handed in for another assignment.
+     */
     public void validateResult(Assignment assignment, Long studentId, Long resultId) {
         if (resultId == null || resultId <= 0) throw ErrorCode.INVALID_REQUEST.toException();
+        if (submissionRepository.existsByStudentIdAndResultRefIdAndAssignmentModuleTypeAndAssignmentIdNot(
+                studentId, resultId, assignment.getModuleType(), assignment.getId())) {
+            throw ErrorCode.INVALID_REQUEST.toException();
+        }
         boolean matches = switch (assignment.getModuleType()) {
             case PRONUNCIATION -> practiceRepository.findById(resultId)
                     .filter(result -> result.getStudent().getId().equals(studentId)
                             && WORD_PRACTICE_TYPES.contains(result.getPracticeType())
-                            && result.getRefId().equals(assignment.getRefId())).isPresent();
+                            && result.getRefId().equals(assignment.getRefId())
+                            && doneAfterAssigned(result.getPracticedAt(), assignment)).isPresent();
             // Vocabulary assignments are submitted as a whole word list (VocabularyAssignmentService), never by one result.
             case VOCABULARY -> false;
             case SPEAKING -> sessionRepository.findById(resultId)
                     .filter(result -> result.getStudent().getId().equals(studentId)
                             && result.getScenario().getId().longValue() == assignment.getRefId()
-                            && "COMPLETED".equals(result.getStatus())).isPresent();
+                            && "COMPLETED".equals(result.getStatus())
+                            && doneAfterAssigned(result.getStartedAt(), assignment)).isPresent();
             // Only an attempt submitted after the content was assigned counts, not an earlier practice of it.
             case READING, LISTENING, GRAMMAR -> attemptRepository.findById(resultId)
                     .filter(result -> result.getStudent().getId().equals(studentId)
@@ -149,6 +161,11 @@ public class AssignmentReferenceService {
                             .skillExerciseResult(result)
                             .build());
         };
+    }
+
+    private static boolean doneAfterAssigned(LocalDateTime doneAt, Assignment assignment) {
+        LocalDateTime assignedAt = assignedAt(assignment);
+        return doneAt != null && (assignedAt == null || doneAt.isAfter(assignedAt));
     }
 
     /** When the content was assigned: the latest content change, else creation. */

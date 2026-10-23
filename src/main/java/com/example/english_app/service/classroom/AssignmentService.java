@@ -105,11 +105,11 @@ public class AssignmentService {
         courseAccessService.requireCourseTeacher(teacherId, course);
         Page<Assignment> pageResult = assignmentRepository.findAllByCourseIdWithKeyword(courseId, keyword, pageable);
         long activeStudents = courseStudentRepository.countByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE);
-        Map<Long, Map<AssignmentSubmissionStatus, Long>> counts = countSubmissions(pageResult.getContent());
+        Map<Long, SubmissionCounts> counts = countSubmissions(pageResult.getContent());
         return toPageResponse(pageResult, assignment -> {
             AssignmentResponse response = classroomMapper.toAssignmentResponse(assignment);
             response.setSubmissionStats(buildStats(activeStudents,
-                    counts.getOrDefault(assignment.getId(), Map.of())));
+                    counts.getOrDefault(assignment.getId(), SubmissionCounts.NONE)));
             return response;
         });
     }
@@ -124,8 +124,8 @@ public class AssignmentService {
         LocalDateTime now = LocalDateTime.now();
         long submitted = 0;
         long pending = 0;
-        for (Map<AssignmentSubmissionStatus, Long> byStatus : countSubmissions(assignments).values()) {
-            AssignmentSubmissionStatsResponse stats = buildStats(activeStudents, byStatus);
+        for (SubmissionCounts submissionCounts : countSubmissions(assignments).values()) {
+            AssignmentSubmissionStatsResponse stats = buildStats(activeStudents, submissionCounts);
             submitted += stats.getSubmittedCount();
             pending += stats.getSubmittedCount() - stats.getGradedCount();
         }
@@ -208,31 +208,39 @@ public class AssignmentService {
                 .build();
     }
 
-    private Map<Long, Map<AssignmentSubmissionStatus, Long>> countSubmissions(List<Assignment> assignments) {
+    /** Submissions of one assignment by status, and how many came in after the deadline. */
+    private record SubmissionCounts(Map<AssignmentSubmissionStatus, Long> byStatus, long late) {
+        static final SubmissionCounts NONE = new SubmissionCounts(Map.of(), 0);
+    }
+
+    private Map<Long, SubmissionCounts> countSubmissions(List<Assignment> assignments) {
         if (assignments.isEmpty()) {
             return Map.of();
         }
         List<Long> ids = assignments.stream().map(Assignment::getId).toList();
-        Map<Long, Map<AssignmentSubmissionStatus, Long>> counts = new HashMap<>();
+        Map<Long, Map<AssignmentSubmissionStatus, Long>> byStatus = new HashMap<>();
+        Map<Long, Long> late = new HashMap<>();
         for (AssignmentSubmissionRepository.SubmissionStatusCount row
                 : submissionRepository.countByAssignmentIdsAndStatus(ids, ClassStudentStatus.ACTIVE)) {
-            counts.computeIfAbsent(row.getAssignmentId(), id -> new EnumMap<>(AssignmentSubmissionStatus.class))
+            byStatus.computeIfAbsent(row.getAssignmentId(), id -> new EnumMap<>(AssignmentSubmissionStatus.class))
                     .put(row.getStatus(), row.getTotal());
+            late.merge(row.getAssignmentId(), row.getLate() != null ? row.getLate() : 0L, Long::sum);
         }
+        Map<Long, SubmissionCounts> counts = new HashMap<>();
+        byStatus.forEach((id, statuses) -> counts.put(id, new SubmissionCounts(statuses, late.getOrDefault(id, 0L))));
         return counts;
     }
 
-    private AssignmentSubmissionStatsResponse buildStats(long activeStudents,
-            Map<AssignmentSubmissionStatus, Long> byStatus) {
-        long submitted = byStatus.getOrDefault(AssignmentSubmissionStatus.SUBMITTED, 0L);
-        long late = byStatus.getOrDefault(AssignmentSubmissionStatus.LATE, 0L);
-        long graded = byStatus.getOrDefault(AssignmentSubmissionStatus.GRADED, 0L);
+    private AssignmentSubmissionStatsResponse buildStats(long activeStudents, SubmissionCounts counts) {
+        long submitted = counts.byStatus().getOrDefault(AssignmentSubmissionStatus.SUBMITTED, 0L);
+        long lateUngraded = counts.byStatus().getOrDefault(AssignmentSubmissionStatus.LATE, 0L);
+        long graded = counts.byStatus().getOrDefault(AssignmentSubmissionStatus.GRADED, 0L);
         return AssignmentSubmissionStatsResponse.builder()
                 .activeStudents(activeStudents)
-                .submittedCount(submitted + late + graded)
-                .lateCount(late)
+                .submittedCount(submitted + lateUngraded + graded)
+                .lateCount(counts.late())
                 .gradedCount(graded)
-                .notSubmittedCount(Math.max(0L, activeStudents - submitted - late - graded))
+                .notSubmittedCount(Math.max(0L, activeStudents - submitted - lateUngraded - graded))
                 .build();
     }
 
@@ -273,6 +281,10 @@ public class AssignmentService {
             }
         }
         Assignment saved = assignmentRepository.save(assignment);
+        if (deadlineChanged) {
+            // Extended: submissions now on time are no longer LATE; shortened: those after it become LATE.
+            submissionRepository.recomputeLateness(assignment.getId(), assignment.getDeadlineAt());
+        }
         if (deadlineChanged || contentChanged) {
             // Only what a student acts on; a reworded title or description is not worth a notification.
             String body = contentChanged

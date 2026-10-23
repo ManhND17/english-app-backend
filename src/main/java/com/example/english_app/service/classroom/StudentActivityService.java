@@ -76,6 +76,11 @@ public class StudentActivityService {
     private final ObjectMapper objectMapper;
 
     /** {@code date} null = today (Vietnam time). Same access as the progress endpoint. */
+    private static boolean taughtBy(AssignmentSubmission submission, Long teacherId) {
+        var course = submission.getAssignment().getCourse();
+        return course != null && course.getTeacher() != null && teacherId.equals(course.getTeacher().getId());
+    }
+
     public StudentActivityResponse activities(Long actorId, Long studentId, LocalDate date) {
         courseAccessService.requireStudentViewer(actorId, studentId);
         LocalDate day = date != null ? date : LocalDate.now(AppTimeZone.ZONE);
@@ -86,8 +91,12 @@ public class StudentActivityService {
                 .findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(studentId, from, to).stream()
                 .filter(event -> !HIDDEN.contains(event.getEventType()))
                 .toList();
+        // Assignments and grades stay per course: a teacher sees only the submissions of courses they teach.
+        boolean everyCourse = courseAccessService.seesEveryCourse(actorId);
         List<AssignmentSubmission> submissions = submissionRepository
-                .findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(studentId, from, to);
+                .findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(studentId, from, to).stream()
+                .filter(submission -> everyCourse || taughtBy(submission, actorId))
+                .toList();
         Titles titles = titles(events);
 
         List<StudentActivityResponse.Item> items = new ArrayList<>();

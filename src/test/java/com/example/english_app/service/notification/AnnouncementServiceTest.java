@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
@@ -90,10 +91,11 @@ class AnnouncementServiceTest {
         assertThat(sent.kind()).isEqualTo(Announcement.Kind.ANNOUNCEMENT);
         assertThat(sent.courseName()).isEqualTo("IELTS A2");
         verify(courseAccessService).requireTeacherOrAdmin(2L, course);
-        verify(outboxService).enqueue(10L, NotificationType.ANNOUNCEMENT, "Nghỉ học thứ Sáu", "Lớp nghỉ 1 buổi.",
-                "announcement:99:10");
-        verify(outboxService).enqueue(11L, NotificationType.ANNOUNCEMENT, "Nghỉ học thứ Sáu", "Lớp nghỉ 1 buổi.",
-                "announcement:99:11");
+        verify(outboxService).enqueue(eq(10L), eq(NotificationType.ANNOUNCEMENT), eq("Nghỉ học thứ Sáu"),
+                eq("Lớp nghỉ 1 buổi."), eq("announcement:99:10"), argThat(target -> "COURSE".equals(target.path("route").asText())
+                        && target.path("courseId").asLong() == 5L));
+        verify(outboxService).enqueue(eq(11L), eq(NotificationType.ANNOUNCEMENT), eq("Nghỉ học thứ Sáu"),
+                eq("Lớp nghỉ 1 buổi."), eq("announcement:99:11"), any());
     }
 
     @Test
@@ -115,7 +117,7 @@ class AnnouncementServiceTest {
                 .isInstanceOfSatisfying(AppException.class, exception -> assertThat(exception.getErrorCode())
                         .isEqualTo(ErrorCode.COURSE_ACCESS_DENIED));
 
-        verify(outboxService, never()).enqueue(anyLong(), any(), anyString(), anyString(), anyString());
+        verify(outboxService, never()).enqueue(anyLong(), any(), anyString(), anyString(), anyString(), any());
     }
 
     @Test
@@ -128,7 +130,7 @@ class AnnouncementServiceTest {
                 new AnnouncementRequest(Announcement.Audience.ALL_USERS, null, "Bảo trì", "Hệ thống bảo trì tối nay."));
 
         assertThat(sent.recipientCount()).isEqualTo(3);
-        verify(outboxService, never()).enqueue(eq(1L), any(), anyString(), anyString(), anyString());
+        verify(outboxService, never()).enqueue(eq(1L), any(), anyString(), anyString(), anyString(), any());
     }
 
     @Test
@@ -146,8 +148,10 @@ class AnnouncementServiceTest {
         assertThat(result.announcement().kind()).isEqualTo(Announcement.Kind.ASSIGNMENT_REMINDER);
         assertThat(result.announcement().audience()).isEqualTo(Announcement.Audience.COURSE);
         verify(outboxService).enqueue(eq(11L), eq(NotificationType.ASSIGNMENT_DUE), eq("Nhắc nộp bài: Unit 3"),
-                contains("Lời nhắn: Cố lên nhé"), startsWith("assignment-reminder:7:11:"));
-        verify(outboxService, never()).enqueue(eq(10L), any(), anyString(), anyString(), anyString());
+                contains("Lời nhắn: Cố lên nhé"), startsWith("assignment-reminder:7:11:"),
+                argThat(target -> "ASSIGNMENT".equals(target.path("route").asText())
+                        && target.path("assignmentId").asLong() == 7L));
+        verify(outboxService, never()).enqueue(eq(10L), any(), anyString(), anyString(), anyString(), any());
     }
 
     @Test

@@ -53,6 +53,7 @@ class AssignmentReferenceServiceTest {
     @Mock private SkillExerciseRepository exerciseRepository;
     @Mock private SkillExerciseAttemptRepository attemptRepository;
     @Mock private SkillExerciseService skillExerciseService;
+    @Mock private com.example.english_app.repository.classroom.AssignmentSubmissionRepository submissionRepository;
     @InjectMocks private AssignmentReferenceService service;
 
     @Test
@@ -61,6 +62,30 @@ class AssignmentReferenceServiceTest {
         when(practiceRepository.findById(8L)).thenReturn(Optional.of(practiceLog(42L)));
 
         assertDoesNotThrow(() -> service.validateResult(assignment, 7L, 8L));
+    }
+
+    @Test
+    void rejectsAPracticeDoneBeforeTheAssignment() {
+        Assignment assignment = pronunciationAssignment(42L);
+        PronunciationPracticeLog earlier = practiceLog(42L);
+        earlier.setPracticedAt(assignment.getCreatedAt().minusDays(7));
+        when(practiceRepository.findById(8L)).thenReturn(Optional.of(earlier));
+
+        AppException error = assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 8L));
+
+        assertEquals(ErrorCode.INVALID_REQUEST, error.getErrorCode());
+    }
+
+    @Test
+    void rejectsAResultAlreadyHandedInForAnotherAssignment() {
+        Assignment assignment = pronunciationAssignment(42L);
+        when(submissionRepository.existsByStudentIdAndResultRefIdAndAssignmentModuleTypeAndAssignmentIdNot(
+                7L, 8L, ModuleType.PRONUNCIATION, 3L)).thenReturn(true);
+
+        AppException error = assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 8L));
+
+        assertEquals(ErrorCode.INVALID_REQUEST, error.getErrorCode());
+        verifyNoInteractions(practiceRepository);
     }
 
     @Test
@@ -206,12 +231,13 @@ class AssignmentReferenceServiceTest {
     }
 
     private Assignment pronunciationAssignment(Long wordId) {
-        return Assignment.builder().id(3L).moduleType(ModuleType.PRONUNCIATION).refId(wordId).build();
+        return Assignment.builder().id(3L).moduleType(ModuleType.PRONUNCIATION).refId(wordId)
+                .createdAt(java.time.LocalDateTime.now().minusDays(1)).build();
     }
 
     private PronunciationPracticeLog practiceLog(Long wordId) {
         return PronunciationPracticeLog.builder().id(8L).student(User.builder().id(7L).build())
-                .practiceType(PracticeType.IPA_PHONEME).refId(wordId)
+                .practiceType(PracticeType.IPA_PHONEME).refId(wordId).practicedAt(java.time.LocalDateTime.now())
                 .overallScore((short) 88).fluencyScore((short) 70).completenessScore((short) 90).build();
     }
 }

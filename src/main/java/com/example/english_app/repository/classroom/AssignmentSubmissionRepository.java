@@ -1,5 +1,7 @@
 package com.example.english_app.repository.classroom;
 
+import org.springframework.data.jpa.repository.Modifying;
+import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
 import com.example.english_app.entity.enums.ClassStudentStatus;
@@ -23,6 +25,10 @@ import org.springframework.data.repository.query.Param;
 public interface AssignmentSubmissionRepository extends JpaRepository<AssignmentSubmission, Long> {
     boolean existsByAssignmentId(Long assignmentId);
 
+    /** Whether the student already handed this result in for another assignment of the same kind. */
+    boolean existsByStudentIdAndResultRefIdAndAssignmentModuleTypeAndAssignmentIdNot(
+            Long studentId, Long resultRefId, ModuleType moduleType, Long assignmentId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from AssignmentSubmission s where s.id = :id")
     Optional<AssignmentSubmission> findByIdForUpdate(@Param("id") Long id);
@@ -34,8 +40,13 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
     Page<AssignmentSubmission> findAllByAssignmentIdAndStatus(Long assignmentId, AssignmentSubmissionStatus status,
             Pageable pageable);
 
-    /** Counts submissions per assignment and status, only for students whose enrollment has the given status. */
-    @Query("SELECT s.assignment.id AS assignmentId, s.status AS status, COUNT(s) AS total " +
+    /**
+     * Counts submissions per assignment and status, only for students whose enrollment has the given status;
+     * {@code late}: how many of them came in after the deadline, whatever their status (a graded one stays late).
+     */
+    @Query("SELECT s.assignment.id AS assignmentId, s.status AS status, COUNT(s) AS total, " +
+            "SUM(CASE WHEN s.assignment.deadlineAt IS NOT NULL AND s.submittedAt > s.assignment.deadlineAt " +
+            "THEN 1 ELSE 0 END) AS late " +
             "FROM AssignmentSubmission s WHERE s.assignment.id IN :assignmentIds " +
             "AND EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course.id = s.assignment.course.id " +
             "AND cs.student.id = s.student.id AND cs.status = :enrollmentStatus) " +
@@ -50,7 +61,20 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
         AssignmentSubmissionStatus getStatus();
 
         Long getTotal();
+
+        Long getLate();
     }
+
+    /** The deadline changed: ungraded submissions after it become LATE, those before it SUBMITTED again. */
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE AssignmentSubmission s SET s.status = CASE " +
+            "WHEN :deadline IS NOT NULL AND s.submittedAt > :deadline " +
+            "THEN com.example.english_app.entity.enums.AssignmentSubmissionStatus.LATE " +
+            "ELSE com.example.english_app.entity.enums.AssignmentSubmissionStatus.SUBMITTED END " +
+            "WHERE s.assignment.id = :assignmentId AND s.status IN (" +
+            "com.example.english_app.entity.enums.AssignmentSubmissionStatus.SUBMITTED, " +
+            "com.example.english_app.entity.enums.AssignmentSubmissionStatus.LATE)")
+    int recomputeLateness(@Param("assignmentId") Long assignmentId, @Param("deadline") LocalDateTime deadline);
 
     Optional<AssignmentSubmission> findByAssignmentIdAndStudentId(Long assignmentId, Long studentId);
 

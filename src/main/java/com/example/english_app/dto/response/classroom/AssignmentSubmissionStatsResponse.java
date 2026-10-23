@@ -10,7 +10,7 @@ public class AssignmentSubmissionStatsResponse {
     private Long activeStudents;
     /** All submissions (SUBMITTED + LATE + GRADED). */
     private Long submittedCount;
-    /** Late submissions not graded yet; grading replaces LATE with GRADED. */
+    /** Submissions that came in after the deadline, graded or not (status LATE only marks the ungraded ones). */
     private Long lateCount;
     private Long gradedCount;
     private Long notSubmittedCount;

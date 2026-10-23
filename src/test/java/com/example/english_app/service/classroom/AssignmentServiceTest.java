@@ -67,7 +67,8 @@ class AssignmentServiceTest {
                 .thenReturn(List.of(
                         count(3L, AssignmentSubmissionStatus.SUBMITTED, 1L),
                         count(3L, AssignmentSubmissionStatus.LATE, 1L),
-                        count(3L, AssignmentSubmissionStatus.GRADED, 2L)));
+                        // One of the two graded submissions came in after the deadline: it is still late.
+                        count(3L, AssignmentSubmissionStatus.GRADED, 2L, 1L)));
         when(classroomMapper.toAssignmentResponse(any()))
                 .thenAnswer(invocation -> AssignmentResponse.builder()
                         .id(invocation.<Assignment>getArgument(0).getId()).build());
@@ -78,7 +79,7 @@ class AssignmentServiceTest {
         AssignmentSubmissionStatsResponse stats = page.getContent().get(0).getSubmissionStats();
         assertEquals(5L, stats.getActiveStudents());
         assertEquals(4L, stats.getSubmittedCount());
-        assertEquals(1L, stats.getLateCount());
+        assertEquals(2L, stats.getLateCount());
         assertEquals(2L, stats.getGradedCount());
         assertEquals(1L, stats.getNotSubmittedCount());
         AssignmentSubmissionStatsResponse empty = page.getContent().get(1).getSubmissionStats();
@@ -227,6 +228,8 @@ class AssignmentServiceTest {
         verify(announcementService).notifyPendingStudents(eq(assignment),
                 eq(com.example.english_app.entity.enums.NotificationType.ASSIGNMENT), eq("Bài tập đã thay đổi"),
                 org.mockito.ArgumentMatchers.contains("20:00 02/11/2026"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        // Submissions are sorted again into LATE / SUBMITTED against the new deadline.
+        verify(submissionRepository).recomputeLateness(3L, LocalDateTime.of(2026, 11, 2, 20, 0));
     }
 
     @Test
@@ -277,10 +280,16 @@ class AssignmentServiceTest {
 
     private AssignmentSubmissionRepository.SubmissionStatusCount count(Long assignmentId,
             AssignmentSubmissionStatus status, Long total) {
+        return count(assignmentId, status, total, status == AssignmentSubmissionStatus.LATE ? total : 0L);
+    }
+
+    private AssignmentSubmissionRepository.SubmissionStatusCount count(Long assignmentId,
+            AssignmentSubmissionStatus status, Long total, Long late) {
         return new AssignmentSubmissionRepository.SubmissionStatusCount() {
             @Override public Long getAssignmentId() { return assignmentId; }
             @Override public AssignmentSubmissionStatus getStatus() { return status; }
             @Override public Long getTotal() { return total; }
+            @Override public Long getLate() { return late; }
         };
     }
 }

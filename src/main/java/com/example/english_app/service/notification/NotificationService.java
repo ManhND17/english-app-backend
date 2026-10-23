@@ -42,6 +42,9 @@ public class NotificationService {
     @Transactional
     public void registerDeviceToken(DeviceTokenRequest request) {
         Long currentUserId = getCurrentUserId();
+        // Someone else signed in on this device before (and the app could not unregister): their notifications must
+        // not keep arriving here.
+        userDeviceTokenRepository.deleteByTokenOfOtherUsers(request.getToken(), currentUserId);
         userDeviceTokenRepository.findByUserIdAndToken(currentUserId, request.getToken())
                 .orElseGet(() -> {
                     User user = userRepository.getReferenceById(currentUserId);

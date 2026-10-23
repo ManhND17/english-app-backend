@@ -97,8 +97,10 @@ public class AssignmentSubmissionService {
         if (assignment.getModuleType().isSkillExercise()) {
             saved = gradeSkillExercise(saved, resultRefId);
         }
-        if (assignment.getTeacher() != null) {
-            notificationOutboxService.enqueue(assignment.getTeacher().getId(), NotificationType.ASSIGNMENT,
+        // The course's current teacher grades it (assignment.teacher is whoever created it, maybe replaced since).
+        User grader = assignment.getCourse().getTeacher();
+        if (grader != null) {
+            notificationOutboxService.enqueue(grader.getId(), NotificationType.ASSIGNMENT,
                     late ? "Bài nộp trễ" : "Bài nộp mới",
                     student.getFullName() + " đã nộp bài \"" + assignment.getTitle() + "\"" + (late ? " (sau hạn nộp)." : "."),
                     "submission-received:" + saved.getId() + ":" + submittedAt,
@@ -164,7 +166,8 @@ public class AssignmentSubmissionService {
         notificationOutboxService.enqueue(savedSubmission.getStudent().getId(), NotificationType.GRADE,
             "Đã có điểm", 
             "Bài tập " + savedSubmission.getAssignment().getTitle() + " đã được chấm điểm.", 
-            "submission-graded:" + savedSubmission.getId() + ":" + savedSubmission.getGradingRevision());
+            "submission-graded:" + savedSubmission.getId() + ":" + savedSubmission.getGradingRevision(),
+            NotificationOutboxService.assignmentTarget(savedSubmission.getAssignment()));
 
         return classroomMapper.toAssignmentSubmissionResponse(savedSubmission);
     }

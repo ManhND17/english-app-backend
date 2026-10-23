@@ -25,6 +25,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.classroom.SyllabusItemRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.integration.CloudinaryService;
@@ -48,6 +49,7 @@ public class TeachingMaterialService {
     private final UserRepository userRepository;
     private final ClassroomMapper classroomMapper;
     private final TeachingMaterialRepository teachingMaterialRepository;
+    private final SyllabusItemRepository syllabusItemRepository;
     private final CourseAccessService courseAccessService;
     private final StoredFileStore storedFileStore;
     private final FileContentValidator contentValidator;
@@ -155,6 +157,8 @@ public class TeachingMaterialService {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
         courseAccessService.requireTeacherOrAdmin(teacherId, material.getCourse());
+        // Lessons of the syllabus pointing at it (foreign key without ON DELETE) keep existing, without the material.
+        syllabusItemRepository.detachMaterial(material.getId());
         teachingMaterialRepository.delete(material);
         storedFileStore.queueMaterialDeletion(material.getId(), material.getFileUrl(),
                 material.getCloudinaryPublicId(), material.getCloudinaryResourceType());

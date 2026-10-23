@@ -61,6 +61,11 @@ public class CourseAccessService {
         return enrollment;
     }
 
+    /** Whether the actor sees every course's assignments and grades (admins), not only their own courses'. */
+    public boolean seesEveryCourse(Long actorId) {
+        return userRepository.findById(actorId).map(actor -> actor.getRole() == Role.ADMIN).orElse(false);
+    }
+
     /**
      * Learner-wide data (progress, streak, roadmap) of a student: admins, or a teacher with the student ACTIVE in
      * one of their courses. Assignments and grades stay per course and use requireCourseTeacher instead.

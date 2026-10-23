@@ -1,6 +1,7 @@
 package com.example.english_app.service.notification;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.OutboxEventStatus;
 import com.example.english_app.entity.notification.NotificationOutboxEvent;
@@ -55,6 +56,11 @@ public class NotificationOutboxService {
                 .availableAt(LocalDateTime.now())
                 .build());
         publisher.publishEvent(new NotificationOutboxEventCreatedEvent(this));
+    }
+
+    /** The assignment, for its student: where a grade or a reminder leads. */
+    public static ObjectNode assignmentTarget(Assignment assignment) {
+        return target("ASSIGNMENT", "courseId", assignment.getCourse().getId(), "assignmentId", assignment.getId());
     }
 
     /** A notification target: {@code target("ASSIGNMENT", "courseId", 10, "assignmentId", 3)}. */
