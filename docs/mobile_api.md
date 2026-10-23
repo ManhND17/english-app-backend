@@ -6,6 +6,7 @@ Tài liệu này tổng hợp các contract mobile đã thay đổi. Contract ch
 - Today Plan và adaptive learning: [module_5/mobile_integration_guide.md](module_5/mobile_integration_guide.md)
 - Custom speaking scenarios: [module_3/custom_scenario_mobile_guide.md](module_3/custom_scenario_mobile_guide.md)
 - Luyện Đọc · Nghe · Ngữ pháp: [LRG/skill_practice_mobile_guide.md](LRG/skill_practice_mobile_guide.md)
+- Thông báo và push: [notifications_mobile_guide.md](notifications_mobile_guide.md)
 
 ## 1. Quy ước chung
 
@@ -33,6 +34,7 @@ Tài liệu này tổng hợp các contract mobile đã thay đổi. Contract ch
 | `/skill-exercises/**` | Mới: bài luyện Đọc, Nghe, Ngữ pháp (danh sách, làm bài, nộp, lịch sử) |
 | `GET /recommendations/today` | Thêm loại mục `SKILL_EXERCISE`, route `SKILL_EXERCISE` |
 | Bài tập lớp | Thêm `moduleType` `READING`, `LISTENING`, `GRAMMAR`, tự chấm khi nộp |
+| `GET /notifications`, push FCM | Thêm `target` (nơi mở khi chạm), loại `ANNOUNCEMENT`; xem mục 7 |
 
 ## 3. Study time và roadmap history
 
@@ -139,7 +141,12 @@ Subscription plan thêm:
 - Backend trả `8116` nếu vẫn gửi audio/text sau khi hết lượt.
 - Hints có thể trả `phrases: []`; Flutter hiển thị trạng thái không có gợi ý.
 
-## 7. Checklist release mobile
+## 7. Thông báo
+
+Xem [notifications_mobile_guide.md](notifications_mobile_guide.md): API danh sách / đã đọc / token, `target` và bảng
+`route`, các loại thông báo, thông báo tự động, dữ liệu push FCM.
+
+## 8. Checklist release mobile
 
 - Model parse được các field mới nhưng không crash khi backend cũ chưa trả field.
 - Account deletion chỉ logout sau `202` và `identityReleased=true`.
@@ -147,3 +154,4 @@ Subscription plan thêm:
 - UI custom speaking hiển thị quota và khóa gửi khi hết turn.
 - Lỗi được xử lý bằng numeric `code`, không so sánh message.
 - Luyện kỹ năng: theo checklist trong [LRG/skill_practice_mobile_guide.md](LRG/skill_practice_mobile_guide.md) mục 9.
+- Thông báo: theo checklist trong [notifications_mobile_guide.md](notifications_mobile_guide.md) mục 8.
