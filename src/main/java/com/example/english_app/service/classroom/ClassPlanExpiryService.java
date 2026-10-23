@@ -11,6 +11,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import com.example.english_app.entity.classroom.CourseStudent;
+import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.notification.NotificationOutboxService;
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * Removes students from courses their plan no longer covers, once a day (ClassPlanExpiryJob): the enrollment turns
@@ -24,6 +29,7 @@ import java.time.LocalDateTime;
 public class ClassPlanExpiryService {
 
     private final CourseStudentRepository courseStudentRepository;
+    private final NotificationOutboxService notificationOutboxService;
 
     @Value("${classroom.plan-expiry.grace:PT24H}")
     private Duration grace;
@@ -34,13 +40,24 @@ public class ClassPlanExpiryService {
         int removed = 0;
         for (PlanName required : PlanName.values()) {
             if (required != PlanName.BASIC) {
-                removed += courseStudentRepository.deactivateWithoutPlan(
-                        required, PlanAccessService.plansCovering(required), coveredSince);
+                List<PlanName> covering = PlanAccessService.plansCovering(required);
+                List<CourseStudent> leaving = courseStudentRepository.findActiveWithoutPlan(required, covering, coveredSince);
+                removed += courseStudentRepository.deactivateWithoutPlan(required, covering, coveredSince);
+                leaving.forEach(this::notifyRemoved);
             }
         }
         if (removed > 0) {
             log.info("Removed {} student(s) from courses their plan no longer covers", removed);
         }
         return removed;
+    }
+
+    private void notifyRemoved(CourseStudent enrollment) {
+        notificationOutboxService.enqueue(enrollment.getStudent().getId(), NotificationType.SYSTEM,
+                "Tạm rời lớp " + enrollment.getCourse().getName(),
+                "Gói hiện tại của bạn không còn bao gồm lớp " + enrollment.getCourse().getName()
+                        + ". Gia hạn hoặc nâng cấp gói để tiếp tục học.",
+                "class-plan-expired:" + enrollment.getId() + ":" + LocalDate.now(),
+                NotificationOutboxService.target("SUBSCRIPTION"));
     }
 }

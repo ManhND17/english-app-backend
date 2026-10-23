@@ -4,6 +4,7 @@ import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
@@ -17,6 +18,7 @@ import java.util.Map;
 public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Override
     public OAuth2User loadUser(OAuth2UserRequest request) {
@@ -40,7 +42,9 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                     newUser.setRole(Role.STUDENT);
                     newUser.setIsActive(true);
                     newUser.setPassword(java.util.UUID.randomUUID().toString());
-                    return userRepository.save(newUser);
+                    User created = userRepository.save(newUser);
+                    notificationService.sendWelcome(created);
+                    return created;
                 });
         return new CustomOAuth2User(user, attributes);
     }

@@ -106,7 +106,10 @@ class AssignmentSubmissionServiceTest {
         service.submitAssignment(7L, 10L, 3L, null);
 
         verify(notificationOutboxService).enqueue(eq(2L), eq(com.example.english_app.entity.enums.NotificationType.ASSIGNMENT),
-                eq("Bài nộp mới"), argThat(body -> body.contains("Trần Thị Bình")), argThat(key -> key.startsWith("submission-received:5:")));
+                eq("Bài nộp mới"), argThat(body -> body.contains("Trần Thị Bình")), argThat(key -> key.startsWith("submission-received:5:")),
+                argThat(target -> "SUBMISSION".equals(target.path("route").asText())
+                        && target.path("courseId").asLong() == 10L && target.path("assignmentId").asLong() == 3L
+                        && target.path("submissionId").asLong() == 5L));
     }
 
     @Test
@@ -142,6 +145,24 @@ class AssignmentSubmissionServiceTest {
         assertEquals(new BigDecimal("95"),submission.getScore());
         assertEquals(2L,submission.getGradingRevision());
         verify(notificationOutboxService).enqueue(eq(7L),any(),any(),any(),eq("submission-graded:4:2"));
+    }
+
+    @Test
+    void savingAnUnchangedGradeAgainNotifiesNobody() {
+        Assignment assignment = assignment(3L, 10L);
+        AssignmentSubmission submission = AssignmentSubmission.builder().id(4L).assignment(assignment)
+                .student(User.builder().id(7L).build()).status(AssignmentSubmissionStatus.GRADED)
+                .score(new BigDecimal("90.0")).teacherCommentText("Tốt").gradingRevision(1L).build();
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(submissionRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(submission));
+
+        service.gradeSubmission(1L, 10L, 3L, 4L, GradeSubmissionRequest.builder()
+                .status(AssignmentSubmissionStatus.GRADED).score(new BigDecimal("90")).teacherCommentText("Tốt ").build());
+
+        assertEquals(1L, submission.getGradingRevision());
+        verify(submissionRepository, never()).save(any());
+        verify(learningActivityEvents, never()).assignmentGraded(any());
+        verify(notificationOutboxService, never()).enqueue(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -277,7 +298,7 @@ class AssignmentSubmissionServiceTest {
                         && submission.getGradingRevision() == 1L
                         && submission.getResultRefId() == 501L));
         // The teacher still learns it came in after the deadline.
-        verify(notificationOutboxService).enqueue(eq(2L), any(), eq("Bài nộp trễ"), any(), any());
+        verify(notificationOutboxService).enqueue(eq(2L), any(), eq("Bài nộp trễ"), any(), any(), any());
     }
 
     @Test

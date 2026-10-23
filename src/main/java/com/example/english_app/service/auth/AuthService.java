@@ -12,6 +12,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.security.oauth2.OAuth2ExchangeCodeService;
+import com.example.english_app.service.notification.NotificationService;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +40,7 @@ public class AuthService {
     private final EmailService emailService;
     private final RedisTemplate<String, String> redisTemplate;
     private final OAuth2ExchangeCodeService oAuth2ExchangeCodeService;
+    private final NotificationService notificationService;
 
     public UserResponse register(RegisterRequest request) {
 
@@ -59,6 +61,7 @@ public class AuthService {
         user.setOnboardingCompleted(false);
 
         userRepository.save(user);
+        notificationService.sendWelcome(user);
 
         // emailService.sendWelcomeEmail(user.getEmail(), user.getFullName());
 

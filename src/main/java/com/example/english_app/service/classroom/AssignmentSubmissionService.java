@@ -3,7 +3,9 @@ package com.example.english_app.service.classroom;
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
@@ -99,9 +101,16 @@ public class AssignmentSubmissionService {
             notificationOutboxService.enqueue(assignment.getTeacher().getId(), NotificationType.ASSIGNMENT,
                     late ? "Bài nộp trễ" : "Bài nộp mới",
                     student.getFullName() + " đã nộp bài \"" + assignment.getTitle() + "\"" + (late ? " (sau hạn nộp)." : "."),
-                    "submission-received:" + saved.getId() + ":" + submittedAt);
+                    "submission-received:" + saved.getId() + ":" + submittedAt,
+                    submissionTarget(assignment, saved));
         }
         return classroomMapper.toAssignmentSubmissionResponse(saved);
+    }
+
+    /** The notification target of one submission: the web opens it on the grading page. */
+    static ObjectNode submissionTarget(Assignment assignment, AssignmentSubmission submission) {
+        return NotificationOutboxService.target("SUBMISSION", "courseId", assignment.getCourse().getId(),
+                "assignmentId", assignment.getId(), "submissionId", submission.getId());
     }
 
     /**
@@ -137,6 +146,10 @@ public class AssignmentSubmissionService {
                 || request.getScore().signum() < 0 || request.getScore().compareTo(BigDecimal.valueOf(100)) > 0) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
+        // Saving a grade again without changing it is not a new grading: no revision, event or notification.
+        if (submission.getStatus() == AssignmentSubmissionStatus.GRADED && unchanged(submission, request)) {
+            return classroomMapper.toAssignmentSubmissionResponse(submission);
+        }
 
         submission.setScore(request.getScore());
         submission.setGradingRevision(submission.getGradingRevision() + 1);
@@ -154,6 +167,17 @@ public class AssignmentSubmissionService {
             "submission-graded:" + savedSubmission.getId() + ":" + savedSubmission.getGradingRevision());
 
         return classroomMapper.toAssignmentSubmissionResponse(savedSubmission);
+    }
+
+    private static boolean unchanged(AssignmentSubmission submission, GradeSubmissionRequest request) {
+        return submission.getScore() != null && submission.getScore().compareTo(request.getScore()) == 0
+                && Objects.equals(blankToNull(submission.getTeacherCommentText()), blankToNull(request.getTeacherCommentText()))
+                && Objects.equals(blankToNull(submission.getTeacherAudioCommentUrl()),
+                        blankToNull(request.getTeacherAudioCommentUrl()));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     public PageResponse<AssignmentSubmissionResponse> getSubmissionsByAssignment(Long teacherId, Long courseId,

@@ -18,6 +18,7 @@ import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.notification.NotificationService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -30,6 +31,7 @@ public class AdminUserService {
     private final AssignmentRepository assignmentRepository;
     private final TeachingMaterialRepository teachingMaterialRepository;
     private final AccountDataPurgeService accountDataPurgeService;
+    private final NotificationService notificationService;
 
     public PageResponse<UserResponse> getUsers(String keyword, Role role, Pageable pageable) {
         Page<User> userPage = userRepository.searchUsers(keyword, role, pageable);
@@ -57,7 +59,9 @@ public class AdminUserService {
                 .isActive(true)
                 .build();
 
-        return toUserResponse(userRepository.saveAndFlush(user));
+        User created = userRepository.saveAndFlush(user);
+        notificationService.sendWelcome(created);
+        return toUserResponse(created);
     }
 
     public UserResponse updateUser(Long id, UserUpdateRequest request) {

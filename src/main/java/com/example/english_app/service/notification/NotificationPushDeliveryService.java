@@ -23,7 +23,8 @@ public class NotificationPushDeliveryService {
                 throw new IllegalStateException("Outbox lease has been reclaimed");
             }
             try {
-                boolean valid = fcmService.sendToken(token, event.getTitle(), event.getBody(), event.getId());
+                boolean valid = fcmService.sendToken(token, event.getTitle(), event.getBody(), event.getId(),
+                        event.getNotificationType() == null ? null : event.getNotificationType().name(), event.getTarget());
                 if (pushDeliveryRepository.markDelivered(event.getId(), token, valid, event.getClaimToken()) != 1) {
                     throw new IllegalStateException("Outbox lease has been reclaimed");
                 }

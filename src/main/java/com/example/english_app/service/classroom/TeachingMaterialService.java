@@ -34,6 +34,9 @@ import com.example.english_app.service.storage.FileContentValidator;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.notification.AnnouncementService;
+import com.example.english_app.service.notification.NotificationOutboxService;
 
 @Slf4j
 @Service
@@ -48,6 +51,7 @@ public class TeachingMaterialService {
     private final CourseAccessService courseAccessService;
     private final StoredFileStore storedFileStore;
     private final FileContentValidator contentValidator;
+    private final AnnouncementService announcementService;
 
     /** Cloudinary's free plan limit for raw files (Word, PowerPoint, Excel, PDF). */
     private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
@@ -122,6 +126,13 @@ public class TeachingMaterialService {
                 .build();
 
         TeachingMaterial savedMaterial = teachingMaterialRepository.save(material);
+        if (course != null) {
+            announcementService.notifyCourseStudents(course, NotificationType.NEW_MATERIAL, "Tài liệu mới",
+                    "Lớp " + course.getName() + " có tài liệu mới: " + savedMaterial.getTitle(),
+                    "material-created:" + savedMaterial.getId(),
+                    NotificationOutboxService.target("MATERIAL", "courseId", course.getId(),
+                            "materialId", savedMaterial.getId()));
+        }
         return classroomMapper.toTeachingMaterialResponse(savedMaterial);
     }
 

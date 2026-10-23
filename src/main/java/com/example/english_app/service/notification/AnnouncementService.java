@@ -33,6 +33,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.service.subscription.PlanAccessService;
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Messages a teacher or an admin sends by hand: free announcements and reminders to submit an assignment. Every
@@ -55,6 +58,7 @@ public class AnnouncementService {
     private final CourseAccessService courseAccessService;
     private final NotificationOutboxService notificationOutboxService;
     private final NotificationOutboxRepository outboxRepository;
+    private final PlanAccessService planAccessService;
 
     /** Admins see everything that was sent; a teacher sees what they sent. */
     @Transactional(readOnly = true)
@@ -178,6 +182,30 @@ public class AnnouncementService {
                 .recipientCount(reminded.size())
                 .build());
         return new AnnouncementResponse.ReminderResult(reminded.size(), skipped, toResponse(saved));
+    }
+
+    /**
+     * Notifies the course's ACTIVE students whose plan covers it (the others cannot open it). The key is
+     * {@code keyPrefix + ":" + studentId}.
+     */
+    @Transactional
+    public void notifyCourseStudents(Course course, NotificationType type, String title, String body, String keyPrefix,
+                                     JsonNode target) {
+        activeStudents(course.getId()).stream()
+                .filter(student -> planAccessService.canAttend(student.getId(), course.getRequiredPlan()))
+                .forEach(student -> notificationOutboxService.enqueue(student.getId(), type, title, body,
+                        keyPrefix + ":" + student.getId(), target));
+    }
+
+    /** Same, for the students who have not submitted the assignment yet. */
+    @Transactional
+    public void notifyPendingStudents(Assignment assignment, NotificationType type, String title, String body,
+                                      String keyPrefix, JsonNode target) {
+        PlanName required = assignment.getCourse().getRequiredPlan();
+        pending(assignment).stream()
+                .filter(student -> planAccessService.canAttend(student.getId(), required))
+                .forEach(student -> notificationOutboxService.enqueue(student.getId(), type, title, body,
+                        keyPrefix + ":" + student.getId(), target));
     }
 
     private static String reminderBody(Assignment assignment, String message) {

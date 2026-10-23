@@ -28,6 +28,18 @@ class NotificationOutboxServiceTest {
             mock(UserRepository.class), mock(ApplicationEventPublisher.class));
 
     @Test
+    void keepsWhereTheNotificationLeads() {
+        service.enqueue(7L, com.example.english_app.entity.enums.NotificationType.ASSIGNMENT, "Bài nộp mới", "Lan đã nộp bài",
+                "submission-received:5:x", new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode()
+                        .put("route", "SUBMISSION").put("submissionId", 5));
+
+        ArgumentCaptor<NotificationOutboxEvent> saved = ArgumentCaptor.forClass(NotificationOutboxEvent.class);
+        verify(outboxRepository).save(saved.capture());
+        assertEquals("SUBMISSION", saved.getValue().getTarget().path("route").asText());
+        assertEquals(5, saved.getValue().getTarget().path("submissionId").asInt());
+    }
+
+    @Test
     void claimsWithTheAppClockSoTheDbSessionTimeZoneDoesNotDelayEvents() {
         NotificationOutboxEvent event = NotificationOutboxEvent.builder().id(1L).status(OutboxEventStatus.PENDING).build();
         when(outboxRepository.lockDispatchableEvents(eq(1), any(), any())).thenReturn(List.of(event));

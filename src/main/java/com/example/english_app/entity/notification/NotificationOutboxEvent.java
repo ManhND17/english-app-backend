@@ -1,5 +1,8 @@
 package com.example.english_app.entity.notification;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.OutboxEventStatus;
 import com.example.english_app.entity.user.User;
@@ -37,6 +40,11 @@ public class NotificationOutboxEvent {
 
     @Column(columnDefinition = "TEXT")
     private String body;
+
+    /** Where tapping the notification leads, e.g. {"route": "SUBMISSION", ...}; null = nowhere in particular. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private JsonNode target;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

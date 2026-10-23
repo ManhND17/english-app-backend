@@ -25,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.notification.NotificationOutboxService;
+import com.example.english_app.service.subscription.PaymentService;
 
 /**
  * Writes what Google Play reports about a purchase token into store_subscriptions and its user_subscriptions row,
@@ -40,6 +43,7 @@ public class StoreSubscriptionSync {
     private final UserSubscriptionRepository userSubscriptionRepository;
     private final SubscriptionPlanRepository planRepository;
     private final UserRepository userRepository;
+    private final NotificationOutboxService notificationOutboxService;
 
     /** Owner of a known token, else owner of the token it replaces (an upgrade bought outside the verify call). */
     @Transactional(readOnly = true)
@@ -161,6 +165,7 @@ public class StoreSubscriptionSync {
     private void syncEntitlement(StoreSubscription subscription, LocalDateTime startedAt) {
         LocalDateTime now = LocalDateTime.now();
         UserSubscription entitlement = subscription.getUserSubscription();
+        boolean wasActive = entitlement != null && entitlement.getStatus() == SubscriptionStatus.ACTIVE;
         if (entitlement == null) {
             entitlement = UserSubscription.builder()
                     .user(subscription.getUser())
@@ -187,7 +192,15 @@ public class StoreSubscriptionSync {
             entitlement.setStatus(SubscriptionStatus.EXPIRED);
             entitlement.setEndDate(expiresAt != null ? earlier(expiresAt, now) : now);
         }
-        subscription.setUserSubscription(userSubscriptionRepository.save(entitlement));
+        UserSubscription saved = userSubscriptionRepository.save(entitlement);
+        subscription.setUserSubscription(saved);
+        // A purchase or a return to ACTIVE, not each monthly renewal of an active plan.
+        if (!wasActive && saved.getStatus() == SubscriptionStatus.ACTIVE) {
+            notificationOutboxService.enqueue(subscription.getUser().getId(), NotificationType.SYSTEM,
+                    "Gói của bạn đã được kích hoạt", PaymentService.planActivatedBody(saved),
+                    "plan-activated:" + saved.getId() + ":" + saved.getStartDate(),
+                    NotificationOutboxService.target("SUBSCRIPTION"));
+        }
     }
 
     static StoreSubscriptionState googleState(String subscriptionState) {

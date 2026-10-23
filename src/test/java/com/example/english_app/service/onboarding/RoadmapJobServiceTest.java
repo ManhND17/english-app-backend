@@ -43,6 +43,7 @@ class RoadmapJobServiceTest {
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
     private RoadmapJobService service;
+    private final com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService = org.mockito.Mockito.mock(com.example.english_app.service.notification.NotificationOutboxService.class);
 
     @BeforeEach
     void setUp() {
@@ -52,7 +53,8 @@ class RoadmapJobServiceTest {
                 new ObjectMapper(),
                 publisher,
                 learningEventOutboxService,
-                roadmapVersionRepository);
+                roadmapVersionRepository,
+                notificationOutboxService);
     }
 
     @Test
@@ -120,6 +122,9 @@ class RoadmapJobServiceTest {
         assertThat(eventCaptor.getValue().getEventType())
                 .isEqualTo(LearningEventType.ROADMAP_GENERATED);
         assertThat(eventCaptor.getValue().getSourceReference()).isEqualTo("7:1");
+        verify(notificationOutboxService).enqueue(eq(7L),
+                eq(com.example.english_app.entity.enums.NotificationType.SYSTEM), eq("Lộ trình học đã sẵn sàng"),
+                org.mockito.ArgumentMatchers.anyString(), eq("roadmap-ready:7:1"), org.mockito.ArgumentMatchers.argThat(target -> "ROADMAP".equals(target.path("route").asText())));
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.example.english_app.service.notification;
 import com.example.english_app.dto.request.DeviceTokenRequest;
 import com.example.english_app.dto.response.NotificationResponse;
 import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.notification.Notification;
 import com.example.english_app.entity.notification.NotificationOutboxEvent;
 import com.example.english_app.entity.notification.UserDeviceToken;
@@ -101,6 +102,17 @@ public class NotificationService {
                 "notification-api:" + UUID.randomUUID());
     }
 
+    /** Sent once per account when it is created: self sign-up, first Google sign-in, or created by an admin. */
+    public void sendWelcome(User user) {
+        String name = user.getFullName() == null || user.getFullName().isBlank() ? "bạn" : user.getFullName().trim();
+        String body = user.getRole() == Role.STUDENT
+                ? "Chào " + name + "! Hãy làm bài kiểm tra đầu vào để nhận lộ trình học phù hợp với trình độ của bạn. "
+                        + "Chúc bạn học vui!"
+                : "Chào " + name + "! Tài khoản của bạn đã sẵn sàng.";
+        notificationOutboxService.enqueue(user.getId(), NotificationType.SYSTEM, "Chào mừng đến với English App",
+                body, "welcome:" + user.getId());
+    }
+
     @Transactional
     public void sendFromOutbox(NotificationOutboxEvent event) {
         if (notificationRepository.existsByOutboxEventId(event.getId())) {
@@ -113,6 +125,7 @@ public class NotificationService {
                 .body(event.getBody())
                 .isRead(false)
                 .type(event.getNotificationType())
+                .target(event.getTarget())
                 .outboxEventId(event.getId())
                 .build());
         List<String> tokens = userDeviceTokenRepository.findByUserId(user.getId())

@@ -36,6 +36,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.entity.enums.Role;
+import com.example.english_app.service.notification.NotificationOutboxService;
 
 @Service
 @RequiredArgsConstructor
@@ -48,6 +51,7 @@ public class SkillExerciseAdminService {
     private final SkillExerciseEditorAccess editorAccess;
     private final ExerciseContentValidator contentValidator;
     private final StoredFileStore storedFileStore;
+    private final NotificationOutboxService notificationOutboxService;
 
     @Transactional(readOnly = true)
     public PageResponse<AdminSkillExerciseSummaryResponse> list(
@@ -161,6 +165,13 @@ public class SkillExerciseAdminService {
         draft.setPublishedBy(editorAccess.currentUser());
         draft.setPublishedAt(LocalDateTime.now());
         SkillExercise saved = exerciseRepository.saveAndFlush(draft);
+        User author = saved.getCreatedBy();
+        if (author != null && author.getRole() == Role.TEACHER) {
+            notificationOutboxService.enqueue(author.getId(), NotificationType.SYSTEM, "Bài luyện đã được duyệt",
+                    "Bài \"" + saved.getTitle() + "\" đã được xuất bản cho học viên.",
+                    "exercise-published:" + saved.getId(),
+                    NotificationOutboxService.target("SKILL_EXERCISE_MANAGEMENT", "exerciseId", saved.getId()));
+        }
         return toResponse(saved, items);
     }
 

@@ -65,6 +65,8 @@ class SkillExerciseAdminServiceTest {
     private ExerciseContentValidator contentValidator;
     @Mock
     private StoredFileStore storedFileStore;
+    @Mock
+    private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private SkillExerciseAdminService service;
@@ -80,7 +82,8 @@ class SkillExerciseAdminServiceTest {
                 topicRepository,
                 new SkillExerciseEditorAccess(userRepository),
                 contentValidator,
-                storedFileStore);
+                storedFileStore,
+                notificationOutboxService);
         admin = User.builder()
                 .id(7L)
                 .email("admin@example.com")
@@ -279,6 +282,23 @@ class SkillExerciseAdminServiceTest {
         assertThat(draft.getPublishedAt()).isNotNull();
         assertThat(response.status()).isEqualTo(ExerciseStatus.PUBLISHED);
         verify(exerciseRepository).save(previous);
+    }
+
+    @Test
+    void publishingATeachersDraftTellsTheTeacher() {
+        User teacher = User.builder().id(8L).email("t@example.com").fullName("Teacher").role(Role.TEACHER).build();
+        SkillExercise draft = publishedExercise();
+        draft.setStatus(ExerciseStatus.DRAFT);
+        draft.setCreatedBy(teacher);
+        when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(draft));
+        when(itemRepository.findAllByExerciseIdOrderByPositionAsc(20L)).thenReturn(List.of());
+        when(exerciseRepository.saveAndFlush(draft)).thenReturn(draft);
+
+        service.publish(20L);
+
+        verify(notificationOutboxService).enqueue(org.mockito.ArgumentMatchers.eq(8L), any(),
+                org.mockito.ArgumentMatchers.eq("Bài luyện đã được duyệt"), any(),
+                org.mockito.ArgumentMatchers.eq("exercise-published:20"), any());
     }
 
     @Test

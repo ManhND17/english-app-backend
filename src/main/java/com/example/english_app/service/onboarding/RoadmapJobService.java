@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.notification.NotificationOutboxService;
 
 @Service
 @RequiredArgsConstructor
@@ -39,6 +41,7 @@ public class RoadmapJobService {
     private final org.springframework.context.ApplicationEventPublisher publisher;
     private final LearningEventOutboxService learningEventOutboxService;
     private final com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
+    private final NotificationOutboxService notificationOutboxService;
 
     @Transactional
     public void enqueue(
@@ -114,6 +117,10 @@ public class RoadmapJobService {
             }
             onboarding.setRoadmapStatus(RoadmapGenerationStatus.READY);
             onboarding.setRoadmapLastError(null);
+            notificationOutboxService.enqueue(job.getStudentId(), NotificationType.SYSTEM, "Lộ trình học đã sẵn sàng",
+                    "Lộ trình học dành riêng cho bạn đã được tạo. Bắt đầu bài học đầu tiên ngay nhé!",
+                    "roadmap-ready:" + job.getStudentId() + ":" + job.getGenerationVersion(),
+                    NotificationOutboxService.target("ROADMAP"));
             onboarding.setRoadmapUpdatedAt(LocalDateTime.now());
             learningEventOutboxService.saveOutbox(LearningEventRequest.builder()
                     .studentId(job.getStudentId())

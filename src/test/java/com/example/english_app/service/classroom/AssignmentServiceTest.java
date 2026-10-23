@@ -50,6 +50,7 @@ class AssignmentServiceTest {
     @Mock private AssignmentReferenceService referenceService;
     @Mock private VocabularyAssignmentService vocabularyAssignmentService;
     @Mock private com.example.english_app.service.subscription.PlanAccessService planAccessService;
+    @org.mockito.Mock private com.example.english_app.service.notification.AnnouncementService announcementService;
     @InjectMocks private AssignmentService service;
 
     @Test
@@ -208,6 +209,24 @@ class AssignmentServiceTest {
 
         verify(vocabularyAssignmentService).fixWords(assignment);
         assertTrue(assignment.getContentUpdatedAt().isAfter(givenAt));
+        verify(announcementService).notifyPendingStudents(eq(assignment),
+                eq(com.example.english_app.entity.enums.NotificationType.ASSIGNMENT), eq("Bài tập đã thay đổi"),
+                org.mockito.ArgumentMatchers.contains("đổi nội dung"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void movingTheDeadlineTellsTheStudentsWhoHaveNotSubmitted() {
+        Course course = Course.builder().id(10L).build();
+        Assignment assignment = assignment(3L, course);
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+
+        service.updateAssignment(1L, 10L, 3L, AssignmentRequest.builder().title(assignment.getTitle())
+                .moduleType(assignment.getModuleType()).refId(assignment.getRefId())
+                .deadlineAt(LocalDateTime.of(2026, 11, 2, 20, 0)).build());
+
+        verify(announcementService).notifyPendingStudents(eq(assignment),
+                eq(com.example.english_app.entity.enums.NotificationType.ASSIGNMENT), eq("Bài tập đã thay đổi"),
+                org.mockito.ArgumentMatchers.contains("20:00 02/11/2026"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

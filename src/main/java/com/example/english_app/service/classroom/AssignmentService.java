@@ -40,6 +40,8 @@ import com.example.english_app.entity.enums.NotificationType;
 
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
+import com.example.english_app.service.notification.AnnouncementService;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -55,6 +57,7 @@ public class AssignmentService {
     private final AssignmentSubmissionRepository submissionRepository;
     private final AssignmentReferenceService referenceService;
     private final VocabularyAssignmentService vocabularyAssignmentService;
+    private final AnnouncementService announcementService;
 
     @Transactional
     public AssignmentResponse createAssignment(Long teacherId, Long courseId, AssignmentRequest request) {
@@ -88,7 +91,8 @@ public class AssignmentService {
              notificationOutboxService.enqueue(cs.getStudent().getId(), NotificationType.ASSIGNMENT,
                 "Bài tập mới", 
                 "Giáo viên vừa giao bài tập: " + savedAssignment.getTitle(), 
-                "assignment-created:" + savedAssignment.getId() + ":" + cs.getStudent().getId());
+                "assignment-created:" + savedAssignment.getId() + ":" + cs.getStudent().getId(),
+                NotificationOutboxService.target("ASSIGNMENT", "courseId", courseId, "assignmentId", savedAssignment.getId()));
         }
 
         return classroomMapper.toAssignmentResponse(savedAssignment);
@@ -260,6 +264,7 @@ public class AssignmentService {
         if (contentChanged && submissionRepository.existsByAssignmentId(assignmentId)) {
             throw ErrorCode.ASSIGNMENT_HAS_SUBMISSIONS.toException();
         }
+        boolean deadlineChanged = !Objects.equals(assignment.getDeadlineAt(), request.getDeadlineAt());
         assignment.setTitle(request.getTitle());
         assignment.setDescription(request.getDescription());
         assignment.setModuleType(request.getModuleType());
@@ -273,8 +278,25 @@ public class AssignmentService {
                 vocabularyAssignmentService.fixWords(assignment);
             }
         }
-        return classroomMapper.toAssignmentResponse(assignmentRepository.save(assignment));
+        Assignment saved = assignmentRepository.save(assignment);
+        if (deadlineChanged || contentChanged) {
+            // Only what a student acts on; a reworded title or description is not worth a notification.
+            String body = contentChanged
+                    ? "Giáo viên đã đổi nội dung bài tập \"" + assignment.getTitle() + "\"."
+                    : assignment.getDeadlineAt() == null
+                            ? "Bài tập \"" + assignment.getTitle() + "\" không còn giới hạn hạn nộp."
+                            : "Hạn nộp bài tập \"" + assignment.getTitle() + "\" đổi thành "
+                                    + assignment.getDeadlineAt().format(DEADLINE) + ".";
+            announcementService.notifyPendingStudents(assignment, NotificationType.ASSIGNMENT, "Bài tập đã thay đổi", body,
+                    "assignment-updated:" + assignment.getId() + ":" + assignment.getDeadlineAt() + ":"
+                            + assignment.getContentUpdatedAt(),
+                    NotificationOutboxService.target("ASSIGNMENT", "courseId", courseId, "assignmentId", assignment.getId()));
+        }
+        return classroomMapper.toAssignmentResponse(saved);
     }
+
+    private static final java.time.format.DateTimeFormatter DEADLINE =
+            java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     @Transactional
     public void deleteAssignment(Long teacherId, Long courseId, Long assignmentId) {

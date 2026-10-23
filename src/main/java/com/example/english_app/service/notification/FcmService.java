@@ -1,5 +1,6 @@
 package com.example.english_app.service.notification;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,14 +21,21 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class FcmService {
     /** Returns false only for an expired/unregistered device. Other failures are retryable. */
-    public boolean sendToken(String token, String title, String body, Long eventId) {
+    /** The data carries the notification type and its target: "route" alone, and the whole target as JSON. */
+    public boolean sendToken(String token, String title, String body, Long eventId, String type, JsonNode target) {
         if (firebaseMessaging == null) {
             throw new IllegalStateException("FirebaseMessaging is not configured");
         }
         try {
-            firebaseMessaging.send(Message.builder()
+            Message.Builder message = Message.builder()
                     .setToken(token)
-                    .putData("eventId", eventId.toString())
+                    .putData("eventId", eventId.toString());
+            if (type != null) message.putData("type", type);
+            if (target != null && target.hasNonNull("route")) {
+                message.putData("route", target.get("route").asText());
+                message.putData("target", target.toString());
+            }
+            firebaseMessaging.send(message
                     .setNotification(Notification.builder().setTitle(title).setBody(body).build())
                     .build());
             return true;

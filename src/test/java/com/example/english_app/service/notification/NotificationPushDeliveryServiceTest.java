@@ -17,9 +17,9 @@ class NotificationPushDeliveryServiceTest {
     @Test void partialFailurePreservesSuccessfulTokensForRetry() {
         when(repository.findPendingTokens(1L)).thenReturn(List.of("a","b"));
         when(repository.isCurrentClaim(1L,"claim")).thenReturn(true);
-        when(fcm.sendToken("a","Title","Body",1L)).thenReturn(true);
+        when(fcm.sendToken("a","Title","Body",1L,null,null)).thenReturn(true);
         when(repository.markDelivered(1L,"a",true,"claim")).thenReturn(1);
-        when(fcm.sendToken("b","Title","Body",1L)).thenThrow(new IllegalStateException("Unavailable"));
+        when(fcm.sendToken("b","Title","Body",1L,null,null)).thenThrow(new IllegalStateException("Unavailable"));
         assertThrows(IllegalStateException.class, () -> service.deliver(event));
         verify(repository).markDelivered(1L,"a",true,"claim");
         verify(repository).markFailure(1L,"b","IllegalStateException","claim");

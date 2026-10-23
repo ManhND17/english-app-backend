@@ -1,5 +1,6 @@
 package com.example.english_app.service.notification;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.OutboxEventStatus;
 import com.example.english_app.entity.notification.NotificationOutboxEvent;
@@ -13,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +30,16 @@ public class NotificationOutboxService {
 
     @Transactional
     public void enqueue(Long recipientId, NotificationType type, String title, String body, String idempotencyKey) {
+        enqueue(recipientId, type, title, body, idempotencyKey, null);
+    }
+
+    /**
+     * {@code target}: where tapping the notification leads, as {"route": ..., ids...}; each client maps the route to
+     * its own screen. Kept on the notification and sent with the push.
+     */
+    @Transactional
+    public void enqueue(Long recipientId, NotificationType type, String title, String body, String idempotencyKey,
+                        JsonNode target) {
         if (outboxRepository.existsByIdempotencyKey(idempotencyKey)) {
             return;
         }
@@ -37,10 +50,22 @@ public class NotificationOutboxService {
                 .notificationType(type)
                 .title(title)
                 .body(body)
+                .target(target)
                 .status(OutboxEventStatus.PENDING)
                 .availableAt(LocalDateTime.now())
                 .build());
         publisher.publishEvent(new NotificationOutboxEventCreatedEvent(this));
+    }
+
+    /** A notification target: {@code target("ASSIGNMENT", "courseId", 10, "assignmentId", 3)}. */
+    public static ObjectNode target(String route, Object... params) {
+        ObjectNode target = JsonNodeFactory.instance.objectNode().put("route", route);
+        for (int i = 0; i + 1 < params.length; i += 2) {
+            Object value = params[i + 1];
+            if (value instanceof Number number) target.put((String) params[i], number.longValue());
+            else if (value != null) target.put((String) params[i], value.toString());
+        }
+        return target;
     }
 
     @Transactional

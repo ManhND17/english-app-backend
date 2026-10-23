@@ -1,5 +1,8 @@
 package com.example.english_app.entity.notification;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
@@ -39,8 +42,10 @@ public class Notification {
     @Builder.Default
     private Boolean isRead = false;
 
-    @Column(name = "ref_url", length = 500)
-    private String refUrl;
+    /** Where tapping the notification leads, e.g. {"route": "SUBMISSION", ...}; null = nowhere in particular. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private JsonNode target;
 
     @Column(name = "outbox_event_id", unique = true)
     private Long outboxEventId;

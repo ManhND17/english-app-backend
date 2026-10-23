@@ -152,6 +152,18 @@ practice:
   # Hard-capped at 3 in the API contract to bound Gemini latency and cost per request.
   ai-generate-max-count: ${PRACTICE_AI_GENERATE_MAX_COUNT:3}
 
+# Automatic reminders, checked every hour (Asia/Ho_Chi_Minh).
+reminders:
+  cron: ${REMINDERS_CRON:0 0 * * * *}
+  streak:
+    enabled: ${REMINDERS_STREAK_ENABLED:true}
+    # Hour of the day when students about to lose their streak are reminded.
+    hour: ${REMINDERS_STREAK_HOUR:20}
+    min-streak: ${REMINDERS_STREAK_MIN:3}
+  assignment-due:
+    enabled: ${REMINDERS_ASSIGNMENT_DUE_ENABLED:true}
+    lookahead-hours: ${REMINDERS_ASSIGNMENT_DUE_HOURS:24}
+
 account:
   deletion:
     # Login identity is released immediately. Polling is only recovery for the after-commit wake-up.

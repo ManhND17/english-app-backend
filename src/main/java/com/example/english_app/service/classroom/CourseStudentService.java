@@ -37,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.notification.NotificationOutboxService;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +54,7 @@ public class CourseStudentService {
     private final PlanAccessService planAccessService;
     private final AssignmentRepository assignmentRepository;
     private final AssignmentSubmissionRepository submissionRepository;
+    private final NotificationOutboxService notificationOutboxService;
 
     @Transactional
     public CourseStudentResponse addStudentToCourse(Long actorId, Long courseId, CourseStudentRequest request) {
@@ -78,7 +81,11 @@ public class CourseStudentService {
                 .status(ClassStudentStatus.ACTIVE)
                 .build();
 
-        return classroomMapper.toCourseStudentResponse(courseStudentRepository.save((courseStudent)));
+        CourseStudent saved = courseStudentRepository.save(courseStudent);
+        notificationOutboxService.enqueue(student.getId(), NotificationType.SYSTEM, "Bạn đã được thêm vào lớp",
+                "Bạn đã được thêm vào lớp " + course.getName() + ". Vào lớp để xem bài tập và tài liệu.",
+                "course-joined:" + saved.getId(), NotificationOutboxService.target("COURSE", "courseId", course.getId()));
+        return classroomMapper.toCourseStudentResponse(saved);
     }
 
     @Transactional

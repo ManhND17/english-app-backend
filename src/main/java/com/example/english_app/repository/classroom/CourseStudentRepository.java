@@ -67,6 +67,18 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
      * Moves ACTIVE students of courses requiring {@code required} to INACTIVE unless they hold a subscription to one
      * of the {@code covering} plans that is ACTIVE and ends after {@code coveredSince}.
      */
+    /** The enrollments {@link #deactivateWithoutPlan} is about to deactivate, with their course and student. */
+    @EntityGraph(attributePaths = {"course", "student"})
+    @Query("SELECT cs FROM CourseStudent cs " +
+           "WHERE cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE " +
+           "AND cs.course.id IN (SELECT c.id FROM Course c WHERE c.requiredPlan = :required) " +
+           "AND NOT EXISTS (SELECT 1 FROM UserSubscription us WHERE us.user.id = cs.student.id " +
+           "    AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE " +
+           "    AND us.plan.name IN :covering AND us.endDate > :coveredSince)")
+    List<CourseStudent> findActiveWithoutPlan(@Param("required") PlanName required,
+           @Param("covering") Collection<PlanName> covering,
+           @Param("coveredSince") LocalDateTime coveredSince);
+
     @Modifying
     @Query("UPDATE CourseStudent cs SET cs.status = com.example.english_app.entity.enums.ClassStudentStatus.INACTIVE, " +
            "cs.updatedAt = CURRENT_TIMESTAMP " +

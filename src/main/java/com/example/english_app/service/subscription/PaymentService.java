@@ -30,6 +30,8 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.notification.NotificationOutboxService;
 
 @Slf4j
 @Service
@@ -43,6 +45,7 @@ public class PaymentService {
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
+    private final NotificationOutboxService notificationOutboxService;
 
     private static final String PAYMENT_TIMEOUT_PREFIX = "payment_timeout:";
 
@@ -201,6 +204,9 @@ public class PaymentService {
                             subscription.setEndDate(LocalDateTime.now().plusDays(subscription.getPlan().getDurationDays()));
                             
                             userSubscriptionRepository.save(subscription);
+                            notificationOutboxService.enqueue(subscription.getUser().getId(), NotificationType.SYSTEM,
+                                    "Thanh toán thành công", planActivatedBody(subscription),
+                                    "payment-success:" + vnp_TxnRef, NotificationOutboxService.target("SUBSCRIPTION"));
                         } else {
                             // Thất bại
                             transaction.setStatus(PaymentStatus.FAILED);
@@ -233,6 +239,12 @@ public class PaymentService {
     }
 
     @Transactional
+    /** "Gói PREMIUM đã được kích hoạt đến 23/11/2026." */
+    public static String planActivatedBody(UserSubscription subscription) {
+        return "Gói " + subscription.getPlan().getName() + " đã được kích hoạt đến "
+                + subscription.getEndDate().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + ".";
+    }
+
     public void cancelPayment(String vnpTxnRef) {
         paymentTransactionRepository.findByVnpTxnRef(vnpTxnRef).ifPresent(transaction -> {
             if (transaction.getStatus() == PaymentStatus.PENDING) {

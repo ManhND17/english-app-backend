@@ -37,6 +37,22 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             @Param("keyword") String keyword,
             Pageable pageable);
 
+    /** A student who has not submitted an assignment due soon (the reminder job). */
+    record DueReminder(Long assignmentId, String title, java.time.LocalDateTime deadlineAt, Long courseId,
+                       com.example.english_app.entity.enums.PlanName requiredPlan, Long studentId) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentRepository$DueReminder("
+            + "a.id, a.title, a.deadlineAt, c.id, c.requiredPlan, cs.student.id) "
+            + "FROM Assignment a JOIN a.course c, CourseStudent cs "
+            + "WHERE cs.course = c AND c.isActive = true "
+            + "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE "
+            + "AND cs.student.isActive = true AND cs.student.deletedAt IS NULL "
+            + "AND a.deadlineAt > :from AND a.deadlineAt <= :until "
+            + "AND NOT EXISTS (SELECT 1 FROM AssignmentSubmission s WHERE s.assignment = a AND s.student = cs.student)")
+    List<DueReminder> findDueReminders(@Param("from") java.time.LocalDateTime from,
+                                       @Param("until") java.time.LocalDateTime until);
+
     String STUDENT_SCOPE = "FROM Assignment a JOIN a.course c WHERE c.isActive = true " +
             "AND EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course = c AND cs.student.id = :studentId " +
             "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE) ";

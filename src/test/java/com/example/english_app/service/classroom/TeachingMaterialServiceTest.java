@@ -40,6 +40,7 @@ class TeachingMaterialServiceTest {
     @Mock private CourseAccessService courseAccessService;
     @Mock private StoredFileStore storedFileStore;
     @Mock private FileContentValidator contentValidator;
+    @org.mockito.Mock private com.example.english_app.service.notification.AnnouncementService announcementService;
     @InjectMocks private TeachingMaterialService service;
 
     @Test

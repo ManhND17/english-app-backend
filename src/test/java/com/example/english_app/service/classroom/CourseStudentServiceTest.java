@@ -52,6 +52,7 @@ class CourseStudentServiceTest {
     @Mock private PlanAccessService planAccessService;
     @Mock private AssignmentRepository assignmentRepository;
     @Mock private AssignmentSubmissionRepository submissionRepository;
+    @org.mockito.Mock private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
     @InjectMocks private CourseStudentService service;
 
     @Test

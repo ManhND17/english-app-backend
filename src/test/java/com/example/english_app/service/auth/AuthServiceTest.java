@@ -42,6 +42,7 @@ class AuthServiceTest {
     @Mock private RedisTemplate<String, String> redisTemplate;
     @Mock private ValueOperations<String, String> valueOperations;
     @Mock private OAuth2ExchangeCodeService exchangeCodeService;
+    @Mock private com.example.english_app.service.notification.NotificationService notificationService;
 
     @InjectMocks private AuthService authService;
 
@@ -49,6 +50,20 @@ class AuthServiceTest {
     void setUp() {
         ReflectionTestUtils.setField(authService, "accessTokenExpiration", 3600L);
         ReflectionTestUtils.setField(authService, "refreshTokenExpiration", 604800L);
+    }
+
+    @Test
+    void registeringWelcomesTheNewStudent() {
+        com.example.english_app.dto.request.RegisterRequest request = new com.example.english_app.dto.request.RegisterRequest();
+        request.setEmail(" Lan@Example.com ");
+        request.setFullName("Lan");
+        request.setPassword("secret123");
+        when(userRepository.findByEmail("lan@example.com")).thenReturn(Optional.empty());
+
+        authService.register(request);
+
+        verify(notificationService).sendWelcome(org.mockito.ArgumentMatchers.argThat(user ->
+                "lan@example.com".equals(user.getEmail())));
     }
 
     @Test

@@ -57,6 +57,7 @@ class StoreSubscriptionSyncTest {
     @Mock
     private UserRepository userRepository;
 
+    @org.mockito.Mock private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
     @InjectMocks
     private StoreSubscriptionSync sync;
 
@@ -91,6 +92,8 @@ class StoreSubscriptionSyncTest {
         assertThat(entitlement.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
         assertThat(entitlement.getPlan()).isSameAs(proMax);
         assertThat(entitlement.getEndDate()).isAfter(LocalDateTime.now().plusDays(29));
+        org.mockito.Mockito.verify(notificationOutboxService).enqueue(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.eq("Gói của bạn đã được kích hoạt"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

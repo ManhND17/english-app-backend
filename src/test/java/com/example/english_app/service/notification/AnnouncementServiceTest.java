@@ -53,9 +53,11 @@ class AnnouncementServiceTest {
     private final CourseAccessService courseAccessService = mock(CourseAccessService.class);
     private final NotificationOutboxService outboxService = mock(NotificationOutboxService.class);
     private final NotificationOutboxRepository outboxRepository = mock(NotificationOutboxRepository.class);
+    private final com.example.english_app.service.subscription.PlanAccessService planAccessService =
+            mock(com.example.english_app.service.subscription.PlanAccessService.class);
     private final AnnouncementService service = new AnnouncementService(announcementRepository, userRepository,
             courseRepository, courseStudentRepository, assignmentRepository, submissionRepository,
-            courseAccessService, outboxService, outboxRepository);
+            courseAccessService, outboxService, outboxRepository, planAccessService);
 
     private final User admin = user(1L, Role.ADMIN);
     private final User teacher = user(2L, Role.TEACHER);
