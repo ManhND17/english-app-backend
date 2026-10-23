@@ -2,22 +2,31 @@ package com.example.english_app.exception;
 
 import com.example.english_app.dto.response.ErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.validation.BindException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
-import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Every error body is built by {@link #error}: status and code always come from one {@link ErrorCode}, so a code
+ * means the same thing wherever it is returned. Errors raised in the security filters go through
+ * {@link ApiErrorWriter} with the same body.
+ */
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
@@ -40,19 +49,7 @@ public class GlobalExceptionHandler {
             log.warn("AppException [{}] on {}: {}", errorCode.getCode(), request.getRequestURI(), message);
         }
 
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(errorCode.getHttpStatus().value())
-                .error(errorCode.getHttpStatus().getReasonPhrase())
-                .code(errorCode.getCode())
-                .message(message)
-                .path(request.getRequestURI())
-                .data(ex.getData())
-                .build();
-
-        return ResponseEntity
-                .status(errorCode.getHttpStatus())
-                .body(response);
+        return error(errorCode, message, request, ex.getData());
     }
 
     /**
@@ -67,17 +64,17 @@ public class GlobalExceptionHandler {
         String message = String.format("Thiếu tham số bắt buộc: '%s' (kiểu: %s)",
                 ex.getParameterName(), ex.getParameterType());
         log.warn("Missing required request parameter on {}: {}", request.getRequestURI(), message);
+        return error(ErrorCode.MISSING_PARAMETER, message, request);
+    }
 
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .code(4002)
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
+    /** Multipart request without a required @RequestPart (e.g. the uploaded file). */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingPart(
+            MissingServletRequestPartException ex,
+            HttpServletRequest request) {
 
-        return ResponseEntity.badRequest().body(response);
+        return error(ErrorCode.MISSING_REQUEST_PART,
+                String.format("Thiếu phần dữ liệu bắt buộc: '%s'", ex.getRequestPartName()), request);
     }
 
     /**
@@ -91,17 +88,7 @@ public class GlobalExceptionHandler {
         String message = String.format("Tham số '%s' không đúng định dạng. Giá trị nhận được: '%s'",
                 ex.getName(), ex.getValue());
         log.warn("Type mismatch on {}: {}", request.getRequestURI(), message);
-
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .code(4003)
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.badRequest().body(response);
+        return error(ErrorCode.PARAMETER_TYPE_MISMATCH, message, request);
     }
 
     /**
@@ -112,21 +99,30 @@ public class GlobalExceptionHandler {
             MaxUploadSizeExceededException ex,
             HttpServletRequest request) {
 
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.PAYLOAD_TOO_LARGE.value())
-                .error(HttpStatus.PAYLOAD_TOO_LARGE.getReasonPhrase())
-                .code(5011)
-                .message("Kích thước file upload vượt quá giới hạn cho phép")
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(response);
+        return error(ErrorCode.FILE_TOO_LARGE, null, request);
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(
+            HttpRequestMethodNotSupportedException ex,
+            HttpServletRequest request) {
+
+        return error(ErrorCode.METHOD_NOT_ALLOWED,
+                String.format("Phương thức %s không được hỗ trợ cho đường dẫn này", ex.getMethod()), request);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMediaTypeNotSupported(
+            HttpMediaTypeNotSupportedException ex,
+            HttpServletRequest request) {
+
+        return error(ErrorCode.UNSUPPORTED_MEDIA_TYPE, null, request);
+    }
+
+    /** @Valid on a request body (MethodArgumentNotValidException) or on a @ModelAttribute (BindException). */
+    @ExceptionHandler(BindException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(
-            MethodArgumentNotValidException ex,
+            BindException ex,
             HttpServletRequest request) {
 
         String message = ex.getBindingResult()
@@ -134,17 +130,7 @@ public class GlobalExceptionHandler {
                 .stream()
                 .map(error -> error.getDefaultMessage())
                 .collect(Collectors.joining(", "));
-
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .code(4000)
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity.badRequest().body(response);
+        return error(ErrorCode.VALIDATION_FAILED, message, request);
     }
 
     /** Constraints on @RequestParam / @PathVariable of @Validated controllers. */
@@ -158,17 +144,21 @@ public class GlobalExceptionHandler {
                 .map(jakarta.validation.ConstraintViolation::getMessage)
                 .sorted()
                 .collect(Collectors.joining(", "));
+        return error(ErrorCode.VALIDATION_FAILED, message, request);
+    }
 
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .code(4000)
-                .message(message)
-                .path(request.getRequestURI())
-                .build();
+    /** Constraints on handler parameters validated by Spring MVC itself (controllers without @Validated). */
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public ResponseEntity<ErrorResponse> handleMethodValidation(
+            HandlerMethodValidationException ex,
+            HttpServletRequest request) {
 
-        return ResponseEntity.badRequest().body(response);
+        String message = ex.getAllErrors()
+                .stream()
+                .map(error -> error.getDefaultMessage())
+                .sorted()
+                .collect(Collectors.joining(", "));
+        return error(ErrorCode.VALIDATION_FAILED, message, request);
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
@@ -176,16 +166,29 @@ public class GlobalExceptionHandler {
             HttpMessageNotReadableException ex,
             HttpServletRequest request) {
 
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error(HttpStatus.BAD_REQUEST.getReasonPhrase())
-                .code(4001)
-                .message("Invalid JSON request body or numeric value")
-                .path(request.getRequestURI())
-                .build();
+        return error(ErrorCode.INVALID_REQUEST, "Invalid JSON request body or numeric value", request);
+    }
 
-        return ResponseEntity.badRequest().body(response);
+    /**
+     * A unique / foreign-key constraint the service did not check first (e.g. two requests creating the same row at
+     * once): the client's data conflicts, it is not a server failure.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErrorResponse> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex,
+            HttpServletRequest request) {
+
+        log.warn("Data integrity violation on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        return error(ErrorCode.DATA_CONFLICT, null, request);
+    }
+
+    /** Someone else saved the same row (@Version) between our read and our write. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(
+            OptimisticLockingFailureException ex,
+            HttpServletRequest request) {
+
+        return error(ErrorCode.CONCURRENT_UPDATE, null, request);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -193,20 +196,7 @@ public class GlobalExceptionHandler {
             AccessDeniedException ex,
             HttpServletRequest request) {
 
-        ErrorCode errorCode = ErrorCode.ACCESS_DENIED;
-
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(errorCode.getHttpStatus().value())
-                .error(errorCode.getHttpStatus().getReasonPhrase())
-                .code(errorCode.getCode())
-                .message(errorCode.getMessage())
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity
-                .status(errorCode.getHttpStatus())
-                .body(response);
+        return error(ErrorCode.ACCESS_DENIED, null, request);
     }
 
     @ExceptionHandler(Exception.class)
@@ -214,23 +204,9 @@ public class GlobalExceptionHandler {
             Exception ex,
             HttpServletRequest request) {
 
-        ErrorCode errorCode = ErrorCode.SYSTEM_ERROR;
-        
-        // Log the exception to the console so we can debug it on Render
+        // Log the exception to the console so we can debug it on Azure
         log.error("Unhandled exception occurred: ", ex);
-
-        ErrorResponse response = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(errorCode.getHttpStatus().value())
-                .error(errorCode.getHttpStatus().getReasonPhrase())
-                .code(errorCode.getCode())
-                .message(errorCode.getMessage())
-                .path(request.getRequestURI())
-                .build();
-
-        return ResponseEntity
-                .status(errorCode.getHttpStatus())
-                .body(response);
+        return error(ErrorCode.SYSTEM_ERROR, null, request);
     }
 
     @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
@@ -239,5 +215,16 @@ public class GlobalExceptionHandler {
         // Trả về 404 trống để tránh lỗi HttpMediaTypeNotAcceptableException
         // khi trình duyệt tự động tìm kiếm favicon.ico hoặc robots.txt
         return ResponseEntity.notFound().build();
+    }
+
+    private static ResponseEntity<ErrorResponse> error(ErrorCode errorCode, String message, HttpServletRequest request) {
+        return error(errorCode, message, request, null);
+    }
+
+    private static ResponseEntity<ErrorResponse> error(
+            ErrorCode errorCode, String message, HttpServletRequest request, Object data) {
+        return ResponseEntity
+                .status(errorCode.getHttpStatus())
+                .body(ErrorResponse.of(errorCode, message, request.getRequestURI(), data));
     }
 }

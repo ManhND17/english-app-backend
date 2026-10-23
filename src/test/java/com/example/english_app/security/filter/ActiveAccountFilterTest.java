@@ -1,5 +1,6 @@
 package com.example.english_app.security.filter;
 
+import com.example.english_app.exception.ApiErrorWriter;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
@@ -78,7 +79,7 @@ class ActiveAccountFilterTest {
     }
 
     private ActiveAccountFilter filter() {
-        return new ActiveAccountFilter(userRepository, new ObjectMapper().findAndRegisterModules());
+        return new ActiveAccountFilter(userRepository, new ApiErrorWriter(new ObjectMapper().findAndRegisterModules()));
     }
 
     private void authenticate(Long userId) {

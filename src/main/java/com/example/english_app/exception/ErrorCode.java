@@ -30,10 +30,19 @@ public enum ErrorCode {
     GOOGLE_PASSWORD_RESET_NOT_ALLOWED(3002, "Tài khoản Google không thể đặt lại mật khẩu", HttpStatus.BAD_REQUEST),
     INVALID_OAUTH2_CODE(3003, "Mã xác thực OAuth2 không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
 
-    // Validation
+    // Validation and request-level errors (GlobalExceptionHandler, security entry points)
+    VALIDATION_FAILED(4000, "Dữ liệu không hợp lệ", HttpStatus.BAD_REQUEST),
     INVALID_REQUEST(4001, "Dữ liệu không hợp lệ", HttpStatus.BAD_REQUEST),
     INVALID_IMAGE_FILE(4002, "File tải lên phải là ảnh hợp lệ và không vượt quá 5 MB", HttpStatus.BAD_REQUEST),
     INVALID_AUDIO_FILE(4003, "File âm thanh phải là MP3, WAV, WEBM hoặc M4A hợp lệ và không vượt quá 5 MB", HttpStatus.BAD_REQUEST),
+    MISSING_PARAMETER(4004, "Thiếu tham số bắt buộc", HttpStatus.BAD_REQUEST),
+    PARAMETER_TYPE_MISMATCH(4005, "Tham số không đúng định dạng", HttpStatus.BAD_REQUEST),
+    MISSING_REQUEST_PART(4006, "Thiếu phần dữ liệu bắt buộc trong yêu cầu", HttpStatus.BAD_REQUEST),
+    METHOD_NOT_ALLOWED(4007, "Phương thức HTTP không được hỗ trợ cho đường dẫn này", HttpStatus.METHOD_NOT_ALLOWED),
+    UNSUPPORTED_MEDIA_TYPE(4008, "Kiểu nội dung (Content-Type) không được hỗ trợ", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+    FILE_TOO_LARGE(4009, "Kích thước file upload vượt quá giới hạn cho phép", HttpStatus.PAYLOAD_TOO_LARGE),
+    DATA_CONFLICT(4010, "Dữ liệu bị trùng hoặc đang được dữ liệu khác sử dụng", HttpStatus.CONFLICT),
+    CONCURRENT_UPDATE(4011, "Dữ liệu vừa được người khác cập nhật, vui lòng tải lại", HttpStatus.CONFLICT),
 
     // Onboarding
     ONBOARDING_ALREADY_COMPLETED(5001, "Bạn đã hoàn thành quá trình Onboarding", HttpStatus.BAD_REQUEST),
