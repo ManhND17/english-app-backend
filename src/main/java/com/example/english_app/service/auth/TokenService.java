@@ -1,7 +1,8 @@
 package com.example.english_app.service.auth;
 
 import com.example.english_app.entity.user.User;
-import lombok.RequiredArgsConstructor;
+import com.example.english_app.security.config.JwtConfig;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -13,7 +14,6 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 
 @Service
-@RequiredArgsConstructor
 public class TokenService {
 
     @Value("${jwt.issuer}")
@@ -26,7 +26,13 @@ public class TokenService {
     private long refreshTokenExpiration;
 
     private final JwtEncoder jwtEncoder;
+    /** Accepts access and refresh tokens alike: the refresh flow checks the type itself. */
     private final JwtDecoder jwtDecoder;
+
+    public TokenService(JwtEncoder jwtEncoder, @Qualifier(JwtConfig.ANY_TOKEN_DECODER) JwtDecoder jwtDecoder) {
+        this.jwtEncoder = jwtEncoder;
+        this.jwtDecoder = jwtDecoder;
+    }
 
     public String generateAccessToken(User user) {
         Instant now = Instant.now();

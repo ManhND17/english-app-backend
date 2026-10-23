@@ -5,10 +5,18 @@ import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
@@ -21,10 +29,17 @@ import java.util.UUID;
 @Configuration
 public class JwtConfig {
 
+    /** Bean name of the decoder that also accepts refresh tokens (used only by {@code TokenService}). */
+    public static final String ANY_TOKEN_DECODER = "anyTokenDecoder";
+
+    static final String ACCESS_TOKEN_TYPE = "access";
+
     private final KeyPair keyPair;
+    private final String issuer;
 
     // Khởi tạo KeyPair duy nhất 1 lần khi ứng dụng chạy
-    public JwtConfig() {
+    public JwtConfig(@Value("${jwt.issuer}") String issuer) {
+        this.issuer = issuer;
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
@@ -49,10 +64,35 @@ public class JwtConfig {
         return new NimbusJwtEncoder(jwkSource);
     }
 
-    // 2. Giải mã Token
+    /**
+     * Decoder of the API (resource server): signature, expiry, our issuer, and only access tokens. Without the type
+     * check a 7-day refresh token was accepted as a bearer token on every endpoint.
+     */
     @Bean
+    @Primary
     public JwtDecoder jwtDecoder() {
-        RSAPublicKey publicKey = (RSAPublicKey) keyPair.getPublic();
-        return NimbusJwtDecoder.withPublicKey(publicKey).build();
+        NimbusJwtDecoder decoder = baseDecoder();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuer), accessTokenOnly()));
+        return decoder;
+    }
+
+    /** Signature, expiry and issuer, any token type: for the refresh flow, which checks the type itself. */
+    @Bean(ANY_TOKEN_DECODER)
+    public JwtDecoder anyTokenDecoder() {
+        NimbusJwtDecoder decoder = baseDecoder();
+        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(issuer));
+        return decoder;
+    }
+
+    private NimbusJwtDecoder baseDecoder() {
+        return NimbusJwtDecoder.withPublicKey((RSAPublicKey) keyPair.getPublic()).build();
+    }
+
+    static OAuth2TokenValidator<Jwt> accessTokenOnly() {
+        OAuth2Error error = new OAuth2Error("invalid_token", "Only access tokens are accepted", null);
+        return jwt -> ACCESS_TOKEN_TYPE.equals(jwt.getClaimAsString("type"))
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(error);
     }
 }
