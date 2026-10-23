@@ -69,8 +69,21 @@ class JwtConfigTest {
     }
 
     @Test
-    void anInvalidKeyStopsTheStartup() {
-        assertThrows(IllegalStateException.class, () -> new JwtConfig(ISSUER, "not-a-key"));
+    void anInvalidKeyKeepsTheApiUpWithATemporaryKey() {
+        JwtConfig config = new JwtConfig(ISSUER, "not-a-key");
+
+        assertEquals("teacher@example.com",
+                config.jwtDecoder().decode(token(config.jwtEncoder(), "access", ISSUER)).getSubject());
+        assertThrows(IllegalStateException.class, () -> JwtConfig.parsePrivateKey("not-a-key"));
+    }
+
+    @Test
+    void aQuotedKeyIsAccepted() throws Exception {
+        String pem = pem();
+        JwtConfig quoted = new JwtConfig(ISSUER, "\"" + pem.replace("\n", "\\n") + "\"");
+
+        assertEquals("teacher@example.com",
+                new JwtConfig(ISSUER, pem).jwtDecoder().decode(token(quoted.jwtEncoder(), "access", ISSUER)).getSubject());
     }
 
     private static String pem() throws Exception {

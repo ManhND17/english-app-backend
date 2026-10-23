@@ -57,19 +57,32 @@ public class JwtConfig {
         if (privateKeyPem == null || privateKeyPem.isBlank()) {
             log.warn("JWT_PRIVATE_KEY is not set: using a temporary signing key, every restart logs all users out");
             this.keyPair = generateKeyPair();
-        } else {
-            this.keyPair = parsePrivateKey(privateKeyPem);
+            return;
         }
+        KeyPair configured;
+        try {
+            configured = parsePrivateKey(privateKeyPem);
+        } catch (IllegalStateException e) {
+            // A bad app setting must not take the whole API down: run with a temporary key and say so loudly.
+            log.error("JWT_PRIVATE_KEY is set but unusable ({}): using a temporary signing key until it is fixed",
+                    e.getMessage());
+            configured = generateKeyPair();
+        }
+        this.keyPair = configured;
     }
 
     /**
      * Reads a PKCS#8 RSA private key (PEM, with or without the header lines, line breaks written as {@code \n} allowed
-     * since app settings are single-line) and derives its public key.
+     * since app settings are single-line, surrounding quotes ignored) and derives its public key.
      */
     static KeyPair parsePrivateKey(String pem) {
+        if (pem.contains("BEGIN RSA PRIVATE KEY")) {
+            throw new IllegalStateException("JWT_PRIVATE_KEY is PKCS#1 (BEGIN RSA PRIVATE KEY); convert it with "
+                    + "'openssl pkcs8 -topk8 -nocrypt -in key.pem -out key-pkcs8.pem'");
+        }
         String base64 = pem.replace("\\n", "")
                 .replaceAll("-----(BEGIN|END) [A-Z ]*PRIVATE KEY-----", "")
-                .replaceAll("\\s", "");
+                .replaceAll("[\\s\"']", "");
         try {
             KeyFactory factory = KeyFactory.getInstance("RSA");
             PrivateKey privateKey = factory.generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(base64)));
