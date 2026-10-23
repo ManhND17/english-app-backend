@@ -1,5 +1,6 @@
 package com.example.english_app.entity.user;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import jakarta.persistence.*;
@@ -25,6 +26,8 @@ public class User {
     @Column(nullable = false, unique = true, length = 255)
     private String email;
 
+    /** Never serialized, even if a User ends up in a JSON response by mistake. */
+    @JsonIgnore
     @Column(name = "password_hash", length = 255)
     private String password;
 

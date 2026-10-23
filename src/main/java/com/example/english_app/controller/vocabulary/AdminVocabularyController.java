@@ -1,7 +1,7 @@
 package com.example.english_app.controller.vocabulary;
 
+import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.entity.enums.CefrLevel;
-import com.example.english_app.entity.vocabulary.Vocabulary;
 import com.example.english_app.service.vocabulary.VocabularyGenerationService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,7 +29,7 @@ public class AdminVocabularyController {
             link Cloudinary.""")
     @PostMapping("/generate")
     @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
-    public ResponseEntity<Vocabulary> generateVocabulary(
+    public ResponseEntity<VocabularyResponse> generateVocabulary(
             @RequestParam
             @NotBlank(message = "Không được để trống từ vựng")
             @Size(max = 100, message = "Từ vựng tối đa 100 ký tự")

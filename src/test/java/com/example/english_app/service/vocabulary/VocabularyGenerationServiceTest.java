@@ -1,5 +1,7 @@
 package com.example.english_app.service.vocabulary;
 
+import org.mockito.ArgumentCaptor;
+import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.dto.response.AiVocabularyResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.VocabularyStatus;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -30,8 +33,9 @@ class VocabularyGenerationServiceTest {
     final CloudinaryService cloudinary = mock(CloudinaryService.class);
     final VocabularyRepository vocabularies = mock(VocabularyRepository.class);
     final TopicRepository topics = mock(TopicRepository.class);
+    final VocabularyService vocabularyService = mock(VocabularyService.class);
     final VocabularyGenerationService service = new VocabularyGenerationService(text, images, tts, cloudinary,
-            vocabularies, topics, new ObjectMapper());
+            vocabularies, topics, vocabularyService, new ObjectMapper());
 
     final CloudinaryService.UploadedFile image = new CloudinaryService.UploadedFile("https://cdn/img.png", "images/apple_1", "image");
     final CloudinaryService.UploadedFile audio = new CloudinaryService.UploadedFile("https://cdn/a.mp3", "audio/apple_1", "video");
@@ -59,7 +63,14 @@ class VocabularyGenerationServiceTest {
         when(images.generateImage("apple", "Food")).thenReturn(image);
         when(tts.generateAudio("apple")).thenReturn(audio);
 
-        Vocabulary saved = service.generate(" apple ", (short) 1, CefrLevel.A1);
+        VocabularyResponse response = VocabularyResponse.builder().word("apple").build();
+        when(vocabularyService.toResponse(any(), isNull())).thenReturn(response);
+
+        assertThat(service.generate(" apple ", (short) 1, CefrLevel.A1)).isSameAs(response);
+
+        ArgumentCaptor<Vocabulary> captor = ArgumentCaptor.forClass(Vocabulary.class);
+        verify(vocabularyService).toResponse(captor.capture(), isNull());
+        Vocabulary saved = captor.getValue();
 
         assertThat(saved.getWord()).isEqualTo("apple");
         assertThat(saved.getImageUrl()).isEqualTo("https://cdn/img.png");

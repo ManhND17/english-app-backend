@@ -9,6 +9,7 @@ import java.util.concurrent.Executors;
 import org.springframework.stereotype.Service;
 
 import com.example.english_app.dto.response.AiVocabularyResponse;
+import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.vocabulary.Topic;
@@ -41,11 +42,13 @@ public class VocabularyGenerationService {
     private final CloudinaryService cloudinaryService;
     private final VocabularyRepository vocabularyRepository;
     private final TopicRepository topicRepository;
+    private final VocabularyService vocabularyService;
     private final ObjectMapper objectMapper;
     /** Provider calls block on network I/O; they must not occupy the shared ForkJoin common pool. */
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    public Vocabulary generate(String rawWord, Short topicId, CefrLevel cefr) {
+    /** Returns the DTO, never the entity: its relations (createdBy → User) would be serialized as they are. */
+    public VocabularyResponse generate(String rawWord, Short topicId, CefrLevel cefr) {
         String word = rawWord.strip();
         Topic topic = topicRepository.findById(topicId).orElseThrow(ErrorCode.TOPIC_NOT_FOUND::toException);
         // Checked before any provider call: a duplicate would otherwise cost three AI requests for nothing.
@@ -59,15 +62,17 @@ public class VocabularyGenerationService {
                 () -> imageGenerationService.generateImage(word, topic.getNameEn()), executor);
         var audio = CompletableFuture.supplyAsync(() -> ttsGenerationService.generateAudio(word), executor);
 
+        Vocabulary saved;
         try {
             CompletableFuture.allOf(text, image, audio).join();
-            return vocabularyRepository.save(vocabulary(word, topic, cefr, text.join(), image.join(), audio.join()));
+            saved = vocabularyRepository.save(vocabulary(word, topic, cefr, text.join(), image.join(), audio.join()));
         } catch (RuntimeException e) {
             // Waits for the other tasks so files they upload after the failure are removed as well.
             CompletableFuture.allOf(image, audio).exceptionally(ignored -> null).join();
             deleteUploaded(List.of(image, audio));
             throw toAppException(e);
         }
+        return vocabularyService.toResponse(saved, null);
     }
 
     private Vocabulary vocabulary(String word, Topic topic, CefrLevel cefr, AiVocabularyResponse textData,
