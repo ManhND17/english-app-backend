@@ -1,6 +1,7 @@
 package com.example.english_app.scheduler;
 
 import com.example.english_app.entity.user.AccountDeletionRequest;
+import com.example.english_app.service.subscription.googleplay.StoreRenewalCanceller;
 import com.example.english_app.service.user.AccountDataPurgeService;
 import com.example.english_app.service.user.AccountDeletionJobService;
 import com.example.english_app.service.user.AccountDeletionWakeupEvent;
@@ -26,16 +27,19 @@ public class AccountDeletionScheduler {
 
     private final AccountDeletionJobService jobService;
     private final AccountDataPurgeService purgeService;
+    private final StoreRenewalCanceller renewalCanceller;
     private final ScheduledExecutorService wakeupExecutor;
     private final int maxJobsPerPoll;
 
     public AccountDeletionScheduler(
             AccountDeletionJobService jobService,
             AccountDataPurgeService purgeService,
+            StoreRenewalCanceller renewalCanceller,
             @Qualifier("accountDeletionWakeupExecutor") ScheduledExecutorService wakeupExecutor,
             @Value("${account.deletion.max-jobs-per-poll:10}") int maxJobsPerPoll) {
         this.jobService = jobService;
         this.purgeService = purgeService;
+        this.renewalCanceller = renewalCanceller;
         this.wakeupExecutor = wakeupExecutor;
         this.maxJobsPerPoll = maxJobsPerPoll;
     }
@@ -50,6 +54,8 @@ public class AccountDeletionScheduler {
 
             AccountDeletionRequest request = claimed.getFirst();
             try {
+                // First, outside the purge transaction: Google must stop charging before the account goes.
+                renewalCanceller.cancelRenewals(request.getUserId());
                 purgeService.purge(request.getUserId());
                 jobService.markCompleted(request);
             } catch (Exception exception) {

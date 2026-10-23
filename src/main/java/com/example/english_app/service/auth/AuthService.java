@@ -110,14 +110,18 @@ public class AuthService {
         return buildAuthResponse(user, accessToken, refreshToken);
     }
 
+    /**
+     * Same answer whether or not the email has an account (or is a Google account), so the endpoint cannot be used
+     * to find out who is registered: only an existing local account gets the email.
+     */
     public void forgotPassword(String email) {
 
         User user = userRepository
                 .findByEmail(email.toLowerCase().trim())
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-
-        if (AuthProvider.GOOGLE.equals(user.getProvider())) {
-            throw ErrorCode.GOOGLE_PASSWORD_RESET_NOT_ALLOWED.toException();
+                .filter(found -> !AuthProvider.GOOGLE.equals(found.getProvider()))
+                .orElse(null);
+        if (user == null) {
+            return;
         }
 
         String resetToken = java.util.UUID.randomUUID().toString();
@@ -144,13 +148,18 @@ public class AuthService {
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
         user.setPassword(passwordEncoder.encode(newPassword));
+        // Whoever holds an old token (possibly the person the password was reset against) is signed out.
+        user.revokeTokens();
         userRepository.save(user);
 
         redisTemplate.delete("reset_password:" + resetToken);
     }
 
-    public void changePassword(String email,
-                               ChangePasswordRequest request) {
+    /**
+     * Revokes every token issued so far, on every device, and returns a new pair for the device that made the change.
+     */
+    public AuthResponse changePassword(String email,
+                                       ChangePasswordRequest request) {
 
         if (!request.getNewPassword()
                 .equals(request.getConfirmPassword())) {
@@ -167,7 +176,13 @@ public class AuthService {
 
         user.setPassword(
                 passwordEncoder.encode(request.getNewPassword()));
+        user.revokeTokens();
         userRepository.save(user);
+
+        String accessToken = tokenService.generateAccessToken(user);
+        String refreshToken = tokenService.generateRefreshToken(user);
+        storeRefreshToken(user, refreshToken);
+        return buildAuthResponse(user, accessToken, refreshToken);
     }
 
     public AuthResponse refreshToken(String refreshToken) {
@@ -200,6 +215,11 @@ public class AuthService {
 
         if (!user.getIsActive()) {
             throw ErrorCode.ACCOUNT_LOCKED.toException();
+        }
+        // Issued before the last password change.
+        if (tokenService.getTokenVersion(refreshToken) != user.getTokenVersion()) {
+            redisTemplate.delete("refresh_token:" + refreshToken);
+            throw ErrorCode.TOKEN_REVOKED.toException();
         }
 
         String newAccessToken = tokenService

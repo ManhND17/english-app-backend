@@ -3,6 +3,7 @@ package com.example.english_app.security.filter;
 import com.example.english_app.exception.ApiErrorWriter;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.auth.TokenService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,8 +17,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Optional;
 
-/** Prevents already-issued access tokens from being used after an account is disabled. */
+/**
+ * Prevents already-issued access tokens from being used after an account is disabled (403 ACCOUNT_LOCKED) or after
+ * its password changed (401 TOKEN_REVOKED: the token's version is older than the account's).
+ */
 @Component
 @RequiredArgsConstructor
 public class ActiveAccountFilter extends OncePerRequestFilter {
@@ -47,13 +52,17 @@ public class ActiveAccountFilter extends OncePerRequestFilter {
         }
 
         Number userIdClaim = jwtAuthentication.getToken().getClaim("userId");
-        if (userIdClaim != null
-                && userRepository.existsByIdAndIsActiveTrue(userIdClaim.longValue())) {
+        Optional<Integer> currentVersion = userIdClaim != null
+                ? userRepository.findActiveTokenVersion(userIdClaim.longValue())
+                : Optional.empty();
+        if (currentVersion.isPresent()
+                && currentVersion.get() == TokenService.tokenVersion(jwtAuthentication.getToken())) {
             filterChain.doFilter(request, response);
             return;
         }
 
         SecurityContextHolder.clearContext();
-        apiErrorWriter.write(request, response, ErrorCode.ACCOUNT_LOCKED);
+        apiErrorWriter.write(request, response,
+                currentVersion.isPresent() ? ErrorCode.TOKEN_REVOKED : ErrorCode.ACCOUNT_LOCKED);
     }
 }

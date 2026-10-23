@@ -22,7 +22,7 @@ public class StorageCleanupScheduler {
     private int maxJobsPerPoll;
 
     // Chạy lúc 2h sáng mỗi ngày
-    @Scheduled(cron = "${storage.cleanup.cron:0 0 2 * * *}")
+    @Scheduled(fixedDelayString = "${storage.cleanup.poll-ms:30000}")
     public void cleanup() {
         for (int index = 0; index < maxJobsPerPoll; index++) {
             List<StoredFile> claimed = store.claimCleanup();

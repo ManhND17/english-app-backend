@@ -4,6 +4,7 @@ import com.example.english_app.exception.AppException;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import java.io.ByteArrayOutputStream;
+import java.util.Base64;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,6 +20,19 @@ class FileContentValidatorTest {
         assertDoesNotThrow(() -> validator.validate(new MockMultipartFile("file","a.pdf",
                 "application/pdf","%PDF-1.7\n%%EOF".getBytes())));
     }
+    /** 1×1 WebP images, lossless (VP8L) and lossy (VP8): the JDK alone cannot decode WebP. */
+    @Test void acceptsWebpImages() {
+        assertTrue(validator.isImage(Base64.getDecoder().decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=="),
+                "image/webp"));
+        assertTrue(validator.isImage(Base64.getDecoder().decode(
+                "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA"), "image/webp"));
+    }
+
+    @Test void rejectsGifEvenThoughJdkCanReadIt() {
+        byte[] gif = Base64.getDecoder().decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7");
+        assertFalse(validator.isImage(gif, "image/gif"));
+    }
+
     @Test void rejectsExecutableDisguisedAsImage() {
         assertThrows(AppException.class, () -> validator.validate(new MockMultipartFile("file","a.png",
                 "image/png",new byte[]{77,90,0,0})));

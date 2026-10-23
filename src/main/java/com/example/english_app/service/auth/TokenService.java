@@ -16,6 +16,9 @@ import java.time.Instant;
 @Service
 public class TokenService {
 
+    /** Claim holding {@link User#getTokenVersion()} at issue time. */
+    public static final String TOKEN_VERSION_CLAIM = "tokenVersion";
+
     @Value("${jwt.issuer}")
     private String issuer;
 
@@ -45,6 +48,7 @@ public class TokenService {
                 .claim("type", "access")
                 .claim("userId", user.getId())
                 .claim("role", user.getRole().name())
+                .claim(TOKEN_VERSION_CLAIM, tokenVersion(user))
                 .build();
 
         return jwtEncoder.encode(JwtEncoderParameters.from(claims))
@@ -61,6 +65,7 @@ public class TokenService {
                 .subject(user.getEmail())
                 .claim("type", "refresh")
                 .claim("userId", user.getId())
+                .claim(TOKEN_VERSION_CLAIM, tokenVersion(user))
                 .build();
 
         return jwtEncoder.encode(JwtEncoderParameters.from(claims))
@@ -74,6 +79,20 @@ public class TokenService {
     public Long getUserId(String token) {
         Number userId = jwtDecoder.decode(token).getClaim("userId");
         return userId != null ? userId.longValue() : null;
+    }
+
+    public int getTokenVersion(String token) {
+        return tokenVersion(jwtDecoder.decode(token));
+    }
+
+    /** Tokens issued before versions existed have no claim: version 0, the initial one. */
+    public static int tokenVersion(Jwt jwt) {
+        Number version = jwt.getClaim(TOKEN_VERSION_CLAIM);
+        return version != null ? version.intValue() : 0;
+    }
+
+    private static int tokenVersion(User user) {
+        return user.getTokenVersion() != null ? user.getTokenVersion() : 0;
     }
 
     public String getRole(String token) {

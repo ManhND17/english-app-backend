@@ -15,6 +15,12 @@ import java.util.zip.ZipInputStream;
 
 @Component
 public class FileContentValidator {
+    static {
+        // Registers the WebP reader (imageio-webp) even when ImageIO was first used before it was on the class path
+        // seen by its service loader, e.g. inside the packaged Spring Boot jar.
+        ImageIO.scanForPlugins();
+    }
+
     public void validate(MultipartFile file) {
         try {
             validate(file.getBytes(), file.getContentType());

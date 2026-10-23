@@ -82,7 +82,12 @@ public class GooglePlayBillingService {
         if (purchase.testPurchase() && !properties.isAllowTestPurchases()) {
             throw new AppException(ErrorCode.IAP_INVALID_PURCHASE);
         }
+        // The app passes obfuscatedAccountId (from /products) when it starts the purchase. Without it anyone holding
+        // the token could claim the purchase first; only test purchases may lack it.
         String accountId = purchase.obfuscatedAccountId();
+        if (accountId == null && !purchase.testPurchase()) {
+            throw new AppException(ErrorCode.IAP_INVALID_PURCHASE);
+        }
         if (accountId != null && !accountId.equals(obfuscatedAccountId(userId))) {
             throw new AppException(ErrorCode.IAP_PURCHASE_OWNED_BY_ANOTHER_ACCOUNT);
         }

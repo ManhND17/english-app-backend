@@ -83,6 +83,30 @@ public class GooglePlayClient {
         }
     }
 
+    /**
+     * purchases.subscriptions.cancel: turns auto-renewal off; the user keeps access until the paid period ends.
+     * A token Google no longer knows or can no longer cancel (expired, already cancelled) has nothing to stop.
+     */
+    public void cancel(String productId, String purchaseToken) {
+        try {
+            restClient.post()
+                    .uri("/androidpublisher/v3/applications/{packageName}/purchases/subscriptions/{productId}"
+                                    + "/tokens/{token}:cancel",
+                            properties.getPackageName(), productId, purchaseToken)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken())
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (HttpClientErrorException e) {
+            if (INVALID_PURCHASE_STATUSES.contains(HttpStatus.resolve(e.getStatusCode().value()))) {
+                log.info("Google Play subscription has nothing to cancel: status={}", e.getStatusCode());
+                return;
+            }
+            throw unavailable(e);
+        } catch (RestClientException e) {
+            throw unavailable(e);
+        }
+    }
+
     private synchronized String accessToken() {
         try {
             if (credentials == null) {

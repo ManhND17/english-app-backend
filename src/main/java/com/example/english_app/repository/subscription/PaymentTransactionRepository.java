@@ -9,5 +9,7 @@ import java.util.Optional;
 @Repository
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
     Optional<PaymentTransaction> findByVnpTxnRef(String vnpTxnRef);
+
+    boolean existsByUserId(Long userId);
 }
 

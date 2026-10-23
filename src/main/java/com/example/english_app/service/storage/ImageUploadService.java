@@ -22,15 +22,17 @@ public class ImageUploadService {
     private final FileContentValidator contentValidator;
 
     public String uploadImage(MultipartFile file) {
-        if (file == null || file.isEmpty() || file.getSize() > MAX_IMAGE_SIZE_BYTES
-                || file.getContentType() == null || !file.getContentType().startsWith("image/")) {
+        if (file == null || file.isEmpty() || file.getSize() > MAX_IMAGE_SIZE_BYTES) {
             throw ErrorCode.INVALID_IMAGE_FILE.toException();
         }
 
-        contentValidator.validate(file);
         try {
-            return cloudinaryService.uploadFile(file.getBytes(), "image",
-                    "english-app/images/" + UUID.randomUUID());
+            byte[] bytes = file.getBytes();
+            // JPEG, PNG or WebP only, checked by decoding; anything else (GIF, SVG…) is the same INVALID_IMAGE_FILE.
+            if (!contentValidator.isImage(bytes, file.getContentType())) {
+                throw ErrorCode.INVALID_IMAGE_FILE.toException();
+            }
+            return cloudinaryService.uploadFile(bytes, "image", "english-app/images/" + UUID.randomUUID());
         } catch (IOException ex) {
             throw new AppException(ErrorCode.INVALID_IMAGE_FILE, "Không thể đọc file ảnh tải lên");
         }

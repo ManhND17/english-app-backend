@@ -33,9 +33,12 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
-    boolean existsByIdAndIsActiveTrue(Long id);
+    /** Current token version of an active account; empty when the account is missing or disabled. */
+    @Query("SELECT u.tokenVersion FROM User u WHERE u.id = :id AND u.isActive = true")
+    Optional<Integer> findActiveTokenVersion(@Param("id") Long id);
 
-    @Query("SELECT u FROM User u WHERE " +
+    /** Deleted accounts (anonymous rows kept for billing history) are not listed. */
+    @Query("SELECT u FROM User u WHERE u.deletedAt IS NULL AND " +
             "(:role IS NULL OR u.role = :role) AND " +
             "(:keyword IS NULL OR " +
             "CAST(u.id AS string) LIKE CONCAT('%', CAST(:keyword AS String), '%') OR " +

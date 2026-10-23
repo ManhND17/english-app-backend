@@ -4,6 +4,7 @@ import com.example.english_app.dto.request.ChangePasswordRequest;
 import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
+import com.example.english_app.dto.request.ResetPasswordRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.AuthResponse;
 import com.example.english_app.dto.response.UserResponse;
@@ -47,26 +48,25 @@ public class AuthController {
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@RequestParam String email) {
         authService.forgotPassword(email);
-        return ResponseEntity.ok(ApiResponse.success("Đã gửi email đặt lại mật khẩu"));
+        return ResponseEntity.ok(ApiResponse.success("Nếu email đã đăng ký, hướng dẫn đặt lại mật khẩu đã được gửi tới email đó"));
     }
 
     @Operation(summary = "Đặt lại mật khẩu mới")
     @PostMapping("/reset-password")
-    public ResponseEntity<ApiResponse<Void>> resetPassword(
-            @RequestParam String token,
-            @RequestParam String newPassword) {
-        authService.resetPassword(token, newPassword);
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request.getToken(), request.getNewPassword());
         return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công"));
     }
 
     @Operation(summary = "Đổi mật khẩu")
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/change-password")
-    public ResponseEntity<ApiResponse<Void>> changePassword(
+    public ResponseEntity<ApiResponse<AuthResponse>> changePassword(
             Authentication authentication,
             @Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(authentication.getName(), request);
-        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công"));
+        // Every earlier token (this device's included) is revoked; the new pair keeps this session signed in.
+        return ResponseEntity.ok(ApiResponse.success(
+                authService.changePassword(authentication.getName(), request), "Đổi mật khẩu thành công"));
     }
 
     @Operation(summary = "Làm mới Access Token")

@@ -1,5 +1,7 @@
 package com.example.english_app.integration;
 
+import com.example.english_app.repository.subscription.PaymentTransactionRepository;
+import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.storage.StoredFileStore;
@@ -50,10 +52,13 @@ class AccountHardDeletePostgresIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private VocabularyRepository vocabularyRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private PaymentTransactionRepository paymentTransactionRepository;
+    @Autowired private StoreSubscriptionRepository storeSubscriptionRepository;
 
     private AccountDataPurgeService service() {
         return new AccountDataPurgeService(userRepository, vocabularyRepository, jdbc,
-                mock(StoredFileStore.class), mock(AccountIdentityAnonymizer.class));
+                mock(StoredFileStore.class), mock(AccountIdentityAnonymizer.class), paymentTransactionRepository,
+                storeSubscriptionRepository);
     }
 
     @Test

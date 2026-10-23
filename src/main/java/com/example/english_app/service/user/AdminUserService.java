@@ -7,6 +7,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.example.english_app.dto.request.UserCreateRequest;
+import com.example.english_app.service.subscription.googleplay.StoreRenewalCanceller;
 import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.UserResponse;
@@ -30,6 +31,7 @@ public class AdminUserService {
     private final AssignmentRepository assignmentRepository;
     private final TeachingMaterialRepository teachingMaterialRepository;
     private final AccountDataPurgeService accountDataPurgeService;
+    private final StoreRenewalCanceller storeRenewalCanceller;
     private final NotificationService notificationService;
 
     public PageResponse<UserResponse> getUsers(String keyword, Role role, Pageable pageable) {
@@ -104,6 +106,8 @@ public class AdminUserService {
                 || teachingMaterialRepository.existsByTeacherId(id)) {
             throw ErrorCode.USER_OWNS_CLASSROOM_DATA.toException();
         }
+        // Before deleting, outside its transaction: a deleted account must not keep being charged by Google Play.
+        storeRenewalCanceller.cancelRenewals(id);
         accountDataPurgeService.hardDelete(id);
     }
 

@@ -84,7 +84,7 @@ class GooglePlayBillingServiceTest {
 
     @Test
     void verifyStillSucceedsWhenAcknowledgeFails() {
-        when(client.getSubscription(TOKEN)).thenReturn(purchase(null, false));
+        when(client.getSubscription(TOKEN)).thenReturn(purchase(service.obfuscatedAccountId(1L), false));
         when(sync.applyGoogle(eq(1L), eq(TOKEN), any(), eq(false)))
                 .thenReturn(snapshot(StoreSubscriptionState.ACTIVE, false));
         doThrow(new AppException(ErrorCode.IAP_STORE_UNAVAILABLE)).when(client).acknowledge(any(), any());
@@ -98,6 +98,14 @@ class GooglePlayBillingServiceTest {
         when(client.getSubscription(TOKEN)).thenReturn(purchase(null, false));
 
         assertErrorCode(() -> service.verify(1L, request("premium")), ErrorCode.IAP_INVALID_PURCHASE);
+        verify(sync, never()).applyGoogle(any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void verifyRejectsAProductionPurchaseWithoutAccountId() {
+        when(client.getSubscription(TOKEN)).thenReturn(purchase(null, false));
+
+        assertErrorCode(() -> service.verify(1L, request("pro_max")), ErrorCode.IAP_INVALID_PURCHASE);
         verify(sync, never()).applyGoogle(any(), any(), any(), anyBoolean());
     }
 

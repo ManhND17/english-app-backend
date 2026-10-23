@@ -72,6 +72,16 @@ public class User {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    /** Bumped on every password change; a token issued with an older version is rejected. */
+    @Column(name = "token_version", nullable = false)
+    @Builder.Default
+    private Integer tokenVersion = 0;
+
+    /** Invalidates every access and refresh token issued so far (password changed or reset). */
+    public void revokeTokens() {
+        tokenVersion = tokenVersion == null ? 1 : tokenVersion + 1;
+    }
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

@@ -20,6 +20,11 @@ public interface StoreSubscriptionRepository extends JpaRepository<StoreSubscrip
 
     Optional<StoreSubscription> findByStoreAndStoreReference(BillingStore store, String storeReference);
 
+    List<StoreSubscription> findByUserIdAndStoreAndAutoRenewingTrueAndStateIn(
+            Long userId, BillingStore store, Collection<StoreSubscriptionState> states);
+
+    boolean existsByUserId(Long userId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM StoreSubscription s WHERE s.store = :store AND s.storeReference = :reference")
     Optional<StoreSubscription> findByStoreAndStoreReferenceForUpdate(

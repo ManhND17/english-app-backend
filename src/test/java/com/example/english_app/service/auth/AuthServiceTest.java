@@ -1,5 +1,6 @@
 package com.example.english_app.service.auth;
 
+import com.example.english_app.dto.request.ChangePasswordRequest;
 import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.response.AuthResponse;
@@ -180,6 +181,71 @@ class AuthServiceTest {
                         .isEqualTo(ErrorCode.ACCOUNT_LOCKED));
 
         verify(userRepository, never()).findByEmail("student@example.com");
+    }
+
+    @Test
+    void refreshTokenIssuedBeforeAPasswordChangeIsRevoked() {
+        User user = student(AuthProvider.LOCAL);
+        user.revokeTokens(); // password changed once: version 1
+        when(tokenService.isTokenValid("old-refresh")).thenReturn(true);
+        when(tokenService.isRefreshToken("old-refresh")).thenReturn(true);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("refresh_token:old-refresh")).thenReturn("10");
+        when(tokenService.getUserId("old-refresh")).thenReturn(10L);
+        when(userRepository.findById(10L)).thenReturn(Optional.of(user));
+        when(tokenService.getEmailFromToken("old-refresh")).thenReturn("student@example.com");
+        when(tokenService.getTokenVersion("old-refresh")).thenReturn(0);
+
+        assertThatThrownBy(() -> authService.refreshToken("old-refresh"))
+                .isInstanceOfSatisfying(AppException.class,
+                        error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.TOKEN_REVOKED));
+        verify(redisTemplate).delete("refresh_token:old-refresh");
+    }
+
+    @Test
+    void changingThePasswordRevokesOldTokensAndReturnsANewPair() {
+        User user = student(AuthProvider.LOCAL);
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Old@1234", "encoded")).thenReturn(true);
+        when(passwordEncoder.encode("New@1234")).thenReturn("encoded-new");
+        when(tokenService.generateAccessToken(user)).thenReturn("new-access");
+        when(tokenService.generateRefreshToken(user)).thenReturn("new-refresh");
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        AuthResponse response = authService.changePassword("student@example.com",
+                new ChangePasswordRequest("Old@1234", "New@1234", "New@1234"));
+
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+        assertThat(user.getPassword()).isEqualTo("encoded-new");
+        assertThat(response.getAccessToken()).isEqualTo("new-access");
+        assertThat(response.getRefreshToken()).isEqualTo("new-refresh");
+        verify(valueOperations).set(eq("refresh_token:new-refresh"), eq("10"), any(Duration.class));
+    }
+
+    @Test
+    void forgotPasswordAnswersTheSameForUnknownAndGoogleEmails() {
+        User google = student(AuthProvider.GOOGLE);
+        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(google));
+
+        authService.forgotPassword("nobody@example.com");
+        authService.forgotPassword("Student@Example.com");
+
+        verify(emailService, never()).sendResetPasswordEmail(any(), any());
+    }
+
+    @Test
+    void resettingThePasswordRevokesOldTokens() {
+        User user = student(AuthProvider.LOCAL);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("reset_password:link")).thenReturn("student@example.com");
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("New@1234")).thenReturn("encoded-new");
+
+        authService.resetPassword("link", "New@1234");
+
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+        verify(redisTemplate).delete("reset_password:link");
     }
 
     private User student(AuthProvider provider) {

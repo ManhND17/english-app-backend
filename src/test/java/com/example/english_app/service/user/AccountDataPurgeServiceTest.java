@@ -3,7 +3,10 @@ package com.example.english_app.service.user;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.repository.subscription.PaymentTransactionRepository;
+import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.storage.StoredFileStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,6 +38,12 @@ class AccountDataPurgeServiceTest {
     private StoredFileStore storedFileStore;
     @Mock
     private AccountIdentityAnonymizer identityAnonymizer;
+    @Mock
+    private VocabularyRepository vocabularyRepository;
+    @Mock
+    private PaymentTransactionRepository paymentTransactionRepository;
+    @Mock
+    private StoreSubscriptionRepository storeSubscriptionRepository;
 
     @InjectMocks
     private AccountDataPurgeService service;
@@ -87,6 +96,37 @@ class AccountDataPurgeServiceTest {
 
         service.purge(42L);
 
+        verify(identityAnonymizer, never()).anonymize(user);
+    }
+
+    @Test
+    void hardDelete_keepsAnAnonymousRowWhenTheAccountHasPaid() {
+        User user = User.builder().id(42L).email("student@example.com").role(Role.STUDENT).build();
+        when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L)))
+                .thenReturn(new ArrayList<>());
+        when(paymentTransactionRepository.existsByUserId(42L)).thenReturn(false);
+        when(storeSubscriptionRepository.existsByUserId(42L)).thenReturn(true);
+
+        service.hardDelete(42L);
+
+        verify(identityAnonymizer).anonymize(user);
+        assertThat(user.getDeletedAt()).isNotNull();
+        verify(userRepository, never()).delete(user);
+        verify(jdbcTemplate, never()).update(eq("DELETE FROM payment_transactions WHERE user_id = ?"), eq(42L));
+        verify(jdbcTemplate, never()).update(eq("DELETE FROM store_subscriptions WHERE user_id = ?"), eq(42L));
+    }
+
+    @Test
+    void hardDelete_removesTheRowWhenThereIsNoBillingHistory() {
+        User user = User.builder().id(42L).email("student@example.com").role(Role.STUDENT).build();
+        when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L)))
+                .thenReturn(new ArrayList<>());
+
+        service.hardDelete(42L);
+
+        verify(userRepository).delete(user);
         verify(identityAnonymizer, never()).anonymize(user);
     }
 }
