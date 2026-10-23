@@ -140,6 +140,7 @@ public class SpeakingSessionController {
 
     @Operation(summary = "Thử lại xử lý phiên nói khi gặp lỗi")
     @PostMapping("/{id}/retry")
+    @RateLimitedAi
     public ResponseEntity<ApiResponse<String>> retry(@PathVariable Long id) {
         sessions.retry(id);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
@@ -159,6 +160,7 @@ public class SpeakingSessionController {
     }
 
     @PostMapping("/{id}/turns/{turnId}/retry")
+    @RateLimitedAi
     public ResponseEntity<ApiResponse<String>> retryTurn(@PathVariable Long id, @PathVariable Long turnId) {
         sessions.retryTurn(id, turnId);
         return ResponseEntity.accepted().body(ApiResponse.success("Retry scheduled"));

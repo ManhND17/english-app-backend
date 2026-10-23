@@ -30,6 +30,8 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
 
     boolean existsByTeacherId(Long teacherId);
 
+    boolean existsByModuleTypeAndRefId(com.example.english_app.entity.enums.ModuleType moduleType, Long refId);
+
     @Query("SELECT a FROM Assignment a WHERE a.course.id = :courseId " +
             "AND(:keyword IS NULL OR LOWER(a.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))")
     Page<Assignment> findAllByCourseIdWithKeyword(

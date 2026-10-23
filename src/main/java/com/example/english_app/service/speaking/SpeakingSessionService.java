@@ -51,7 +51,7 @@ public class SpeakingSessionService {
         User user = access.user();
         SpeakingSession session = store.start(user.getId(), request.getScenarioId(), requestKey,
                 planLimits.of(user).customSessionTurnLimit());
-        List<SpeakingTurn> history = store.history(session.getId());
+        List<SpeakingTurn> history = store.historyWithoutAudio(session.getId());
         SpeakingSessionResponse response = mapper.toSessionResponse(session, history);
         if (!history.isEmpty()) {
             response.setGreetingTurnId(history.getFirst().getId());
@@ -200,7 +200,7 @@ public class SpeakingSessionService {
     @Transactional(readOnly = true)
     public List<SpeakingSessionResponse> activeSessions() {
         return store.activeSessions(access.userId()).stream()
-                .map(s -> mapper.toSessionResponse(s, store.history(s.getId()))).toList();
+                .map(s -> mapper.toSessionResponse(s, store.historyWithoutAudio(s.getId()))).toList();
     }
 
     @Transactional(readOnly = true)

@@ -47,7 +47,7 @@ class SpeakingStoreTest {
 
         store.retry(1L, 7L, null);
 
-        verify(jobs).resetFailed(1L, null);
+        verify(jobs).resetFailed(1L, null, SpeakingStore.MAX_JOB_ATTEMPTS);
         verify(publisher).publishEvent(any(SpeakingJobCreatedEvent.class));
     }
 
@@ -108,12 +108,12 @@ class SpeakingStoreTest {
     @Test void customScenarioSessionStopsAtTheTurnLimit() {
         session.setStatus("ONGOING");
         session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":2}");
-        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(List.of(
-                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("COMPLETED").build(),
-                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("COMPLETED").build(),
-                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("COMPLETED").build(),
-                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("COMPLETED").build(),
-                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("COMPLETED").build()));
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(
+                summary(SpeakerRole.AI, "COMPLETED"),
+                summary(SpeakerRole.STUDENT, "COMPLETED"),
+                summary(SpeakerRole.AI, "COMPLETED"),
+                summary(SpeakerRole.STUDENT, "COMPLETED"),
+                summary(SpeakerRole.AI, "COMPLETED")));
 
         assertThatThrownBy(() -> store.submit(1L, 7L, "request01", "hash", null, null, "Hi"))
                 .extracting("errorCode").isEqualTo(ErrorCode.SPEAKING_TURN_LIMIT_REACHED);
@@ -143,8 +143,7 @@ class SpeakingStoreTest {
     }
 
     @Test void endClosesInputWhileAcceptedTurnFinishesAndIsIdempotent() {
-        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(List.of(
-                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("PENDING").build()));
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(summary(SpeakerRole.STUDENT, "PENDING")));
         store.end(1L, 7L);
         assertThat(session.getStatus()).isEqualTo("EVALUATING");
         store.end(1L, 7L);
@@ -160,8 +159,7 @@ class SpeakingStoreTest {
     }
 
     @Test void endWithoutStudentTurnCompletesWithoutCreatingReportJobOrReward() {
-        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(List.of(
-                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("COMPLETED").build()));
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(summary(SpeakerRole.AI, "COMPLETED")));
 
         assertThat(store.end(1L, 7L).getStatus()).isEqualTo("CANCELLED");
         assertThat(session.getEndedAt()).isNotNull();
@@ -181,24 +179,67 @@ class SpeakingStoreTest {
     }
 
     @Test void pendingTurnPreventsHistoryOverwrite() {
-        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(List.of(
-                SpeakingTurn.builder().status("PENDING").build()));
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(summary(SpeakerRole.STUDENT, "PENDING")));
         assertThatThrownBy(() -> store.submit(1L, 7L, "request01", "hash", null, null, "Hi"))
                 .isInstanceOf(RuntimeException.class);
         verify(turns, never()).saveAndFlush(any());
     }
 
-    @Test void noSpeechStopsAutomaticRetryBeforeBudgetIsExhausted() {
+    @Test void silentRecordingIsSkippedSoTheLearnerCanSpeakAgain() {
         var job = new SpeakingStore.Job(11L, 1L, 3L, "INPUT", 1, "lease-token");
-        var turn = SpeakingTurn.builder().id(3L).speaker(SpeakerRole.STUDENT).build();
+        var turn = SpeakingTurn.builder().id(3L).speaker(SpeakerRole.STUDENT).status("PENDING").build();
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
         when(jobs.maxAttempts(11L)).thenReturn(3);
         when(turns.findById(3L)).thenReturn(Optional.of(turn));
+
         store.failed(job, ErrorCode.SPEAKING_AUDIO_NO_SPEECH.toException());
-        assertThat(turn.getStatus()).isEqualTo("FAILED");
+
+        assertThat(turn.getStatus()).isEqualTo(SpeakingStore.SKIPPED);
         assertThat(turn.getErrorCode()).isEqualTo("SPEAKING_AUDIO_NO_SPEECH");
-        verify(jobs).updateFailure(eq(11L), eq("FAILED"), eq(true), eq("SPEAKING_AUDIO_NO_SPEECH"), anyString(), anyInt());
+        assertThat(turn.getEvaluationStatus()).isEqualTo("NOT_APPLICABLE");
+        // The job is closed, not FAILED, so a session retry never transcribes the same silence again.
+        verify(jobs).complete(11L);
+        verify(jobs, never()).updateFailure(anyLong(), anyString(), anyBoolean(), anyString(), anyString(), anyInt());
         verify(jobs).finishAttempt(eq(11L), eq("lease-token"), eq("FAILED"), eq("SPEAKING_AUDIO_NO_SPEECH"), anyString(), eq(false));
+    }
+
+    @Test void skippedTurnDoesNotBlockTheNextTurnNorCountTowardsTheLimit() {
+        session.setStatus("ONGOING");
+        session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":1}");
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(
+                summary(SpeakerRole.AI, "COMPLETED"),
+                summary(SpeakerRole.STUDENT, SpeakingStore.SKIPPED)));
+        when(turns.saveAndFlush(any())).thenAnswer(call -> {
+            SpeakingTurn t = call.getArgument(0);
+            t.setId(9L);
+            return t;
+        });
+
+        SpeakingTurn next = store.submit(1L, 7L, "request02", "hash", null, null, "Hello again");
+
+        assertThat(next.getSpeaker()).isEqualTo(SpeakerRole.STUDENT);
+        verify(jobs).enqueue(1L, 9L, "INPUT");
+    }
+
+    @Test void endWithOnlySkippedTurnsCancelsInsteadOfEvaluating() {
+        session.setStatus("ONGOING");
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(
+                summary(SpeakerRole.AI, "COMPLETED"),
+                summary(SpeakerRole.STUDENT, SpeakingStore.SKIPPED)));
+
+        assertThat(store.end(1L, 7L).getStatus()).isEqualTo("CANCELLED");
+        verify(jobs, never()).enqueue(anyLong(), any(), anyString());
+    }
+
+    @Test void retryStopsOnceTheJobUsedItsWholeBudget() {
+        session.setStatus("EVALUATION_FAILED");
+        when(jobs.resetFailed(1L, null, SpeakingStore.MAX_JOB_ATTEMPTS)).thenReturn(0);
+        when(jobs.countFailed(1L, null)).thenReturn(1L);
+
+        assertThatThrownBy(() -> store.retry(1L, 7L, null))
+                .isInstanceOf(AppException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.SPEAKING_RETRY_LIMIT_REACHED);
+        verify(publisher, never()).publishEvent(any());
     }
 
     @Test void completingReportDoesNotAddXpWhenRewardAlreadyExists() {
@@ -233,5 +274,14 @@ class SpeakingStoreTest {
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
         verify(learningActivityEvents, never()).speakingSessionEvaluated(any());
         verify(jobs).complete(11L);
+    }
+
+    private static int nextId = 100;
+
+    private static SpeakingTurnSummary summary(SpeakerRole speaker, String status) {
+        int id = nextId++;
+        return new SpeakingTurnSummary((long) id, id, speaker, status,
+                speaker == SpeakerRole.STUDENT ? "PENDING" : "NOT_APPLICABLE", null, null, null, null, null, "",
+                null, null, null, null, false, null, false);
     }
 }

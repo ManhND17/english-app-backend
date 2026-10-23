@@ -34,6 +34,10 @@ public interface SkillExerciseAttemptRepository extends JpaRepository<SkillExerc
     boolean existsByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfter(Long exerciseId, Long studentId,
             ExerciseAttemptStatus status, LocalDateTime after);
 
+    /** The student's first attempt at the exercise submitted after {@code after}: the one an assignment counts. */
+    Optional<SkillExerciseAttempt> findFirstByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfterOrderBySubmittedAtAscIdAsc(
+            Long exerciseId, Long studentId, ExerciseAttemptStatus status, LocalDateTime after);
+
     boolean existsByStudentIdAndStatusAndSubmittedAtGreaterThanEqual(Long studentId, ExerciseAttemptStatus status,
             LocalDateTime since);
 

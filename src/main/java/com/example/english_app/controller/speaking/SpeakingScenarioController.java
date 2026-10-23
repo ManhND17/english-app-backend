@@ -69,7 +69,7 @@ public class SpeakingScenarioController {
 
     @Operation(summary = "Xóa một kịch bản giao tiếp")
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('TEACHER')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteScenario(@PathVariable Integer id) {
         speakingScenarioService.delete(id);
         return ResponseEntity.ok(ApiResponse.success("Xóa kịch bản thành công"));

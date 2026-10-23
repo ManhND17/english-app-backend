@@ -12,6 +12,8 @@ import java.util.Optional;
 
 @Repository
 public interface SpeakingStartRequestRepository extends JpaRepository<SpeakingStartRequest, Long> {
+    boolean existsByScenarioId(Integer scenarioId);
+
 
     @Modifying
     @Query(value = "INSERT INTO speaking_start_requests (student_id, request_key, scenario_id) "

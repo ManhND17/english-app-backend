@@ -9,7 +9,11 @@ import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.SpeakingMapper;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
+import com.example.english_app.repository.speaking.SpeakingSessionRepository;
+import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +30,9 @@ import java.util.Locale;
 public class SpeakingScenarioService {
 
     private final SpeakingScenarioRepository speakingScenarioRepository;
+    private final SpeakingSessionRepository speakingSessionRepository;
+    private final SpeakingStartRequestRepository speakingStartRequestRepository;
+    private final AssignmentRepository assignmentRepository;
     private final TopicRepository topicRepository;
     private final SpeakingMapper speakingMapper;
     private final SpeakingJson json;
@@ -119,10 +126,20 @@ public class SpeakingScenarioService {
         return speakingMapper.toScenarioResponse(scenario);
     }
 
-    /** Learner-created scenarios are deleted by their owner (soft delete); admins can only deactivate them. */
+    /**
+     * Hard-deletes a system scenario nobody has used yet (admins only, see the controller). Once a session, a start
+     * request or a SPEAKING assignment refers to it, deleting would break history or assignments: it fails with
+     * SCENARIO_IN_USE and the scenario should be deactivated instead. Learner-created scenarios are deleted by their
+     * owner (soft delete); admins can only deactivate them.
+     */
     public void delete(Integer id) {
         SpeakingScenario scenario = speakingScenarioRepository.findByIdAndOwnerIdIsNull(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
+        if (speakingSessionRepository.existsByScenarioId(id)
+                || speakingStartRequestRepository.existsByScenarioId(id)
+                || assignmentRepository.existsByModuleTypeAndRefId(ModuleType.SPEAKING, id.longValue())) {
+            throw ErrorCode.SCENARIO_IN_USE.toException();
+        }
         speakingScenarioRepository.delete(scenario);
     }
 

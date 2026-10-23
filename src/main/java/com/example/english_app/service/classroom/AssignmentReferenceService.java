@@ -86,7 +86,6 @@ public class AssignmentReferenceService {
                             && result.getScenario().getId().longValue() == assignment.getRefId()
                             && "COMPLETED".equals(result.getStatus())
                             && doneAfterAssigned(result.getStartedAt(), assignment)).isPresent();
-            // Only an attempt submitted after the content was assigned counts, not an earlier practice of it.
             case READING, LISTENING, GRAMMAR -> attemptRepository.findById(resultId)
                     .filter(result -> result.getStudent().getId().equals(studentId)
                             && result.getStatus() == ExerciseAttemptStatus.SUBMITTED
@@ -94,6 +93,24 @@ public class AssignmentReferenceService {
                             && result.getSubmittedAt().isAfter(assignedAt(assignment))).isPresent();
         };
         if (!matches) throw ErrorCode.INVALID_REQUEST.toException();
+        if (EnumSet.of(ModuleType.READING, ModuleType.LISTENING, ModuleType.GRAMMAR).contains(assignment.getModuleType())) {
+            requireFirstAttemptSinceAssigned(assignment, studentId, resultId);
+        }
+    }
+
+    /**
+     * A submitted attempt shows the answers, explanations and transcript, so a later attempt of the same exercise could
+     * just copy them. Only the first attempt submitted after the content was assigned is accepted.
+     */
+    private void requireFirstAttemptSinceAssigned(Assignment assignment, Long studentId, Long resultId) {
+        Long firstId = attemptRepository
+                .findFirstByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfterOrderBySubmittedAtAscIdAsc(
+                        assignment.getRefId(), studentId, ExerciseAttemptStatus.SUBMITTED, assignedAt(assignment))
+                .map(first -> first.getId())
+                .orElse(null);
+        if (!resultId.equals(firstId)) {
+            throw ErrorCode.ASSIGNMENT_RESULT_NOT_FIRST_ATTEMPT.toException();
+        }
     }
 
     /**

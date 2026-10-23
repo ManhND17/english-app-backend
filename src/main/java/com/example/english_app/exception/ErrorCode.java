@@ -117,6 +117,8 @@ public enum ErrorCode {
     SPEAKING_TTS_INTERRUPTED(8115, "Quá trình tạo giọng nói bị gián đoạn", HttpStatus.SERVICE_UNAVAILABLE),
     SPEAKING_TURN_LIMIT_REACHED(8116, "Bạn đã dùng hết số lượt nói của phiên này. Hãy kết thúc phiên để nhận đánh giá", HttpStatus.FORBIDDEN),
     CUSTOM_SCENARIO_LIMIT_REACHED(8117, "Bạn đã tạo tối đa số kịch bản của gói hiện tại. Hãy xoá bớt hoặc nâng cấp gói Premium", HttpStatus.FORBIDDEN),
+    SCENARIO_IN_USE(8120, "Kịch bản đã có phiên luyện nói hoặc đang được giao làm bài tập; hãy tắt kịch bản thay vì xóa", HttpStatus.CONFLICT),
+    SPEAKING_RETRY_LIMIT_REACHED(8119, "Đã thử lại quá số lần cho phép. Hãy bắt đầu phiên mới", HttpStatus.CONFLICT),
     SCENARIO_SUGGESTION_INVALID(8118, "AI chưa tạo được gợi ý hợp lệ, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
 
     // Classroom
@@ -133,6 +135,7 @@ public enum ErrorCode {
     STUDENT_PLAN_TOO_LOW(9013, "Gói hiện tại của học viên thấp hơn gói yêu cầu của lớp", HttpStatus.CONFLICT),
     VOCABULARY_ASSIGNMENT_INCOMPLETE(9014, "Bạn chưa hoàn thành tất cả các từ của bài tập", HttpStatus.CONFLICT),
     ASSIGNMENT_CONTENT_UNAVAILABLE(9015, "Nội dung bài tập tạm thời không khả dụng", HttpStatus.CONFLICT),
+    ASSIGNMENT_RESULT_NOT_FIRST_ATTEMPT(9016, "Chỉ nộp được lượt làm bài đầu tiên sau khi bài tập được giao", HttpStatus.BAD_REQUEST),
     ASSIGNMENT_HAS_SUBMISSIONS(9011, "Bài tập đã có bài nộp nên không thể xóa hoặc đổi nội dung được giao", HttpStatus.CONFLICT),
 
     // IPA Module

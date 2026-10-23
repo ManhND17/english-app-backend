@@ -14,13 +14,20 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
 
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            update speaking_jobs set status='PENDING', max_attempts=attempts+3,
+            update speaking_jobs set status='PENDING', max_attempts=least(attempts+3, :maxTotal),
             available_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP,
             finished_at=null, error_code=null, error_message=null
+            where session_id=:sessionId and status='FAILED' and attempts < :maxTotal
+              and (cast(:turnId as bigint) is null or turn_id=:turnId or kind='SESSION_EVALUATION')
+            """, nativeQuery = true)
+    int resetFailed(@Param("sessionId") Long sessionId, @Param("turnId") Long turnId, @Param("maxTotal") int maxTotal);
+
+    @Query(value = """
+            select count(*) from speaking_jobs
             where session_id=:sessionId and status='FAILED'
               and (cast(:turnId as bigint) is null or turn_id=:turnId or kind='SESSION_EVALUATION')
             """, nativeQuery = true)
-    void resetFailed(@Param("sessionId") Long sessionId, @Param("turnId") Long turnId);
+    long countFailed(@Param("sessionId") Long sessionId, @Param("turnId") Long turnId);
 
     @Query(value = """
             select j.* from speaking_jobs j
@@ -30,6 +37,7 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
                 or exists (select 1 from speaking_turns t where t.session_id=j.session_id
                     and (t.status='FAILED' or t.evaluation_status='FAILED'))
                 or not exists (select 1 from speaking_turns t where t.session_id=j.session_id
+                    and t.status <> 'SKIPPED'
                     and (t.status <> 'COMPLETED' or (t.speaker='STUDENT' and t.evaluation_status <> 'COMPLETED'))))
             order by j.available_at, j.id limit 1 for update of j skip locked
             """, nativeQuery = true)

@@ -183,11 +183,30 @@ class AssignmentReferenceServiceTest {
         when(attemptRepository.findById(502L)).thenReturn(Optional.of(attempt(7L, 12L, assignedAt.minusDays(1))));
         when(attemptRepository.findById(503L)).thenReturn(Optional.of(attempt(8L, 12L, assignedAt.plusHours(1))));
         when(attemptRepository.findById(504L)).thenReturn(Optional.of(attempt(7L, 13L, assignedAt.plusHours(1))));
+        when(attemptRepository.findFirstByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfterOrderBySubmittedAtAscIdAsc(
+                12L, 7L, ExerciseAttemptStatus.SUBMITTED, assignedAt))
+                .thenReturn(Optional.of(SkillExerciseAttempt.builder().id(501L).build()));
 
         assertDoesNotThrow(() -> service.validateResult(assignment, 7L, 501L));
         assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 502L));
         assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 503L));
         assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 504L));
+    }
+
+    @Test
+    void aLaterRetakeOfTheAssignedExerciseCannotBeSubmitted() {
+        LocalDateTime assignedAt = LocalDateTime.of(2026, 10, 20, 8, 0);
+        Assignment assignment = Assignment.builder().id(6L).moduleType(ModuleType.READING).refId(12L)
+                .createdAt(assignedAt).build();
+        // 501: blank attempt to reveal the answers; 505: retake scoring 100 with them.
+        when(attemptRepository.findById(505L)).thenReturn(Optional.of(attempt(7L, 12L, assignedAt.plusHours(2))));
+        when(attemptRepository.findFirstByExerciseIdAndStudentIdAndStatusAndSubmittedAtAfterOrderBySubmittedAtAscIdAsc(
+                12L, 7L, ExerciseAttemptStatus.SUBMITTED, assignedAt))
+                .thenReturn(Optional.of(SkillExerciseAttempt.builder().id(501L).build()));
+
+        AppException error = assertThrows(AppException.class, () -> service.validateResult(assignment, 7L, 505L));
+
+        assertEquals(ErrorCode.ASSIGNMENT_RESULT_NOT_FIRST_ATTEMPT, error.getErrorCode());
     }
 
     @Test

@@ -66,7 +66,7 @@ class SpeakingWorkerTest {
         SpeakingTurn answer = SpeakingTurn.builder().id(2L).turnIndex(4).speaker(SpeakerRole.STUDENT)
                 .transcriptText("Fine, thanks.").build();
         when(store.turn(2L)).thenReturn(answer);
-        when(store.history(1L)).thenReturn(List.of(
+        when(store.historyWithoutAudio(1L)).thenReturn(List.of(
                 SpeakingTurn.builder().turnIndex(1).speaker(SpeakerRole.AI).transcriptText("Welcome!").build(),
                 SpeakingTurn.builder().turnIndex(3).speaker(SpeakerRole.AI).transcriptText("How are you?").build(),
                 answer,
@@ -80,7 +80,7 @@ class SpeakingWorkerTest {
 
     @Test void evaluationWaitsForInFlightDialogue() throws Exception {
         var job = job("SESSION_EVALUATION");
-        when(store.history(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("PENDING").build()));
+        when(store.historyWithoutAudio(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("PENDING").build()));
         worker.process(job);
         verify(store).defer(job);
         verifyNoInteractions(ai);
@@ -88,7 +88,7 @@ class SpeakingWorkerTest {
 
     @Test void failedTurnMakesReportRetryableWithoutInventedGrade() throws Exception {
         var job = job("SESSION_EVALUATION");
-        when(store.history(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.AI).status("FAILED").build()));
+        when(store.historyWithoutAudio(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.AI).status("FAILED").build()));
         worker.process(job);
         verify(store).reportBlocked(job);
         verifyNoInteractions(ai);
@@ -96,13 +96,31 @@ class SpeakingWorkerTest {
 
     @Test void missingDurationNeverProducesFluency100OrIntonationGrade() throws Exception {
         var job = job("SESSION_EVALUATION");
-        when(store.history(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.STUDENT)
+        when(store.historyWithoutAudio(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.STUDENT)
                 .status("COMPLETED").evaluationStatus("COMPLETED").audioMetricsJson("{\"wordCount\":4}").build()));
         when(ai.evaluateGoals(any(), anyList())).thenReturn(json.read("{\"task_completion_score\":100}"));
         worker.process(job);
         verify(store).reportDone(eq(job), argThat(r ->
                 r.path("fluency").path("scoreStatus").asText().equals("INSUFFICIENT_DATA")
                         && r.path("intonationStatus").asText().equals("NOT_ASSESSED")), isNull(), isNull());
+    }
+
+    @Test void silentSkippedTurnNeitherBlocksNorEntersTheReport() throws Exception {
+        var job = job("SESSION_EVALUATION");
+        SpeakingTurn spoken = SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("COMPLETED")
+                .evaluationStatus("COMPLETED").audioMetricsJson("{\"wordCount\":4}").build();
+        when(store.historyWithoutAudio(1L)).thenReturn(List.of(
+                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status(SpeakingStore.SKIPPED)
+                        .evaluationStatus("NOT_APPLICABLE").build(),
+                spoken));
+        when(ai.evaluateGoals(any(), anyList())).thenReturn(json.read("{\"task_completion_score\":80}"));
+
+        worker.process(job);
+
+        verify(ai).evaluateGoals(any(), eq(List.of(spoken)));
+        verify(store).reportDone(eq(job), any(), isNull(), isNull());
+        verify(store, never()).defer(any());
+        verify(store, never()).reportBlocked(any());
     }
 
     @Test void finishedJobPullsNextQueuedJobWithoutWaitingForScheduledPoll() {

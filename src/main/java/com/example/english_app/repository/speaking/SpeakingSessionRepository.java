@@ -18,6 +18,8 @@ import java.time.LocalDateTime;
 
 @Repository
 public interface SpeakingSessionRepository extends JpaRepository<SpeakingSession, Long> {
+    boolean existsByScenarioId(Integer scenarioId);
+
     long countByStudentIdAndEndedAtGreaterThanEqual(Long studentId, LocalDateTime since);
 
     List<SpeakingSession> findTop20ByStudentIdAndStatusInOrderByStartedAtDescIdDesc(

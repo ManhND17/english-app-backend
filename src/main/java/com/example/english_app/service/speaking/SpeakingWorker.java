@@ -119,7 +119,8 @@ public class SpeakingWorker {
                 String text = turn.getTranscriptText();
 
                 if (!turn.isResponseTextReady()) {
-                    List<SpeakingTurn> history = store.history(job.sessionId()).stream()
+                    List<SpeakingTurn> history = SpeakingStore.spoken(store.historyWithoutAudio(job.sessionId()))
+                            .stream()
                             .filter(t -> t.getTurnIndex() < turn.getTurnIndex())
                             .toList();
 
@@ -149,7 +150,7 @@ public class SpeakingWorker {
             case "TURN_EVALUATION" -> {
                 SpeakingTurn turn = store.turn(job.turnId());
                 // The partner's line the learner answered gives the evaluator context for short answers.
-                String aiLine = store.history(job.sessionId()).stream()
+                String aiLine = store.historyWithoutAudio(job.sessionId()).stream()
                         .filter(t -> t.getSpeaker() == SpeakerRole.AI && t.getTurnIndex() < turn.getTurnIndex())
                         .reduce((first, second) -> second)
                         .map(SpeakingTurn::getTranscriptText)
@@ -158,7 +159,8 @@ public class SpeakingWorker {
                 store.evaluationDone(job, evaluation);
             }
             case "SESSION_EVALUATION" -> {
-                List<SpeakingTurn> history = store.history(job.sessionId());
+                // Silent (skipped) turns are not part of the conversation the learner is graded on.
+                List<SpeakingTurn> history = SpeakingStore.spoken(store.historyWithoutAudio(job.sessionId()));
                 List<SpeakingTurn> studentTurns = history.stream()
                         .filter(t -> t.getSpeaker() == SpeakerRole.STUDENT)
                         .toList();

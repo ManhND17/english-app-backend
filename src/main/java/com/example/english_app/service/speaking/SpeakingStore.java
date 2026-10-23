@@ -56,6 +56,12 @@ public class SpeakingStore {
 
     static final short CUSTOM_SCENARIO_XP = 10;
 
+    /** A turn whose recording held no speech: ignored by the conversation and the report; the learner speaks again. */
+    public static final String SKIPPED = "SKIPPED";
+
+    /** Attempts one job may use in total, retries included: the first 3 plus two learner retries of 3 each. */
+    static final int MAX_JOB_ATTEMPTS = 9;
+
     /** Learner turns allowed in this session, or {@code null} when unlimited (system scenarios). */
     public Integer studentTurnLimit(SpeakingSession s) {
         JsonNode limit = json.read(s.getScenarioSnapshotJson()).path("studentTurnLimit");
@@ -91,6 +97,19 @@ public class SpeakingStore {
     /** {@link #history} without the recorded audio: for the streaming snapshot, polled every 300 ms per client. */
     public List<SpeakingTurnSummary> historySummaries(Long id) {
         return turns.findSummariesBySessionId(id);
+    }
+
+    /**
+     * {@link #history} as detached, read-only turns without the recorded audio (up to 5 MB per turn): for listings and
+     * worker steps that only need text, statuses and metrics. Never save these.
+     */
+    public List<SpeakingTurn> historyWithoutAudio(Long id) {
+        return historySummaries(id).stream().map(SpeakingTurnSummary::toTurn).toList();
+    }
+
+    /** Turns that take part in the conversation and the report: everything except skipped (silent) turns. */
+    public static List<SpeakingTurn> spoken(List<SpeakingTurn> history) {
+        return history.stream().filter(t -> !SKIPPED.equals(t.getStatus())).toList();
     }
 
     public SpeakingSession recover(Long userId, String key) {
@@ -188,13 +207,14 @@ public class SpeakingStore {
         }
 
         ongoing(s);
-        List<SpeakingTurn> history = history(id);
-        if (history.size() >= 201 || history.stream().anyMatch(t -> !"COMPLETED".equals(t.getStatus()))) {
+        List<SpeakingTurn> history = historyWithoutAudio(id);
+        if (history.size() >= 201 || history.stream()
+                .anyMatch(t -> !"COMPLETED".equals(t.getStatus()) && !SKIPPED.equals(t.getStatus()))) {
             throw ErrorCode.SPEAKING_CONFLICT.toException();
         }
         Integer turnLimit = studentTurnLimit(s);
         if (turnLimit != null
-                && history.stream().filter(t -> t.getSpeaker() == SpeakerRole.STUDENT).count() >= turnLimit) {
+                && spoken(history).stream().filter(t -> t.getSpeaker() == SpeakerRole.STUDENT).count() >= turnLimit) {
             throw ErrorCode.SPEAKING_TURN_LIMIT_REACHED.toException();
         }
 
@@ -255,7 +275,7 @@ public class SpeakingStore {
             return s;
         }
 
-        List<SpeakingTurn> history = history(id);
+        List<SpeakingTurn> history = spoken(historyWithoutAudio(id));
         if (history.stream().noneMatch(t -> t.getSpeaker() == SpeakerRole.STUDENT)) {
             // A session the learner leaves before speaking is still terminal, but it must not
             // schedule evaluation, award XP, or appear in the report history.
@@ -276,14 +296,18 @@ public class SpeakingStore {
 
     public void retry(Long id, Long userId, Long turnId) {
         SpeakingSession s = lockOwned(id, userId);
-        if (turnId != null && history(id).stream().noneMatch(t -> t.getId().equals(turnId))) {
+        if (turnId != null && historySummaries(id).stream().noneMatch(t -> t.id().equals(turnId))) {
             throw ErrorCode.SESSION_NOT_FOUND.toException();
         }
         if ("COMPLETED".equals(s.getStatus())) {
             return;
         }
 
-        jobs.resetFailed(id, turnId);
+        // Every retry buys 3 more provider calls per failed job; cap them so a broken turn cannot be retried forever.
+        int reset = jobs.resetFailed(id, turnId, MAX_JOB_ATTEMPTS);
+        if (reset == 0 && jobs.countFailed(id, turnId) > 0) {
+            throw ErrorCode.SPEAKING_RETRY_LIMIT_REACHED.toException();
+        }
         for (SpeakingTurn t : history(id)) {
             if (turnId != null && !turnId.equals(t.getId())) continue;
             if ("FAILED".equals(t.getStatus())) {
@@ -488,6 +512,10 @@ public class SpeakingStore {
         int limit = jobs.maxAttempts(j.id());
         boolean noSpeech = failure instanceof AppException app
                 && app.getErrorCode() == ErrorCode.SPEAKING_AUDIO_NO_SPEECH;
+        if (noSpeech && "INPUT".equals(j.kind()) && j.turnId() != null) {
+            skipSilentTurn(j);
+            return;
+        }
         boolean terminal = noSpeech || j.attempts() >= limit;
         String code = failure instanceof AppException app
                 ? app.getErrorCode().name()
@@ -517,6 +545,22 @@ public class SpeakingStore {
                 }
             }
         }
+    }
+
+    /**
+     * A recording without speech is not a processing failure: the turn is set aside (SKIPPED) so the learner can
+     * speak again and the session can still be evaluated. The job is closed, not failed, so a session retry does not
+     * transcribe the same silence again.
+     */
+    private void skipSilentTurn(Job j) {
+        SpeakingTurn t = turn(j.turnId());
+        t.setStatus(SKIPPED);
+        t.setErrorCode(ErrorCode.SPEAKING_AUDIO_NO_SPEECH.name());
+        t.setTranscriptText("");
+        t.setAudioAnalysisStatus("INSUFFICIENT_DATA");
+        t.setEvaluationStatus("NOT_APPLICABLE");
+        jobs.complete(j.id());
+        finishAttempt(j, "FAILED", ErrorCode.SPEAKING_AUDIO_NO_SPEECH.name(), "NoSpeech", false);
     }
 
     private void done(Job j) {
