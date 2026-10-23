@@ -11,6 +11,7 @@ import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRe
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
@@ -124,7 +125,10 @@ public class TopicService {
         topic.setNameEn(request.getNameEn());
         topic.setNameVi(request.getNameVi());
         topic.setIconUrl(request.getIconUrl());
-        topic.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
+        // Not sent = unchanged (a deactivated topic stays hidden); on/off also has activate / deactivate.
+        if (request.getIsActive() != null) {
+            topic.setIsActive(request.getIsActive());
+        }
 
         long vCount = vocabularyRepository.countVocabulariesByTopicId(topicId, false);
         return toResponse(topicRepository.save(topic), vCount, null);
@@ -134,7 +138,14 @@ public class TopicService {
         Topic topic = topicRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.TOPIC_NOT_FOUND.toException());
 
-        topicRepository.delete(topic);
+        try {
+            topicRepository.delete(topic);
+            // Flush here so a topic still referenced (words, progress, rounds, syllabus) fails as a clear 409
+            // instead of a 500 at commit.
+            topicRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw ErrorCode.TOPIC_IN_USE.toException();
+        }
     }
 
     public TopicResponse activate(Short id) {

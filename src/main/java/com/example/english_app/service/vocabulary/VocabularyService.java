@@ -19,6 +19,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
@@ -150,18 +151,27 @@ public class VocabularyService {
     public void delete(Long id) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
-        vocabularyRepository.delete(vocabulary);
+        try {
+            vocabularyRepository.delete(vocabulary);
+            // Flush here so a word students already learned or played fails as a clear 409 instead of a 500.
+            vocabularyRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw ErrorCode.VOCABULARY_IN_USE.toException();
+        }
     }
 
     // ─── Private helpers ──────────────────────────────────────────────────────
 
     /**
      * Lấy ID của student hiện tại từ SecurityContext.
-     * Trả null nếu chưa đăng nhập hoặc không phải student.
+     * Trả null nếu chưa đăng nhập hoặc không phải student (admin, giáo viên xem được cả từ nháp, chủ đề đã tắt).
      */
     private Long resolveCurrentStudentId() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !auth.isAuthenticated()) return null;
+        boolean isStudent = auth.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_STUDENT"));
+        if (!isStudent) return null;
         try {
             String email = auth.getName();
             return userRepository.findByEmail(email).map(User::getId).orElse(null);

@@ -89,6 +89,8 @@ public enum ErrorCode {
     MINIGAME_QUESTION_NOT_CURRENT(8015, "Câu hỏi này không phải câu hiện tại của lượt chơi hoặc đã được trả lời", HttpStatus.CONFLICT),
     VOCABULARY_NOT_PLAYABLE(8016, "Từ vựng chưa đủ dữ liệu để chơi mini-game", HttpStatus.BAD_REQUEST),
     TOPIC_NOT_PLAYABLE(8017, "Chủ đề cần ít nhất 4 từ chơi được để giao bài tập", HttpStatus.BAD_REQUEST),
+    TOPIC_IN_USE(8018, "Chủ đề còn từ vựng hoặc đã có dữ liệu học; hãy tạm ngưng chủ đề thay vì xóa", HttpStatus.CONFLICT),
+    VOCABULARY_IN_USE(8019, "Từ vựng đã có dữ liệu học của học viên; hãy chuyển sang lưu trữ thay vì xóa", HttpStatus.CONFLICT),
 
     // Speaking Coach
     SCENARIO_NOT_FOUND(8101, "Kịch bản giao tiếp không tồn tại", HttpStatus.NOT_FOUND),
