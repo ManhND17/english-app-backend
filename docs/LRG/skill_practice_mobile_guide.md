@@ -1,13 +1,14 @@
 # Luyện Đọc · Nghe · Ngữ pháp · Hướng dẫn tích hợp mobile
 
 > Bộ tài liệu: [Đặc tả](skill_practice_spec.md) · [Thiết kế](skill_practice_design.md) · [CSDL](skill_practice_database.md) · **Mobile** (tài liệu này)
-> Cập nhật 21/10/2026. Quy ước chung (base path, token, xử lý lỗi theo `code`) như [mobile_api.md](../mobile_api.md).
+> Cập nhật 23/10/2026. Quy ước chung (base path, token, xử lý lỗi theo `code`) như [mobile_api.md](../mobile_api.md).
 
 ## 1. Tóm tắt cho mobile
 
 | Việc | API |
 |---|---|
 | Danh sách bài luyện | `GET /skill-exercises` |
+| Giải bài hiện hành theo chuỗi phiên bản (khi mở từ lộ trình) | `GET /skill-exercises/{exerciseId}/current` |
 | Bắt đầu / tiếp tục một bài | `POST /skill-exercises/{exerciseId}/attempts` |
 | Nộp cả bài, nhận kết quả | `POST /skill-exercises/attempts/{attemptId}/submit` |
 | Lịch sử lượt làm | `GET /skill-exercises/attempts` |
@@ -145,7 +146,25 @@ GET /api/v1/skill-exercises/attempts/501
 - Lịch sử chỉ gồm lượt đã nộp, mới nhất trước: `attemptId`, `attemptNo`, `exerciseId`, `skill`, `cefrLevel`, `title`, `score`, `correctCount`, `totalCount`, `durationSeconds`, `submittedAt`.
 - Xem lại trả cùng định dạng với kết quả nộp (mục 3.4). Lượt chưa nộp trả `9205`; muốn làm tiếp thì gọi API bắt đầu.
 
-## 5. Kế hoạch hôm nay
+## 5. Lộ trình học và Kế hoạch hôm nay
+
+### 5.1 Module Đọc / Nghe / Ngữ pháp trong lộ trình (`schemaVersion = 3`)
+
+Trong `GET /api/v1/onboarding/roadmap/progress`, mỗi tuần (`milestones[].modules[]`) có thể có thêm 3 loại module mới:
+- `type = "READING"` (`moduleKey = "READING:W1"`)
+- `type = "LISTENING"` (`moduleKey = "LISTENING:W1"`)
+- `type = "GRAMMAR"` (`moduleKey = "GRAMMAR:W1"`)
+
+`contentItemIds` của module chứa danh sách `exerciseId` (thường 1 bài). Vì snapshot của lộ trình giữ `exerciseId` tại thời điểm sinh lộ trình, nếu sau đó Admin sửa bài và xuất bản phiên bản mới thì ID gốc đã chuyển sang `ARCHIVED`. Do đó, khi học viên mở bài từ lộ trình:
+
+1. Gọi `GET /api/v1/skill-exercises/{exerciseId}/current` để lấy phiên bản `PUBLISHED` hiện hành:
+   ```json
+   { "currentExerciseId": 20 }
+   ```
+2. Gọi `POST /api/v1/skill-exercises/{currentExerciseId}/attempts` để bắt đầu làm bài.
+3. Khi học viên nộp lượt làm của `currentExerciseId`, backend tự động tính hoàn thành cho `exerciseId` gốc trong lộ trình.
+
+### 5.2 Kế hoạch hôm nay
 
 `GET /recommendations/today` có thể trả mục loại mới:
 
@@ -156,6 +175,7 @@ GET /api/v1/skill-exercises/attempts/501
 ```
 
 - `route = SKILL_EXERCISE` → mở màn làm bài với `exerciseId` (gọi API bắt đầu).
+- Nếu mục là `type = ROADMAP_MODULE` với `navigation.moduleType` là `READING`, `LISTENING` hoặc `GRAMMAR`, `navigation.exerciseId` cũng được đính kèm sẵn; app gọi `GET /skill-exercises/{exerciseId}/current` rồi bắt đầu bài.
 - `reasonCode`: `WEAK_SKILL` (kỹ năng dưới 60 điểm) hoặc `GOAL_FOCUS` (kỹ năng học viên chọn làm mục tiêu).
 - Mục tự hoàn thành khi học viên nộp bài đó; kéo lại kế hoạch để thấy trạng thái mới.
 - Bản app cũ chưa biết `route` này: ẩn nút mở như với route lạ khác ([module_5/mobile_integration_guide.md](../module_5/mobile_integration_guide.md) mục 4.2).
@@ -192,4 +212,5 @@ Chỉ lượt làm **nộp sau khi bài được giao** mới dùng được đ�
 - Bài Nghe: đếm và gửi `listenCount`; không hiện kịch bản trước khi nộp.
 - Mất mạng khi nộp: gửi lại cùng request, không tạo lượt mới.
 - Xử lý `9208` bằng cách bắt đầu lại, không retry nộp.
+- Mở bài từ lộ trình (`READING`/`LISTENING`/`GRAMMAR`) gọi `GET /skill-exercises/{id}/current` trước khi `POST /attempts`.
 - `route = SKILL_EXERCISE` trong Kế hoạch hôm nay mở đúng bài.

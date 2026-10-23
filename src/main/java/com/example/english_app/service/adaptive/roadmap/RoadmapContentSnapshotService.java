@@ -9,7 +9,11 @@ import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.repository.ipa.IpaPhonemeRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
+import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.practice.GrammarPoint;
+import com.example.english_app.repository.practice.SkillExerciseRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,12 +21,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +38,9 @@ public class RoadmapContentSnapshotService {
     public static final String VOCABULARY = "VOCABULARY";
     public static final String SPEAKING = "SPEAKING";
     public static final String IPA_PRONUNCIATION = "IPA_PRONUNCIATION";
+    public static final String READING = "READING";
+    public static final String LISTENING = "LISTENING";
+    public static final String GRAMMAR = "GRAMMAR";
 
     private static final String IPA_VOWELS_BASIC = "IPA_VOWELS_BASIC";
     private static final String IPA_DIPHTHONGS = "IPA_DIPHTHONGS";
@@ -41,6 +50,7 @@ public class RoadmapContentSnapshotService {
     private final VocabularyRepository vocabularyRepository;
     private final SpeakingScenarioRepository speakingScenarioRepository;
     private final IpaPhonemeRepository ipaPhonemeRepository;
+    private final SkillExerciseRepository skillExerciseRepository;
     private final AdaptiveRoadmapProperties properties;
 
     public Optional<RoadmapModule> vocabularyModule(Topic topic, CefrLevel fallbackLevel) {
@@ -68,6 +78,81 @@ public class RoadmapContentSnapshotService {
                 level,
                 SPEAKING + ":" + topic.getId(),
                 contentIds));
+    }
+
+    public Optional<RoadmapModule> readingModule(
+            Topic topic,
+            CefrLevel level,
+            Set<Long> usedIds,
+            int weekNumber) {
+        Collection<Long> exclude = safeExclude(usedIds);
+        List<Long> candidateIds = skillExerciseRepository.findCandidateIdsForRoadmap(
+                PracticeSkill.READING, level, topic.getId(), false, exclude, PageRequest.of(0, 1));
+        if (candidateIds.isEmpty()) {
+            candidateIds = skillExerciseRepository.findCandidateIdsForRoadmap(
+                    PracticeSkill.READING, level, null, false, exclude, PageRequest.of(0, 1));
+        }
+        if (candidateIds.isEmpty()) return Optional.empty();
+
+        Long exerciseId = candidateIds.getFirst();
+        usedIds.add(exerciseId);
+        return Optional.of(module(
+                READING,
+                "Đọc hiểu: " + topic.getNameVi(),
+                topic.getId(),
+                level,
+                READING + ":W" + weekNumber,
+                List.of(exerciseId)));
+    }
+
+    public Optional<RoadmapModule> listeningModule(
+            Topic topic,
+            CefrLevel level,
+            Set<Long> usedIds,
+            int weekNumber) {
+        Collection<Long> exclude = safeExclude(usedIds);
+        List<Long> candidateIds = skillExerciseRepository.findCandidateIdsForRoadmap(
+                PracticeSkill.LISTENING, level, topic.getId(), true, exclude, PageRequest.of(0, 1));
+        if (candidateIds.isEmpty()) {
+            candidateIds = skillExerciseRepository.findCandidateIdsForRoadmap(
+                    PracticeSkill.LISTENING, level, null, true, exclude, PageRequest.of(0, 1));
+        }
+        if (candidateIds.isEmpty()) return Optional.empty();
+
+        Long exerciseId = candidateIds.getFirst();
+        usedIds.add(exerciseId);
+        return Optional.of(module(
+                LISTENING,
+                "Luyện nghe: " + topic.getNameVi(),
+                topic.getId(),
+                level,
+                LISTENING + ":W" + weekNumber,
+                List.of(exerciseId)));
+    }
+
+    public Optional<RoadmapModule> grammarModule(
+            GrammarPoint grammarPoint,
+            CefrLevel level,
+            Set<Long> usedIds,
+            int weekNumber) {
+        Collection<Long> exclude = safeExclude(usedIds);
+        List<Long> candidateIds = skillExerciseRepository.findGrammarCandidateIdsForRoadmap(
+                level, grammarPoint.getId(), exclude, PageRequest.of(0, 1));
+        if (candidateIds.isEmpty()) return Optional.empty();
+
+        Long exerciseId = candidateIds.getFirst();
+        usedIds.add(exerciseId);
+        return Optional.of(module(
+                GRAMMAR,
+                "Ngữ pháp: " + grammarPoint.getNameVi(),
+                null,
+                level,
+                GRAMMAR + ":W" + weekNumber,
+                List.of(exerciseId)));
+    }
+
+    private static Collection<Long> safeExclude(Set<Long> usedIds) {
+        return (usedIds == null || usedIds.isEmpty()) ? Set.of(-1L) : usedIds;
     }
 
     public List<IpaModuleGroup> ipaModuleGroups(CefrLevel level) {

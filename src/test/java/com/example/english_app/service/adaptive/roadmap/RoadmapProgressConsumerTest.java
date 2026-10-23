@@ -122,6 +122,7 @@ class RoadmapProgressConsumerTest {
     void supportsOnlyEventsThatCanChangeRoadmapProgress() {
         assertThat(consumer.supports(LearningEventType.ROADMAP_GENERATED)).isTrue();
         assertThat(consumer.supports(LearningEventType.PRONUNCIATION_PRACTICED)).isTrue();
+        assertThat(consumer.supports(LearningEventType.SKILL_EXERCISE_COMPLETED)).isTrue();
         assertThat(consumer.supports(LearningEventType.ROADMAP_MODULE_COMPLETED)).isFalse();
         assertThat(consumer.supports(LearningEventType.ASSIGNMENT_GRADED)).isFalse();
     }

@@ -3,6 +3,7 @@ package com.example.english_app.controller.practice;
 import com.example.english_app.dto.request.practice.SkillExerciseSubmitRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
+import com.example.english_app.dto.response.practice.CurrentSkillExerciseResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseAttemptResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseAttemptSummaryResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseResultResponse;
@@ -53,6 +54,15 @@ public class SkillExerciseController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok(ApiResponse.success(skillExerciseService.list(
                 currentStudentId(), skill, cefr, topicId, grammarPointId, page, size)));
+    }
+
+    @GetMapping("/{exerciseId}/current")
+    @Operation(summary = "Find the current published exercise",
+            description = "If the exercise was archived and replaced by a newer published version, returns that version's ID; "
+                    + "otherwise returns the same ID if it is published.")
+    public ResponseEntity<ApiResponse<CurrentSkillExerciseResponse>> current(@PathVariable Long exerciseId) {
+        Long currentId = skillExerciseService.findCurrentPublishedId(exerciseId);
+        return ResponseEntity.ok(ApiResponse.success(new CurrentSkillExerciseResponse(currentId)));
     }
 
     @PostMapping("/{exerciseId}/attempts")

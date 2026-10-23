@@ -294,12 +294,12 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 
 > Lưu ý: code hiện tại đặt `mastery = score` khi `mastery` đang `null`. Kỹ năng Đọc/Nghe/Ngữ pháp đã có điểm placement nên không rơi vào trường hợp này; học viên chưa làm placement thì `findOrBootstrapProfile` không tạo hồ sơ và sự kiện chỉ cập nhật thời gian học.
 
-### 9.3 Thời gian học, tiến bộ, mốc
+### 9.3 Thời gian học, tiến bộ, mốc, lộ trình
 
 - `StudyTimeConsumer.SUPPORTED_EVENTS`: thêm sự kiện mới; dùng `durationSeconds` đo được (đã giới hạn 30 phút, và `max-seconds-per-activity` 15 phút áp tiếp). Ước tính khi thiếu: `adaptive.study-time.skill-exercise-seconds` (mặc định 300).
 - Tiến bộ theo ngày (F6), mốc kỹ năng 60/80 (F7): logic không đổi (đều lọc `source = PRACTICE`, kỹ năng chuyển sang `PRACTICE` ở lượt đầu), nhưng `ProgressSnapshotConsumer` và `MilestoneConsumer` chọn sự kiện theo danh sách loại, nên phải **thêm `SKILL_EXERCISE_COMPLETED` vào danh sách** của hai consumer này.
 - Dòng hoạt động của học viên trên trang giáo viên (`StudentActivityService`): tiêu đề lấy từ `payload.title`.
-- `RoadmapProgressConsumer` không nhận sự kiện này (lộ trình chưa có module Đọc/Nghe/Ngữ pháp).
+- `RoadmapProgressConsumer.SUPPORTED_EVENTS`: thêm `SKILL_EXERCISE_COMPLETED` để tính lại tiến độ cho các module lộ trình loại `READING`, `LISTENING`, `GRAMMAR` (`ROADMAP_SCHEMA_VERSION = 3`). Một `exerciseId` trong snapshot của module được tính là hoàn thành khi học viên có lượt `SUBMITTED` trên chính phiên bản đó hoặc bất kỳ phiên bản kế tiếp nào trong chuỗi `previous_version_id` (`SkillExerciseAttemptRepository.findSubmittedLineageRootIds`). Khi mở bài từ lộ trình, app gọi `GET /api/v1/skill-exercises/{id}/current` để lấy `currentExerciseId` đang `PUBLISHED` mới nhất trước khi bắt đầu lượt làm.
 - `TodayPlanInvalidationConsumer.SUPPORTED`: thêm sự kiện mới để Kế hoạch hôm nay tính lại.
 
 ### 9.4 Kế hoạch hôm nay: `SkillExerciseCandidateSource`
@@ -307,7 +307,7 @@ learningActivityEvents.skillExerciseCompleted(attempt);
 Với mỗi kỹ năng `READING`, `LISTENING`, `GRAMMAR`:
 
 1. **Có tạo đề xuất không?** Có khi kỹ năng **yếu** (`mastery < 60`) **hoặc** nằm trong `survey.focusSkills` (`CandidateSupport.goalFocus`). Không thì bỏ qua.
-2. **Chọn bài:** bài `PUBLISHED` của kỹ năng đó, CEFR = CEFR hiện tại của kỹ năng (lấy từ placement; nếu không có thì CEFR chung của hồ sơ), học viên **chưa nộp trong 7 ngày**; ưu tiên chủ đề của tuần lộ trình hiện tại (Đọc, Nghe), hoặc chủ điểm ngữ pháp chưa làm lần nào. Hết bài cùng CEFR: kỹ năng **yếu** lấy CEFR thấp hơn một bậc (củng cố); kỹ năng chỉ nằm trong **mục tiêu** (đã ≥ 60) lấy CEFR cao hơn một bậc (tối đa C1), vì bài dễ hơn không còn giúp tiến bộ. Hướng đó cũng hết bài thì không đề xuất.
+2. **Chọn bài:** bài `PUBLISHED` của kỹ năng đó, CEFR = CEFR hiện tại của kỹ năng (lấy từ placement; nếu không có thì CEFR chung của hồ sơ), học viên **chưa nộp trong 7 ngày**; ưu tiên chủ đề của tuần lộ trình hiện tại (Đọc, Nghe), hoặc chủ điểm ngữ pháp chưa làm lần nào; **bỏ qua các `exerciseId` đã nằm trong module lộ trình của tuần hiện tại** để tránh trùng với `RoadmapCandidateSource`. Hết bài cùng CEFR: kỹ năng **yếu** lấy CEFR thấp hơn một bậc (củng cố); kỹ năng chỉ nằm trong **mục tiêu** (đã ≥ 60) lấy CEFR cao hơn một bậc (tối đa C1), vì bài dễ hơn không còn giúp tiến bộ. Hướng đó cũng hết bài thì không đề xuất.
 3. **Ứng viên:**
 
 | Trường | Giá trị |

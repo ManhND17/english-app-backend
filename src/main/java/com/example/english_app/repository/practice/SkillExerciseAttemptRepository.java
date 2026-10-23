@@ -80,4 +80,27 @@ public interface SkillExerciseAttemptRepository extends JpaRepository<SkillExerc
     @Modifying
     @Query("delete from SkillExerciseAttempt a where a.status = " + IN_PROGRESS + " and a.startedAt < :cutoff")
     int deleteOpenStartedBefore(@Param("cutoff") LocalDateTime cutoff);
+
+    /**
+     * Checks which of the given exercise IDs (lineage roots) have been completed (SUBMITTED) by the student,
+     * either on the exercise version itself or on any newer descendant version.
+     */
+    @Query(value = """
+            WITH RECURSIVE lineage AS (
+                SELECT se.id AS current_id, se.id AS root_id
+                FROM skill_exercises se
+                WHERE se.id IN (:exerciseIds)
+                UNION ALL
+                SELECT child.id AS current_id, l.root_id
+                FROM skill_exercises child
+                JOIN lineage l ON child.previous_version_id = l.current_id
+            )
+            SELECT DISTINCT l.root_id
+            FROM lineage l
+            JOIN skill_exercise_attempts a ON a.exercise_id = l.current_id
+            WHERE a.student_id = :studentId AND a.status = 'SUBMITTED'
+            """, nativeQuery = true)
+    List<Long> findSubmittedLineageRootIds(
+            @Param("studentId") Long studentId,
+            @Param("exerciseIds") Collection<Long> exerciseIds);
 }

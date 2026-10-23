@@ -33,6 +33,7 @@ class RoadmapContentResolverTest {
     @Mock private VocabularyRepository vocabularyRepository;
     @Mock private SpeakingScenarioRepository speakingScenarioRepository;
     @Mock private IpaPhonemeRepository ipaPhonemeRepository;
+    @Mock private com.example.english_app.repository.practice.SkillExerciseRepository skillExerciseRepository;
 
     private ObjectMapper objectMapper;
     private RoadmapContentResolver resolver;
@@ -42,7 +43,7 @@ class RoadmapContentResolverTest {
         objectMapper = new ObjectMapper();
         AdaptiveRoadmapProperties properties = new AdaptiveRoadmapProperties();
         RoadmapContentSnapshotService snapshots = new RoadmapContentSnapshotService(
-                vocabularyRepository, speakingScenarioRepository, ipaPhonemeRepository, properties);
+                vocabularyRepository, speakingScenarioRepository, ipaPhonemeRepository, skillExerciseRepository, properties);
         resolver = new RoadmapContentResolver(objectMapper, onboardingRepository, snapshots);
     }
 

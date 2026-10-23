@@ -43,6 +43,7 @@ public class SkillExerciseCandidateSource implements TodayPlanCandidateSource {
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
         Set<Short> weekTopics = currentWeekTopics(context);
+        Set<Long> roadmapExerciseIds = currentWeekExerciseIds(context);
         List<TodayPlanCandidate> candidates = new ArrayList<>();
         for (PracticeSkill practiceSkill : PracticeSkill.values()) {
             LearnerSkill skill = LearnerSkill.valueOf(practiceSkill.name());
@@ -59,7 +60,7 @@ public class SkillExerciseCandidateSource implements TodayPlanCandidateSource {
             CefrLevel cefr = state.map(LearnerSkillState::getCefrLevel)
                     .orElse(context.profile() == null ? null : context.profile().getCefrLevel());
             if (cefr == null) continue;
-            suggestion(context, practiceSkill, cefr, weekTopics, weak)
+            suggestion(context, practiceSkill, cefr, weekTopics, roadmapExerciseIds, weak)
                     .map(exercise -> candidate(context, exercise, skill, weak, goal, weekTopics))
                     .ifPresent(candidates::add);
         }
@@ -71,20 +72,22 @@ public class SkillExerciseCandidateSource implements TodayPlanCandidateSource {
      * consolidate, and a skill that is only a goal (already good) steps one level up to keep it moving.
      */
     private Optional<SkillExercise> suggestion(TodayPlanContext context, PracticeSkill skill, CefrLevel cefr,
-            Set<Short> weekTopics, boolean weak) {
-        Optional<SkillExercise> atLevel = find(context, skill, cefr, weekTopics);
+            Set<Short> weekTopics, Set<Long> excludedRoadmapExerciseIds, boolean weak) {
+        Optional<SkillExercise> atLevel = find(context, skill, cefr, weekTopics, excludedRoadmapExerciseIds);
         if (atLevel.isPresent()) return atLevel;
         int next = cefr.ordinal() + (weak ? -1 : 1);
         if (next < 0 || next > HIGHEST_LEVEL.ordinal()) return Optional.empty();
-        return find(context, skill, CefrLevel.values()[next], weekTopics);
+        return find(context, skill, CefrLevel.values()[next], weekTopics, excludedRoadmapExerciseIds);
     }
 
     private Optional<SkillExercise> find(TodayPlanContext context, PracticeSkill skill, CefrLevel cefr,
-            Set<Short> weekTopics) {
+            Set<Short> weekTopics, Set<Long> excludedRoadmapExerciseIds) {
         return exerciseRepository.findSuggestions(context.studentId(), skill, cefr,
                         context.now().minusDays(RECENT_DAYS), weekTopics.isEmpty() ? NO_TOPIC : weekTopics,
-                        PageRequest.of(0, 1))
-                .stream().findFirst();
+                        PageRequest.of(0, 5))
+                .stream()
+                .filter(e -> !excludedRoadmapExerciseIds.contains(e.getId()))
+                .findFirst();
     }
 
     private TodayPlanCandidate candidate(TodayPlanContext context, SkillExercise exercise, LearnerSkill skill,
@@ -127,6 +130,24 @@ public class SkillExerciseCandidateSource implements TodayPlanCandidateSource {
                 .flatMap(List::stream)
                 .map(RoadmapModule::getTopicId)
                 .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+    }
+
+    /** Skill exercise IDs of the current week's roadmap modules to avoid proposing them twice in Today Plan. */
+    private static Set<Long> currentWeekExerciseIds(TodayPlanContext context) {
+        if (context.roadmapProgress() == null || context.roadmapProgress().getCurrentWeek() == null
+                || context.roadmapProgress().getMilestones() == null) {
+            return Set.of();
+        }
+        return context.roadmapProgress().getMilestones().stream()
+                .filter(week -> Objects.equals(week.getWeekNumber(), context.roadmapProgress().getCurrentWeek()))
+                .map(RoadmapMilestone::getModules)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .filter(m -> "READING".equals(m.getType()) || "LISTENING".equals(m.getType()) || "GRAMMAR".equals(m.getType()))
+                .map(RoadmapModule::getContentItemIds)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
                 .collect(Collectors.toSet());
     }
 }

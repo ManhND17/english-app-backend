@@ -254,6 +254,58 @@ class SkillExerciseServiceTest {
     }
 
     @Test
+    void findCurrentPublishedId_returnsSelfWhenAlreadyPublished() {
+        when(exerciseRepository.findById(EXERCISE)).thenReturn(Optional.of(exercise));
+
+        Long currentId = service.findCurrentPublishedId(EXERCISE);
+
+        assertThat(currentId).isEqualTo(EXERCISE);
+    }
+
+    @Test
+    void findCurrentPublishedId_followsChainToPublishedVersion() {
+        SkillExercise v1 = SkillExercise.builder().id(10L).status(ExerciseStatus.ARCHIVED).build();
+        SkillExercise v2 = SkillExercise.builder().id(20L).status(ExerciseStatus.PUBLISHED).previousVersion(v1).build();
+
+        when(exerciseRepository.findById(10L)).thenReturn(Optional.of(v1));
+        when(exerciseRepository.findByPreviousVersionId(10L)).thenReturn(Optional.of(v2));
+
+        Long currentId = service.findCurrentPublishedId(10L);
+
+        assertThat(currentId).isEqualTo(20L);
+    }
+
+    @Test
+    void findCurrentPublishedId_throwsWhenExerciseNotFound() {
+        when(exerciseRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.findCurrentPublishedId(999L))
+                .extracting("errorCode").isEqualTo(ErrorCode.EXERCISE_NOT_FOUND);
+    }
+
+    @Test
+    void findCurrentPublishedId_throwsWhenArchivedWithoutPublishedVersion() {
+        SkillExercise v1 = SkillExercise.builder().id(10L).status(ExerciseStatus.ARCHIVED).build();
+        when(exerciseRepository.findById(10L)).thenReturn(Optional.of(v1));
+        when(exerciseRepository.findByPreviousVersionId(10L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.findCurrentPublishedId(10L))
+                .extracting("errorCode").isEqualTo(ErrorCode.EXERCISE_NOT_AVAILABLE);
+    }
+
+    @Test
+    void findCurrentPublishedId_throwsWhenSuccessorIsStillDraft() {
+        SkillExercise v1 = SkillExercise.builder().id(10L).status(ExerciseStatus.ARCHIVED).build();
+        SkillExercise v2 = SkillExercise.builder().id(20L).status(ExerciseStatus.DRAFT).previousVersion(v1).build();
+        when(exerciseRepository.findById(10L)).thenReturn(Optional.of(v1));
+        when(exerciseRepository.findByPreviousVersionId(10L)).thenReturn(Optional.of(v2));
+        when(exerciseRepository.findByPreviousVersionId(20L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.findCurrentPublishedId(10L))
+                .extracting("errorCode").isEqualTo(ErrorCode.EXERCISE_NOT_AVAILABLE);
+    }
+
+    @Test
     void unknownOrRepeatedItemIsRejected() {
         when(attemptRepository.findByIdAndStudentIdForUpdate(anyLong(), eq(STUDENT)))
                 .thenReturn(Optional.of(attempt(ExerciseAttemptStatus.IN_PROGRESS)));

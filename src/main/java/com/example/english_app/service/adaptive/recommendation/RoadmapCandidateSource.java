@@ -32,6 +32,8 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
         LearnerSkill skill = skill(module.getType());
         int estimate = switch (module.getType()) {
             case "SPEAKING" -> 8;
+            case "READING", "LISTENING" -> 10;
+            case "GRAMMAR" -> 7;
             default -> 5;
         };
 
@@ -43,6 +45,11 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 .put("moduleType", module.getType())
                 .put("moduleKey", module.getModuleKey());
         if (module.getTopicId() != null) navigation.put("topicId", module.getTopicId());
+        if (isSkillExerciseModule(module.getType())
+                && module.getContentItemIds() != null
+                && !module.getContentItemIds().isEmpty()) {
+            navigation.put("exerciseId", module.getContentItemIds().getFirst());
+        }
 
         ArrayNode ids = objectMapper.createArrayNode();
         module.getContentItemIds().forEach(ids::add);
@@ -85,7 +92,14 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
         return switch (type) {
             case "SPEAKING" -> LearnerSkill.SPEAKING;
             case "IPA_PRONUNCIATION" -> LearnerSkill.PRONUNCIATION;
+            case "READING" -> LearnerSkill.READING;
+            case "LISTENING" -> LearnerSkill.LISTENING;
+            case "GRAMMAR" -> LearnerSkill.GRAMMAR;
             default -> LearnerSkill.VOCABULARY;
         };
+    }
+
+    private boolean isSkillExerciseModule(String type) {
+        return "READING".equals(type) || "LISTENING".equals(type) || "GRAMMAR".equals(type);
     }
 }

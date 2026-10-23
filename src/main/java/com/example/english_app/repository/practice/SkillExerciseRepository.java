@@ -87,4 +87,31 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
     Page<SkillExercise> findPublished(@Param("skill") PracticeSkill skill, @Param("cefr") CefrLevel cefr,
             @Param("topicId") Short topicId, @Param("grammarPointId") Short grammarPointId,
             @Param("preferredCefr") CefrLevel preferredCefr, Pageable pageable);
+
+    @Query("SELECT e.id FROM SkillExercise e WHERE e.skill = :skill " +
+           "AND e.cefrLevel = :cefr " +
+           "AND e.status = com.example.english_app.entity.enums.ExerciseStatus.PUBLISHED " +
+           "AND (:topicId IS NULL OR e.topic.id = :topicId) " +
+           "AND (:requireAudio = false OR (e.audioUrl IS NOT NULL AND e.audioUrl != '')) " +
+           "AND e.id NOT IN :excludeIds " +
+           "ORDER BY e.publishedAt DESC, e.id DESC")
+    List<Long> findCandidateIdsForRoadmap(
+            @Param("skill") PracticeSkill skill,
+            @Param("cefr") CefrLevel cefr,
+            @Param("topicId") Short topicId,
+            @Param("requireAudio") boolean requireAudio,
+            @Param("excludeIds") Collection<Long> excludeIds,
+            Pageable pageable);
+
+    @Query("SELECT e.id FROM SkillExercise e WHERE e.skill = com.example.english_app.entity.enums.PracticeSkill.GRAMMAR " +
+           "AND e.cefrLevel = :cefr " +
+           "AND e.status = com.example.english_app.entity.enums.ExerciseStatus.PUBLISHED " +
+           "AND e.grammarPoint.id = :grammarPointId " +
+           "AND e.id NOT IN :excludeIds " +
+           "ORDER BY e.publishedAt DESC, e.id DESC")
+    List<Long> findGrammarCandidateIdsForRoadmap(
+            @Param("cefr") CefrLevel cefr,
+            @Param("grammarPointId") Short grammarPointId,
+            @Param("excludeIds") Collection<Long> excludeIds,
+            Pageable pageable);
 }

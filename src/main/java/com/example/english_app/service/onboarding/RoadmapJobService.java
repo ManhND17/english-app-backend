@@ -182,7 +182,10 @@ public class RoadmapJobService {
     private boolean isSupportedModuleType(String type) {
         return RoadmapContentSnapshotService.VOCABULARY.equals(type)
                 || RoadmapContentSnapshotService.SPEAKING.equals(type)
-                || RoadmapContentSnapshotService.IPA_PRONUNCIATION.equals(type);
+                || RoadmapContentSnapshotService.IPA_PRONUNCIATION.equals(type)
+                || RoadmapContentSnapshotService.READING.equals(type)
+                || RoadmapContentSnapshotService.LISTENING.equals(type)
+                || RoadmapContentSnapshotService.GRAMMAR.equals(type);
     }
 
     @Transactional
