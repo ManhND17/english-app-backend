@@ -11,24 +11,30 @@ import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.service.adaptive.roadmap.RoadmapContentSnapshotService;
+import com.example.english_app.entity.practice.GrammarPoint;
+import com.example.english_app.repository.practice.GrammarPointRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
 public class RoadmapGenerationService {
 
-    private static final int ROADMAP_SCHEMA_VERSION = 2;
+    public static final int ROADMAP_SCHEMA_VERSION = 3;
 
     private final GoalSurveyParser goalSurveyParser;
     private final TopicRepository topicRepository;
     private final RoadmapContentSnapshotService contentSnapshotService;
     private final AdaptiveRoadmapProperties roadmapProperties;
+    private final GrammarPointRepository grammarPointRepository;
 
     /** Builds a stable weekly roadmap. Daily allocation belongs to Today Plan. */
     @Transactional(readOnly = true)
@@ -82,13 +88,41 @@ public class RoadmapGenerationService {
             LearningGoal learningGoal,
             List<LearnerSkill> focusSkills) {
         List<RoadmapMilestone> milestones = new ArrayList<>();
+        Set<Long> usedSkillExerciseIds = new HashSet<>();
+
+        boolean includeReading = shouldIncludeReading(level, learningGoal, focusSkills);
+        boolean includeListening = shouldIncludeListening(level, learningGoal, focusSkills);
+        boolean includeGrammar = shouldIncludeGrammar(level, learningGoal, focusSkills);
+
+        List<GrammarPoint> grammarPoints = includeGrammar
+                ? grammarPointRepository.findAllByIsActiveTrueAndCefrLevelOrderBySortOrderAscIdAsc(level)
+                : List.of();
+        int grammarIndex = 0;
 
         int week = 1;
-        for (Topic topic : topics) {
+        for (int i = 0; i < topics.size(); i++) {
+            Topic topic = topics.get(i);
             List<RoadmapModule> modules = new ArrayList<>();
             contentSnapshotService.vocabularyModule(topic, level).ifPresent(modules::add);
             if (includeSpeaking) {
                 contentSnapshotService.speakingModule(topic, level).ifPresent(modules::add);
+            }
+            if (includeReading) {
+                contentSnapshotService.readingModule(topic, level, usedSkillExerciseIds, week).ifPresent(modules::add);
+            }
+            if (includeListening) {
+                contentSnapshotService.listeningModule(topic, level, usedSkillExerciseIds, week).ifPresent(modules::add);
+            }
+            if (includeGrammar) {
+                while (grammarIndex < grammarPoints.size()) {
+                    GrammarPoint gp = grammarPoints.get(grammarIndex++);
+                    Optional<RoadmapModule> gm = contentSnapshotService.grammarModule(
+                            gp, level, usedSkillExerciseIds, week);
+                    if (gm.isPresent()) {
+                        modules.add(gm.get());
+                        break;
+                    }
+                }
             }
             if (!modules.isEmpty()) {
                 milestones.add(RoadmapMilestone.builder()
@@ -118,6 +152,39 @@ public class RoadmapGenerationService {
         milestones.removeIf(milestone ->
                 milestone.getModules() == null || milestone.getModules().isEmpty());
         return milestones;
+    }
+
+    private boolean shouldIncludeReading(
+            CefrLevel level,
+            LearningGoal learningGoal,
+            List<LearnerSkill> focusSkills) {
+        return learningGoal == LearningGoal.EXAM
+                || learningGoal == LearningGoal.WORK
+                || learningGoal == LearningGoal.GENERAL
+                || focusSkills.contains(LearnerSkill.READING);
+    }
+
+    private boolean shouldIncludeListening(
+            CefrLevel level,
+            LearningGoal learningGoal,
+            List<LearnerSkill> focusSkills) {
+        return learningGoal == LearningGoal.COMMUNICATION
+                || learningGoal == LearningGoal.EXAM
+                || learningGoal == LearningGoal.TRAVEL
+                || learningGoal == LearningGoal.WORK
+                || learningGoal == LearningGoal.GENERAL
+                || focusSkills.contains(LearnerSkill.LISTENING);
+    }
+
+    private boolean shouldIncludeGrammar(
+            CefrLevel level,
+            LearningGoal learningGoal,
+            List<LearnerSkill> focusSkills) {
+        return level == CefrLevel.A1
+                || level == CefrLevel.A2
+                || level == CefrLevel.B1
+                || learningGoal == LearningGoal.EXAM
+                || focusSkills.contains(LearnerSkill.GRAMMAR);
     }
 
     private boolean shouldIncludePronunciation(

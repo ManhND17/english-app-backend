@@ -7,6 +7,7 @@ import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningGoal;
 import com.example.english_app.entity.enums.TopicCategory;
+import com.example.english_app.entity.practice.GrammarPoint;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.service.adaptive.roadmap.RoadmapContentSnapshotService;
@@ -37,6 +38,7 @@ class RoadmapGenerationServiceTest {
     @Mock private GoalSurveyParser goalSurveyParser;
     @Mock private TopicRepository topicRepository;
     @Mock private RoadmapContentSnapshotService contentSnapshotService;
+    @Mock private com.example.english_app.repository.practice.GrammarPointRepository grammarPointRepository;
     @Spy private AdaptiveRoadmapProperties roadmapProperties = new AdaptiveRoadmapProperties();
     @InjectMocks private RoadmapGenerationService service;
 
@@ -83,7 +85,7 @@ class RoadmapGenerationServiceTest {
 
         RoadmapResponse result = service.generateRoadmap(CefrLevel.B1, "{}");
 
-        assertThat(result.getSchemaVersion()).isEqualTo(2);
+        assertThat(result.getSchemaVersion()).isEqualTo(3);
         assertThat(result.getCurrentCefrLevel()).isEqualTo("B1");
         assertThat(result.getTargetCefrLevel()).isEqualTo("B2");
         assertThat(result.getTotalWeeks()).isEqualTo(1);
@@ -164,6 +166,39 @@ class RoadmapGenerationServiceTest {
         assertThat(result.getMilestones().get(1).getModules())
                 .extracting(RoadmapModule::getModuleKey)
                 .containsExactly("VOCABULARY:2", "IPA:G2", "IPA:G3", "IPA:G4");
+    }
+
+    @Test
+    void includesReadingListeningAndGrammarAndSkipsGrammarPointsWithoutExercises() {
+        GrammarPoint emptyGp = GrammarPoint.builder().id((short) 1).code("BE_PRESENT").nameVi("Động từ to be").build();
+        GrammarPoint activeGp = GrammarPoint.builder().id((short) 2).code("PRESENT_SIMPLE").nameVi("Hiện tại đơn").build();
+        when(goalSurveyParser.parse("{}"))
+                .thenReturn(survey(LearningGoal.GENERAL, List.of()));
+        when(topicRepository.findForRoadmap(eq(CefrLevel.A1), any(), any()))
+                .thenReturn(List.of(topic));
+        when(grammarPointRepository.findAllByIsActiveTrueAndCefrLevelOrderBySortOrderAscIdAsc(CefrLevel.A1))
+                .thenReturn(List.of(emptyGp, activeGp));
+
+        RoadmapModule vocabulary = module("VOCABULARY", "VOCABULARY:1", 1L);
+        RoadmapModule reading = module("READING", "READING:W1", 101L);
+        RoadmapModule listening = module("LISTENING", "LISTENING:W1", 201L);
+        RoadmapModule grammar = module("GRAMMAR", "GRAMMAR:W1", 301L);
+        when(contentSnapshotService.vocabularyModule(topic, CefrLevel.A1)).thenReturn(Optional.of(vocabulary));
+        when(contentSnapshotService.readingModule(eq(topic), eq(CefrLevel.A1), any(), eq(1)))
+                .thenReturn(Optional.of(reading));
+        when(contentSnapshotService.listeningModule(eq(topic), eq(CefrLevel.A1), any(), eq(1)))
+                .thenReturn(Optional.of(listening));
+        when(contentSnapshotService.grammarModule(eq(emptyGp), eq(CefrLevel.A1), any(), eq(1)))
+                .thenReturn(Optional.empty());
+        when(contentSnapshotService.grammarModule(eq(activeGp), eq(CefrLevel.A1), any(), eq(1)))
+                .thenReturn(Optional.of(grammar));
+        when(contentSnapshotService.ipaModuleGroups(CefrLevel.A1)).thenReturn(List.of());
+
+        RoadmapResponse result = service.generateRoadmap(CefrLevel.A1, "{}");
+
+        assertThat(result.getMilestones()).singleElement().satisfies(week ->
+                assertThat(week.getModules()).extracting(RoadmapModule::getModuleKey)
+                        .containsExactly("VOCABULARY:1", "READING:W1", "LISTENING:W1", "GRAMMAR:W1"));
     }
 
     private RoadmapContentSnapshotService.IpaModuleGroup ipaGroup(String key) {

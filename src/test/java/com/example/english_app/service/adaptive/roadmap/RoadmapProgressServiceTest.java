@@ -41,6 +41,7 @@ class RoadmapProgressServiceTest {
     @Mock private StudentVocabularyProgressRepository vocabularyProgressRepository;
     @Mock private SpeakingSessionRepository speakingSessionRepository;
     @Mock private PronunciationPracticeLogRepository pronunciationPracticeLogRepository;
+    @Mock private com.example.english_app.repository.practice.SkillExerciseAttemptRepository skillExerciseAttemptRepository;
 
     private RoadmapProgressService service;
 
@@ -53,7 +54,8 @@ class RoadmapProgressServiceTest {
                 progressBatchWriter,
                 vocabularyProgressRepository,
                 speakingSessionRepository,
-                pronunciationPracticeLogRepository);
+                pronunciationPracticeLogRepository,
+                skillExerciseAttemptRepository);
     }
 
     @Test
@@ -184,6 +186,35 @@ class RoadmapProgressServiceTest {
         assertThat(result.getCurrentWeek()).isNull();
         assertThat(result.getCurrentModuleKey()).isNull();
         assertThat(result.getNextSuggestedModule()).isNull();
+    }
+
+    @Test
+    void calculatesProgressForReadingListeningAndGrammarModules() {
+        RoadmapModule reading = module("READING", "READING:B1:101", List.of(101L, 102L));
+        RoadmapModule listening = module("LISTENING", "LISTENING:B1:201", List.of(201L));
+        RoadmapModule grammar = module("GRAMMAR", "GRAMMAR:PAST_SIMPLE", List.of(301L));
+        RoadmapResponse roadmap = roadmap(List.of(
+                RoadmapMilestone.builder().weekNumber(1).modules(List.of(reading, listening, grammar)).build()));
+        StudentOnboarding onboarding = onboarding(roadmap, 6);
+
+        when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
+        // Exercises 101, 201, 301 are submitted (either directly or via upgraded version lineage)
+        when(skillExerciseAttemptRepository.findSubmittedLineageRootIds(10L, List.of(101L, 102L, 201L, 301L)))
+                .thenReturn(List.of(101L, 201L, 301L));
+        when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(10L, 6))
+                .thenReturn(List.of(
+                        progress("READING:B1:101", 1, 0, 1, 2, RoadmapModuleStatus.IN_PROGRESS),
+                        progress("LISTENING:B1:201", 1, 1, 1, 1, RoadmapModuleStatus.COMPLETED),
+                        progress("GRAMMAR:PAST_SIMPLE", 1, 2, 1, 1, RoadmapModuleStatus.COMPLETED)));
+
+        RoadmapProgressResponse result = service.recalculateAll(onboarding).progress();
+
+        assertThat(reading.getStatus()).isEqualTo(RoadmapItemStatus.IN_PROGRESS);
+        assertThat(reading.getProgressPercent()).isEqualTo(50.0);
+        assertThat(listening.getStatus()).isEqualTo(RoadmapItemStatus.COMPLETED);
+        assertThat(listening.getProgressPercent()).isEqualTo(100.0);
+        assertThat(grammar.getStatus()).isEqualTo(RoadmapItemStatus.COMPLETED);
+        assertThat(grammar.getProgressPercent()).isEqualTo(100.0);
     }
 
     private RoadmapResponse roadmap(List<RoadmapMilestone> milestones) {

@@ -16,6 +16,7 @@ import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
+import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,7 @@ public class RoadmapProgressService {
     private final StudentVocabularyProgressRepository vocabularyProgressRepository;
     private final SpeakingSessionRepository speakingSessionRepository;
     private final PronunciationPracticeLogRepository pronunciationPracticeLogRepository;
+    private final SkillExerciseAttemptRepository skillExerciseAttemptRepository;
 
     @Transactional
     public RoadmapProgressResult recalculateAll(Long studentId) {
@@ -110,6 +112,7 @@ public class RoadmapProgressService {
         Set<Long> vocabularyIds = new LinkedHashSet<>();
         Set<Long> speakingIds = new LinkedHashSet<>();
         Set<Long> pronunciationIds = new LinkedHashSet<>();
+        Set<Long> skillExerciseIds = new LinkedHashSet<>();
 
         for (RoadmapMilestone milestone : milestones) {
             for (RoadmapModule module : modules(milestone)) {
@@ -118,6 +121,9 @@ public class RoadmapProgressService {
                     case RoadmapContentSnapshotService.VOCABULARY -> vocabularyIds.addAll(ids);
                     case RoadmapContentSnapshotService.SPEAKING -> speakingIds.addAll(ids);
                     case RoadmapContentSnapshotService.IPA_PRONUNCIATION -> pronunciationIds.addAll(ids);
+                    case RoadmapContentSnapshotService.READING,
+                         RoadmapContentSnapshotService.LISTENING,
+                         RoadmapContentSnapshotService.GRAMMAR -> skillExerciseIds.addAll(ids);
                     default -> throw new IllegalStateException(
                             "Unsupported roadmap module type: " + module.getType());
                 }
@@ -137,7 +143,11 @@ public class RoadmapProgressService {
                 ? Set.of()
                 : toLongSet(pronunciationPracticeLogRepository.findPracticedPhonemeIds(
                         studentId, toShortIds(List.copyOf(pronunciationIds))));
-        return new CompletionIndex(practicedVocabulary, completedSpeaking, practicedPronunciation);
+        Set<Long> completedSkillExercises = skillExerciseIds.isEmpty()
+                ? Set.of()
+                : Set.copyOf(skillExerciseAttemptRepository.findSubmittedLineageRootIds(
+                        studentId, List.copyOf(skillExerciseIds)));
+        return new CompletionIndex(practicedVocabulary, completedSpeaking, practicedPronunciation, completedSkillExercises);
     }
 
     private RoadmapProgressResult summarize(
@@ -346,13 +356,17 @@ public class RoadmapProgressService {
     private record CompletionIndex(
             Set<Long> vocabularyIds,
             Set<Long> speakingIds,
-            Set<Long> pronunciationIds) {
+            Set<Long> pronunciationIds,
+            Set<Long> skillExerciseIds) {
 
         int doneCount(String moduleType, List<Long> contentIds) {
             Set<Long> completedIds = switch (moduleType) {
                 case RoadmapContentSnapshotService.VOCABULARY -> vocabularyIds;
                 case RoadmapContentSnapshotService.SPEAKING -> speakingIds;
                 case RoadmapContentSnapshotService.IPA_PRONUNCIATION -> pronunciationIds;
+                case RoadmapContentSnapshotService.READING,
+                     RoadmapContentSnapshotService.LISTENING,
+                     RoadmapContentSnapshotService.GRAMMAR -> skillExerciseIds;
                 default -> throw new IllegalStateException(
                         "Unsupported roadmap module type: " + moduleType);
             };

@@ -153,6 +153,32 @@ class SkillExerciseCandidateSourceTest {
     }
 
     @Test
+    void skipsExercisesAlreadyPresentInCurrentRoadmapWeek() {
+        RoadmapProgressResponse roadmap = RoadmapProgressResponse.builder()
+                .currentWeek(1)
+                .milestones(List.of(RoadmapMilestone.builder()
+                        .weekNumber(1)
+                        .modules(List.of(RoadmapModule.builder()
+                                .type("READING")
+                                .moduleKey("READING:W1")
+                                .topicId((short) 5)
+                                .contentItemIds(List.of(12L))
+                                .build()))
+                        .build()))
+                .build();
+        when(repository.findSuggestions(eq(7L), eq(PracticeSkill.READING), eq(CefrLevel.A2), any(),
+                eq(Set.of((short) 5)), any())).thenReturn(List.of(
+                        exercise(12L, PracticeSkill.READING, CefrLevel.A2, (short) 5),
+                        exercise(15L, PracticeSkill.READING, CefrLevel.A2, (short) 5)));
+
+        List<TodayPlanCandidate> candidates = source.collect(context(
+                List.of(state(LearnerSkill.READING, 45, CefrLevel.A2)), List.of(), roadmap));
+
+        assertThat(candidates).singleElement()
+                .satisfies(candidate -> assertThat(candidate.target().path("exerciseId").asLong()).isEqualTo(15L));
+    }
+
+    @Test
     void withoutARoadmapTheTopicListStillMatchesNothing() {
         when(repository.findSuggestions(any(), any(), any(), any(), anyCollection(), any())).thenReturn(List.of());
 

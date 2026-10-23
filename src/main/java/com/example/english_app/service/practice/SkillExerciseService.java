@@ -88,6 +88,24 @@ public class SkillExerciseService {
         return page(exercises.map(exercise -> summary(exercise, stats.get(exercise.getId()))));
     }
 
+    /**
+     * Finds the current published exercise ID in the version chain.
+     * If the exercise is already published, returns its own ID.
+     * If archived and replaced by a newer version, follows previous_version_id forwards to the published one.
+     */
+    public Long findCurrentPublishedId(Long exerciseId) {
+        SkillExercise current = exerciseRepository.findById(exerciseId)
+                .orElseThrow(() -> ErrorCode.EXERCISE_NOT_FOUND.toException());
+        while (current.getStatus() != ExerciseStatus.PUBLISHED) {
+            Optional<SkillExercise> next = exerciseRepository.findByPreviousVersionId(current.getId());
+            if (next.isEmpty()) {
+                throw ErrorCode.EXERCISE_NOT_AVAILABLE.toException();
+            }
+            current = next.get();
+        }
+        return current.getId();
+    }
+
     /** Starts an attempt, or returns the student's open one so it can be continued (also after a lost response). */
     @Transactional
     public SkillExerciseAttemptResponse start(Long studentId, Long exerciseId) {

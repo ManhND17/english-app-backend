@@ -128,6 +128,56 @@ class RoadmapJobServiceTest {
     }
 
     @Test
+    void markReadyAcceptsReadingListeningAndGrammarModules() {
+        RoadmapGenerationJob job = job(1);
+        job.setClaimToken("claim");
+        job.setAttemptCount(1);
+        StudentOnboarding onboarding = StudentOnboarding.builder()
+                .roadmapGenerationVersion(1).build();
+        when(jobRepository.completeClaim(
+                eq(11L), eq("claim"), eq(RoadmapGenerationStatus.READY),
+                eq(null), eq(1), any(LocalDateTime.class))).thenReturn(1);
+        when(onboardingRepository.findByStudentId(7L)).thenReturn(Optional.of(onboarding));
+
+        RoadmapResponse roadmap = RoadmapResponse.builder()
+                .schemaVersion(3)
+                .currentCefrLevel("B1")
+                .targetCefrLevel("B2")
+                .cefrLevel("B1")
+                .totalWeeks(1)
+                .milestones(List.of(RoadmapMilestone.builder()
+                        .weekNumber(1)
+                        .modules(List.of(
+                                RoadmapModule.builder()
+                                        .type("READING")
+                                        .moduleKey("READING:W1")
+                                        .contentItemIds(List.of(101L))
+                                        .contentVersion("v-reading")
+                                        .itemCount(1)
+                                        .build(),
+                                RoadmapModule.builder()
+                                        .type("LISTENING")
+                                        .moduleKey("LISTENING:W1")
+                                        .contentItemIds(List.of(201L))
+                                        .contentVersion("v-listening")
+                                        .itemCount(1)
+                                        .build(),
+                                RoadmapModule.builder()
+                                        .type("GRAMMAR")
+                                        .moduleKey("GRAMMAR:W1")
+                                        .contentItemIds(List.of(301L))
+                                        .contentVersion("v-grammar")
+                                        .itemCount(1)
+                                        .build()))
+                        .build()))
+                .build();
+
+        service.markReady(job, roadmap);
+
+        assertThat(onboarding.getRoadmapStatus()).isEqualTo(RoadmapGenerationStatus.READY);
+    }
+
+    @Test
     void staleClaimCannotOverwriteOnboarding() {
         RoadmapGenerationJob job = job(1);
         job.setClaimToken("stale");
