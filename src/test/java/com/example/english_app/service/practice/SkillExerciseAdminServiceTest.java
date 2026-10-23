@@ -78,7 +78,7 @@ class SkillExerciseAdminServiceTest {
                 itemRepository,
                 grammarPointRepository,
                 topicRepository,
-                userRepository,
+                new SkillExerciseEditorAccess(userRepository),
                 contentValidator,
                 storedFileStore);
         admin = User.builder()
@@ -88,8 +88,8 @@ class SkillExerciseAdminServiceTest {
                 .role(Role.ADMIN)
                 .build();
         topic = Topic.builder().id((short) 2).nameVi("Đời sống").isActive(true).build();
-        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-                admin.getEmail(), "n/a", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        loginAs(admin);
+        lenient().when(userRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         lenient().when(contentValidator.validate(any(), anyList(), any()))
                 .thenReturn(new ExerciseContentValidationResponse(true, List.of(), List.of()));
     }
@@ -331,6 +331,102 @@ class SkillExerciseAdminServiceTest {
                         exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.EXERCISE_NOT_EDITABLE));
 
         verify(exerciseRepository, never()).delete(any());
+    }
+
+    @Test
+    void teacherEditsOwnDraftInPlace() {
+        User teacher = teacher(8L, "teacher@example.com");
+        SkillExercise draft = publishedExercise();
+        draft.setStatus(ExerciseStatus.DRAFT);
+        draft.setCreatedBy(teacher);
+        when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(draft));
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(exerciseRepository.saveAndFlush(draft)).thenReturn(draft);
+        when(itemRepository.saveAllAndFlush(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminSkillExerciseResponse response = service.update(20L, request(0L));
+
+        assertThat(response.id()).isEqualTo(20L);
+        assertThat(response.createdBy().id()).isEqualTo(8L);
+    }
+
+    @Test
+    void teacherCannotEditAnotherAuthorsDraft() {
+        teacher(8L, "teacher@example.com");
+        SkillExercise draft = publishedExercise();
+        draft.setStatus(ExerciseStatus.DRAFT);
+        when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(draft));
+
+        assertThatThrownBy(() -> service.update(20L, request(0L)))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+
+        verify(exerciseRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void teacherCannotCreateSuccessorOfPublishedExercise() {
+        User teacher = teacher(8L, "teacher@example.com");
+        SkillExercise published = publishedExercise();
+        published.setCreatedBy(teacher);
+        when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(published));
+
+        assertThatThrownBy(() -> service.update(20L, request(0L)))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+
+        verify(exerciseRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void teacherDeletesOnlyOwnDraft() {
+        User teacher = teacher(8L, "teacher@example.com");
+        SkillExercise own = publishedExercise();
+        own.setStatus(ExerciseStatus.DRAFT);
+        own.setCreatedBy(teacher);
+        SkillExercise foreign = publishedExercise();
+        foreign.setId(30L);
+        foreign.setStatus(ExerciseStatus.DRAFT);
+        when(exerciseRepository.findByIdForUpdate(20L)).thenReturn(Optional.of(own));
+        when(exerciseRepository.findByIdForUpdate(30L)).thenReturn(Optional.of(foreign));
+
+        service.delete(20L);
+        assertThatThrownBy(() -> service.delete(30L))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+
+        verify(exerciseRepository).delete(own);
+        verify(exerciseRepository, never()).delete(foreign);
+    }
+
+    @Test
+    void teacherDraftIsAuthoredByTheTeacher() {
+        User teacher = teacher(8L, "teacher@example.com");
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(exerciseRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            SkillExercise saved = invocation.getArgument(0);
+            saved.setId(12L);
+            return saved;
+        });
+        when(itemRepository.saveAllAndFlush(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AdminSkillExerciseResponse response = service.createGeneratedDraft(request(null));
+
+        assertThat(response.status()).isEqualTo(ExerciseStatus.DRAFT);
+        assertThat(response.createdBy().id()).isEqualTo(teacher.getId());
+    }
+
+    /** Signs in as a teacher for the rest of the test. */
+    private User teacher(Long id, String email) {
+        User teacher = User.builder().id(id).email(email).fullName("Teacher").role(Role.TEACHER).build();
+        loginAs(teacher);
+        when(userRepository.findByEmail(email)).thenReturn(Optional.of(teacher));
+        return teacher;
+    }
+
+    private void loginAs(User user) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                user.getEmail(), "n/a", List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))));
     }
 
     private SkillExercise publishedExercise() {

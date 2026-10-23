@@ -24,12 +24,14 @@ public class SkillExerciseAudioStore {
     private final SkillExerciseItemRepository itemRepository;
     private final ExerciseContentValidator contentValidator;
     private final StoredFileStore storedFileStore;
+    private final SkillExerciseEditorAccess editorAccess;
 
     /** Validates the complete draft before any paid provider call is made. */
     @Transactional(readOnly = true)
     public AudioSource loadSource(Long exerciseId) {
         SkillExercise exercise = exerciseRepository.findDetailedById(exerciseId)
                 .orElseThrow(() -> ErrorCode.EXERCISE_NOT_FOUND.toException());
+        editorAccess.requireCanModify(exercise);
         requireEditableListeningDraft(exercise);
         List<SkillExerciseItem> items = itemRepository.findAllByExerciseIdOrderByPositionAsc(exerciseId);
         ExerciseContentValidationResponse validation = contentValidator.validate(

@@ -36,8 +36,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/admin/skill-exercises")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
-@Tag(name = "Admin Skill Exercises", description = "Biên soạn, duyệt và quản lý phiên bản bài Đọc, Nghe, Ngữ pháp")
+@PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+@Tag(name = "Admin Skill Exercises", description = "Biên soạn, duyệt và quản lý phiên bản bài Đọc, Nghe, Ngữ pháp. "
+        + "Giáo viên tạo, sửa, xóa bản nháp của mình; chỉ Admin xuất bản hoặc ẩn")
 public class AdminSkillExerciseController {
 
     private final SkillExerciseAdminService adminService;
@@ -65,7 +66,7 @@ public class AdminSkillExerciseController {
     }
 
     @PostMapping
-    @Operation(summary = "Admin tạo thủ công một bản nháp")
+    @Operation(summary = "Admin hoặc giáo viên tạo thủ công một bản nháp")
     public ResponseEntity<ApiResponse<AdminSkillExerciseResponse>> create(
             @Valid @RequestBody SkillExerciseUpsertRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -81,7 +82,8 @@ public class AdminSkillExerciseController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Sửa bản nháp; nếu bài đã xuất bản thì tạo phiên bản nháp kế tiếp")
+    @Operation(summary = "Sửa bản nháp; nếu bài đã xuất bản thì tạo phiên bản nháp kế tiếp (chỉ Admin). "
+            + "Giáo viên chỉ sửa được bản nháp do mình tạo")
     public ResponseEntity<ApiResponse<AdminSkillExerciseResponse>> update(
             @PathVariable Long id,
             @Valid @RequestBody SkillExerciseUpsertRequest request) {
@@ -89,19 +91,21 @@ public class AdminSkillExerciseController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Xóa một bản nháp chưa xuất bản")
+    @Operation(summary = "Xóa một bản nháp chưa xuất bản; giáo viên chỉ xóa được bản nháp của mình")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         adminService.delete(id);
         return ResponseEntity.ok(ApiResponse.success("Đã xóa bản nháp bài luyện"));
     }
 
     @PostMapping("/{id}/publish")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Kiểm tra nghiêm ngặt và xuất bản; bản trước được archive trong cùng transaction")
     public ResponseEntity<ApiResponse<AdminSkillExerciseResponse>> publish(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(adminService.publish(id), "Đã xuất bản bài luyện"));
     }
 
     @PostMapping("/{id}/archive")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Ẩn một bài đã xuất bản")
     public ResponseEntity<ApiResponse<AdminSkillExerciseResponse>> archive(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(adminService.archive(id), "Đã ẩn bài luyện"));

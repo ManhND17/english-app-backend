@@ -38,13 +38,15 @@ class SkillExerciseAudioStoreTest {
     private ExerciseContentValidator contentValidator;
     @Mock
     private StoredFileStore storedFileStore;
+    @Mock
+    private SkillExerciseEditorAccess editorAccess;
 
     private SkillExerciseAudioStore store;
 
     @BeforeEach
     void setUp() {
         store = new SkillExerciseAudioStore(
-                exerciseRepository, itemRepository, contentValidator, storedFileStore);
+                exerciseRepository, itemRepository, contentValidator, storedFileStore, editorAccess);
     }
 
     @Test
@@ -101,6 +103,19 @@ class SkillExerciseAudioStoreTest {
                 .isInstanceOfSatisfying(AppException.class,
                         exception -> assertThat(exception.getErrorCode())
                                 .isEqualTo(ErrorCode.EXERCISE_NOT_EDITABLE));
+    }
+
+    @Test
+    void teacherCannotVoiceAnotherAuthorsDraft() {
+        SkillExercise exercise = listeningDraft();
+        when(exerciseRepository.findDetailedById(9L)).thenReturn(Optional.of(exercise));
+        when(editorAccess.requireCanModify(exercise)).thenThrow(ErrorCode.ACCESS_DENIED.toException());
+
+        assertThatThrownBy(() -> store.loadSource(9L))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+
+        verify(itemRepository, never()).findAllByExerciseIdOrderByPositionAsc(any());
     }
 
     private SkillExercise listeningDraft() {

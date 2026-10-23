@@ -21,7 +21,6 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.practice.GrammarPointRepository;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
-import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.service.storage.StoredFileStore;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -30,8 +29,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,7 +45,7 @@ public class SkillExerciseAdminService {
     private final SkillExerciseItemRepository itemRepository;
     private final GrammarPointRepository grammarPointRepository;
     private final TopicRepository topicRepository;
-    private final UserRepository userRepository;
+    private final SkillExerciseEditorAccess editorAccess;
     private final ExerciseContentValidator contentValidator;
     private final StoredFileStore storedFileStore;
 
@@ -93,12 +90,12 @@ public class SkillExerciseAdminService {
     private AdminSkillExerciseResponse createDraft(
             SkillExerciseUpsertRequest request,
             ExerciseOrigin origin) {
-        User admin = currentAdmin();
+        User author = editorAccess.currentUser();
         SkillExercise exercise = SkillExercise.builder()
                 .status(ExerciseStatus.DRAFT)
                 .version((short) 1)
                 .origin(origin)
-                .createdBy(admin)
+                .createdBy(author)
                 .build();
         applyEditableFields(exercise, request);
 
@@ -114,6 +111,7 @@ public class SkillExerciseAdminService {
     @Transactional
     public AdminSkillExerciseResponse update(Long id, SkillExerciseUpsertRequest request) {
         SkillExercise current = findForUpdate(id);
+        editorAccess.requireCanModify(current);
         requireMatchingLockVersion(current, request.lockVersion());
 
         if (current.getStatus() == ExerciseStatus.ARCHIVED) {
@@ -160,7 +158,7 @@ public class SkillExerciseAdminService {
         }
 
         draft.setStatus(ExerciseStatus.PUBLISHED);
-        draft.setPublishedBy(currentAdmin());
+        draft.setPublishedBy(editorAccess.currentUser());
         draft.setPublishedAt(LocalDateTime.now());
         SkillExercise saved = exerciseRepository.saveAndFlush(draft);
         return toResponse(saved, items);
@@ -183,6 +181,7 @@ public class SkillExerciseAdminService {
     @Transactional
     public void delete(Long id) {
         SkillExercise exercise = findForUpdate(id);
+        editorAccess.requireCanModify(exercise);
         if (exercise.getStatus() != ExerciseStatus.DRAFT) {
             throw ErrorCode.EXERCISE_NOT_EDITABLE.toException();
         }
@@ -213,7 +212,7 @@ public class SkillExerciseAdminService {
                 .version((short) (current.getVersion() + 1))
                 .previousVersion(current)
                 .origin(current.getOrigin())
-                .createdBy(currentAdmin())
+                .createdBy(editorAccess.currentUser())
                 .build();
         applyEditableFields(successor, request);
         List<SkillExerciseItem> items = toItems(request.items(), successor);
@@ -338,15 +337,6 @@ public class SkillExerciseAdminService {
     private SkillExercise findForUpdate(Long id) {
         return exerciseRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> ErrorCode.EXERCISE_NOT_FOUND.toException());
-    }
-
-    private User currentAdmin() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
-            throw ErrorCode.UNAUTHORIZED.toException();
-        }
-        return userRepository.findByEmail(authentication.getName())
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
     }
 
     private AdminSkillExerciseSummaryResponse toSummary(SkillExercise exercise) {

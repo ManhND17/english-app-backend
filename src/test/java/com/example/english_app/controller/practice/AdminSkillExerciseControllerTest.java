@@ -57,11 +57,18 @@ class AdminSkillExerciseControllerTest {
     }
 
     @Test
-    void allEndpointsAreRestrictedToAdmin() {
+    void teachersAuthorDraftsButOnlyAdminPublishesOrArchives() throws Exception {
         PreAuthorize security = AdminSkillExerciseController.class.getAnnotation(PreAuthorize.class);
 
         assertThat(security).isNotNull();
-        assertThat(security.value()).isEqualTo("hasRole('ADMIN')");
+        assertThat(security.value()).isEqualTo("hasAnyRole('ADMIN', 'TEACHER')");
+        for (String method : List.of("publish", "archive")) {
+            PreAuthorize adminOnly = AdminSkillExerciseController.class
+                    .getMethod(method, Long.class)
+                    .getAnnotation(PreAuthorize.class);
+            assertThat(adminOnly).isNotNull();
+            assertThat(adminOnly.value()).isEqualTo("hasRole('ADMIN')");
+        }
     }
 
     @Test
