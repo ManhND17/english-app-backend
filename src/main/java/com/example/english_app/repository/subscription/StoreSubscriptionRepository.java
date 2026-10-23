@@ -25,6 +25,12 @@ public interface StoreSubscriptionRepository extends JpaRepository<StoreSubscrip
 
     boolean existsByUserId(Long userId);
 
+    boolean existsByUserSubscriptionId(Long userSubscriptionId);
+
+    /** Of these entitlements, those granted by a store purchase. */
+    @Query("SELECT DISTINCT s.userSubscription.id FROM StoreSubscription s WHERE s.userSubscription.id IN :ids")
+    List<Long> findLinkedUserSubscriptionIds(@Param("ids") Collection<Long> userSubscriptionIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM StoreSubscription s WHERE s.store = :store AND s.storeReference = :reference")
     Optional<StoreSubscription> findByStoreAndStoreReferenceForUpdate(

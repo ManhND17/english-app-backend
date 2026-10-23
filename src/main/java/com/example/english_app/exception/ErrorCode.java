@@ -77,6 +77,10 @@ public enum ErrorCode {
     PAYMENT_TRANSACTION_NOT_FOUND(7003, "Giao dịch thanh toán không tồn tại", HttpStatus.NOT_FOUND),
     IAP_INVALID_PURCHASE(7004, "Giao dịch trên cửa hàng ứng dụng không hợp lệ", HttpStatus.BAD_REQUEST),
     IAP_PURCHASE_OWNED_BY_ANOTHER_ACCOUNT(7005, "Giao dịch này đã gắn với một tài khoản khác", HttpStatus.CONFLICT),
+    PLAN_IN_USE(7007, "Gói cước đang được dùng (gói Basic mặc định, khóa học hoặc lượt đăng ký) nên không xóa được", HttpStatus.CONFLICT),
+    SUBSCRIPTION_NOT_FOUND(7008, "Lượt đăng ký không tồn tại", HttpStatus.NOT_FOUND),
+    SUBSCRIPTION_MANAGED_BY_STORE(7009, "Gói này mua qua Google Play; người dùng phải tự hủy trên cửa hàng ứng dụng", HttpStatus.CONFLICT),
+    SUBSCRIPTION_NOT_ACTIVE(7010, "Lượt đăng ký không còn hiệu lực nên không hủy được", HttpStatus.CONFLICT),
     IAP_STORE_UNAVAILABLE(7006, "Chưa kiểm tra được giao dịch với cửa hàng ứng dụng, vui lòng thử lại sau", HttpStatus.SERVICE_UNAVAILABLE),
 
     // Vocabulary

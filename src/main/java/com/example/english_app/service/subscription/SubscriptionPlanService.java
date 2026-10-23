@@ -1,5 +1,7 @@
 package com.example.english_app.service.subscription;
 
+import com.example.english_app.repository.subscription.UserSubscriptionRepository;
+import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.dto.request.SubscriptionPlanRequest;
 import com.example.english_app.dto.response.SubscriptionPlanResponse;
 import com.example.english_app.entity.enums.PlanName;
@@ -18,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class SubscriptionPlanService {
 
     private final SubscriptionPlanRepository subscriptionPlanRepository;
+    private final UserSubscriptionRepository userSubscriptionRepository;
+    private final CourseRepository courseRepository;
 
     @Transactional(readOnly = true)
     public Page<SubscriptionPlanResponse> getAllPlans(PlanName name, Pageable pageable) {
@@ -56,12 +60,11 @@ public class SubscriptionPlanService {
         SubscriptionPlan plan = subscriptionPlanRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PLAN_NOT_FOUND));
 
-        if (!plan.getName().equals(request.getName()) &&
-                subscriptionPlanRepository.findByName(request.getName()).isPresent()) {
-            throw new AppException(ErrorCode.PLAN_ALREADY_EXISTS);
+        // The tier is the plan's identity: courses, entitlements and AI limits all refer to it by name.
+        if (request.getName() != null && request.getName() != plan.getName()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Không đổi được loại gói; hãy sửa giá, thời hạn hoặc giới hạn");
         }
 
-        plan.setName(request.getName());
         plan.setPrice(request.getPrice());
         plan.setDurationDays(request.getDurationDays());
         plan.setAiPromptLimit(request.getAiPromptLimit());
@@ -73,6 +76,14 @@ public class SubscriptionPlanService {
             plan.setCustomSessionTurnLimit(request.getCustomSessionTurnLimit());
         }
         plan.setDescription(request.getDescription());
+        if (request.getGoogleProductId() != null) {
+            String productId = request.getGoogleProductId().trim();
+            if (!productId.isEmpty() && !productId.equals(plan.getGoogleProductId())
+                    && subscriptionPlanRepository.findByGoogleProductId(productId).isPresent()) {
+                throw new AppException(ErrorCode.INVALID_REQUEST, "Google Play product id đã gắn với gói khác");
+            }
+            plan.setGoogleProductId(productId.isEmpty() ? null : productId);
+        }
 
         return SubscriptionPlanResponse.fromEntity(subscriptionPlanRepository.save(plan));
     }
@@ -81,6 +92,11 @@ public class SubscriptionPlanService {
     public void deletePlan(Long id) {
         SubscriptionPlan plan = subscriptionPlanRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PLAN_NOT_FOUND));
+        // BASIC is every learner's default; a tier still required by a course or held by a subscription stays.
+        if (plan.getName() == PlanName.BASIC || courseRepository.existsByRequiredPlan(plan.getName())
+                || userSubscriptionRepository.existsByPlanId(plan.getId())) {
+            throw new AppException(ErrorCode.PLAN_IN_USE);
+        }
         subscriptionPlanRepository.delete(plan);
     }
 }

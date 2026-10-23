@@ -23,6 +23,7 @@ public class SubscriptionPlanResponse {
     private Integer customScenarioLimit;
     private Integer customSessionTurnLimit;
     private String description;
+    private String googleProductId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -37,6 +38,7 @@ public class SubscriptionPlanResponse {
                 .customScenarioLimit(entity.getCustomScenarioLimit())
                 .customSessionTurnLimit(entity.getCustomSessionTurnLimit())
                 .description(entity.getDescription())
+                .googleProductId(entity.getGoogleProductId())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .build();

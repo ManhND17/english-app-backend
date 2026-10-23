@@ -16,6 +16,8 @@ import org.springframework.data.repository.query.Param;
 
 @Repository
 public interface CourseRepository extends JpaRepository<Course, Long> {
+    boolean existsByRequiredPlan(com.example.english_app.entity.enums.PlanName requiredPlan);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Course c where c.id = :id")
     Optional<Course> findByIdForUpdate(@Param("id") Long id);
