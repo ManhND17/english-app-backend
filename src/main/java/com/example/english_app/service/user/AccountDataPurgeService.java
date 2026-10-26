@@ -188,8 +188,12 @@ public class AccountDataPurgeService {
                 SELECT teacher_audio_comment_url
                   FROM assignment_submissions
                  WHERE teacher_audio_comment_url IS NOT NULL AND student_id = ?
-                """, String.class, userId, userId, userId);
-        if (avatarUrl != null && !avatarUrl.isBlank()) {
+                UNION
+                SELECT url
+                  FROM stored_files
+                 WHERE url IS NOT NULL AND owner_id = ?
+                """, String.class, userId, userId, userId, userId);
+        if (avatarUrl != null && !avatarUrl.isBlank() && storedFileStore.isOwnedBy(avatarUrl, userId)) {
             urls.add(avatarUrl);
         }
         urls.stream()

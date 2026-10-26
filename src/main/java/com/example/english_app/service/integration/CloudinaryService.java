@@ -35,8 +35,12 @@ public class CloudinaryService {
         }
     }
 
+    public String uploadFile(byte[] fileBytes, String resourceType, String publicId, Long ownerId) {
+        return upload(fileBytes, resourceType, publicId, null, true, ownerId).url();
+    }
+
     public String uploadFile(byte[] fileBytes, String resourceType, String publicId) {
-        return uploadWithMetadata(fileBytes, resourceType, publicId).url();
+        return uploadFile(fileBytes, resourceType, publicId, null);
     }
 
     public UploadedFile uploadWithMetadata(byte[] fileBytes, String resourceType, String keyPrefix) {
@@ -45,7 +49,7 @@ public class CloudinaryService {
 
     /** Keeps the stored-file record PENDING until its owning DB aggregate commits. */
     public UploadedFile uploadWithMetadataStaged(byte[] fileBytes, String resourceType, String keyPrefix) {
-        return upload(fileBytes, resourceType, keyPrefix, null, false);
+        return upload(fileBytes, resourceType, keyPrefix, null, false, null);
     }
 
     /**
@@ -53,7 +57,11 @@ public class CloudinaryService {
      * them as an unnamed download and browsers cannot determine how to display them.
      */
     public UploadedFile uploadWithMetadata(byte[] fileBytes, String resourceType, String keyPrefix, String originalFilename) {
-        return upload(fileBytes, resourceType, keyPrefix, originalFilename, true);
+        return upload(fileBytes, resourceType, keyPrefix, originalFilename, true, null);
+    }
+
+    public UploadedFile uploadWithMetadata(byte[] fileBytes, String resourceType, String keyPrefix, String originalFilename, Long ownerId) {
+        return upload(fileBytes, resourceType, keyPrefix, originalFilename, true, ownerId);
     }
 
     private UploadedFile upload(
@@ -61,10 +69,11 @@ public class CloudinaryService {
             String resourceType,
             String keyPrefix,
             String originalFilename,
-            boolean activateImmediately) {
+            boolean activateImmediately,
+            Long ownerId) {
         if (keyPrefix == null || keyPrefix.isBlank()) throw new IllegalArgumentException("Public id is required");
         String publicId = keyPrefix + "_" + UUID.randomUUID() + extensionForRawFile(resourceType, originalFilename);
-        StoredFile file = lifecycle.begin("CLOUDINARY", publicId, resourceType, fileBytes);
+        StoredFile file = lifecycle.begin("CLOUDINARY", publicId, resourceType, fileBytes, ownerId);
         try {
             Map<?, ?> uploadResult = cloudinary.uploader().upload(fileBytes, ObjectUtils.asMap(
                     "resource_type", resourceType,

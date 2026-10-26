@@ -64,7 +64,7 @@ class AccountDataPurgeServiceTest {
                 .onboardingCompleted(true)
                 .build();
         when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
-        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L)))
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L), eq(42L)))
                 .thenReturn(new ArrayList<>());
 
         service.purge(42L);
@@ -103,7 +103,7 @@ class AccountDataPurgeServiceTest {
     void hardDelete_keepsAnAnonymousRowWhenTheAccountHasPaid() {
         User user = User.builder().id(42L).email("student@example.com").role(Role.STUDENT).build();
         when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
-        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L)))
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L), eq(42L)))
                 .thenReturn(new ArrayList<>());
         when(paymentTransactionRepository.existsByUserId(42L)).thenReturn(false);
         when(storeSubscriptionRepository.existsByUserId(42L)).thenReturn(true);
@@ -121,12 +121,48 @@ class AccountDataPurgeServiceTest {
     void hardDelete_removesTheRowWhenThereIsNoBillingHistory() {
         User user = User.builder().id(42L).email("student@example.com").role(Role.STUDENT).build();
         when(userRepository.findByIdForUpdate(42L)).thenReturn(Optional.of(user));
-        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L)))
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(42L), eq(42L), eq(42L), eq(42L)))
                 .thenReturn(new ArrayList<>());
 
         service.hardDelete(42L);
 
         verify(userRepository).delete(user);
         verify(identityAnonymizer, never()).anonymize(user);
+    }
+
+    @Test
+    void purge_doesNotQueueAvatarForDeletionWhenNotOwnedByUser() {
+        User user = User.builder()
+                .id(1L)
+                .email("user_a@example.com")
+                .role(Role.STUDENT)
+                .avatarUrl("https://example.com/user_b_avatar.png")
+                .build();
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1L), eq(1L), eq(1L), eq(1L)))
+                .thenReturn(new ArrayList<>());
+        when(storedFileStore.isOwnedBy("https://example.com/user_b_avatar.png", 1L)).thenReturn(false);
+
+        service.purge(1L);
+
+        verify(storedFileStore, never()).queueDeletionByUrl("https://example.com/user_b_avatar.png");
+    }
+
+    @Test
+    void purge_queuesAvatarForDeletionWhenOwnedByUser() {
+        User user = User.builder()
+                .id(1L)
+                .email("user_a@example.com")
+                .role(Role.STUDENT)
+                .avatarUrl("https://example.com/my_avatar.png")
+                .build();
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(1L), eq(1L), eq(1L), eq(1L)))
+                .thenReturn(new ArrayList<>());
+        when(storedFileStore.isOwnedBy("https://example.com/my_avatar.png", 1L)).thenReturn(true);
+
+        service.purge(1L);
+
+        verify(storedFileStore).queueDeletionByUrl("https://example.com/my_avatar.png");
     }
 }

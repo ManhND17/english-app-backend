@@ -11,14 +11,18 @@ import java.util.UUID;
 /** All methods are called within transactions provided by StoredFileStore. */
 public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Long> {
         record StoredFile(Long id, String provider, String objectKey, String resourceType,
-                        String contentHash, String url, String status, int attempts, String claimToken) {
+                        String contentHash, String url, String status, int attempts, String claimToken, Long ownerId) {
+                public StoredFile(Long id, String provider, String objectKey, String resourceType,
+                                String contentHash, String url, String status, int attempts, String claimToken) {
+                        this(id, provider, objectKey, resourceType, contentHash, url, status, attempts, claimToken, null);
+                }
         }
 
         @Modifying
-        @Query(value = "INSERT INTO stored_files(provider,object_key,resource_type,content_hash,byte_size) " +
-                        "VALUES (:provider,:key,:type,:hash,:size) ON CONFLICT(provider,object_key,resource_type) DO NOTHING", nativeQuery = true)
+        @Query(value = "INSERT INTO stored_files(provider,object_key,resource_type,content_hash,byte_size,owner_id) " +
+                        "VALUES (:provider,:key,:type,:hash,:size,:ownerId) ON CONFLICT(provider,object_key,resource_type) DO NOTHING", nativeQuery = true)
         void insertUpload(@Param("provider") String provider, @Param("key") String key, @Param("type") String type,
-                        @Param("hash") String hash, @Param("size") long size);
+                        @Param("hash") String hash, @Param("size") long size, @Param("ownerId") Long ownerId);
 
         @Query(value = "SELECT * FROM stored_files WHERE provider=:provider AND object_key=:key " +
                         "AND resource_type=:type FOR UPDATE", nativeQuery = true)
@@ -28,17 +32,21 @@ public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Lo
         default StoredFile snapshot(StoredFileRecord file) {
                 return new StoredFile(file.getId(), file.getProvider(), file.getObjectKey(), file.getResourceType(),
                                 file.getContentHash(), file.getUrl(), file.getStatus(), file.getAttempts(),
-                                file.getClaimToken());
+                                file.getClaimToken(), file.getOwnerId());
         }
 
-        default StoredFile register(String provider, String key, String type, String hash, long size) {
-                insertUpload(provider, key, type, hash, size);
+        default StoredFile register(String provider, String key, String type, String hash, long size, Long ownerId) {
+                insertUpload(provider, key, type, hash, size, ownerId);
                 StoredFileRecord file = lockObject(provider, key, type);
                 if (file == null || !file.getContentHash().equals(hash)
                                 || !List.of("ACTIVE", "PENDING").contains(file.getStatus())) {
                         throw new IllegalStateException("Storage object key is already in use; use a new key");
                 }
                 return snapshot(file);
+        }
+
+        default StoredFile register(String provider, String key, String type, String hash, long size) {
+                return register(provider, key, type, hash, size, null);
         }
 
         @Modifying
@@ -101,8 +109,12 @@ public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Lo
                                 Math.min(3600, 1L << Math.min(attempts, 10)));
         }
 
+        @Query(value = "SELECT COUNT(f) > 0 FROM StoredFileRecord f WHERE f.url = :url AND f.ownerId = :ownerId")
+        boolean isOwnedBy(@Param("url") String url, @Param("ownerId") Long ownerId);
+
         // Protect every durable Cloudinary URL currently referenced by a supported aggregate.
         @Query(value = "SELECT EXISTS(SELECT 1 FROM teaching_materials WHERE file_url=:url) " +
-                        "OR EXISTS(SELECT 1 FROM skill_exercises WHERE audio_url=:url)", nativeQuery = true)
+                        "OR EXISTS(SELECT 1 FROM skill_exercises WHERE audio_url=:url) " +
+                        "OR EXISTS(SELECT 1 FROM users WHERE avatar_url=:url AND deleted_at IS NULL)", nativeQuery = true)
         boolean hasReferences(@Param("url") String url);
 }

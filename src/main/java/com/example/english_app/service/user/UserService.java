@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final com.example.english_app.service.storage.StoredFileStore storedFileStore;
 
     public UserResponse getCurrentUser(String email) {
         User user = userRepository.findByEmail(email)
@@ -26,9 +27,24 @@ public class UserService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
-        user.setFullName(request.getFullName());
-        user.setPhone(request.getPhone());
-        user.setAvatarUrl(request.getAvatarUrl());
+        if (request.getFullName() != null) {
+            user.setFullName(request.getFullName());
+        }
+        if (request.getPhone() != null) {
+            user.setPhone(request.getPhone());
+        }
+
+        if (request.getAvatarUrl() != null && !request.getAvatarUrl().isBlank()) {
+            String avatarUrl = request.getAvatarUrl().trim();
+            if (!avatarUrl.equals(user.getAvatarUrl())) {
+                if (!storedFileStore.isOwnedBy(avatarUrl, user.getId())) {
+                    throw ErrorCode.ACCESS_DENIED.toException();
+                }
+            }
+            user.setAvatarUrl(avatarUrl);
+        } else if (request.getAvatarUrl() != null) {
+            user.setAvatarUrl(null);
+        }
 
         return toUserResponse(userRepository.saveAndFlush(user));
     }

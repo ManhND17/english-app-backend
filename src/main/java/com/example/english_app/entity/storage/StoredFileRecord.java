@@ -24,4 +24,5 @@ public class StoredFileRecord {
     @Column(nullable = false, length = 20) private String status;
     @Column(name = "attempt_count", nullable = false) private Integer attempts;
     @Column(name = "claim_token", length = 36) private String claimToken;
+    @Column(name = "owner_id") private Long ownerId;
 }

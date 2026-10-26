@@ -14,14 +14,18 @@ import java.util.HexFormat;
 public class StorageLifecycleService {
     private final StoredFileStore store;
 
-    public StoredFile begin(String provider,String key,String type,byte[] bytes) {
+    public StoredFile begin(String provider, String key, String type, byte[] bytes, Long ownerId) {
         if (bytes == null || bytes.length == 0 || bytes.length > 20 * 1024 * 1024) {
             throw new IllegalArgumentException("File must contain between 1 byte and 20 MB");
         }
         try {
             String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-            return store.register(provider,key,type,hash,bytes.length);
+            return store.register(provider, key, type, hash, bytes.length, ownerId);
         } catch (NoSuchAlgorithmException exception) { throw new IllegalStateException(exception); }
+    }
+
+    public StoredFile begin(String provider, String key, String type, byte[] bytes) {
+        return begin(provider, key, type, bytes, null);
     }
 
     public void uploaded(StoredFile file,String url) {

@@ -14,8 +14,13 @@ public class StoredFileStore {
     private final StoredFileRepository repository;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public StoredFile register(String provider, String key, String type, String hash, long byteSize, Long ownerId) {
+        return repository.register(provider, key, type, hash, byteSize, ownerId);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public StoredFile register(String provider, String key, String type, String hash, long byteSize) {
-        return repository.register(provider, key, type, hash, byteSize);
+        return register(provider, key, type, hash, byteSize, null);
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -63,4 +68,11 @@ public class StoredFileStore {
         return repository.hasReferences(url);
     }
 
+    @Transactional(readOnly = true)
+    public boolean isOwnedBy(String url, Long ownerId) {
+        if (url == null || ownerId == null) {
+            return false;
+        }
+        return repository.isOwnedBy(url, ownerId);
+    }
 }
