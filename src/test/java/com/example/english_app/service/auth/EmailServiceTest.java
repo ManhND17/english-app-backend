@@ -48,4 +48,33 @@ class EmailServiceTest {
         assertThat(html).contains("Lan &lt;b&gt;").contains("lan@example.com").doesNotContain("{{");
         assertThat(text).contains("Chào Lan <b>").contains("help@example.com").doesNotContain("{{");
     }
+
+    @Test
+    void resetEmailLinksToTheBackendPageWithTheTokenAfterTheHash() throws Exception {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(sender.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
+        EmailService service = new EmailService(sender);
+        ReflectionTestUtils.setField(service, "fromEmail", "noreply@example.com");
+        ReflectionTestUtils.setField(service, "publicBaseUrl", "https://api.example.com");
+
+        service.sendResetPasswordEmail("lan@example.com", "tok-123");
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(sender).send(sent.capture());
+        // The time in the subject keeps a second request out of the first email's Gmail conversation.
+        assertThat(sent.getValue().getSubject()).startsWith("Đặt lại mật khẩu NexLingo (");
+        assertThat(text(sent.getValue()))
+                .contains("https://api.example.com/legal/reset-password.html#token=tok-123");
+    }
+
+    /** Every text part of the message, decoded. */
+    private static String text(jakarta.mail.Part part) throws Exception {
+        Object content = part.getContent();
+        if (content instanceof String string) return string;
+        StringBuilder all = new StringBuilder();
+        if (content instanceof jakarta.mail.Multipart multipart) {
+            for (int i = 0; i < multipart.getCount(); i++) all.append(text(multipart.getBodyPart(i)));
+        }
+        return all.toString();
+    }
 }

@@ -1,6 +1,6 @@
-Chào {{fullName}}, chào mừng bạn đến với English App!
+Chào {{fullName}}, chào mừng bạn đến với NexLingo!
 
-Tài khoản English App của bạn đã được tạo thành công. Từ hôm nay, bạn có một lộ trình học tiếng Anh được xây dựng theo đúng trình độ và mục tiêu của mình.
+Tài khoản NexLingo của bạn đã được tạo thành công. Từ hôm nay, bạn có một lộ trình học tiếng Anh được xây dựng theo đúng trình độ và mục tiêu của mình.
 
 THÔNG TIN ĐĂNG NHẬP
 - Email: {{email}}
@@ -21,7 +21,7 @@ BẠN CÓ THỂ HỌC GÌ
 Bạn đang dùng gói Basic miễn phí. Khi cần luyện nói với AI không giới hạn hoặc học các lớp nâng cao, bạn có thể nâng cấp lên Premium hoặc Pro Max ngay trong ứng dụng.
 
 Chúc bạn học vui và tiến bộ mỗi ngày!
-Đội ngũ English App
+Đội ngũ NexLingo
 
 ---
-Bạn nhận email này vì vừa tạo tài khoản English App bằng địa chỉ {{email}}. Nếu không phải bạn tạo tài khoản, hãy bỏ qua email này{{supportSentence}}.
+Bạn nhận email này vì vừa tạo tài khoản NexLingo bằng địa chỉ {{email}}. Nếu không phải bạn tạo tài khoản, hãy bỏ qua email này{{supportSentence}}.
