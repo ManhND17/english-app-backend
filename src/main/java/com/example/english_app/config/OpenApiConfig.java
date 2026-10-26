@@ -10,7 +10,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 @OpenAPIDefinition(
-        info = @Info(title = "English App API", version = "v1", description = "API Documentation for English App"),
+        info = @Info(title = "NexLingo API", version = "v1", description = "API Documentation for NexLingo"),
         security = @SecurityRequirement(name = "bearerAuth")
 )
 @SecurityScheme(

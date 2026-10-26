@@ -18,7 +18,7 @@ public class PublicAppInfoController {
     @GetMapping("/app-info")
     public ApiResponse<Map<String, String>> appInfo() {
         return ApiResponse.success(Map.of(
-                "appName", "English App",
+                "appName", "NexLingo",
                 "supportEmail", supportEmail));
     }
 }

@@ -100,7 +100,7 @@ public class NotificationService {
                 ? "Chào " + name + "! Hãy làm bài kiểm tra đầu vào để nhận lộ trình học phù hợp với trình độ của bạn. "
                         + "Chúc bạn học vui!"
                 : "Chào " + name + "! Tài khoản của bạn đã sẵn sàng.";
-        notificationOutboxService.enqueue(user.getId(), NotificationType.SYSTEM, "Chào mừng đến với English App",
+        notificationOutboxService.enqueue(user.getId(), NotificationType.SYSTEM, "Chào mừng đến với NexLingo",
                 body, "welcome:" + user.getId());
     }
 
