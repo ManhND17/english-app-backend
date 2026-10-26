@@ -11,6 +11,7 @@ import com.example.english_app.service.subscription.googleplay.StoreRenewalCance
 import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
@@ -19,6 +20,7 @@ import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.notification.NotificationService;
+import com.example.english_app.util.EmailUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -41,16 +43,18 @@ public class AdminUserService {
     }
 
     public UserResponse create(UserCreateRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        String email = EmailUtils.normalize(request.getEmail());
+        if (userRepository.existsByEmail(email)) {
             throw ErrorCode.EMAIL_ALREADY_EXISTS.toException();
         }
 
         User user = User.builder()
-                .email(request.getEmail())
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
                 .phone(request.getPhone())
                 .role(request.getRole())
+                .provider(AuthProvider.LOCAL)
                 .isActive(true)
                 .build();
 
@@ -91,10 +95,6 @@ public class AdminUserService {
         return toUserResponse(userRepository.saveAndFlush(user));
     }
 
-    /**
-     * Permanently deletes the account and everything it owns (AccountDataPurgeService#hardDelete). A teacher who
-     * still has courses, assignments or materials is refused: those belong to classes other people use.
-     */
     public void deleteUser(Long id, Long actorId) {
         if (id.equals(actorId)) {
             throw ErrorCode.CANNOT_DELETE_OWN_ACCOUNT.toException();
@@ -106,7 +106,6 @@ public class AdminUserService {
                 || teachingMaterialRepository.existsByTeacherId(id)) {
             throw ErrorCode.USER_OWNS_CLASSROOM_DATA.toException();
         }
-        // Before deleting, outside its transaction: a deleted account must not keep being charged by Google Play.
         storeRenewalCanceller.cancelRenewals(id);
         accountDataPurgeService.hardDelete(id);
     }
