@@ -4,11 +4,14 @@ import com.example.english_app.dto.response.practice.ExerciseContentValidationRe
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.practice.SkillExercise;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
+import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.storage.StoredFileStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -61,6 +65,65 @@ class SkillExerciseAudioStoreTest {
 
         assertThat(source.exerciseId()).isEqualTo(9L);
         assertThat(source.transcript()).isEqualTo("original transcript");
+    }
+
+    @Test
+    void loadSourceWithExplicitActorAuthorizesOwnDraftWithoutSecurityContext() {
+        User teacher = User.builder().id(22L).role(Role.TEACHER).build();
+        SkillExercise exercise = listeningDraft();
+        exercise.setCreatedBy(teacher);
+        SkillExerciseAudioStore realAccessStore = new SkillExerciseAudioStore(
+                exerciseRepository,
+                itemRepository,
+                contentValidator,
+                storedFileStore,
+                new SkillExerciseEditorAccess(mock(UserRepository.class)));
+        when(exerciseRepository.findDetailedById(9L)).thenReturn(Optional.of(exercise));
+        when(itemRepository.findAllByExerciseIdOrderByPositionAsc(9L)).thenReturn(List.of());
+        when(contentValidator.validate(any(), anyList(), any())).thenReturn(
+                new ExerciseContentValidationResponse(true, List.of(), List.of()));
+
+        SkillExerciseAudioStore.AudioSource source = realAccessStore.loadSource(9L, teacher);
+
+        assertThat(source.exerciseId()).isEqualTo(9L);
+        assertThat(source.transcript()).isEqualTo("original transcript");
+    }
+
+    @Test
+    void loadSourceWithExplicitActorRejectsForeignDraftForTeacher() {
+        User owner = User.builder().id(22L).role(Role.TEACHER).build();
+        User otherTeacher = User.builder().id(99L).role(Role.TEACHER).build();
+        SkillExercise exercise = listeningDraft();
+        exercise.setCreatedBy(owner);
+        SkillExerciseAudioStore realAccessStore = new SkillExerciseAudioStore(
+                exerciseRepository,
+                itemRepository,
+                contentValidator,
+                storedFileStore,
+                new SkillExerciseEditorAccess(mock(UserRepository.class)));
+        when(exerciseRepository.findDetailedById(9L)).thenReturn(Optional.of(exercise));
+
+        assertThatThrownBy(() -> realAccessStore.loadSource(9L, otherTeacher))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+
+        verify(itemRepository, never()).findAllByExerciseIdOrderByPositionAsc(any());
+    }
+
+    @Test
+    void loadSourceWithNullActorThrowsUnauthorized() {
+        SkillExercise exercise = listeningDraft();
+        SkillExerciseAudioStore realAccessStore = new SkillExerciseAudioStore(
+                exerciseRepository,
+                itemRepository,
+                contentValidator,
+                storedFileStore,
+                new SkillExerciseEditorAccess(mock(UserRepository.class)));
+        when(exerciseRepository.findDetailedById(9L)).thenReturn(Optional.of(exercise));
+
+        assertThatThrownBy(() -> realAccessStore.loadSource(9L, null))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
     }
 
     @Test

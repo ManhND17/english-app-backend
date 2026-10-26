@@ -5,6 +5,7 @@ import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.entity.practice.SkillExercise;
 import com.example.english_app.entity.practice.SkillExerciseItem;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
@@ -26,20 +27,18 @@ public class SkillExerciseAudioStore {
     private final StoredFileStore storedFileStore;
     private final SkillExerciseEditorAccess editorAccess;
 
-    /** Validates the complete draft before any paid provider call is made. */
     @Transactional(readOnly = true)
     public AudioSource loadSource(Long exerciseId) {
-        SkillExercise exercise = exerciseRepository.findDetailedById(exerciseId)
-                .orElseThrow(() -> ErrorCode.EXERCISE_NOT_FOUND.toException());
+        SkillExercise exercise = findDetailed(exerciseId);
         editorAccess.requireCanModify(exercise);
-        requireEditableListeningDraft(exercise);
-        List<SkillExerciseItem> items = itemRepository.findAllByExerciseIdOrderByPositionAsc(exerciseId);
-        ExerciseContentValidationResponse validation = contentValidator.validate(
-                exercise, items, ExerciseContentValidator.Phase.DRAFT);
-        if (!validation.valid()) {
-            throw ErrorCode.EXERCISE_INVALID_CONTENT.toException(validation);
-        }
-        return new AudioSource(exercise.getId(), exercise.getTranscript());
+        return toValidatedSource(exercise);
+    }
+
+    @Transactional(readOnly = true)
+    public AudioSource loadSource(Long exerciseId, User actor) {
+        SkillExercise exercise = findDetailed(exerciseId);
+        editorAccess.requireCanModify(exercise, actor);
+        return toValidatedSource(exercise);
     }
 
     /** Rechecks the transcript under a row lock so stale audio can never be attached after an edit. */
@@ -66,6 +65,22 @@ public class SkillExerciseAudioStore {
         if (previousUrl != null && !previousUrl.isBlank() && !previousUrl.equals(audioUrl)) {
             storedFileStore.queueDeletionByUrl(previousUrl);
         }
+    }
+
+    private SkillExercise findDetailed(Long exerciseId) {
+        return exerciseRepository.findDetailedById(exerciseId)
+                .orElseThrow(() -> ErrorCode.EXERCISE_NOT_FOUND.toException());
+    }
+
+    private AudioSource toValidatedSource(SkillExercise exercise) {
+        requireEditableListeningDraft(exercise);
+        List<SkillExerciseItem> items = itemRepository.findAllByExerciseIdOrderByPositionAsc(exercise.getId());
+        ExerciseContentValidationResponse validation = contentValidator.validate(
+                exercise, items, ExerciseContentValidator.Phase.DRAFT);
+        if (!validation.valid()) {
+            throw ErrorCode.EXERCISE_INVALID_CONTENT.toException(validation);
+        }
+        return new AudioSource(exercise.getId(), exercise.getTranscript());
     }
 
     private static void requireEditableListeningDraft(SkillExercise exercise) {
