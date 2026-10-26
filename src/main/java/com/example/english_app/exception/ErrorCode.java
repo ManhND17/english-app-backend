@@ -72,6 +72,8 @@ public enum ErrorCode {
     SUBMISSION_IN_PROGRESS(5021, "Đáp án này đang được xử lý, vui lòng retry cùng submissionId", HttpStatus.CONFLICT),
     GOAL_SURVEY_REQUIRED(5022, "Vui lòng hoàn thành khảo sát mục tiêu trước khi làm bài kiểm tra phân loại", HttpStatus.CONFLICT),
     GOAL_SURVEY_LOCKED(5023, "Không thể thay đổi khảo sát mục tiêu sau khi đã bắt đầu bài kiểm tra phân loại", HttpStatus.CONFLICT),
+    QUESTION_NOT_FOUND(5024, "Không tìm thấy câu hỏi kiểm tra phân loại", HttpStatus.NOT_FOUND),
+    QUESTION_IN_USE(5025, "Câu hỏi đã được sử dụng trong bài kiểm tra phân loại; hãy vô hiệu hóa thay vì xóa", HttpStatus.CONFLICT),
 
     // AI Quota
     QUOTA_EXCEEDED(6001, "Bạn đã hết lượt sử dụng AI hôm nay. Vui lòng nâng cấp gói Premium!", HttpStatus.FORBIDDEN),

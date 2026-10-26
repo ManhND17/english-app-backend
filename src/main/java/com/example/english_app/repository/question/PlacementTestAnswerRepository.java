@@ -15,6 +15,8 @@ public interface PlacementTestAnswerRepository extends JpaRepository<PlacementTe
     @EntityGraph(attributePaths = { "question" })
     List<PlacementTestAnswer> findBySessionIdOrderByAnsweredAtAsc(Long sessionId);
 
+    boolean existsByQuestionId(Long questionId);
+
     boolean existsBySessionIdAndQuestionId(Long sessionId, Long questionId);
 
     @EntityGraph(attributePaths = { "question" })
