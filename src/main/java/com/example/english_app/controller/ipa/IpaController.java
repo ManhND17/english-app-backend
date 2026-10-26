@@ -4,11 +4,15 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.ipa.*;
 import com.example.english_app.entity.enums.PhonemeType;
 import com.example.english_app.entity.enums.PronunciationRuleCategory;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.audio.IpaTtsService;
 import com.example.english_app.service.ipa.IpaPronunciationService;
 import com.example.english_app.service.ipa.IpaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,61 +22,34 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/ipa/phonemes")
 @RequiredArgsConstructor
-@PreAuthorize("isAuthenticated()") // BUG-03: Bảo vệ toàn bộ controller
+@PreAuthorize("isAuthenticated()")
 @Tag(name = "IPA Phonemes", description = "Module 1: Học phát âm IPA & Quy tắc ngữ âm")
 public class IpaController {
 
-    private final IpaService              ipaService;
+    private final IpaService ipaService;
     private final IpaPronunciationService ipaPronunciationService;
-    private final com.example.english_app.service.audio.AzureTtsService azureTtsService;
+    private final IpaTtsService ipaTtsService;
 
     @Operation(summary = "Phát âm thanh động qua Azure TTS (Fallback tức thì nếu từ thiếu audio)")
     @GetMapping(value = "/tts/stream", produces = "audio/mpeg")
-    @PreAuthorize("permitAll()")
     public ResponseEntity<byte[]> streamTts(
             @RequestParam String text,
             @RequestParam(defaultValue = "WORD") String type,
-            @RequestParam(defaultValue = "MALE") String voice) {
+            @RequestParam(defaultValue = "MALE") String voice,
+            Authentication authentication) {
 
-        if (text == null || text.trim().isEmpty()) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "text không được để trống");
-        }
-        if (text.length() > 150) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "text không được vượt quá 150 ký tự");
-        }
+        Long userId = extractUserId(authentication);
+        byte[] audioBytes = ipaTtsService.streamTts(userId, text, type, voice);
 
-        if (!"WORD".equalsIgnoreCase(type) && !"PHONEME".equalsIgnoreCase(type)) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "type phải là 'WORD' hoặc 'PHONEME'");
-        }
-
-        if (!"MALE".equalsIgnoreCase(voice) && !"FEMALE".equalsIgnoreCase(voice)) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "voice phải là 'MALE' hoặc 'FEMALE'");
-        }
-
-        String voiceName = "FEMALE".equalsIgnoreCase(voice) 
-                ? com.example.english_app.service.audio.AzureTtsService.VOICE_FEMALE_US 
-                : com.example.english_app.service.audio.AzureTtsService.VOICE_MALE_US;
-        
-        byte[] audioBytes = "PHONEME".equalsIgnoreCase(type)
-                ? azureTtsService.synthesizePhoneme(text.trim(), voiceName)
-                : azureTtsService.synthesizeWord(text.trim(), voiceName);
-        
         return ResponseEntity.ok()
-                .header(org.springframework.http.HttpHeaders.CONTENT_TYPE, "audio/mpeg")
-                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+                .header(HttpHeaders.CONTENT_TYPE, "audio/mpeg")
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
                 .body(audioBytes);
     }
-
-    // ─── Phase 1: IPA Sound Library & Mastery ────────────────────────────────
 
     @Operation(summary = "Lấy danh sách tất cả các âm IPA")
     @GetMapping
@@ -131,31 +108,22 @@ public class IpaController {
 
     @Operation(summary = "Lưu / Bỏ lưu âm IPA (Bookmark toggle) — trả về typed response")
     @PostMapping("/{id}/bookmark")
-    public ResponseEntity<ApiResponse<com.example.english_app.dto.response.ipa.IpaBookmarkResponse>> toggleBookmark(
+    public ResponseEntity<ApiResponse<IpaBookmarkResponse>> toggleBookmark(
             @PathVariable Short id,
             Authentication authentication) {
         Long userId = extractUserId(authentication);
-        com.example.english_app.dto.response.ipa.IpaBookmarkResponse data = ipaService.toggleBookmark(userId, id);
+        IpaBookmarkResponse data = ipaService.toggleBookmark(userId, id);
         return ResponseEntity.ok(ApiResponse.success(data));
     }
 
     @Operation(summary = "Lấy danh sách âm IPA đã lưu (Bookmark list) – sắp xếp mới nhất trước")
     @GetMapping("/bookmarks")
-    public ResponseEntity<ApiResponse<List<com.example.english_app.dto.response.ipa.IpaPhonemeBookmarkResponse>>> getBookmarkedPhonemes(
+    public ResponseEntity<ApiResponse<List<IpaPhonemeBookmarkResponse>>> getBookmarkedPhonemes(
             Authentication authentication) {
         Long userId = extractUserId(authentication);
         return ResponseEntity.ok(ApiResponse.success(ipaService.getBookmarkedPhonemes(userId)));
     }
 
-    // ─── Phase 2: AI Assessment Engine ───────────────────────────────────────
-
-    /**
-     * POST /api/v1/ipa/phonemes/practice
-     * Nhận audio + exampleWordId, trả về kết quả chấm điểm phát âm chi tiết.
-     *
-     * <p>File size đã được giới hạn ở tầng Spring filter (max-file-size=5MB).
-     * Magic byte validation nằm trong AudioAssessmentPort.
-     */
     @Operation(summary = "Luyện tập phát âm từ ví dụ (Gửi file audio chấm điểm AI)")
     @PostMapping(value = "/practice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<PronunciationResultResponse>> practice(
@@ -167,18 +135,13 @@ public class IpaController {
         return ResponseEntity.ok(ApiResponse.success(data));
     }
 
-    // ─── Helper ──────────────────────────────────────────────────────────────
-
-    /**
-     * SECURITY-01: Guard null claim — throw 401 thay vì NullPointerException.
-     * JWT claim "userId" có thể không tồn tại nếu token bị forge hoặc issue sai.
-     */
     private Long extractUserId(Authentication authentication) {
-        Jwt jwt = (Jwt) authentication.getPrincipal();
+        if (authentication == null || !(authentication.getPrincipal() instanceof Jwt jwt)) {
+            throw new AppException(ErrorCode.UNAUTHORIZED);
+        }
         Number userId = jwt.getClaim("userId");
         if (userId == null) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.UNAUTHORIZED);
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
         return userId.longValue();
     }
