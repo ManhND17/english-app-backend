@@ -47,6 +47,7 @@ public enum ErrorCode {
     FILE_TOO_LARGE(4009, "Kích thước file upload vượt quá giới hạn cho phép", HttpStatus.PAYLOAD_TOO_LARGE),
     DATA_CONFLICT(4010, "Dữ liệu bị trùng hoặc đang được dữ liệu khác sử dụng", HttpStatus.CONFLICT),
     CONCURRENT_UPDATE(4011, "Dữ liệu vừa được người khác cập nhật, vui lòng tải lại", HttpStatus.CONFLICT),
+    RATE_LIMIT_EXCEEDED(4029, "Bạn đã gửi quá nhiều yêu cầu, vui lòng thử lại sau", HttpStatus.TOO_MANY_REQUESTS),
 
     // Onboarding
     ONBOARDING_ALREADY_COMPLETED(5001, "Bạn đã hoàn thành quá trình Onboarding", HttpStatus.BAD_REQUEST),

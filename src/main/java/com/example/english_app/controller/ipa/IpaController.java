@@ -23,49 +23,25 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/ipa/phonemes")
 @RequiredArgsConstructor
-@PreAuthorize("isAuthenticated()") // BUG-03: Bảo vệ toàn bộ controller
+@PreAuthorize("isAuthenticated()")
 @Tag(name = "IPA Phonemes", description = "Module 1: Học phát âm IPA & Quy tắc ngữ âm")
 public class IpaController {
 
     private final IpaService              ipaService;
     private final IpaPronunciationService ipaPronunciationService;
-    private final com.example.english_app.service.audio.AzureTtsService azureTtsService;
+    private final com.example.english_app.service.audio.IpaTtsService ipaTtsService;
 
     @Operation(summary = "Phát âm thanh động qua Azure TTS (Fallback tức thì nếu từ thiếu audio)")
     @GetMapping(value = "/tts/stream", produces = "audio/mpeg")
-    @PreAuthorize("permitAll()")
     public ResponseEntity<byte[]> streamTts(
             @RequestParam String text,
             @RequestParam(defaultValue = "WORD") String type,
-            @RequestParam(defaultValue = "MALE") String voice) {
+            @RequestParam(defaultValue = "MALE") String voice,
+            Authentication authentication) {
 
-        if (text == null || text.trim().isEmpty()) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "text không được để trống");
-        }
-        if (text.length() > 150) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "text không được vượt quá 150 ký tự");
-        }
+        Long userId = extractUserId(authentication);
+        byte[] audioBytes = ipaTtsService.streamTts(userId, text, type, voice);
 
-        if (!"WORD".equalsIgnoreCase(type) && !"PHONEME".equalsIgnoreCase(type)) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "type phải là 'WORD' hoặc 'PHONEME'");
-        }
-
-        if (!"MALE".equalsIgnoreCase(voice) && !"FEMALE".equalsIgnoreCase(voice)) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.INVALID_REQUEST, "voice phải là 'MALE' hoặc 'FEMALE'");
-        }
-
-        String voiceName = "FEMALE".equalsIgnoreCase(voice) 
-                ? com.example.english_app.service.audio.AzureTtsService.VOICE_FEMALE_US 
-                : com.example.english_app.service.audio.AzureTtsService.VOICE_MALE_US;
-        
-        byte[] audioBytes = "PHONEME".equalsIgnoreCase(type)
-                ? azureTtsService.synthesizePhoneme(text.trim(), voiceName)
-                : azureTtsService.synthesizeWord(text.trim(), voiceName);
-        
         return ResponseEntity.ok()
                 .header(org.springframework.http.HttpHeaders.CONTENT_TYPE, "audio/mpeg")
                 .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
@@ -167,14 +143,11 @@ public class IpaController {
         return ResponseEntity.ok(ApiResponse.success(data));
     }
 
-    // ─── Helper ──────────────────────────────────────────────────────────────
-
-    /**
-     * SECURITY-01: Guard null claim — throw 401 thay vì NullPointerException.
-     * JWT claim "userId" có thể không tồn tại nếu token bị forge hoặc issue sai.
-     */
     private Long extractUserId(Authentication authentication) {
-        Jwt jwt = (Jwt) authentication.getPrincipal();
+        if (authentication == null || !(authentication.getPrincipal() instanceof Jwt jwt)) {
+            throw new com.example.english_app.exception.AppException(
+                    com.example.english_app.exception.ErrorCode.UNAUTHORIZED);
+        }
         Number userId = jwt.getClaim("userId");
         if (userId == null) {
             throw new com.example.english_app.exception.AppException(

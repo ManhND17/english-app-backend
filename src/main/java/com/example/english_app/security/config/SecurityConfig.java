@@ -103,6 +103,8 @@ public class SecurityConfig {
                                                 .permitAll()
                                                 .requestMatchers("/actuator/**")
                                                 .hasRole("ADMIN")
+                                                .requestMatchers("/api/v1/ipa/phonemes/tts/**")
+                                                .authenticated()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/ipa/phonemes/**", "/speaking/avatars/**")
                                                 .permitAll()
                                                 .requestMatchers(HttpMethod.OPTIONS, "/**")
