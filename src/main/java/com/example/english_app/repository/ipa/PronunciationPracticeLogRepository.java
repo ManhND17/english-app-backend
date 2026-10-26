@@ -7,14 +7,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public interface PronunciationPracticeLogRepository extends JpaRepository<PronunciationPracticeLog, Long> {
 
     long countByStudentIdAndPracticedAtGreaterThanEqual(Long studentId, LocalDateTime since);
 
-    /** Count, average score and latest time of the student's IPA practice (teacher summary). */
     @Query("SELECT COUNT(l.id) AS practiceCount, AVG(l.overallScore) AS averageScore, MAX(l.practicedAt) AS lastPracticedAt " +
            "FROM PronunciationPracticeLog l WHERE l.student.id = :studentId AND l.practiceType = 'IPA_PHONEME'")
     PracticeTotals findTotalsByStudentId(@Param("studentId") Long studentId);
@@ -27,7 +26,26 @@ public interface PronunciationPracticeLogRepository extends JpaRepository<Pronun
         LocalDateTime getLastPracticedAt();
     }
 
-    /** The student's IPA attempts with their example word and phoneme, newest first, optionally of one phoneme. */
+    interface WordMaxScoreProjection {
+        Long getRefId();
+
+        Short getMaxScore();
+    }
+
+    @Query("""
+            SELECT l.refId AS refId, MAX(l.overallScore) AS maxScore
+            FROM PronunciationPracticeLog l
+            WHERE l.student.id = :studentId
+              AND l.practiceType = com.example.english_app.entity.enums.PracticeType.IPA_PHONEME
+              AND l.practicedAt >= :dayStart
+              AND l.practicedAt < :dayEnd
+            GROUP BY l.refId
+            """)
+    List<WordMaxScoreProjection> findDailyWordMaxScores(
+            @Param("studentId") Long studentId,
+            @Param("dayStart") LocalDateTime dayStart,
+            @Param("dayEnd") LocalDateTime dayEnd);
+
     @Query(value = "SELECT l, w, p FROM PronunciationPracticeLog l " +
                    "JOIN IpaExampleWord w ON l.refId = w.id JOIN w.phoneme p " +
                    "WHERE l.student.id = :studentId AND l.practiceType = 'IPA_PHONEME' " +
@@ -81,4 +99,3 @@ public interface PronunciationPracticeLogRepository extends JpaRepository<Pronun
             @Param("phonemeId") Short phonemeId,
             @Param("since") LocalDateTime since);
 }
-

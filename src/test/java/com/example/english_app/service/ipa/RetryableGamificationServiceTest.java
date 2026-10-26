@@ -1,6 +1,5 @@
 package com.example.english_app.service.ipa;
 
-import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.ipa.FailedJob;
 import com.example.english_app.event.PronunciationCompletedEvent;
 import com.example.english_app.repository.gamification.StudentStatRepository;
@@ -15,35 +14,30 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.CannotAcquireLockException;
 
-import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
-/**
- * Unit tests cho RetryableGamificationService — Phase 2: Event-Driven XP.
- */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("RetryableGamificationService Unit Tests")
 class RetryableGamificationServiceTest {
 
     @Mock private StudentStatRepository studentStatRepository;
-    @Mock private FailedJobRepository   failedJobRepository;
+    @Mock private FailedJobRepository failedJobRepository;
 
     @InjectMocks
     private RetryableGamificationService gamificationService;
 
     private PronunciationCompletedEvent event;
-    private StudentStat                  mockStat;
 
     @BeforeEach
     void setUp() {
         event = new PronunciationCompletedEvent(1L, 20, 42L);
-        mockStat = StudentStat.builder()
-                .totalXp(100)
-                .build();
     }
 
     @Test
@@ -53,6 +47,13 @@ class RetryableGamificationServiceTest {
 
         verify(studentStatRepository).addXp(1L, 20);
         verify(studentStatRepository, never()).save(any());
+    }
+
+    @Test
+    void addXp_ignoresNonPositiveXpReward() {
+        gamificationService.addXp(new PronunciationCompletedEvent(1L, 0, 42L));
+
+        verify(studentStatRepository, never()).addXp(any(), anyInt());
     }
 
     @Test
@@ -78,7 +79,6 @@ class RetryableGamificationServiceTest {
     void recover_dlqAlsoFails_doesNotThrow() {
         given(failedJobRepository.save(any())).willThrow(new RuntimeException("DB down"));
 
-        // CRITICAL: không được throw exception ra ngoài vì sẽ crash thread @Async
         assertThatCode(() -> gamificationService.recover(new Exception("original"), event))
                 .doesNotThrowAnyException();
     }

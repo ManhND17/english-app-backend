@@ -15,44 +15,30 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Bean riêng chứa @Retryable + @Transactional(REQUIRES_NEW) để cộng XP.
- *
- * <p><b>Tại sao REQUIRES_NEW?</b>
- * Method này chạy trên thread từ @Async — không có TX nào đang active.
- * REQUIRES_NEW tạo TX hoàn toàn mới, độc lập với publisher ban đầu.
- * Nếu Retry thất bại hoàn toàn, @Recover ghi vào bảng failed_jobs (DLQ).
- *
- * <p><b>Cơ chế 2 lớp:</b>
- * - Lớp 1: @Retryable retry 3 lần với exponential backoff (1s → 2s → 4s).
- * - Lớp 2: @Recover ghi failed_jobs → Cron Job xử lý lại lúc 2h sáng.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class RetryableGamificationService {
 
     private final StudentStatRepository studentStatRepository;
-    private final FailedJobRepository   failedJobRepository;
+    private final FailedJobRepository failedJobRepository;
 
     @Retryable(
-            retryFor  = { TransientDataAccessException.class, CannotAcquireLockException.class },
+            retryFor = { TransientDataAccessException.class, CannotAcquireLockException.class },
             maxAttempts = 3,
-            backoff   = @Backoff(delay = 1000, multiplier = 2)  // 1s → 2s → 4s
+            backoff = @Backoff(delay = 1000, multiplier = 2)
     )
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void addXp(PronunciationCompletedEvent event) {
-        // One atomic statement (creates the row if missing): never overwrites XP added concurrently elsewhere.
+        if (event == null || event.getXpReward() <= 0) {
+            return;
+        }
         studentStatRepository.addXp(event.getStudentId(), event.getXpReward());
-
         log.info("XP added: studentId={}, +{}xp, logId={}",
                 event.getStudentId(), event.getXpReward(), event.getLogId());
     }
 
-    /**
-     * Fallback sau 3 lần retry thất bại — ghi vào DLQ để Cron Job xử lý lại.
-     * Method signature PHẢI khớp với addXp: cùng tham số, thêm Exception đầu tiên.
-     */
+    // Signature must match addXp parameters with leading Exception so Spring Retry resolves @Recover.
     @Recover
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recover(Exception ex, PronunciationCompletedEvent event) {
@@ -67,7 +53,6 @@ public class RetryableGamificationService {
                     .build();
             failedJobRepository.save(failedJob);
         } catch (Exception dlqEx) {
-            // DLQ cũng thất bại — chỉ log lại, không throw, tránh crash thread
             log.error("[DLQ-CRITICAL] Could not save to failed_jobs for studentId={}. Manual intervention required!",
                     event.getStudentId(), dlqEx);
         }
