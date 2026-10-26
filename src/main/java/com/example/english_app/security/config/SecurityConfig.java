@@ -1,50 +1,49 @@
 package com.example.english_app.security.config;
 
-import org.springframework.http.HttpMethod;
+import java.util.List;
 
-import com.example.english_app.exception.ApiErrorWriter;
-import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.security.oauth2.CustomOAuth2UserService;
-import com.example.english_app.security.oauth2.OAuth2FailureHandler;
-import com.example.english_app.security.oauth2.OAuth2SuccessHandler;
-import com.example.english_app.security.filter.ActiveAccountFilter;
-import com.example.english_app.security.userdetails.CustomUserDetailsService;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
-import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
-import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
-import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
-import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.example.english_app.exception.ApiErrorWriter;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.security.filter.ActiveAccountFilter;
+import com.example.english_app.security.oauth2.CustomOAuth2UserService;
+import com.example.english_app.security.oauth2.OAuth2FailureHandler;
+import com.example.english_app.security.oauth2.OAuth2SuccessHandler;
+import com.example.english_app.security.userdetails.CustomUserDetailsService;
+
 import jakarta.servlet.Filter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.boot.web.servlet.FilterRegistrationBean;
-import org.springframework.core.Ordered;
-
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 @Configuration
 @EnableWebSecurity
@@ -52,7 +51,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-        /** Called by Google Pub/Sub with its own OIDC token, verified by GooglePlayPushVerifier. */
+        // Google Pub/Sub sends its own OIDC bearer token verified in GooglePlayPushVerifier
         private static final String GOOGLE_PLAY_NOTIFICATIONS_PATH = "/api/v1/iap/google/notifications";
 
         private final CustomUserDetailsService userDetailsService;
@@ -116,15 +115,12 @@ public class SecurityConfig {
                                                                 .userService(oAuth2UserService))
                                                 .successHandler(oAuth2SuccessHandler)
                                                 .failureHandler(oAuth2FailureHandler))
-                                // ← Thêm converter vào đây
                                 .oauth2ResourceServer(resource -> resource
                                                 .jwt(jwt -> jwt
                                                                 .jwtAuthenticationConverter(
                                                                                 jwtAuthenticationConverter()))
                                                 .authenticationEntryPoint(authenticationEntryPoint())
                                                 .accessDeniedHandler(accessDeniedHandler()))
-                                // Same JSON error body as the controllers for 401/403 raised by the filters
-                                // (bad or expired token, no token, URL rule such as /actuator/** for ADMIN).
                                 .exceptionHandling(errors -> errors
                                                 .authenticationEntryPoint(authenticationEntryPoint())
                                                 .accessDeniedHandler(accessDeniedHandler()))
@@ -133,10 +129,6 @@ public class SecurityConfig {
                 return http.build();
         }
 
-        /**
-         * 401 with an {@code ErrorResponse} body; the bearer entry point still sets the WWW-Authenticate header.
-         * A token that was sent but rejected gives INVALID_TOKEN, no token at all gives UNAUTHORIZED.
-         */
         private AuthenticationEntryPoint authenticationEntryPoint() {
                 BearerTokenAuthenticationEntryPoint bearer = new BearerTokenAuthenticationEntryPoint();
                 return (request, response, ex) -> {
@@ -155,10 +147,6 @@ public class SecurityConfig {
                 };
         }
 
-        /**
-         * The Pub/Sub push token is a Google OIDC token, not one of ours; resolving it as our JWT would reject
-         * the request with 401 before the controller can verify it.
-         */
         @Bean
         public BearerTokenResolver bearerTokenResolver() {
                 DefaultBearerTokenResolver delegate = new DefaultBearerTokenResolver();
@@ -169,27 +157,19 @@ public class SecurityConfig {
 
         @Bean
         public JwtAuthenticationConverter jwtAuthenticationConverter() {
-
                 JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
-
                 authoritiesConverter.setAuthoritiesClaimName("role");
-
-                // Thêm prefix "ROLE_" vào trước
-                // VD: "SUPER_ADMIN" → "ROLE_SUPER_ADMIN"
-                // @PreAuthorize("hasRole('SUPER_ADMIN')") mới hoạt động
                 authoritiesConverter.setAuthorityPrefix("ROLE_");
 
                 JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-                converter.setJwtGrantedAuthoritiesConverter(
-                                authoritiesConverter);
-
+                converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
                 return converter;
         }
 
         @Bean
-        public DaoAuthenticationProvider authenticationProvider() {
+        public DaoAuthenticationProvider authenticationProvider(PasswordEncoder passwordEncoder) {
                 DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
-                provider.setPasswordEncoder(passwordEncoder());
+                provider.setPasswordEncoder(passwordEncoder);
                 return provider;
         }
 
@@ -200,7 +180,7 @@ public class SecurityConfig {
         }
 
         @Bean
-        public PasswordEncoder passwordEncoder() {
+        public static PasswordEncoder passwordEncoder() {
                 return new BCryptPasswordEncoder();
         }
 

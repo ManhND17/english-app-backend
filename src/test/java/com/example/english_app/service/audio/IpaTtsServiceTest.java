@@ -3,10 +3,10 @@ package com.example.english_app.service.audio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
@@ -39,6 +40,24 @@ class IpaTtsServiceTest {
     void setUp() {
         lenient().when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         ipaTtsService = new IpaTtsService(azureTtsService, redisTemplate, 60);
+    }
+
+    @Test
+    void springApplicationContextInstantiatesIpaTtsServiceWithAndWithoutRedisBean() {
+        try (AnnotationConfigApplicationContext ctxWithoutRedis = new AnnotationConfigApplicationContext()) {
+            ctxWithoutRedis.registerBean(AzureTtsService.class, () -> mock(AzureTtsService.class));
+            ctxWithoutRedis.register(IpaTtsService.class);
+            ctxWithoutRedis.refresh();
+            assertThat(ctxWithoutRedis.getBean(IpaTtsService.class)).isNotNull();
+        }
+
+        try (AnnotationConfigApplicationContext ctxWithRedis = new AnnotationConfigApplicationContext()) {
+            ctxWithRedis.registerBean(AzureTtsService.class, () -> mock(AzureTtsService.class));
+            ctxWithRedis.registerBean(StringRedisTemplate.class, () -> mock(StringRedisTemplate.class));
+            ctxWithRedis.register(IpaTtsService.class);
+            ctxWithRedis.refresh();
+            assertThat(ctxWithRedis.getBean(IpaTtsService.class)).isNotNull();
+        }
     }
 
     @Test
@@ -68,6 +87,24 @@ class IpaTtsServiceTest {
         assertThat(firstResult).isEqualTo(expected);
         assertThat(secondResult).isEqualTo(expected);
         verify(azureTtsService, times(1)).synthesizeWord("dog", AzureTtsService.VOICE_FEMALE_US);
+    }
+
+    @Test
+    void localCacheEvictsLeastRecentlyUsedEntriesWhileKeepingHotEntryWhenByteBudgetExceeded() {
+        IpaTtsService serviceWithoutRedis = new IpaTtsService(azureTtsService, null, 100);
+        byte[] sixMb = new byte[6 * 1024 * 1024];
+        when(azureTtsService.synthesizeWord(anyString(), anyString())).thenReturn(sixMb);
+
+        serviceWithoutRedis.streamTts(1L, "hot", "WORD", "MALE");
+        serviceWithoutRedis.streamTts(1L, "cold", "WORD", "MALE");
+        serviceWithoutRedis.streamTts(1L, "hot", "WORD", "MALE");
+        serviceWithoutRedis.streamTts(1L, "newest", "WORD", "MALE");
+
+        serviceWithoutRedis.streamTts(1L, "hot", "WORD", "MALE");
+        serviceWithoutRedis.streamTts(1L, "cold", "WORD", "MALE");
+
+        verify(azureTtsService, times(1)).synthesizeWord("hot", AzureTtsService.VOICE_MALE_US);
+        verify(azureTtsService, times(2)).synthesizeWord("cold", AzureTtsService.VOICE_MALE_US);
     }
 
     @Test
@@ -177,6 +214,17 @@ class IpaTtsServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.RATE_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    void streamTts_recoversMissingRedisRateLimitTtlOnSecondIncrement() {
+        when(valueOperations.increment(anyString())).thenReturn(2L);
+        when(redisTemplate.getExpire(anyString())).thenReturn(-1L);
+        when(azureTtsService.synthesizeWord("cat", AzureTtsService.VOICE_MALE_US)).thenReturn(new byte[] { 1 });
+
+        ipaTtsService.streamTts(1L, "cat", "WORD", "MALE");
+
+        verify(redisTemplate).expire(anyString(), eq(2L), eq(TimeUnit.MINUTES));
     }
 
     @Test

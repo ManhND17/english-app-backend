@@ -3,6 +3,8 @@ package com.example.english_app.service.user;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.subscription.PaymentTransactionRepository;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
@@ -10,19 +12,23 @@ import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.storage.StoredFileStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -73,7 +79,7 @@ class AccountDataPurgeServiceTest {
         assertThat(user.getDeletedAt()).isNotNull();
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jdbcTemplate, org.mockito.Mockito.atLeastOnce()).update(sqlCaptor.capture(), eq(42L));
+        verify(jdbcTemplate, atLeastOnce()).update(sqlCaptor.capture(), eq(42L));
         assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learning_events"));
         assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_profiles"));
         assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_milestones"));
@@ -128,6 +134,25 @@ class AccountDataPurgeServiceTest {
 
         verify(userRepository).delete(user);
         verify(identityAnonymizer, never()).anonymize(user);
+    }
+
+    @Test
+    void hardDelete_refusesToDeleteLastActiveAdmin() {
+        User admin = User.builder()
+                .id(1L)
+                .email("admin@example.com")
+                .role(Role.ADMIN)
+                .isActive(true)
+                .build();
+        when(userRepository.lockActiveIdsByRole(Role.ADMIN)).thenReturn(List.of(1L));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> service.hardDelete(1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN);
+
+        verify(userRepository, never()).delete(any());
     }
 
     @Test

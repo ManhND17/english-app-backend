@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -33,15 +34,17 @@ class UserServiceTest {
     @InjectMocks private UserService userService;
 
     @Test
-    void updateProfile_allowsOwnedAvatarUrl() {
+    void updateProfile_allowsOwnedAvatarUrlAndQueuesReplacedOwnedAvatar() {
         User user = User.builder()
                 .id(10L)
                 .email("student@example.com")
                 .fullName("Old Name")
+                .avatarUrl("https://cloudinary.test/old-avatar.png")
                 .role(Role.STUDENT)
                 .build();
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(user));
-        when(storedFileStore.isOwnedBy("https://cloudinary.test/my-avatar.png", 10L)).thenReturn(true);
+        when(storedFileStore.isOwnedActiveImage("https://cloudinary.test/my-avatar.png", 10L)).thenReturn(true);
+        when(storedFileStore.isOwnedBy("https://cloudinary.test/old-avatar.png", 10L)).thenReturn(true);
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateProfileRequest request = UpdateProfileRequest.builder()
@@ -55,17 +58,18 @@ class UserServiceTest {
         assertThat(response.getFullName()).isEqualTo("New Name");
         assertThat(response.getAvatarUrl()).isEqualTo("https://cloudinary.test/my-avatar.png");
         assertThat(user.getAvatarUrl()).isEqualTo("https://cloudinary.test/my-avatar.png");
+        verify(storedFileStore).queueDeletionByUrl("https://cloudinary.test/old-avatar.png");
     }
 
     @Test
-    void updateProfile_rejectsUnownedAvatarUrl() {
+    void updateProfile_rejectsUnownedOrNonImageAvatarUrl() {
         User user = User.builder()
                 .id(10L)
                 .email("student@example.com")
                 .role(Role.STUDENT)
                 .build();
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(user));
-        when(storedFileStore.isOwnedBy("https://cloudinary.test/victim-avatar.png", 10L)).thenReturn(false);
+        when(storedFileStore.isOwnedActiveImage("https://cloudinary.test/victim-avatar.png", 10L)).thenReturn(false);
 
         UpdateProfileRequest request = UpdateProfileRequest.builder()
                 .fullName("New Name")
@@ -100,11 +104,12 @@ class UserServiceTest {
         UserResponse response = userService.updateProfile("student@example.com", request);
 
         assertThat(response.getFullName()).isEqualTo("Updated Name");
-        verify(storedFileStore, never()).isOwnedBy(any(), any());
+        verify(storedFileStore, never()).isOwnedActiveImage(any(), any());
+        verify(storedFileStore, never()).queueDeletionByUrl(any());
     }
 
     @Test
-    void updateProfile_allowsClearingAvatar() {
+    void updateProfile_allowsClearingAvatarAndQueuesOwnedAvatarDeletion() {
         User user = User.builder()
                 .id(10L)
                 .email("student@example.com")
@@ -113,6 +118,7 @@ class UserServiceTest {
                 .role(Role.STUDENT)
                 .build();
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(user));
+        when(storedFileStore.isOwnedBy("https://cloudinary.test/existing.png", 10L)).thenReturn(true);
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UpdateProfileRequest request = UpdateProfileRequest.builder()
@@ -124,5 +130,21 @@ class UserServiceTest {
 
         assertThat(response.getAvatarUrl()).isNull();
         assertThat(user.getAvatarUrl()).isNull();
+        verify(storedFileStore).queueDeletionByUrl("https://cloudinary.test/existing.png");
+    }
+
+    @Test
+    void getCurrentUser_rejectsSoftDeletedAccount() {
+        User deleted = User.builder()
+                .id(10L)
+                .email("student@example.com")
+                .deletedAt(LocalDateTime.now())
+                .build();
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(deleted));
+
+        assertThatThrownBy(() -> userService.getCurrentUser("student@example.com"))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.USER_NOT_FOUND);
     }
 }

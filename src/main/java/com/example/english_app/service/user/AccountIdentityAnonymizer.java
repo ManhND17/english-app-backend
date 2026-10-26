@@ -9,10 +9,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.UUID;
 
-/**
- * Irreversibly releases the login identity and profile attached to a user row.
- * The row itself remains so retained billing records can preserve referential integrity.
- */
 @Component
 @RequiredArgsConstructor
 public class AccountIdentityAnonymizer {
@@ -25,11 +21,15 @@ public class AccountIdentityAnonymizer {
 
     public void anonymize(User user) {
         user.setIsActive(false);
+        user.revokeTokens();
         if (isAnonymized(user)) {
             return;
         }
 
-        if (user.getAvatarUrl() != null && !user.getAvatarUrl().isBlank()) {
+        if (user.getAvatarUrl() != null
+                && !user.getAvatarUrl().isBlank()
+                && user.getId() != null
+                && storedFileStore.isOwnedBy(user.getAvatarUrl(), user.getId())) {
             storedFileStore.queueDeletionByUrl(user.getAvatarUrl());
         }
 

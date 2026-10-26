@@ -36,8 +36,10 @@ class AccountIdentityAnonymizerTest {
                 .role(Role.STUDENT)
                 .isActive(true)
                 .onboardingCompleted(true)
+                .tokenVersion(0)
                 .build();
         when(passwordEncoder.encode(anyString())).thenReturn("random-hash");
+        when(storedFileStore.isOwnedBy("https://cdn.example/avatar.png", 42L)).thenReturn(true);
         AccountIdentityAnonymizer anonymizer =
                 new AccountIdentityAnonymizer(passwordEncoder, storedFileStore);
 
@@ -52,7 +54,28 @@ class AccountIdentityAnonymizerTest {
         assertThat(user.getProviderId()).isNull();
         assertThat(user.getIsActive()).isFalse();
         assertThat(user.getOnboardingCompleted()).isFalse();
+        assertThat(user.getTokenVersion()).isEqualTo(1);
         verify(storedFileStore).queueDeletionByUrl("https://cdn.example/avatar.png");
+    }
+
+    @Test
+    void anonymize_doesNotQueueUnownedAvatarForDeletion() {
+        User user = User.builder()
+                .id(42L)
+                .email("student@example.com")
+                .avatarUrl("https://cdn.example/shared-or-foreign.png")
+                .role(Role.STUDENT)
+                .isActive(true)
+                .build();
+        when(passwordEncoder.encode(anyString())).thenReturn("random-hash");
+        when(storedFileStore.isOwnedBy("https://cdn.example/shared-or-foreign.png", 42L)).thenReturn(false);
+        AccountIdentityAnonymizer anonymizer =
+                new AccountIdentityAnonymizer(passwordEncoder, storedFileStore);
+
+        anonymizer.anonymize(user);
+
+        assertThat(user.getAvatarUrl()).isNull();
+        verify(storedFileStore, never()).queueDeletionByUrl(anyString());
     }
 
     @Test

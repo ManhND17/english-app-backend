@@ -7,6 +7,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -16,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.example.english_app.dto.request.UserCreateRequest;
+import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
@@ -27,10 +33,17 @@ import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.notification.NotificationService;
+import com.example.english_app.service.storage.StoredFileStore;
 import com.example.english_app.service.subscription.googleplay.StoreRenewalCanceller;
+
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
 
 @ExtendWith(MockitoExtension.class)
 class AdminUserServiceTest {
+
+    private static final Validator VALIDATOR = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Mock private UserRepository userRepository;
     @Mock private PasswordEncoder passwordEncoder;
@@ -40,6 +53,7 @@ class AdminUserServiceTest {
     @Mock private AccountDataPurgeService accountDataPurgeService;
     @Mock private StoreRenewalCanceller storeRenewalCanceller;
     @Mock private NotificationService notificationService;
+    @Mock private StoredFileStore storedFileStore;
 
     @InjectMocks private AdminUserService adminUserService;
 
@@ -69,6 +83,22 @@ class AdminUserServiceTest {
     }
 
     @Test
+    void createRequestValidationAcceptsPaddedEmailAndEnforcesBcryptBoundedComplexity() {
+        UserCreateRequest valid = request("  Teacher@School.vn ");
+        assertThat(VALIDATOR.validate(valid)).isEmpty();
+
+        UserCreateRequest weakPassword = request("teacher@school.vn");
+        weakPassword.setPassword("123456");
+        Set<ConstraintViolation<UserCreateRequest>> weakViolations = VALIDATOR.validate(weakPassword);
+        assertThat(weakViolations).isNotEmpty();
+
+        UserCreateRequest tooLongPassword = request("teacher@school.vn");
+        tooLongPassword.setPassword("Aa1!" + "a".repeat(69));
+        Set<ConstraintViolation<UserCreateRequest>> longViolations = VALIDATOR.validate(tooLongPassword);
+        assertThat(longViolations).isNotEmpty();
+    }
+
+    @Test
     void createRejectsEmailThatOnlyDiffersByCaseFromAnExistingAccount() {
         when(userRepository.existsByEmail("a@x.com")).thenReturn(true);
 
@@ -90,10 +120,10 @@ class AdminUserServiceTest {
                 .isActive(true)
                 .tokenVersion(0)
                 .build();
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
         updateRequest.setRole(Role.STUDENT);
 
         UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
@@ -111,10 +141,10 @@ class AdminUserServiceTest {
                 .isActive(true)
                 .tokenVersion(2)
                 .build();
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
         updateRequest.setIsActive(false);
 
         UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
@@ -132,10 +162,10 @@ class AdminUserServiceTest {
                 .isActive(true)
                 .tokenVersion(0)
                 .build();
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
         updateRequest.setFullName("New Name");
 
         adminUserService.updateUser(2L, updateRequest, 1L);
@@ -145,15 +175,79 @@ class AdminUserServiceTest {
     }
 
     @Test
+    void updateUserValidatesAvatarOwnershipAndQueuesPreviousOwnedAvatarForDeletion() {
+        User user = User.builder()
+                .id(2L)
+                .role(Role.STUDENT)
+                .isActive(true)
+                .avatarUrl("https://cdn.example/old.png")
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
+        when(storedFileStore.isOwnedActiveImage("https://cdn.example/new.png", 2L)).thenReturn(false);
+        when(storedFileStore.isOwnedActiveImage("https://cdn.example/new.png", 1L)).thenReturn(true);
+        when(storedFileStore.isOwnedBy("https://cdn.example/old.png", 2L)).thenReturn(true);
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
+        updateRequest.setAvatarUrl("https://cdn.example/new.png");
+
+        UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
+
+        assertThat(response.getAvatarUrl()).isEqualTo("https://cdn.example/new.png");
+        verify(storedFileStore).queueDeletionByUrl("https://cdn.example/old.png");
+    }
+
+    @Test
+    void updateUserRejectsUnownedAvatarUrl() {
+        User user = User.builder()
+                .id(2L)
+                .role(Role.STUDENT)
+                .isActive(true)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
+        when(storedFileStore.isOwnedActiveImage("https://cdn.example/foreign.png", 2L)).thenReturn(false);
+        when(storedFileStore.isOwnedActiveImage("https://cdn.example/foreign.png", 1L)).thenReturn(false);
+
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
+        updateRequest.setAvatarUrl("https://cdn.example/foreign.png");
+
+        assertThatThrownBy(() -> adminUserService.updateUser(2L, updateRequest, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.ACCESS_DENIED);
+
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+    }
+
+    @Test
+    void updateUserRejectsDeletedAccount() {
+        User deleted = User.builder()
+                .id(2L)
+                .role(Role.STUDENT)
+                .isActive(false)
+                .deletedAt(LocalDateTime.now())
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(deleted));
+
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
+        updateRequest.setFullName("Revived");
+
+        assertThatThrownBy(() -> adminUserService.updateUser(2L, updateRequest, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.USER_NOT_FOUND);
+    }
+
+    @Test
     void adminCannotChangeOwnRole() {
         User admin = User.builder()
                 .id(1L)
                 .role(Role.ADMIN)
                 .isActive(true)
                 .build();
-        when(userRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(admin));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
 
-        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
         updateRequest.setRole(Role.TEACHER);
 
         assertThatThrownBy(() -> adminUserService.updateUser(1L, updateRequest, 1L))
@@ -169,9 +263,9 @@ class AdminUserServiceTest {
                 .role(Role.ADMIN)
                 .isActive(true)
                 .build();
-        when(userRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(admin));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(admin));
 
-        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
         updateRequest.setIsActive(false);
 
         assertThatThrownBy(() -> adminUserService.updateUser(1L, updateRequest, 1L))
@@ -195,10 +289,10 @@ class AdminUserServiceTest {
                 .role(Role.ADMIN)
                 .isActive(true)
                 .build();
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(admin));
-        when(userRepository.countActiveByRole(Role.ADMIN)).thenReturn(1L);
+        when(userRepository.lockActiveIdsByRole(Role.ADMIN)).thenReturn(List.of(2L));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(admin));
 
-        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
         updateRequest.setRole(Role.TEACHER);
 
         assertThatThrownBy(() -> adminUserService.updateUser(2L, updateRequest, 1L))
@@ -215,11 +309,11 @@ class AdminUserServiceTest {
                 .isActive(true)
                 .tokenVersion(0)
                 .build();
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(admin));
-        when(userRepository.countActiveByRole(Role.ADMIN)).thenReturn(2L);
+        when(userRepository.lockActiveIdsByRole(Role.ADMIN)).thenReturn(List.of(1L, 2L));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(admin));
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
         updateRequest.setRole(Role.TEACHER);
 
         UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
@@ -235,13 +329,31 @@ class AdminUserServiceTest {
                 .role(Role.ADMIN)
                 .isActive(true)
                 .build();
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(admin));
-        when(userRepository.countActiveByRole(Role.ADMIN)).thenReturn(1L);
+        when(userRepository.lockActiveIdsByRole(Role.ADMIN)).thenReturn(List.of(2L));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(admin));
 
         assertThatThrownBy(() -> adminUserService.deactivate(2L, 1L))
                 .isInstanceOf(AppException.class)
                 .extracting(error -> ((AppException) error).getErrorCode())
                 .isEqualTo(ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN);
+    }
+
+    @Test
+    void deleteUserCannotDeleteLastActiveAdmin() {
+        User admin = User.builder()
+                .id(2L)
+                .role(Role.ADMIN)
+                .isActive(true)
+                .build();
+        when(userRepository.findById(2L)).thenReturn(Optional.of(admin));
+        when(userRepository.countActiveByRole(Role.ADMIN)).thenReturn(1L);
+
+        assertThatThrownBy(() -> adminUserService.deleteUser(2L, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN);
+
+        verify(accountDataPurgeService, never()).hardDelete(any());
     }
 
     @Test
@@ -252,7 +364,7 @@ class AdminUserServiceTest {
                 .isActive(true)
                 .tokenVersion(5)
                 .build();
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
         when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         UserResponse response = adminUserService.deactivate(2L, 1L);

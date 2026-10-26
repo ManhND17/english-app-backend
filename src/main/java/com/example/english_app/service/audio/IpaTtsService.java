@@ -1,11 +1,14 @@
 package com.example.english_app.service.audio;
 
 import java.util.Base64;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,12 +24,18 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class IpaTtsService {
 
+    static final int MAX_LOCAL_CACHE_ENTRIES = 500;
+    static final long MAX_LOCAL_CACHE_BYTES = 16L * 1024 * 1024;
+
     private final AzureTtsService azureTtsService;
     private final StringRedisTemplate redisTemplate;
     private final int rateLimitPerMinute;
-    private final Map<String, byte[]> localCache = new ConcurrentHashMap<>();
+    private final LinkedHashMap<String, byte[]> localCache = new LinkedHashMap<>(128, 0.75f, true);
+    private long localCacheBytes = 0L;
     private final Map<String, AtomicInteger> inMemoryRateLimits = new ConcurrentHashMap<>();
+    private final AtomicLong activeRateLimitSlot = new AtomicLong(-1L);
 
+    @Autowired
     public IpaTtsService(
             AzureTtsService azureTtsService,
             @Autowired(required = false) StringRedisTemplate redisTemplate,
@@ -34,10 +43,6 @@ public class IpaTtsService {
         this.azureTtsService = azureTtsService;
         this.redisTemplate = redisTemplate;
         this.rateLimitPerMinute = rateLimitPerMinute;
-    }
-
-    public IpaTtsService(AzureTtsService azureTtsService, StringRedisTemplate redisTemplate) {
-        this(azureTtsService, redisTemplate, 60);
     }
 
     public byte[] streamTts(Long userId, String text, String type, String voice) {
@@ -67,7 +72,7 @@ public class IpaTtsService {
 
         String cacheKey = normalizedType + ":" + normalizedVoice + ":" + normalizedText;
 
-        byte[] cached = localCache.get(cacheKey);
+        byte[] cached = getFromLocalCache(cacheKey);
         if (cached != null) {
             return cached;
         }
@@ -123,11 +128,18 @@ public class IpaTtsService {
         if (redisTemplate != null) {
             try {
                 Long count = redisTemplate.opsForValue().increment(key);
-                if (count != null && count == 1L) {
-                    redisTemplate.expire(key, 2, TimeUnit.MINUTES);
-                }
-                if (count != null && count > rateLimitPerMinute) {
-                    throw ErrorCode.RATE_LIMIT_EXCEEDED.toException();
+                if (count != null) {
+                    if (count == 1L) {
+                        redisTemplate.expire(key, 2, TimeUnit.MINUTES);
+                    } else if (count == 2L) {
+                        Long ttl = redisTemplate.getExpire(key);
+                        if (ttl != null && ttl == -1L) {
+                            redisTemplate.expire(key, 2, TimeUnit.MINUTES);
+                        }
+                    }
+                    if (count > rateLimitPerMinute) {
+                        throw ErrorCode.RATE_LIMIT_EXCEEDED.toException();
+                    }
                 }
                 return;
             } catch (AppException e) {
@@ -137,21 +149,45 @@ public class IpaTtsService {
             }
         }
 
+        long previousSlot = activeRateLimitSlot.get();
+        if (previousSlot != minuteSlot && activeRateLimitSlot.compareAndSet(previousSlot, minuteSlot)) {
+            String suffix = ":m:" + minuteSlot;
+            inMemoryRateLimits.keySet().removeIf(existingKey -> !existingKey.endsWith(suffix));
+        }
+
         AtomicInteger counter = inMemoryRateLimits.computeIfAbsent(key, k -> new AtomicInteger(0));
         if (counter.incrementAndGet() > rateLimitPerMinute) {
             throw ErrorCode.RATE_LIMIT_EXCEEDED.toException();
         }
     }
 
-    private void cacheLocally(String cacheKey, byte[] bytes) {
-        if (localCache.size() > 2000) {
-            localCache.clear();
-        }
-        localCache.put(cacheKey, bytes);
+    private synchronized byte[] getFromLocalCache(String cacheKey) {
+        return localCache.get(cacheKey);
     }
 
-    void clearLocalCache() {
+    private synchronized void cacheLocally(String cacheKey, byte[] bytes) {
+        if (bytes.length > MAX_LOCAL_CACHE_BYTES) {
+            return;
+        }
+        byte[] previous = localCache.put(cacheKey, bytes);
+        if (previous != null) {
+            localCacheBytes -= previous.length;
+        }
+        localCacheBytes += bytes.length;
+
+        Iterator<Map.Entry<String, byte[]>> iterator = localCache.entrySet().iterator();
+        while (iterator.hasNext()
+                && (localCache.size() > MAX_LOCAL_CACHE_ENTRIES || localCacheBytes > MAX_LOCAL_CACHE_BYTES)) {
+            Map.Entry<String, byte[]> eldest = iterator.next();
+            localCacheBytes -= eldest.getValue().length;
+            iterator.remove();
+        }
+    }
+
+    synchronized void clearLocalCache() {
         localCache.clear();
+        localCacheBytes = 0L;
         inMemoryRateLimits.clear();
+        activeRateLimitSlot.set(-1L);
     }
 }

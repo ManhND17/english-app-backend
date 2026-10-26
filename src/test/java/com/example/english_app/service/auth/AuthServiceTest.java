@@ -3,6 +3,7 @@ package com.example.english_app.service.auth;
 import com.example.english_app.dto.request.ChangePasswordRequest;
 import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
+import com.example.english_app.dto.request.RegisterRequest;
 import com.example.english_app.dto.response.AuthResponse;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
@@ -11,6 +12,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.security.oauth2.OAuth2ExchangeCodeService;
+import com.example.english_app.service.notification.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,11 +25,13 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,7 +47,7 @@ class AuthServiceTest {
     @Mock private RedisTemplate<String, String> redisTemplate;
     @Mock private ValueOperations<String, String> valueOperations;
     @Mock private OAuth2ExchangeCodeService exchangeCodeService;
-    @Mock private com.example.english_app.service.notification.NotificationService notificationService;
+    @Mock private NotificationService notificationService;
 
     @InjectMocks private AuthService authService;
 
@@ -55,7 +59,7 @@ class AuthServiceTest {
 
     @Test
     void registeringWelcomesTheNewStudent() {
-        com.example.english_app.dto.request.RegisterRequest request = new com.example.english_app.dto.request.RegisterRequest();
+        RegisterRequest request = new RegisterRequest();
         request.setEmail(" Lan@Example.com ");
         request.setFullName("Lan");
         request.setPassword("secret123");
@@ -63,7 +67,7 @@ class AuthServiceTest {
 
         authService.register(request);
 
-        verify(notificationService).sendWelcome(org.mockito.ArgumentMatchers.argThat(user ->
+        verify(notificationService).sendWelcome(argThat(user ->
                 "lan@example.com".equals(user.getEmail())));
         verify(emailService).sendWelcomeEmail("lan@example.com", "Lan");
     }
@@ -86,6 +90,22 @@ class AuthServiceTest {
 
         assertThat(response.getOnboardingCompleted()).isTrue();
         assertThat(response.getRole()).isEqualTo("STUDENT");
+    }
+
+    @Test
+    void loginRejectsSoftDeletedAccount() {
+        User deleted = student(AuthProvider.LOCAL);
+        deleted.setDeletedAt(LocalDateTime.now());
+        LoginRequest request = new LoginRequest();
+        request.setEmail(deleted.getEmail());
+        request.setPassword("Password1!");
+
+        when(userRepository.findByEmail(deleted.getEmail())).thenReturn(Optional.of(deleted));
+
+        assertThatThrownBy(() -> authService.login(request))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_CREDENTIALS);
     }
 
     @Test
@@ -171,7 +191,7 @@ class AuthServiceTest {
         when(tokenService.isRefreshToken("old-refresh")).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get("refresh_token:old-refresh"))
-                .thenReturn("student@example.com"); // legacy Redis binding
+                .thenReturn("student@example.com");
         when(tokenService.getUserId("old-refresh")).thenReturn(deletedUser.getId());
         when(userRepository.findById(deletedUser.getId())).thenReturn(Optional.of(deletedUser));
         when(tokenService.getEmailFromToken("old-refresh")).thenReturn("student@example.com");
@@ -187,7 +207,7 @@ class AuthServiceTest {
     @Test
     void refreshTokenIssuedBeforeAPasswordChangeIsRevoked() {
         User user = student(AuthProvider.LOCAL);
-        user.revokeTokens(); // password changed once: version 1
+        user.revokeTokens();
         when(tokenService.isTokenValid("old-refresh")).thenReturn(true);
         when(tokenService.isRefreshToken("old-refresh")).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
@@ -224,6 +244,20 @@ class AuthServiceTest {
     }
 
     @Test
+    void changePasswordRejectsGoogleAccount() {
+        User google = student(AuthProvider.GOOGLE);
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(google));
+
+        assertThatThrownBy(() -> authService.changePassword("student@example.com",
+                new ChangePasswordRequest("Old@1234", "New@1234", "New@1234")))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.GOOGLE_LOGIN_RESTRICTED);
+
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void forgotPasswordAnswersTheSameForUnknownAndGoogleEmails() {
         User google = student(AuthProvider.GOOGLE);
         when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
@@ -247,6 +281,22 @@ class AuthServiceTest {
 
         assertThat(user.getTokenVersion()).isEqualTo(1);
         verify(redisTemplate).delete("reset_password:link");
+    }
+
+    @Test
+    void resetPasswordRejectsGoogleAccountAndDeletesToken() {
+        User google = student(AuthProvider.GOOGLE);
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get("reset_password:link")).thenReturn("student@example.com");
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(google));
+
+        assertThatThrownBy(() -> authService.resetPassword("link", "New@1234"))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.GOOGLE_LOGIN_RESTRICTED);
+
+        verify(redisTemplate).delete("reset_password:link");
+        verify(userRepository, never()).saveAndFlush(any());
     }
 
     private User student(AuthProvider provider) {

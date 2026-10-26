@@ -6,8 +6,8 @@ import com.example.english_app.entity.user.User;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,7 +23,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 
-    /** Ids of the usable accounts with this role: active and not deleted (announcement recipients). */
     @Query("SELECT u.id FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
     List<Long> findActiveIdsByRole(@Param("role") Role role);
 
@@ -31,16 +30,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
     long countActiveByRole(@Param("role") Role role);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT u.id FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL ORDER BY u.id")
+    List<Long> lockActiveIdsByRole(@Param("role") Role role);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.email = :email")
     Optional<User> findByEmailForUpdate(@Param("email") String email);
 
     boolean existsByEmail(String email);
 
-    /** Current token version of an active account; empty when the account is missing or disabled. */
-    @Query("SELECT u.tokenVersion FROM User u WHERE u.id = :id AND u.isActive = true")
+    @Query("SELECT u.tokenVersion FROM User u WHERE u.id = :id AND u.isActive = true AND u.deletedAt IS NULL")
     Optional<Integer> findActiveTokenVersion(@Param("id") Long id);
 
-    /** Deleted accounts (anonymous rows kept for billing history) are not listed. */
     @Query("SELECT u FROM User u WHERE u.deletedAt IS NULL AND " +
             "(:role IS NULL OR u.role = :role) AND " +
             "(:keyword IS NULL OR " +
@@ -50,11 +51,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "LOWER(u.phone) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%')))")
     Page<User> searchUsers(@Param("keyword") String keyword, @Param("role") Role role, Pageable pageable);
 
-    /**
-     * Active students not yet enrolled in the course who may join it: everyone when {@code anyPlan}, otherwise
-     * only holders of an unexpired plan in {@code plans}. A null keyword returns all of them.
-     */
-    @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true AND " +
+    @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL AND " +
             "(:keyword IS NULL OR " +
             "CAST(u.id AS string) LIKE CONCAT('%', CAST(:keyword AS String), '%') OR " +
             "LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%')) OR " +

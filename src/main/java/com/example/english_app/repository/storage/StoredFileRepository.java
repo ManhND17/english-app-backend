@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.UUID;
 
-/** All methods are called within transactions provided by StoredFileStore. */
 public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Long> {
         record StoredFile(Long id, String provider, String objectKey, String resourceType,
                         String contentHash, String url, String status, int attempts, String claimToken, Long ownerId) {
@@ -112,9 +111,15 @@ public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Lo
         @Query(value = "SELECT COUNT(f) > 0 FROM StoredFileRecord f WHERE f.url = :url AND f.ownerId = :ownerId")
         boolean isOwnedBy(@Param("url") String url, @Param("ownerId") Long ownerId);
 
-        // Protect every durable Cloudinary URL currently referenced by a supported aggregate.
+        @Query(value = "SELECT COUNT(f) > 0 FROM StoredFileRecord f " +
+                        "WHERE f.url = :url AND f.ownerId = :ownerId AND f.resourceType = 'image' AND f.status = 'ACTIVE'")
+        boolean isOwnedActiveImage(@Param("url") String url, @Param("ownerId") Long ownerId);
+
         @Query(value = "SELECT EXISTS(SELECT 1 FROM teaching_materials WHERE file_url=:url) " +
                         "OR EXISTS(SELECT 1 FROM skill_exercises WHERE audio_url=:url) " +
+                        "OR EXISTS(SELECT 1 FROM vocabulary WHERE image_url=:url) " +
+                        "OR EXISTS(SELECT 1 FROM ipa_example_words WHERE image_url=:url) " +
+                        "OR EXISTS(SELECT 1 FROM speaking_scenarios WHERE ai_role_avatar_url=:url) " +
                         "OR EXISTS(SELECT 1 FROM users WHERE avatar_url=:url AND deleted_at IS NULL)", nativeQuery = true)
         boolean hasReferences(@Param("url") String url);
 }

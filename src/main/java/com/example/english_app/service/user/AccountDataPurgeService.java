@@ -67,7 +67,6 @@ public class AccountDataPurgeService {
             "DELETE FROM minigame_rounds WHERE student_id = ?",
             "DELETE FROM student_vocabulary_progress WHERE student_id = ?",
             "DELETE FROM pronunciation_practice_logs WHERE student_id = ?",
-            // Answers go with their attempt (ON DELETE CASCADE).
             "DELETE FROM skill_exercise_attempts WHERE student_id = ?",
             "DELETE FROM student_phoneme_bookmarks WHERE student_id = ?",
             "DELETE FROM daily_goals WHERE student_id = ?",
@@ -77,10 +76,6 @@ public class AccountDataPurgeService {
             "DELETE FROM idempotency_keys WHERE user_id = ?"
     );
 
-    /**
-     * Records kept by the self-service purge (billing, the request itself) that a hard delete removes too, unless the
-     * account has billing history (see {@link #hardDelete}).
-     */
     private static final List<String> DELETE_ACCOUNT_RECORDS_SQL = List.of(
             "DELETE FROM payment_transactions WHERE user_id = ?",
             "DELETE FROM store_subscriptions WHERE user_id = ?",
@@ -90,17 +85,16 @@ public class AccountDataPurgeService {
 
     private final UserRepository userRepository;
     private final VocabularyRepository vocabularyRepository;
-
-    /** Every DELETE a hard delete runs, in order; exposed so a schema test can check no user table is missed. */
-    public static List<String> hardDeleteStatements() {
-        return java.util.stream.Stream.concat(DELETE_PERSONAL_DATA_SQL.stream(), DELETE_ACCOUNT_RECORDS_SQL.stream())
-                .toList();
-    }
     private final JdbcTemplate jdbcTemplate;
     private final StoredFileStore storedFileStore;
     private final AccountIdentityAnonymizer identityAnonymizer;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final StoreSubscriptionRepository storeSubscriptionRepository;
+
+    public static List<String> hardDeleteStatements() {
+        return java.util.stream.Stream.concat(DELETE_PERSONAL_DATA_SQL.stream(), DELETE_ACCOUNT_RECORDS_SQL.stream())
+                .toList();
+    }
 
     @Transactional
     public void purge(Long userId) {
@@ -114,27 +108,25 @@ public class AccountDataPurgeService {
         }
 
         int deletedRows = deletePersonalData(user);
-        // Supports legacy requests created before identity release moved to request time.
         keepAnonymizedForBilling(user);
 
         log.info("Account data purge completed: userId={}, deletedRows={}", userId, deletedRows);
     }
 
-    /**
-     * Admin hard delete: the account's learning data, billing records and the users row itself, so nothing of the
-     * person remains (unlike {@link #purge}, which keeps an anonymous row). Not reversible. Content the account
-     * authored for everyone (vocabulary, skill exercises) stays, without an author. The caller has checked that the
-     * account owns no classroom data.
-     * <p>
-     * An account with billing history (payments, store subscriptions) keeps an anonymous row like {@link #purge}
-     * instead: the payment records are needed for reconciliation and for Google Play notifications that still arrive
-     * for its subscriptions, and they reference the users row.
-     */
     @Transactional
     public void hardDelete(Long userId) {
+        // Lock active admins in id order before locking target row to match AdminUserService lock order
+        List<Long> lockedActiveAdmins = userRepository.lockActiveIdsByRole(Role.ADMIN);
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+        if (Role.ADMIN.equals(user.getRole())
+                && Boolean.TRUE.equals(user.getIsActive())
+                && user.getDeletedAt() == null
+                && lockedActiveAdmins.size() <= 1) {
+            throw ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN.toException();
+        }
         int deletedRows = deletePersonalData(user);
+        // Retain anonymized row when billing records exist to preserve payment reconciliation and Play webhook FK integrity
         if (paymentTransactionRepository.existsByUserId(userId) || storeSubscriptionRepository.existsByUserId(userId)) {
             keepAnonymizedForBilling(user);
             log.info("Account deleted by admin, anonymous row kept for billing history: userId={}, deletedRows={}",
@@ -151,7 +143,6 @@ public class AccountDataPurgeService {
         log.info("Account hard-deleted by admin: userId={}, deletedRows={}", userId, deletedRows);
     }
 
-    /** Billing records stay; the account's identity goes and any active entitlement is cancelled. */
     private void keepAnonymizedForBilling(User user) {
         jdbcTemplate.update("""
                 UPDATE user_subscriptions
@@ -164,7 +155,6 @@ public class AccountDataPurgeService {
         }
     }
 
-    /** What both deletions share: the account's files and its learning data. Returns the rows deleted. */
     private int deletePersonalData(User user) {
         queueOwnedFilesForDeletion(user.getId(), user.getAvatarUrl());
         int deletedRows = 0;

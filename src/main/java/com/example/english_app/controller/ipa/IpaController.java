@@ -4,11 +4,15 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.ipa.*;
 import com.example.english_app.entity.enums.PhonemeType;
 import com.example.english_app.entity.enums.PronunciationRuleCategory;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.audio.IpaTtsService;
 import com.example.english_app.service.ipa.IpaPronunciationService;
 import com.example.english_app.service.ipa.IpaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,7 +22,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/ipa/phonemes")
@@ -27,9 +30,9 @@ import java.util.Map;
 @Tag(name = "IPA Phonemes", description = "Module 1: Học phát âm IPA & Quy tắc ngữ âm")
 public class IpaController {
 
-    private final IpaService              ipaService;
+    private final IpaService ipaService;
     private final IpaPronunciationService ipaPronunciationService;
-    private final com.example.english_app.service.audio.IpaTtsService ipaTtsService;
+    private final IpaTtsService ipaTtsService;
 
     @Operation(summary = "Phát âm thanh động qua Azure TTS (Fallback tức thì nếu từ thiếu audio)")
     @GetMapping(value = "/tts/stream", produces = "audio/mpeg")
@@ -43,12 +46,10 @@ public class IpaController {
         byte[] audioBytes = ipaTtsService.streamTts(userId, text, type, voice);
 
         return ResponseEntity.ok()
-                .header(org.springframework.http.HttpHeaders.CONTENT_TYPE, "audio/mpeg")
-                .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+                .header(HttpHeaders.CONTENT_TYPE, "audio/mpeg")
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
                 .body(audioBytes);
     }
-
-    // ─── Phase 1: IPA Sound Library & Mastery ────────────────────────────────
 
     @Operation(summary = "Lấy danh sách tất cả các âm IPA")
     @GetMapping
@@ -107,31 +108,22 @@ public class IpaController {
 
     @Operation(summary = "Lưu / Bỏ lưu âm IPA (Bookmark toggle) — trả về typed response")
     @PostMapping("/{id}/bookmark")
-    public ResponseEntity<ApiResponse<com.example.english_app.dto.response.ipa.IpaBookmarkResponse>> toggleBookmark(
+    public ResponseEntity<ApiResponse<IpaBookmarkResponse>> toggleBookmark(
             @PathVariable Short id,
             Authentication authentication) {
         Long userId = extractUserId(authentication);
-        com.example.english_app.dto.response.ipa.IpaBookmarkResponse data = ipaService.toggleBookmark(userId, id);
+        IpaBookmarkResponse data = ipaService.toggleBookmark(userId, id);
         return ResponseEntity.ok(ApiResponse.success(data));
     }
 
     @Operation(summary = "Lấy danh sách âm IPA đã lưu (Bookmark list) – sắp xếp mới nhất trước")
     @GetMapping("/bookmarks")
-    public ResponseEntity<ApiResponse<List<com.example.english_app.dto.response.ipa.IpaPhonemeBookmarkResponse>>> getBookmarkedPhonemes(
+    public ResponseEntity<ApiResponse<List<IpaPhonemeBookmarkResponse>>> getBookmarkedPhonemes(
             Authentication authentication) {
         Long userId = extractUserId(authentication);
         return ResponseEntity.ok(ApiResponse.success(ipaService.getBookmarkedPhonemes(userId)));
     }
 
-    // ─── Phase 2: AI Assessment Engine ───────────────────────────────────────
-
-    /**
-     * POST /api/v1/ipa/phonemes/practice
-     * Nhận audio + exampleWordId, trả về kết quả chấm điểm phát âm chi tiết.
-     *
-     * <p>File size đã được giới hạn ở tầng Spring filter (max-file-size=5MB).
-     * Magic byte validation nằm trong AudioAssessmentPort.
-     */
     @Operation(summary = "Luyện tập phát âm từ ví dụ (Gửi file audio chấm điểm AI)")
     @PostMapping(value = "/practice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<PronunciationResultResponse>> practice(
@@ -145,13 +137,11 @@ public class IpaController {
 
     private Long extractUserId(Authentication authentication) {
         if (authentication == null || !(authentication.getPrincipal() instanceof Jwt jwt)) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.UNAUTHORIZED);
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
         Number userId = jwt.getClaim("userId");
         if (userId == null) {
-            throw new com.example.english_app.exception.AppException(
-                    com.example.english_app.exception.ErrorCode.UNAUTHORIZED);
+            throw new AppException(ErrorCode.UNAUTHORIZED);
         }
         return userId.longValue();
     }

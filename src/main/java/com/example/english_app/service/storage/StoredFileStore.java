@@ -70,9 +70,17 @@ public class StoredFileStore {
 
     @Transactional(readOnly = true)
     public boolean isOwnedBy(String url, Long ownerId) {
-        if (url == null || ownerId == null) {
+        if (url == null || url.isBlank() || ownerId == null) {
             return false;
         }
-        return repository.isOwnedBy(url, ownerId);
+        return repository.isOwnedBy(url.trim(), ownerId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isOwnedActiveImage(String url, Long ownerId) {
+        if (url == null || url.isBlank() || ownerId == null) {
+            return false;
+        }
+        return repository.isOwnedActiveImage(url.trim(), ownerId);
     }
 }
