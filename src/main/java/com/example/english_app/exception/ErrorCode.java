@@ -24,6 +24,10 @@ public enum ErrorCode {
     INVALID_ACCOUNT_DELETION_TOKEN(2004, "Liên kết xác minh xóa tài khoản không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
     CANNOT_DELETE_OWN_ACCOUNT(2005, "Không thể tự xóa tài khoản đang đăng nhập", HttpStatus.CONFLICT),
     USER_OWNS_CLASSROOM_DATA(2006, "Giáo viên đang phụ trách khóa học, bài tập hoặc tài liệu; hãy chuyển cho giáo viên khác trước khi xóa", HttpStatus.CONFLICT),
+    CANNOT_CHANGE_OWN_ROLE(2007, "Không thể tự thay đổi vai trò của tài khoản đang đăng nhập", HttpStatus.CONFLICT),
+    CANNOT_LOCK_OWN_ACCOUNT(2008, "Không thể tự khóa tài khoản đang đăng nhập", HttpStatus.CONFLICT),
+    CANNOT_DEMOTE_LAST_ADMIN(2009, "Không thể hạ quyền quản trị viên duy nhất đang hoạt động", HttpStatus.CONFLICT),
+    CANNOT_DEACTIVATE_LAST_ADMIN(2010, "Không thể khóa quản trị viên duy nhất đang hoạt động", HttpStatus.CONFLICT),
 
     // Google OAuth
     GOOGLE_LOGIN_RESTRICTED(3001, "Tài khoản này chỉ được đăng nhập bằng Google", HttpStatus.BAD_REQUEST),

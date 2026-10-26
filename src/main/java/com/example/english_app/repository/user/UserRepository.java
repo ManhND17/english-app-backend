@@ -27,6 +27,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u.id FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
     List<Long> findActiveIdsByRole(@Param("role") Role role);
 
+    @Query("SELECT COUNT(u) FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
+    long countActiveByRole(@Param("role") Role role);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT u FROM User u WHERE u.email = :email")
     Optional<User> findByEmailForUpdate(@Param("email") String email);

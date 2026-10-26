@@ -5,6 +5,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.english_app.dto.request.UserCreateRequest;
 import com.example.english_app.service.subscription.googleplay.StoreRenewalCanceller;
@@ -63,9 +64,34 @@ public class AdminUserService {
         return toUserResponse(created);
     }
 
-    public UserResponse updateUser(Long id, UserUpdateRequest request) {
-        User user = userRepository.findById(id)
+    @Transactional
+    public UserResponse updateUser(Long id, UserUpdateRequest request, Long actorId) {
+        User user = userRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+
+        boolean roleChanged = request.getRole() != null && request.getRole() != user.getRole();
+        boolean statusChanged = request.getIsActive() != null && !request.getIsActive().equals(user.getIsActive());
+
+        if (id.equals(actorId)) {
+            if (roleChanged) {
+                throw ErrorCode.CANNOT_CHANGE_OWN_ROLE.toException();
+            }
+            if (request.getIsActive() != null && !request.getIsActive() && Boolean.TRUE.equals(user.getIsActive())) {
+                throw ErrorCode.CANNOT_LOCK_OWN_ACCOUNT.toException();
+            }
+        }
+
+        if (isActiveAdmin(user)) {
+            boolean demotingAdmin = request.getRole() != null && request.getRole() != Role.ADMIN;
+            boolean deactivatingAdmin = request.getIsActive() != null && !request.getIsActive() && Boolean.TRUE.equals(user.getIsActive());
+
+            if ((demotingAdmin || deactivatingAdmin) && userRepository.countActiveByRole(Role.ADMIN) <= 1) {
+                if (demotingAdmin) {
+                    throw ErrorCode.CANNOT_DEMOTE_LAST_ADMIN.toException();
+                }
+                throw ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN.toException();
+            }
+        }
 
         if (request.getFullName() != null)
             user.setFullName(request.getFullName());
@@ -73,26 +99,58 @@ public class AdminUserService {
             user.setPhone(request.getPhone());
         if (request.getAvatarUrl() != null)
             user.setAvatarUrl(request.getAvatarUrl());
-        if (request.getRole() != null)
+        if (roleChanged)
             user.setRole(request.getRole());
-        if (request.getIsActive() != null)
+        if (statusChanged)
             user.setIsActive(request.getIsActive());
+
+        if (roleChanged || statusChanged) {
+            user.revokeTokens();
+        }
 
         return toUserResponse(userRepository.saveAndFlush(user));
     }
 
+    public UserResponse updateUser(Long id, UserUpdateRequest request) {
+        return updateUser(id, request, null);
+    }
+
+    @Transactional
     public UserResponse activate(Long id) {
-        User user = userRepository.findById(id).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+        User user = userRepository.findByIdForUpdate(id).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         user.setIsActive(true);
 
         return toUserResponse(userRepository.saveAndFlush(user));
     }
 
-    public UserResponse deactivate(Long id) {
-        User user = userRepository.findById(id).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-        user.setIsActive(false);
+    @Transactional
+    public UserResponse deactivate(Long id, Long actorId) {
+        if (id.equals(actorId)) {
+            throw ErrorCode.CANNOT_LOCK_OWN_ACCOUNT.toException();
+        }
+
+        User user = userRepository.findByIdForUpdate(id).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+
+        if (isActiveAdmin(user) && userRepository.countActiveByRole(Role.ADMIN) <= 1) {
+            throw ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN.toException();
+        }
+
+        if (Boolean.TRUE.equals(user.getIsActive())) {
+            user.setIsActive(false);
+            user.revokeTokens();
+        }
 
         return toUserResponse(userRepository.saveAndFlush(user));
+    }
+
+    public UserResponse deactivate(Long id) {
+        return deactivate(id, null);
+    }
+
+    private boolean isActiveAdmin(User user) {
+        return user.getRole() == Role.ADMIN
+                && Boolean.TRUE.equals(user.getIsActive())
+                && user.getDeletedAt() == null;
     }
 
     public void deleteUser(Long id, Long actorId) {

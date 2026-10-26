@@ -49,8 +49,12 @@ public class AdminUserController {
 
     @Operation(summary = "Cập nhật user")
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<UserResponse>> update(@PathVariable Long id, @Valid @RequestBody UserUpdateRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(adminUserService.updateUser(id, request)));
+    public ResponseEntity<ApiResponse<UserResponse>> update(
+            @PathVariable Long id,
+            @Valid @RequestBody UserUpdateRequest request,
+            Authentication authentication) {
+        Long actorId = getActorId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(adminUserService.updateUser(id, request, actorId)));
     }
 
     @Operation(summary = "Kích hoạt user")
@@ -61,8 +65,9 @@ public class AdminUserController {
 
     @Operation(summary = "Hủy kích hoạt user")
     @PatchMapping("/{id}/deactivate")
-    public ResponseEntity<ApiResponse<UserResponse>> deactivate(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.success(adminUserService.deactivate(id)));
+    public ResponseEntity<ApiResponse<UserResponse>> deactivate(@PathVariable Long id, Authentication authentication) {
+        Long actorId = getActorId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(adminUserService.deactivate(id, actorId)));
     }
 
     @Operation(summary = "Xóa vĩnh viễn user",
@@ -70,10 +75,17 @@ public class AdminUserController {
                     + "Chặn khi tự xóa mình (2005) hoặc giáo viên còn khóa học, bài tập, tài liệu (2006)")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id, Authentication authentication) {
-        Long actorId = userRepository.findByEmail(authentication.getName())
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException())
-                .getId();
+        Long actorId = getActorId(authentication);
         adminUserService.deleteUser(id, actorId);
         return ResponseEntity.ok(ApiResponse.success(null));
+    }
+
+    private Long getActorId(Authentication authentication) {
+        if (authentication == null) {
+            return null;
+        }
+        return userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException())
+                .getId();
     }
 }

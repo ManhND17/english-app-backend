@@ -80,4 +80,184 @@ class AdminUserServiceTest {
         verify(userRepository, never()).saveAndFlush(any(User.class));
         verify(notificationService, never()).sendWelcome(any(User.class));
     }
+
+    @Test
+    void updateUserRoleRevokesTokens() {
+        User user = User.builder()
+                .id(2L)
+                .email("teacher@school.vn")
+                .role(Role.TEACHER)
+                .isActive(true)
+                .tokenVersion(0)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        updateRequest.setRole(Role.STUDENT);
+
+        UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
+
+        assertThat(response.getRole()).isEqualTo("STUDENT");
+        assertThat(user.getTokenVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void updateUserStatusRevokesTokens() {
+        User user = User.builder()
+                .id(2L)
+                .email("student@school.vn")
+                .role(Role.STUDENT)
+                .isActive(true)
+                .tokenVersion(2)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        updateRequest.setIsActive(false);
+
+        UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
+
+        assertThat(response.getIsActive()).isFalse();
+        assertThat(user.getTokenVersion()).isEqualTo(3);
+    }
+
+    @Test
+    void updateUserWithoutRoleOrStatusChangeDoesNotRevokeTokens() {
+        User user = User.builder()
+                .id(2L)
+                .fullName("Old Name")
+                .role(Role.STUDENT)
+                .isActive(true)
+                .tokenVersion(0)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        updateRequest.setFullName("New Name");
+
+        adminUserService.updateUser(2L, updateRequest, 1L);
+
+        assertThat(user.getFullName()).isEqualTo("New Name");
+        assertThat(user.getTokenVersion()).isEqualTo(0);
+    }
+
+    @Test
+    void adminCannotChangeOwnRole() {
+        User admin = User.builder()
+                .id(1L)
+                .role(Role.ADMIN)
+                .isActive(true)
+                .build();
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(admin));
+
+        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        updateRequest.setRole(Role.TEACHER);
+
+        assertThatThrownBy(() -> adminUserService.updateUser(1L, updateRequest, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_CHANGE_OWN_ROLE);
+    }
+
+    @Test
+    void adminCannotLockOwnAccountViaUpdate() {
+        User admin = User.builder()
+                .id(1L)
+                .role(Role.ADMIN)
+                .isActive(true)
+                .build();
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(java.util.Optional.of(admin));
+
+        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        updateRequest.setIsActive(false);
+
+        assertThatThrownBy(() -> adminUserService.updateUser(1L, updateRequest, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_LOCK_OWN_ACCOUNT);
+    }
+
+    @Test
+    void adminCannotDeactivateOwnAccount() {
+        assertThatThrownBy(() -> adminUserService.deactivate(1L, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_LOCK_OWN_ACCOUNT);
+    }
+
+    @Test
+    void cannotDemoteLastActiveAdmin() {
+        User admin = User.builder()
+                .id(2L)
+                .role(Role.ADMIN)
+                .isActive(true)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(admin));
+        when(userRepository.countActiveByRole(Role.ADMIN)).thenReturn(1L);
+
+        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        updateRequest.setRole(Role.TEACHER);
+
+        assertThatThrownBy(() -> adminUserService.updateUser(2L, updateRequest, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEMOTE_LAST_ADMIN);
+    }
+
+    @Test
+    void canDemoteAdminWhenMultipleAdminsExist() {
+        User admin = User.builder()
+                .id(2L)
+                .role(Role.ADMIN)
+                .isActive(true)
+                .tokenVersion(0)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(admin));
+        when(userRepository.countActiveByRole(Role.ADMIN)).thenReturn(2L);
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        com.example.english_app.dto.request.UserUpdateRequest updateRequest = new com.example.english_app.dto.request.UserUpdateRequest();
+        updateRequest.setRole(Role.TEACHER);
+
+        UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
+
+        assertThat(response.getRole()).isEqualTo("TEACHER");
+        assertThat(admin.getTokenVersion()).isEqualTo(1);
+    }
+
+    @Test
+    void cannotDeactivateLastActiveAdmin() {
+        User admin = User.builder()
+                .id(2L)
+                .role(Role.ADMIN)
+                .isActive(true)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(admin));
+        when(userRepository.countActiveByRole(Role.ADMIN)).thenReturn(1L);
+
+        assertThatThrownBy(() -> adminUserService.deactivate(2L, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN);
+    }
+
+    @Test
+    void deactivateRevokesTokens() {
+        User user = User.builder()
+                .id(2L)
+                .role(Role.STUDENT)
+                .isActive(true)
+                .tokenVersion(5)
+                .build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(java.util.Optional.of(user));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserResponse response = adminUserService.deactivate(2L, 1L);
+
+        assertThat(response.getIsActive()).isFalse();
+        assertThat(user.getTokenVersion()).isEqualTo(6);
+    }
 }
