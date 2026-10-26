@@ -65,6 +65,7 @@ class AuthServiceTest {
 
         verify(notificationService).sendWelcome(org.mockito.ArgumentMatchers.argThat(user ->
                 "lan@example.com".equals(user.getEmail())));
+        verify(emailService).sendWelcomeEmail("lan@example.com", "Lan");
     }
 
     @Test
