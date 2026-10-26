@@ -1,0 +1,27 @@
+Chào {{fullName}}, chào mừng bạn đến với NexLingo!
+
+Tài khoản NexLingo của bạn đã được tạo thành công. Từ hôm nay, bạn có một lộ trình học tiếng Anh được xây dựng theo đúng trình độ và mục tiêu của mình.
+
+THÔNG TIN ĐĂNG NHẬP
+- Email: {{email}}
+- Ngày tạo: {{createdAt}}
+
+BẮT ĐẦU TRONG 3 BƯỚC
+1. Chọn mục tiêu và làm bài kiểm tra đầu vào: 20 câu về Từ vựng, Ngữ pháp, Đọc, Nghe và Phát âm để xác định trình độ (A1-C2) của từng kỹ năng.
+2. Nhận lộ trình học theo tuần: chủ đề từ vựng, bài nói, phát âm, đọc, nghe và ngữ pháp phù hợp trình độ.
+3. Học mỗi ngày với Kế hoạch hôm nay: vài hoạt động ngắn mỗi ngày để giữ chuỗi học và tiến bộ đều.
+
+BẠN CÓ THỂ HỌC GÌ
+- Từ vựng: học theo chủ đề, ôn tập theo lịch nhắc thông minh và mini-game.
+- Phát âm: luyện từng âm IPA, được chấm điểm và chỉ ra âm cần sửa.
+- Luyện nói với AI: hội thoại theo tình huống, nhận nhận xét về ngữ pháp, từ vựng, độ trôi chảy.
+- Đọc, Nghe, Ngữ pháp: bài luyện có giải thích sau khi nộp.
+- Lớp học: tham gia lớp của giáo viên, làm bài tập và nhận điểm, nhận xét.
+
+Bạn đang dùng gói Basic miễn phí. Khi cần luyện nói với AI không giới hạn hoặc học các lớp nâng cao, bạn có thể nâng cấp lên Premium hoặc Pro Max ngay trong ứng dụng.
+
+Chúc bạn học vui và tiến bộ mỗi ngày!
+Đội ngũ NexLingo
+
+---
+Bạn nhận email này vì vừa tạo tài khoản NexLingo bằng địa chỉ {{email}}. Nếu không phải bạn tạo tài khoản, hãy bỏ qua email này{{supportSentence}}.

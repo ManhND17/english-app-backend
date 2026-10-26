@@ -63,7 +63,8 @@ public class AuthService {
         userRepository.save(user);
         notificationService.sendWelcome(user);
 
-        // emailService.sendWelcomeEmail(user.getEmail(), user.getFullName());
+        // Sent in the background; a mail failure is only logged and never fails the sign-up.
+        emailService.sendWelcomeEmail(user.getEmail(), user.getFullName());
 
         return toUserResponse(user);
     }
