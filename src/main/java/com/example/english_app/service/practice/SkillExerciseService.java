@@ -39,6 +39,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -49,6 +50,8 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.repository.gamification.StudentStatRepository;
 import static com.example.english_app.repository.practice.SkillExerciseAttemptRepository.ExerciseStats;
 
 /**
@@ -68,6 +71,7 @@ public class SkillExerciseService {
     private final UserRepository userRepository;
     private final LearnerSkillStateRepository skillStateRepository;
     private final LearnerProfileRepository profileRepository;
+    private final StudentStatRepository studentStatRepository;
     private final SkillPracticeProperties properties;
     private final LearningActivityEvents learningActivityEvents;
     private final AssignmentRepository assignmentRepository;
@@ -182,6 +186,7 @@ public class SkillExerciseService {
         }
         attemptRepository.save(attempt);
         answerRepository.saveAll(graded);
+        studentStatRepository.recordActivityDay(studentId, LocalDate.now(AppTimeZone.ZONE));
         learningActivityEvents.skillExerciseCompleted(attempt, properties.getMaxListens());
         return result(attempt, exercise, items, graded);
     }

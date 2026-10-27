@@ -1,5 +1,7 @@
 package com.example.english_app.service.ipa;
 
+import java.time.LocalDate;
+import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.ipa.FailedJob;
 import com.example.english_app.event.PronunciationCompletedEvent;
 import com.example.english_app.repository.gamification.StudentStatRepository;
@@ -34,6 +36,7 @@ public class RetryableGamificationService {
             return;
         }
         studentStatRepository.addXp(event.getStudentId(), event.getXpReward());
+        studentStatRepository.recordActivityDay(event.getStudentId(), LocalDate.now(AppTimeZone.ZONE));
         log.info("XP added: studentId={}, +{}xp, logId={}",
                 event.getStudentId(), event.getXpReward(), event.getLogId());
     }
