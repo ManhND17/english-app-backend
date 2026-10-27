@@ -7,6 +7,7 @@ import com.example.english_app.entity.ipa.PronunciationPracticeLog;
 import com.example.english_app.event.PronunciationCompletedEvent;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository.WordMaxScoreProjection;
@@ -28,6 +29,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,6 +51,7 @@ class IpaPronunciationServiceImplTest {
     @Mock private IpaExampleWordRepository exampleWordRepository;
     @Mock private PronunciationPracticeLogRepository practiceLogRepository;
     @Mock private UserRepository userRepository;
+    @Mock private StudentStatRepository studentStatRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private ObjectMapper objectMapper;
     @Mock private MultipartFile audioFile;
@@ -175,6 +178,7 @@ class IpaPronunciationServiceImplTest {
         assertThat(result.overallScore()).isEqualTo((short) 25);
         verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
         verify(eventPublisher, never()).publishEvent(any());
+        verify(studentStatRepository).recordActivityDay(eq(1L), any(LocalDate.class));
     }
 
     @Test

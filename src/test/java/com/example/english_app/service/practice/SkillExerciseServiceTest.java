@@ -37,10 +37,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.repository.gamification.StudentStatRepository;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -68,6 +71,7 @@ class SkillExerciseServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private LearnerSkillStateRepository skillStateRepository;
     @Mock private LearnerProfileRepository profileRepository;
+    @Mock private StudentStatRepository studentStatRepository;
     @Mock private LearningActivityEvents learningActivityEvents;
     @Mock private AssignmentRepository assignmentRepository;
 
@@ -78,7 +82,7 @@ class SkillExerciseServiceTest {
     @BeforeEach
     void setUp() {
         service = new SkillExerciseService(exerciseRepository, itemRepository, attemptRepository, answerRepository,
-                userRepository, skillStateRepository, profileRepository, new SkillPracticeProperties(),
+                userRepository, skillStateRepository, profileRepository, studentStatRepository, new SkillPracticeProperties(),
                 learningActivityEvents, assignmentRepository);
         exercise = exercise(PracticeSkill.READING);
         items = List.of(
@@ -164,6 +168,7 @@ class SkillExerciseServiceTest {
         ArgumentCaptor<List<SkillExerciseAttemptAnswer>> saved = ArgumentCaptor.forClass(List.class);
         verify(answerRepository).saveAll(saved.capture());
         assertThat(saved.getValue()).hasSize(3);
+        verify(studentStatRepository).recordActivityDay(STUDENT, LocalDate.now(AppTimeZone.ZONE));
         verify(learningActivityEvents).skillExerciseCompleted(attempt, 2);
     }
 
@@ -210,6 +215,7 @@ class SkillExerciseServiceTest {
         assertThat(result.getItems().get(0).getAnswer()).isEqualTo("B");
         verify(answerRepository, never()).saveAll(anyList());
         verify(attemptRepository, never()).save(any());
+        verify(studentStatRepository, never()).recordActivityDay(any(), any());
         verify(learningActivityEvents, never()).skillExerciseCompleted(any(), anyInt());
     }
 

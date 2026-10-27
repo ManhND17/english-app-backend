@@ -6,6 +6,7 @@ import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
+import com.example.english_app.util.StreakCalculator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -63,7 +64,7 @@ public class ReminderService {
         for (StudentStat stat : studentStatRepository.findStreaksAtRisk(minStreak, today.minusDays(1), today)) {
             Long studentId = stat.getStudent().getId();
             notificationOutboxService.enqueue(studentId, NotificationType.STREAK_REMINDER,
-                    "🔥 Đừng để mất chuỗi " + stat.getCurrentStreak() + " ngày!",
+                    "🔥 Đừng để mất chuỗi " + StreakCalculator.activeStreak(stat, today) + " ngày!",
                     "Hôm nay bạn chưa học. Dành vài phút ôn từ vựng hoặc chơi mini-game để giữ chuỗi nhé.",
                     "streak-reminder:" + studentId + ":" + today,
                     NotificationOutboxService.target("TODAY_PLAN"));

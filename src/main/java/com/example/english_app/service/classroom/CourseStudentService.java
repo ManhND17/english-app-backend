@@ -18,6 +18,7 @@ import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository.StudentAssignmentSummary;
@@ -25,6 +26,7 @@ import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
+import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -49,6 +51,7 @@ public class CourseStudentService {
     private final CourseRepository courseRepository;
     private final UserRepository userRepository;
     private final StudentStatRepository studentStatRepository;
+    private final StudentDailyActivityRepository studentDailyActivityRepository;
     private final ClassroomMapper classroomMapper;
     private final CourseAccessService courseAccessService;
     private final PlanAccessService planAccessService;
@@ -159,14 +162,20 @@ public class CourseStudentService {
         if (enrollments.isEmpty()) {
             return List.of();
         }
+        List<Long> studentIds = enrollments.stream().map(cs -> cs.getStudent().getId()).toList();
         long totalAssignments = assignmentRepository.countByCourseId(courseId);
         Map<Long, StudentAssignmentSummary> assignments = submissionRepository
-                .summarizeStudentsInCourse(courseId, enrollments.stream().map(cs -> cs.getStudent().getId()).toList())
+                .summarizeStudentsInCourse(courseId, studentIds)
                 .stream()
                 .collect(Collectors.toMap(StudentAssignmentSummary::studentId, Function.identity()));
         Map<Long, StudentStat> stats = studentStatRepository
-                .findByStudentIdIn(enrollments.stream().map(cs -> cs.getStudent().getId()).toList()).stream()
+                .findByStudentIdIn(studentIds).stream()
                 .collect(Collectors.toMap(StudentStat::getStudentId, Function.identity()));
+        Map<Long, Integer> studyMinutes = studentDailyActivityRepository
+                .sumTotalStudyMinutesByStudentIdIn(studentIds).stream()
+                .collect(Collectors.toMap(
+                        StudentDailyActivityRepository.StudentStudyMinutesProjection::getStudentId,
+                        p -> p.getTotalStudyMinutes() == null ? 0 : p.getTotalStudyMinutes().intValue()));
         return enrollments.stream().map(cs -> {
             User student = cs.getStudent();
             StudentStat stat = stats.get(student.getId());
@@ -182,15 +191,24 @@ public class CourseStudentService {
                     .build();
 
             StudentStatResponse statInfo = null;
+            int totalStudyMinutes = studyMinutes.getOrDefault(student.getId(), 0);
             if (stat != null) {
                 statInfo = StudentStatResponse.builder()
                         .totalXp(stat.getTotalXp())
-                        .currentStreak(stat.getCurrentStreak())
+                        .currentStreak(StreakCalculator.activeStreakShort(stat))
                         .longestStreak(stat.getLongestStreak())
                         .streakFreezeCount(stat.getStreakFreezeCount())
                         .lastActivityDate(stat.getLastActivityDate())
-                        .totalStudyMinutes(stat.getTotalStudyMinutes())
+                        .totalStudyMinutes(totalStudyMinutes)
                         .updatedAt(stat.getUpdatedAt())
+                        .build();
+            } else if (totalStudyMinutes > 0) {
+                statInfo = StudentStatResponse.builder()
+                        .totalXp(0)
+                        .currentStreak((short) 0)
+                        .longestStreak((short) 0)
+                        .streakFreezeCount((short) 0)
+                        .totalStudyMinutes(totalStudyMinutes)
                         .build();
             }
 

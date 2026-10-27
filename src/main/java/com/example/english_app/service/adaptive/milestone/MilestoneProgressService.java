@@ -1,6 +1,6 @@
 package com.example.english_app.service.adaptive.milestone;
 
-import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.dto.response.adaptive.AchievedMilestoneResponse;
 import com.example.english_app.dto.response.adaptive.MilestonesResponse;
 import com.example.english_app.dto.response.adaptive.UpcomingMilestoneResponse;
@@ -27,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -99,7 +98,7 @@ public class MilestoneProgressService {
             StudentStat stat,
             Optional<CurrentRoadmapReader.Position> roadmapPosition) {
         List<UpcomingMilestoneResponse> result = new ArrayList<>();
-        int currentStreak = activeStreak(stat);
+        int currentStreak = StreakCalculator.activeStreak(stat);
         firstMissing(MilestoneType.STREAK, MilestoneCatalog.STREAK_THRESHOLDS, achieved)
                 .ifPresent(target -> result.add(upcoming(
                         MilestoneType.STREAK, Integer.toString(target), currentStreak, target)));
@@ -194,12 +193,6 @@ public class MilestoneProgressService {
     private BigDecimal decimal(Number value) {
         if (value instanceof BigDecimal decimal) return decimal;
         return BigDecimal.valueOf(value.doubleValue());
-    }
-
-    private int activeStreak(StudentStat stat) {
-        if (stat == null || stat.getLastActivityDate() == null || stat.getCurrentStreak() == null) return 0;
-        LocalDate today = LocalDate.now(AppTimeZone.ZONE);
-        return stat.getLastActivityDate().isBefore(today.minusDays(1)) ? 0 : stat.getCurrentStreak();
     }
 
     private Set<String> identities(List<LearnerMilestone> milestones) {

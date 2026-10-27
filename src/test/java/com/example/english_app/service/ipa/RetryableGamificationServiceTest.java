@@ -41,7 +41,6 @@ class RetryableGamificationServiceTest {
     }
 
     @Test
-    @DisplayName("addXp: cộng XP bằng một câu UPDATE nguyên tử, không đọc-cộng-ghi")
     void addXp_addsWithOneAtomicStatement() {
         gamificationService.addXp(event);
 

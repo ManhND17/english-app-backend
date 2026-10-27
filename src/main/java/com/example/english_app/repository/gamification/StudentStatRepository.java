@@ -40,25 +40,23 @@ public interface StudentStatRepository extends JpaRepository<StudentStat, Long> 
             """, nativeQuery = true)
     void addXp(@Param("studentId") Long studentId, @Param("xp") int xp);
 
-    /**
-     * Counts a learning day for the streak, atomically: already active today → unchanged, active yesterday → +1,
-     * otherwise → 1. The row must exist (call after {@link #addXp}).
-     */
     @Transactional
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            update student_stats set
+            insert into student_stats(student_id, total_xp, current_streak, longest_streak,
+                streak_freeze_count, total_study_minutes, last_activity_date, updated_at)
+            values (:studentId, 0, 1, 1, 0, 0, :today, CURRENT_TIMESTAMP)
+            on conflict (student_id) do update set
                 current_streak = case
-                    when last_activity_date = :today then current_streak
-                    when last_activity_date = CAST(:today AS date) - 1 then current_streak + 1
+                    when student_stats.last_activity_date >= :today then student_stats.current_streak
+                    when student_stats.last_activity_date = CAST(:today AS date) - 1 then student_stats.current_streak + 1
                     else 1 end,
-                longest_streak = greatest(longest_streak, case
-                    when last_activity_date = :today then current_streak
-                    when last_activity_date = CAST(:today AS date) - 1 then current_streak + 1
+                longest_streak = greatest(student_stats.longest_streak, case
+                    when student_stats.last_activity_date >= :today then student_stats.current_streak
+                    when student_stats.last_activity_date = CAST(:today AS date) - 1 then student_stats.current_streak + 1
                     else 1 end),
-                last_activity_date = :today,
+                last_activity_date = greatest(student_stats.last_activity_date, :today),
                 updated_at = CURRENT_TIMESTAMP
-            where student_id = :studentId
             """, nativeQuery = true)
     int recordActivityDay(@Param("studentId") Long studentId, @Param("today") LocalDate today);
 }

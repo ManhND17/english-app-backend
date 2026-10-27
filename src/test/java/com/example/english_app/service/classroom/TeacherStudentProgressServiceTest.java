@@ -8,6 +8,7 @@ import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.user.UserRepository;
@@ -25,8 +26,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import com.example.english_app.config.AppTimeZone;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -54,6 +57,7 @@ class TeacherStudentProgressServiceTest {
     @Mock private ProgressHistoryService progressHistoryService;
     @Mock private OnboardingLifecycleService onboardingLifecycleService;
     @Mock private RoadmapVersionRepository roadmapVersionRepository;
+    @Mock private StudentDailyActivityRepository studentDailyActivityRepository;
     @InjectMocks private TeacherStudentProgressService service;
 
     private final ProgressHistoryResponse history = mock(ProgressHistoryResponse.class);
@@ -90,19 +94,54 @@ class TeacherStudentProgressServiceTest {
         when(onboardingRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(
                 StudentOnboarding.builder().roadmapJson("{}").build()));
         when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(
-                StudentStat.builder().totalXp(120).currentStreak((short) 5).build()));
+                StudentStat.builder()
+                        .totalXp(120)
+                        .currentStreak((short) 5)
+                        .lastActivityDate(LocalDate.now(AppTimeZone.ZONE))
+                        .build()));
         RoadmapProgressResponse roadmap = new RoadmapProgressResponse();
         roadmap.setRoadmapVersion(2);
         when(onboardingLifecycleService.getRoadmapProgress(STUDENT_ID)).thenReturn(roadmap);
         LocalDateTime generatedAt = LocalDateTime.of(2026, 10, 5, 8, 0);
         when(roadmapVersionRepository.findByStudentIdAndRoadmapVersion(STUDENT_ID, 2)).thenReturn(Optional.of(
                 RoadmapVersion.builder().generatedAt(generatedAt).build()));
+        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(STUDENT_ID)).thenReturn(120L);
 
         TeacherStudentProgressResponse response = service.getProgress(TEACHER_ID, STUDENT_ID, "30d");
 
         assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 5);
+        assertThat(response.getStats().getTotalStudyMinutes()).isEqualTo(120);
         assertThat(response.getRoadmap()).isSameAs(roadmap);
         assertThat(response.getRoadmapStartedAt()).isEqualTo(generatedAt);
+    }
+
+    @Test
+    void resetsStreakToZeroWhenLastActivityIsExpired() {
+        when(onboardingRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
+        when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(
+                StudentStat.builder()
+                        .totalXp(120)
+                        .currentStreak((short) 5)
+                        .lastActivityDate(LocalDate.now(AppTimeZone.ZONE).minusDays(2))
+                        .build()));
+
+        TeacherStudentProgressResponse response = service.getProgress(TEACHER_ID, STUDENT_ID, "30d");
+
+        assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 0);
+    }
+
+    @Test
+    void returnsDefaultStatsWithTotalStudyMinutesWhenStatIsAbsentButActivityExists() {
+        when(onboardingRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
+        when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
+        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(STUDENT_ID)).thenReturn(45L);
+
+        TeacherStudentProgressResponse response = service.getProgress(TEACHER_ID, STUDENT_ID, "30d");
+
+        assertThat(response.getStats()).isNotNull();
+        assertThat(response.getStats().getTotalStudyMinutes()).isEqualTo(45);
+        assertThat(response.getStats().getTotalXp()).isEqualTo(0);
+        assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 0);
     }
 
     @Test

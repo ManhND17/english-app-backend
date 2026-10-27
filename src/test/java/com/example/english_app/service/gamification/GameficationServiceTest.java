@@ -2,10 +2,12 @@ package com.example.english_app.service.gamification;
 
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.Vocabulary;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.SyllabusItemRepository;
 import com.example.english_app.repository.gamification.IdempotencyKeyRepository;
@@ -45,9 +47,12 @@ class GameficationServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final CourseStudentRepository courseStudentRepository = mock(CourseStudentRepository.class);
     private final SyllabusItemRepository syllabusItemRepository = mock(SyllabusItemRepository.class);
-    private final GameficationService service = new GameficationService(mock(StudentStatRepository.class),
+    private final StudentStatRepository studentStatRepository = mock(StudentStatRepository.class);
+    private final StudentDailyActivityRepository studentDailyActivityRepository = mock(StudentDailyActivityRepository.class);
+    private final GameficationService service = new GameficationService(studentStatRepository,
             progressRepository, vocabularyRepository, userRepository, courseStudentRepository, syllabusItemRepository,
-            mock(IdempotencyKeyRepository.class), mock(VocabularyService.class), mock(LearningActivityEvents.class));
+            mock(IdempotencyKeyRepository.class), mock(VocabularyService.class), mock(LearningActivityEvents.class),
+            studentDailyActivityRepository);
 
     private final LocalDate today = LocalDate.now(AppTimeZone.ZONE);
 
@@ -110,5 +115,30 @@ class GameficationServiceTest {
         assertThat(course.weekOn(LocalDate.of(2026, 10, 11))).isEqualTo((short) 1);
         assertThat(course.weekOn(LocalDate.of(2026, 10, 12))).isEqualTo((short) 2);
         assertThat(Course.builder().build().weekOn(LocalDate.of(2026, 10, 12))).isNull();
+    }
+
+    @Test
+    void getStudentStat_returnsActiveStreakWhenStudiedYesterday() {
+        StudentStat stat = StudentStat.builder()
+                .currentStreak((short) 5)
+                .lastActivityDate(today.minusDays(1))
+                .build();
+        when(studentStatRepository.findByStudentId(7L)).thenReturn(Optional.of(stat));
+        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(7L)).thenReturn(45L);
+
+        var response = service.getStudentStat();
+        assertThat(response.getCurrentStreak()).isEqualTo((short) 5);
+        assertThat(response.getTotalStudyMinutes()).isEqualTo(45);
+    }
+
+    @Test
+    void getStudentStat_returnsZeroStreakWhenLastActivityIsBeforeYesterday() {
+        StudentStat stat = StudentStat.builder()
+                .currentStreak((short) 10)
+                .lastActivityDate(today.minusDays(3))
+                .build();
+        when(studentStatRepository.findByStudentId(7L)).thenReturn(Optional.of(stat));
+
+        assertThat(service.getStudentStat().getCurrentStreak()).isEqualTo((short) 0);
     }
 }

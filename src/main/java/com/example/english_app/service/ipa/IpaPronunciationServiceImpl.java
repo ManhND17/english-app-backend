@@ -11,6 +11,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.event.PronunciationCompletedEvent;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository.WordMaxScoreProjection;
@@ -51,6 +52,7 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
     private final IpaExampleWordRepository exampleWordRepository;
     private final PronunciationPracticeLogRepository practiceLogRepository;
     private final UserRepository userRepository;
+    private final StudentStatRepository studentStatRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final ObjectMapper objectMapper;
     private final LearningActivityEvents learningActivityEvents;
@@ -88,7 +90,6 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
         ));
         String phonemeJson = serializeToJson(phonemes);
 
-        // Lock the student row so concurrent submissions cannot double-claim per-word or daily XP.
         User student = userRepository.findByIdForUpdate(studentId)
                 .orElseGet(() -> userRepository.getReferenceById(studentId));
         int xp = calculateAwardedXp(studentId, exampleWordId, azureResult.getOverallScore());
@@ -108,6 +109,10 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
 
         if (xp > 0) {
             eventPublisher.publishEvent(new PronunciationCompletedEvent(studentId, xp, savedLog.getId()));
+        }
+
+        if (azureResult.getOverallScore() != null) {
+            studentStatRepository.recordActivityDay(studentId, LocalDate.now(AppTimeZone.ZONE));
         }
 
         Short phonemeId = exampleWord.getPhoneme() != null ? exampleWord.getPhoneme().getId() : null;

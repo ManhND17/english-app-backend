@@ -22,6 +22,7 @@ import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.learner.LearnerProfileService;
 import com.example.english_app.service.adaptive.roadmap.RoadmapProgressService;
 import com.example.english_app.service.onboarding.GoalSurveyParser;
+import com.example.english_app.util.StreakCalculator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -354,7 +355,7 @@ public class TodayPlanService {
             LocalDate today,
             List<TodayPlanCandidate> selected) {
         short streak = studentStatRepository.findByStudentId(studentId)
-                .map(stat -> stat.getCurrentStreak() == null ? (short) 0 : stat.getCurrentStreak())
+                .map(stat -> StreakCalculator.activeStreakShort(stat, today))
                 .orElse((short) 0);
         boolean studiedToday = dailyActivityRepository.findByStudentIdAndActivityDate(studentId, today)
                 .map(activity -> activity.getActivityCount() > 0)
