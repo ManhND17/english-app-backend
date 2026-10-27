@@ -17,6 +17,7 @@ import com.example.english_app.service.adaptive.learner.LearnerProfileService;
 import com.example.english_app.service.adaptive.progress.ProgressHistoryService;
 import com.example.english_app.service.adaptive.progress.ProgressSummaryService;
 import com.example.english_app.service.onboarding.OnboardingLifecycleService;
+import com.example.english_app.util.StreakCalculator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -62,7 +63,7 @@ public class TeacherStudentProgressService {
                 .stats(studentStatRepository.findByStudentId(studentId)
                         .map(stat -> StudentStatResponse.builder()
                                 .totalXp(stat.getTotalXp())
-                                .currentStreak(stat.getCurrentStreak())
+                                .currentStreak(StreakCalculator.activeStreakShort(stat))
                                 .longestStreak(stat.getLongestStreak())
                                 .streakFreezeCount(stat.getStreakFreezeCount())
                                 .lastActivityDate(stat.getLastActivityDate())

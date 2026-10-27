@@ -51,7 +51,8 @@ class ProgressSnapshotWriterTest {
                 .mastery(new BigDecimal("71.20")).confidence(new BigDecimal("0.820")).build()));
         when(activities.findByStudentIdAndActivityDate(7L, day)).thenReturn(Optional.of(StudentDailyActivity.builder()
                 .measuredSeconds(1080).estimatedSeconds(360).activityCount(5).build()));
-        when(stats.findByStudentId(7L)).thenReturn(Optional.of(StudentStat.builder().currentStreak((short) 6).build()));
+        when(stats.findByStudentId(7L)).thenReturn(Optional.of(StudentStat.builder()
+                .currentStreak((short) 6).lastActivityDate(day).build()));
         when(roadmap.read(7L)).thenReturn(Optional.of(new CurrentRoadmapReader.Position(2, 3, "SPEAKING:12", 5, 12)));
     }
 
@@ -94,6 +95,15 @@ class ProgressSnapshotWriterTest {
         assertThat(snapshot.getOverallMastery()).isNull();
         assertThat(snapshot.getRoadmapVersion()).isNull();
         assertThat(snapshot.getActivityCount()).isEqualTo(5);
+    }
+
+    @Test void snapshotRecordsZeroStreakWhenStreakExpired() {
+        when(stats.findByStudentId(7L)).thenReturn(Optional.of(StudentStat.builder()
+                .currentStreak((short) 10).lastActivityDate(day.minusDays(2)).build()));
+
+        LearnerProgressSnapshot snapshot = writer.write(7L, day);
+
+        assertThat(snapshot.getCurrentStreak()).isEqualTo(0);
     }
 
     @Test void eventLateAfterMidnightIsWrittenToTheDayItHappened() {

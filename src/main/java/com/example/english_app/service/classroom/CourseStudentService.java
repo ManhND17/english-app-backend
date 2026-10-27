@@ -25,6 +25,7 @@ import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
+import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -185,7 +186,7 @@ public class CourseStudentService {
             if (stat != null) {
                 statInfo = StudentStatResponse.builder()
                         .totalXp(stat.getTotalXp())
-                        .currentStreak(stat.getCurrentStreak())
+                        .currentStreak(StreakCalculator.activeStreakShort(stat))
                         .longestStreak(stat.getLongestStreak())
                         .streakFreezeCount(stat.getStreakFreezeCount())
                         .lastActivityDate(stat.getLastActivityDate())

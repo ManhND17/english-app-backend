@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.dto.request.ReviewSubmitRequest;
 import com.example.english_app.dto.response.DailyMissionResponse;
 import com.example.english_app.dto.response.DueReviewPageResponse;
@@ -145,7 +146,7 @@ public class GameficationService {
                 .intervalDays(progress.getIntervalDays())
                 .xpEarned(xpEarned)
                 .totalXp(stat.getTotalXp())
-                .currentStreak(stat.getCurrentStreak())
+                .currentStreak(StreakCalculator.activeStreakShort(stat))
                 .build();
 
         // Cache idempotency result
@@ -295,7 +296,7 @@ public class GameficationService {
                 .orElse(StudentStat.builder().student(user).build());
         return StudentStatResponse.builder()
                 .totalXp(stat.getTotalXp())
-                .currentStreak(stat.getCurrentStreak())
+                .currentStreak(StreakCalculator.activeStreakShort(stat))
                 .longestStreak(stat.getLongestStreak())
                 .streakFreezeCount(stat.getStreakFreezeCount())
                 .lastActivityDate(stat.getLastActivityDate())

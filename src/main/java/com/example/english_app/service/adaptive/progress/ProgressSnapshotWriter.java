@@ -10,6 +10,7 @@ import com.example.english_app.repository.adaptive.LearnerProgressSnapshotReposi
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.util.StreakCalculator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -63,7 +64,7 @@ public class ProgressSnapshotWriter {
         snapshot.setActivityCount(activity.map(StudentDailyActivity::getActivityCount).orElse(0));
 
         snapshot.setCurrentStreak(statRepository.findByStudentId(studentId)
-                .map(StudentStat::getCurrentStreak).map(Short::intValue).orElse(0));
+                .map(stat -> StreakCalculator.activeStreak(stat, date)).orElse(0));
 
         Optional<CurrentRoadmapReader.Position> roadmap = roadmapReader.read(studentId);
         snapshot.setRoadmapVersion(roadmap.map(CurrentRoadmapReader.Position::roadmapVersion).orElse(null));

@@ -1,6 +1,7 @@
 package com.example.english_app.service.adaptive.milestone;
 
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerSkillState;
 import com.example.english_app.entity.adaptive.LearningEvent;
@@ -106,19 +107,13 @@ public class MilestoneConsumer implements LearningEventConsumer {
                 .map(this::skillMastery)
                 .toList();
         return detector.detectState(
-                activeStreak(statRepository.findByStudentId(studentId).orElse(null)),
+                StreakCalculator.activeStreak(statRepository.findByStudentId(studentId).orElse(null)),
                 profile.getTotalActivities() == null ? 0 : profile.getTotalActivities(),
                 practisedSkills);
     }
 
     private MilestoneDetector.SkillMastery skillMastery(LearnerSkillState state) {
         return new MilestoneDetector.SkillMastery(state.getSkill().name(), state.getMastery());
-    }
-
-    private int activeStreak(StudentStat stat) {
-        if (stat == null || stat.getLastActivityDate() == null || stat.getCurrentStreak() == null) return 0;
-        LocalDate today = LocalDate.now(AppTimeZone.ZONE);
-        return stat.getLastActivityDate().isBefore(today.minusDays(1)) ? 0 : stat.getCurrentStreak();
     }
 
     private String payload(MilestoneCandidate candidate) {

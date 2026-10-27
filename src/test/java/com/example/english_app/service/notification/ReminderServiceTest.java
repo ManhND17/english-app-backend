@@ -46,7 +46,11 @@ class ReminderServiceTest {
     @Test
     void remindsStreaksThatEndTonightOncePerDay() {
         when(stats.findStreaksAtRisk((short) 3, TODAY.minusDays(1), TODAY)).thenReturn(List.of(
-                StudentStat.builder().student(User.builder().id(7L).build()).currentStreak((short) 12).build()));
+                StudentStat.builder()
+                        .student(User.builder().id(7L).build())
+                        .currentStreak((short) 12)
+                        .lastActivityDate(TODAY.minusDays(1))
+                        .build()));
 
         assertThat(service.remindStreaks(TODAY)).isEqualTo(1);
 

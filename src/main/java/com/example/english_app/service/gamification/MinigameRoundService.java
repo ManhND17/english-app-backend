@@ -23,6 +23,7 @@ import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
+import com.example.english_app.util.StreakCalculator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -217,7 +218,7 @@ public class MinigameRoundService {
                 .speedBonus(correct && measuredSeconds(question.getIssuedAt(), question.getAnsweredAt())
                         <= FAST_ANSWER_SECONDS)
                 .totalXp(stat.getTotalXp())
-                .currentStreak(stat.getCurrentStreak())
+                .currentStreak(StreakCalculator.activeStreakShort(stat))
                 .nextQuestion(questions.stream()
                         .filter(next -> next.getPosition() == question.getPosition() + 1)
                         .findFirst().map(QuestionResponse::from).orElse(null))

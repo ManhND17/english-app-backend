@@ -1,6 +1,7 @@
 package com.example.english_app.service.adaptive.progress;
 
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.dto.response.adaptive.ProgressSummaryResponse;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerProgressSnapshot;
@@ -76,13 +77,9 @@ public class ProgressSummaryService {
     }
 
     private ProgressSummaryResponse.Streak streak(StudentStat stat, LocalDate today) {
-        if (stat == null || stat.getLastActivityDate() == null) {
-            return new ProgressSummaryResponse.Streak(0, false);
-        }
-        LocalDate last = stat.getLastActivityDate();
-        // The stored streak is only reset at the next study day, so a missed day must be read as 0.
-        boolean alive = !last.isBefore(today.minusDays(1));
-        return new ProgressSummaryResponse.Streak(alive ? stat.getCurrentStreak() : 0, last.equals(today));
+        int current = StreakCalculator.activeStreak(stat, today);
+        boolean activeToday = stat != null && today.equals(stat.getLastActivityDate());
+        return new ProgressSummaryResponse.Streak(current, activeToday);
     }
 
     private ProgressSummaryResponse.Changes changes(Long studentId, LocalDate today, List<LearnerSkillState> practised) {

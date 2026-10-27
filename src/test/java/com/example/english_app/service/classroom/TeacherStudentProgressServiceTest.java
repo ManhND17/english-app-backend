@@ -25,8 +25,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import com.example.english_app.config.AppTimeZone;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -90,7 +92,11 @@ class TeacherStudentProgressServiceTest {
         when(onboardingRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(
                 StudentOnboarding.builder().roadmapJson("{}").build()));
         when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(
-                StudentStat.builder().totalXp(120).currentStreak((short) 5).build()));
+                StudentStat.builder()
+                        .totalXp(120)
+                        .currentStreak((short) 5)
+                        .lastActivityDate(LocalDate.now(AppTimeZone.ZONE))
+                        .build()));
         RoadmapProgressResponse roadmap = new RoadmapProgressResponse();
         roadmap.setRoadmapVersion(2);
         when(onboardingLifecycleService.getRoadmapProgress(STUDENT_ID)).thenReturn(roadmap);
@@ -103,6 +109,21 @@ class TeacherStudentProgressServiceTest {
         assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 5);
         assertThat(response.getRoadmap()).isSameAs(roadmap);
         assertThat(response.getRoadmapStartedAt()).isEqualTo(generatedAt);
+    }
+
+    @Test
+    void resetsStreakToZeroWhenLastActivityIsExpired() {
+        when(onboardingRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
+        when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.of(
+                StudentStat.builder()
+                        .totalXp(120)
+                        .currentStreak((short) 5)
+                        .lastActivityDate(LocalDate.now(AppTimeZone.ZONE).minusDays(2))
+                        .build()));
+
+        TeacherStudentProgressResponse response = service.getProgress(TEACHER_ID, STUDENT_ID, "30d");
+
+        assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 0);
     }
 
     @Test
