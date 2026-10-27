@@ -257,48 +257,6 @@ class AuthServiceTest {
         verify(userRepository, never()).saveAndFlush(any());
     }
 
-    @Test
-    void forgotPasswordAnswersTheSameForUnknownAndGoogleEmails() {
-        User google = student(AuthProvider.GOOGLE);
-        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
-        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(google));
-
-        authService.forgotPassword("nobody@example.com");
-        authService.forgotPassword("Student@Example.com");
-
-        verify(emailService, never()).sendResetPasswordEmail(any(), any());
-    }
-
-    @Test
-    void resettingThePasswordRevokesOldTokens() {
-        User user = student(AuthProvider.LOCAL);
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("reset_password:link")).thenReturn("student@example.com");
-        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(user));
-        when(passwordEncoder.encode("New@1234")).thenReturn("encoded-new");
-
-        authService.resetPassword("link", "New@1234");
-
-        assertThat(user.getTokenVersion()).isEqualTo(1);
-        verify(redisTemplate).delete("reset_password:link");
-    }
-
-    @Test
-    void resetPasswordRejectsGoogleAccountAndDeletesToken() {
-        User google = student(AuthProvider.GOOGLE);
-        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-        when(valueOperations.get("reset_password:link")).thenReturn("student@example.com");
-        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(google));
-
-        assertThatThrownBy(() -> authService.resetPassword("link", "New@1234"))
-                .isInstanceOf(AppException.class)
-                .extracting(error -> ((AppException) error).getErrorCode())
-                .isEqualTo(ErrorCode.GOOGLE_LOGIN_RESTRICTED);
-
-        verify(redisTemplate).delete("reset_password:link");
-        verify(userRepository, never()).saveAndFlush(any());
-    }
-
     private User student(AuthProvider provider) {
         return User.builder()
                 .id(10L)

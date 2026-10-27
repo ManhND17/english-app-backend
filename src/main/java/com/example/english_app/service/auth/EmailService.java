@@ -40,18 +40,17 @@ public class EmailService {
     private static final DateTimeFormatter SUBJECT_TIME = DateTimeFormatter.ofPattern("HH:mm dd/MM");
 
     /**
-     * Password reset link to the backend's own page (/legal/reset-password.html), which works on any device, in or
-     * out of the app. The one-time token goes after "#" so it never reaches access logs or Referer headers. The time
-     * in the subject keeps Gmail from folding a second request into the first email's conversation.
+     * Forgot password code, entered in the app or on the web sign-in page. The code is also in the subject so it
+     * shows in the notification; the time keeps Gmail from folding a second code into the first email's conversation.
      */
     @Async
-    public void sendResetPasswordEmail(String email, String resetToken) {
+    public void sendResetPasswordOtpEmail(String email, String otp, long validMinutes) {
         try {
             LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
-            send(email, "Đặt lại mật khẩu " + APP_NAME + " (" + now.format(SUBJECT_TIME) + ")", "reset-password",
-                    Map.of("email", email, "requestedAt", now.format(TIME),
-                            "resetUrl", publicBaseUrl + "/legal/reset-password.html#token=" + resetToken,
-                            "supportSentence", supportSentence()));
+            send(email, otp + " là mã đặt lại mật khẩu " + APP_NAME + " (" + now.format(SUBJECT_TIME) + ")",
+                    "reset-password",
+                    Map.of("email", email, "requestedAt", now.format(TIME), "otp", otp,
+                            "validMinutes", String.valueOf(validMinutes), "supportSentence", supportSentence()));
             log.info("Reset password email sent successfully to {}", email);
         } catch (Exception e) {
             log.error("Failed to send reset password email to {}", email, e);

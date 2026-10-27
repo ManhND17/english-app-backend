@@ -11,10 +11,16 @@ public enum ErrorCode {
     INVALID_TOKEN(1003, "Token không hợp lệ hoặc đã hết hạn", HttpStatus.UNAUTHORIZED),
     TOKEN_REVOKED(1004, "Token đã bị thu hồi", HttpStatus.UNAUTHORIZED),
     ACCESS_DENIED(1005, "Bạn không có quyền thực hiện hành động này", HttpStatus.FORBIDDEN),
-    INVALID_RESET_LINK(1006, "Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
+    INVALID_RESET_LINK(1006, "Phiên đặt lại mật khẩu đã hết hạn, vui lòng làm lại từ đầu", HttpStatus.BAD_REQUEST),
     UNAUTHORIZED(1007, "Không có quyền truy cập", HttpStatus.UNAUTHORIZED),
     PASSWORD_MISMATCH(1010, "Mật khẩu xác nhận không khớp", HttpStatus.BAD_REQUEST),
     INCORRECT_OLD_PASSWORD(1011, "Mật khẩu cũ không đúng", HttpStatus.BAD_REQUEST),
+    // Password reset OTP (data carries remainingAttempts / retryAfterSeconds where relevant)
+    INVALID_OTP(1012, "Mã OTP không đúng", HttpStatus.BAD_REQUEST),
+    OTP_EXPIRED(1013, "Mã OTP đã hết hạn hoặc không tồn tại, vui lòng gửi lại mã", HttpStatus.BAD_REQUEST),
+    OTP_TOO_MANY_ATTEMPTS(1014, "Nhập sai mã OTP quá nhiều lần, vui lòng gửi lại mã mới", HttpStatus.BAD_REQUEST),
+    OTP_RESEND_TOO_SOON(1015, "Vui lòng chờ trước khi gửi lại mã OTP", HttpStatus.TOO_MANY_REQUESTS),
+    OTP_SEND_LIMIT_REACHED(1016, "Đã gửi quá nhiều mã OTP, vui lòng thử lại sau", HttpStatus.TOO_MANY_REQUESTS),
 
     // User
     USER_NOT_FOUND(2001, "Người dùng không tồn tại", HttpStatus.NOT_FOUND),

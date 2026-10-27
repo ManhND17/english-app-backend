@@ -109,48 +109,9 @@ public class AuthService {
         return buildAuthResponse(user, accessToken, refreshToken);
     }
 
-    public void forgotPassword(String email) {
-        User user = userRepository
-                .findByEmail(EmailUtils.normalize(email))
-                .filter(found -> found.getDeletedAt() == null && !AuthProvider.GOOGLE.equals(found.getProvider()))
-                .orElse(null);
-        if (user == null) {
-            return;
-        }
-
-        String resetToken = java.util.UUID.randomUUID().toString();
-        redisTemplate.opsForValue().set(
-                "reset_password:" + resetToken,
-                user.getEmail(),
-                Duration.ofMinutes(15));
-
-        emailService.sendResetPasswordEmail(user.getEmail(), resetToken);
-    }
-
-    public void resetPassword(String resetToken, String newPassword) {
-        String email = redisTemplate.opsForValue()
-                .get("reset_password:" + resetToken);
-
-        if (email == null) {
-            throw ErrorCode.INVALID_RESET_LINK.toException();
-        }
-
-        User user = userRepository.findByEmail(EmailUtils.normalize(email))
-                .filter(found -> found.getDeletedAt() == null)
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-
-        if (AuthProvider.GOOGLE.equals(user.getProvider())) {
-            redisTemplate.delete("reset_password:" + resetToken);
-            throw ErrorCode.GOOGLE_LOGIN_RESTRICTED.toException();
-        }
-
-        user.setPassword(passwordEncoder.encode(newPassword));
-        user.revokeTokens();
-        userRepository.save(user);
-
-        redisTemplate.delete("reset_password:" + resetToken);
-    }
-
+    /**
+     * Revokes every token issued so far, on every device, and returns a new pair for the device that made the change.
+     */
     public AuthResponse changePassword(String email, ChangePasswordRequest request) {
         if (!request.getNewPassword().equals(request.getConfirmPassword())) {
             throw ErrorCode.PASSWORD_MISMATCH.toException();

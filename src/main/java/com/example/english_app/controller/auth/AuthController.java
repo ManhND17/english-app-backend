@@ -5,10 +5,13 @@ import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
 import com.example.english_app.dto.request.ResetPasswordRequest;
+import com.example.english_app.dto.request.VerifyResetOtpRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.AuthResponse;
 import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.dto.response.VerifyResetOtpResponse;
 import com.example.english_app.service.auth.AuthService;
+import com.example.english_app.service.auth.PasswordResetService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
 
     @Operation(summary = "Đăng ký tài khoản mới")
     @PostMapping("/register")
@@ -44,17 +48,24 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.success(authService.exchangeOAuth2Code(request)));
     }
 
-    @Operation(summary = "Quên mật khẩu (Yêu cầu gửi email)")
+    @Operation(summary = "Quên mật khẩu (bước 1): gửi mã OTP 6 số qua email")
     @PostMapping("/forgot-password")
     public ResponseEntity<ApiResponse<Void>> forgotPassword(@RequestParam String email) {
-        authService.forgotPassword(email);
-        return ResponseEntity.ok(ApiResponse.success("Nếu email đã đăng ký, hướng dẫn đặt lại mật khẩu đã được gửi tới email đó"));
+        passwordResetService.forgotPassword(email);
+        return ResponseEntity.ok(ApiResponse.success("Nếu email đã đăng ký, mã OTP đặt lại mật khẩu đã được gửi tới email đó"));
     }
 
-    @Operation(summary = "Đặt lại mật khẩu mới")
+    @Operation(summary = "Quên mật khẩu (bước 2): xác minh mã OTP, nhận resetToken")
+    @PostMapping("/verify-reset-otp")
+    public ResponseEntity<ApiResponse<VerifyResetOtpResponse>> verifyResetOtp(@Valid @RequestBody VerifyResetOtpRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                passwordResetService.verifyOtp(request.getEmail(), request.getOtp()), "Mã OTP hợp lệ"));
+    }
+
+    @Operation(summary = "Quên mật khẩu (bước 3): đặt mật khẩu mới bằng resetToken")
     @PostMapping("/reset-password")
     public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
-        authService.resetPassword(request.getToken(), request.getNewPassword());
+        passwordResetService.resetPassword(request.getToken(), request.getNewPassword());
         return ResponseEntity.ok(ApiResponse.success("Đặt lại mật khẩu thành công"));
     }
 

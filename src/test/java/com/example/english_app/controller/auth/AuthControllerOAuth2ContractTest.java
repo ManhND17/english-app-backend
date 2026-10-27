@@ -21,11 +21,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AuthControllerOAuth2ContractTest {
 
     @Mock private AuthService authService;
+    @Mock private com.example.english_app.service.auth.PasswordResetService passwordResetService;
     private MockMvc mockMvc;
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService)).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new AuthController(authService, passwordResetService)).build();
     }
 
     @Test

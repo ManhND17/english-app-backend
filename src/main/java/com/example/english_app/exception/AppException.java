@@ -25,6 +25,13 @@ public class AppException extends RuntimeException {
         this.data = null;
     }
 
+    /** Detailed message plus details for the client, e.g. "Còn 3 lần thử" with {remainingAttempts: 3}. */
+    public AppException(ErrorCode errorCode, String customMessage, Object data) {
+        super(customMessage);
+        this.errorCode = errorCode;
+        this.data = data;
+    }
+
     public ErrorCode getErrorCode() {
         return errorCode;
     }

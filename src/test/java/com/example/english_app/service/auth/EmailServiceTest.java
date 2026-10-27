@@ -50,21 +50,21 @@ class EmailServiceTest {
     }
 
     @Test
-    void resetEmailLinksToTheBackendPageWithTheTokenAfterTheHash() throws Exception {
+    void resetEmailCarriesTheCodeAndHasNoLink() throws Exception {
         JavaMailSender sender = mock(JavaMailSender.class);
         when(sender.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
         EmailService service = new EmailService(sender);
         ReflectionTestUtils.setField(service, "fromEmail", "noreply@example.com");
-        ReflectionTestUtils.setField(service, "publicBaseUrl", "https://api.example.com");
 
-        service.sendResetPasswordEmail("lan@example.com", "tok-123");
+        service.sendResetPasswordOtpEmail("lan@example.com", "042917", 10);
 
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(sent.capture());
-        // The time in the subject keeps a second request out of the first email's Gmail conversation.
-        assertThat(sent.getValue().getSubject()).startsWith("Đặt lại mật khẩu NexLingo (");
+        // The code shows in the notification; the time keeps a second code out of the first email's conversation.
+        assertThat(sent.getValue().getSubject()).startsWith("042917 là mã đặt lại mật khẩu NexLingo (");
         assertThat(text(sent.getValue()))
-                .contains("https://api.example.com/legal/reset-password.html#token=tok-123");
+                .contains("042917").contains("10 phút")
+                .doesNotContain("http").doesNotContain("{{");
     }
 
     /** Every text part of the message, decoded. */

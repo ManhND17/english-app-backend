@@ -211,6 +211,15 @@ google-play:
     cron: ${GOOGLE_PLAY_RECONCILE_CRON:0 30 3 * * *}
     expiring-within-hours: ${GOOGLE_PLAY_RECONCILE_EXPIRING_WITHIN_HOURS:48}
 
+auth:
+  # Quên mật khẩu bằng mã OTP 6 số gửi qua email.
+  password-reset:
+    otp-ttl: ${PASSWORD_RESET_OTP_TTL:10m}
+    max-attempts: ${PASSWORD_RESET_MAX_ATTEMPTS:5}
+    resend-cooldown: ${PASSWORD_RESET_RESEND_COOLDOWN:60s}
+    max-sends-per-hour: ${PASSWORD_RESET_MAX_SENDS_PER_HOUR:5}
+    reset-token-ttl: ${PASSWORD_RESET_TOKEN_TTL:10m}
+
 app:
   frontend-url: ${FRONTEND_URL:http://localhost:3000}
   public-base-url: ${APP_PUBLIC_BASE_URL:http://localhost:8080}

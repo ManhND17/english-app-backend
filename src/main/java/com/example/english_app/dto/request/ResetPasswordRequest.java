@@ -6,12 +6,15 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** Sent in the body, never the query string: a password in the URL ends up in access logs. */
+/**
+ * Last step of forgot password: {@code token} is the resetToken from POST /auth/verify-reset-otp.
+ * Sent in the body, never the query string: a password in the URL ends up in access logs.
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class ResetPasswordRequest {
-    @NotBlank(message = "Link đặt lại mật khẩu không hợp lệ")
+    @NotBlank(message = "Phiên đặt lại mật khẩu không hợp lệ")
     private String token;
 
     /** Same rule as sign-up ({@link RegisterRequest#getPassword()}). */
