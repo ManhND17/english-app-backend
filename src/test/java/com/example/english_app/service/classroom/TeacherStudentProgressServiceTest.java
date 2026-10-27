@@ -8,6 +8,7 @@ import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.user.UserRepository;
@@ -56,6 +57,7 @@ class TeacherStudentProgressServiceTest {
     @Mock private ProgressHistoryService progressHistoryService;
     @Mock private OnboardingLifecycleService onboardingLifecycleService;
     @Mock private RoadmapVersionRepository roadmapVersionRepository;
+    @Mock private StudentDailyActivityRepository studentDailyActivityRepository;
     @InjectMocks private TeacherStudentProgressService service;
 
     private final ProgressHistoryResponse history = mock(ProgressHistoryResponse.class);
@@ -103,10 +105,12 @@ class TeacherStudentProgressServiceTest {
         LocalDateTime generatedAt = LocalDateTime.of(2026, 10, 5, 8, 0);
         when(roadmapVersionRepository.findByStudentIdAndRoadmapVersion(STUDENT_ID, 2)).thenReturn(Optional.of(
                 RoadmapVersion.builder().generatedAt(generatedAt).build()));
+        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(STUDENT_ID)).thenReturn(120L);
 
         TeacherStudentProgressResponse response = service.getProgress(TEACHER_ID, STUDENT_ID, "30d");
 
         assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 5);
+        assertThat(response.getStats().getTotalStudyMinutes()).isEqualTo(120);
         assertThat(response.getRoadmap()).isSameAs(roadmap);
         assertThat(response.getRoadmapStartedAt()).isEqualTo(generatedAt);
     }

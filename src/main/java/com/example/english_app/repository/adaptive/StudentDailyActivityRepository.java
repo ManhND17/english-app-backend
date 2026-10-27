@@ -38,4 +38,20 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
             @Param("measuredSeconds") int measuredSeconds,
             @Param("estimatedSeconds") int estimatedSeconds,
             @Param("updatedAt") LocalDateTime updatedAt);
+
+    @Query("SELECT COALESCE(SUM(s.measuredSeconds + s.estimatedSeconds), 0L) / 60 FROM StudentDailyActivity s WHERE s.studentId = :studentId")
+    Long sumTotalStudyMinutesByStudentId(@Param("studentId") Long studentId);
+
+    @Query("""
+            SELECT s.studentId AS studentId, (COALESCE(SUM(s.measuredSeconds + s.estimatedSeconds), 0L) / 60) AS totalStudyMinutes
+            FROM StudentDailyActivity s
+            WHERE s.studentId IN :studentIds
+            GROUP BY s.studentId
+            """)
+    java.util.List<StudentStudyMinutesProjection> sumTotalStudyMinutesByStudentIdIn(@Param("studentIds") java.util.Collection<Long> studentIds);
+
+    interface StudentStudyMinutesProjection {
+        Long getStudentId();
+        Long getTotalStudyMinutes();
+    }
 }

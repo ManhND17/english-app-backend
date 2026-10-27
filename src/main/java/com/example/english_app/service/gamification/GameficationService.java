@@ -47,6 +47,7 @@ import com.example.english_app.repository.gamification.IdempotencyKeyRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.SyllabusItemRepository;
@@ -73,6 +74,7 @@ public class GameficationService {
     private final IdempotencyKeyRepository idempotencyKeyRepository;
     private final VocabularyService vocabularyService;
     private final LearningActivityEvents learningActivityEvents;
+    private final StudentDailyActivityRepository studentDailyActivityRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -294,13 +296,15 @@ public class GameficationService {
         User user = getCurrentUser();
         StudentStat stat = studentStatRepository.findByStudentId(user.getId())
                 .orElse(StudentStat.builder().student(user).build());
+        Long minutes = studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(user.getId());
+        int totalStudyMinutes = minutes == null ? 0 : minutes.intValue();
         return StudentStatResponse.builder()
                 .totalXp(stat.getTotalXp())
                 .currentStreak(StreakCalculator.activeStreakShort(stat))
                 .longestStreak(stat.getLongestStreak())
                 .streakFreezeCount(stat.getStreakFreezeCount())
                 .lastActivityDate(stat.getLastActivityDate())
-                .totalStudyMinutes(stat.getTotalStudyMinutes())
+                .totalStudyMinutes(totalStudyMinutes)
                 .updatedAt(stat.getUpdatedAt())
                 .build();
     }

@@ -44,6 +44,7 @@ public class StudentStat {
     @Column(name = "last_activity_date")
     private LocalDate lastActivityDate;
 
+    @Deprecated
     @Column(name = "total_study_minutes", nullable = false)
     @Builder.Default
     private Integer totalStudyMinutes = 0;
