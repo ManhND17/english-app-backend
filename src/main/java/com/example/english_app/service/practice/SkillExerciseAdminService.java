@@ -11,7 +11,9 @@ import com.example.english_app.dto.response.practice.ExerciseContentValidationRe
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ExerciseOrigin;
 import com.example.english_app.entity.enums.ExerciseStatus;
+import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.practice.GrammarPoint;
 import com.example.english_app.entity.practice.SkillExercise;
 import com.example.english_app.entity.practice.SkillExerciseItem;
@@ -22,6 +24,7 @@ import com.example.english_app.repository.practice.GrammarPointRepository;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
+import com.example.english_app.service.notification.NotificationOutboxService;
 import com.example.english_app.service.storage.StoredFileStore;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
@@ -36,9 +39,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import com.example.english_app.entity.enums.NotificationType;
-import com.example.english_app.entity.enums.Role;
-import com.example.english_app.service.notification.NotificationOutboxService;
 
 @Service
 @RequiredArgsConstructor
@@ -82,19 +82,26 @@ public class SkillExerciseAdminService {
 
     @Transactional
     public AdminSkillExerciseResponse create(SkillExerciseUpsertRequest request) {
-        return createDraft(request, ExerciseOrigin.MANUAL);
+        return createDraft(request, ExerciseOrigin.MANUAL, editorAccess.currentUser());
     }
 
-    /** Persists an already validated AI candidate on the authenticated request thread. */
     @Transactional
     public AdminSkillExerciseResponse createGeneratedDraft(SkillExerciseUpsertRequest request) {
-        return createDraft(request, ExerciseOrigin.AI);
+        return createDraft(request, ExerciseOrigin.AI, editorAccess.currentUser());
+    }
+
+    @Transactional
+    public AdminSkillExerciseResponse createGeneratedDraft(SkillExerciseUpsertRequest request, User author) {
+        return createDraft(request, ExerciseOrigin.AI, author);
     }
 
     private AdminSkillExerciseResponse createDraft(
             SkillExerciseUpsertRequest request,
-            ExerciseOrigin origin) {
-        User author = editorAccess.currentUser();
+            ExerciseOrigin origin,
+            User author) {
+        if (author == null) {
+            throw ErrorCode.UNAUTHORIZED.toException();
+        }
         SkillExercise exercise = SkillExercise.builder()
                 .status(ExerciseStatus.DRAFT)
                 .version((short) 1)

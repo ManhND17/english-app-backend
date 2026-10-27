@@ -8,6 +8,9 @@ import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.QuestionType;
 import com.example.english_app.entity.enums.Skill;
 import com.example.english_app.entity.question.Question;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.question.PlacementTestAnswerRepository;
 import com.example.english_app.repository.question.QuestionRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -17,18 +20,26 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +47,7 @@ import static org.mockito.Mockito.verify;
 class AdminQuestionServiceTest {
 
     @Mock private QuestionRepository questionRepository;
+    @Mock private PlacementTestAnswerRepository placementTestAnswerRepository;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
     @Spy private PlacementQuestionQualityValidator qualityValidator =
             new PlacementQuestionQualityValidator(objectMapper);
@@ -98,9 +110,8 @@ class AdminQuestionServiceTest {
         given(questionRepository.findById(5L)).willReturn(Optional.of(q));
         given(questionRepository.save(any(Question.class))).willReturn(q);
 
-        AdminQuestionResponse response = adminQuestionService.toggleActive(5L, false);
+        adminQuestionService.toggleActive(5L, false);
         verify(questionRepository).save(any(Question.class));
-        // isActive sẽ được set = false trước khi save
         assertThat(q.getIsActive()).isFalse();
     }
 
@@ -143,9 +154,8 @@ class AdminQuestionServiceTest {
                 .timeoutSeconds(30)
                 .build();
 
-        org.junit.jupiter.api.Assertions.assertThrows(com.example.english_app.exception.AppException.class, () ->
-                adminQuestionService.createQuestion(request)
-        );
+        assertThatThrownBy(() -> adminQuestionService.createQuestion(request))
+                .isInstanceOf(AppException.class);
     }
 
     @Test
@@ -162,8 +172,8 @@ class AdminQuestionServiceTest {
                 .isActive(true)
                 .build();
 
-        org.junit.jupiter.api.Assertions.assertThrows(com.example.english_app.exception.AppException.class,
-                () -> adminQuestionService.createQuestion(request));
+        assertThatThrownBy(() -> adminQuestionService.createQuestion(request))
+                .isInstanceOf(AppException.class);
     }
 
     @Test
@@ -179,16 +189,79 @@ class AdminQuestionServiceTest {
                 .isActive(false)
                 .build();
 
-        org.junit.jupiter.api.Assertions.assertThrows(com.example.english_app.exception.AppException.class,
-                () -> adminQuestionService.createQuestion(request));
+        assertThatThrownBy(() -> adminQuestionService.createQuestion(request))
+                .isInstanceOf(AppException.class);
     }
 
     @Test
-    @DisplayName("Admin xóa câu hỏi")
+    @DisplayName("Admin xóa câu hỏi chưa có dữ liệu trả lời")
     void testDeleteQuestion() {
-        given(questionRepository.existsById(10L)).willReturn(true);
+        Question question = buildQuestion(10L, CefrLevel.A1, Skill.VOCABULARY);
+        given(questionRepository.findById(10L)).willReturn(Optional.of(question));
+        given(placementTestAnswerRepository.existsByQuestionId(10L)).willReturn(false);
+
         adminQuestionService.deleteQuestion(10L);
-        verify(questionRepository).deleteById(10L);
+
+        verify(questionRepository).delete(question);
+        verify(questionRepository).flush();
+    }
+
+    @Test
+    void deleteQuestion_notFound_throwsQuestionNotFound() {
+        given(questionRepository.findById(999L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> adminQuestionService.deleteQuestion(999L))
+                .isInstanceOfSatisfying(AppException.class, ex -> {
+                    assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QUESTION_NOT_FOUND);
+                    assertThat(ex.getErrorCode().getHttpStatus()).isEqualTo(HttpStatus.NOT_FOUND);
+                });
+
+        verify(questionRepository, never()).delete(any());
+    }
+
+    @Test
+    void getQuestionById_notFound_throwsQuestionNotFound() {
+        given(questionRepository.findById(999L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> adminQuestionService.getQuestionById(999L))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QUESTION_NOT_FOUND));
+    }
+
+    @Test
+    void deleteQuestion_referencedByPlacementTestAnswers_throwsQuestionInUseConflict() {
+        Question question = buildQuestion(10L, CefrLevel.A1, Skill.VOCABULARY);
+        given(questionRepository.findById(10L)).willReturn(Optional.of(question));
+        given(placementTestAnswerRepository.existsByQuestionId(10L)).willReturn(true);
+
+        assertThatThrownBy(() -> adminQuestionService.deleteQuestion(10L))
+                .isInstanceOfSatisfying(AppException.class, ex -> {
+                    assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QUESTION_IN_USE);
+                    assertThat(ex.getErrorCode().getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+                });
+
+        verify(questionRepository, never()).delete(any());
+    }
+
+    @Test
+    void deleteQuestion_referencedByActiveSessionOrClaim_mapsDataIntegrityViolationToQuestionInUse() {
+        Question question = buildQuestion(10L, CefrLevel.A1, Skill.VOCABULARY);
+        given(questionRepository.findById(10L)).willReturn(Optional.of(question));
+        given(placementTestAnswerRepository.existsByQuestionId(10L)).willReturn(false);
+        doThrow(new DataIntegrityViolationException("fk_current_question")).when(questionRepository).flush();
+
+        assertThatThrownBy(() -> adminQuestionService.deleteQuestion(10L))
+                .isInstanceOfSatisfying(AppException.class, ex -> {
+                    assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QUESTION_IN_USE);
+                    assertThat(ex.getErrorCode().getHttpStatus()).isEqualTo(HttpStatus.CONFLICT);
+                });
+    }
+
+    @Test
+    void errorCodesHaveUniqueNumericValues() {
+        Set<Integer> distinctCodes = Arrays.stream(ErrorCode.values())
+                .map(ErrorCode::getCode)
+                .collect(Collectors.toSet());
+        assertThat(distinctCodes).hasSize(ErrorCode.values().length);
     }
 }
-

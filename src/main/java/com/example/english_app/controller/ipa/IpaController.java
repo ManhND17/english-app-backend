@@ -1,5 +1,6 @@
 package com.example.english_app.controller.ipa;
 
+import com.example.english_app.annotation.RateLimitedAi;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.ipa.*;
 import com.example.english_app.entity.enums.PhonemeType;
@@ -124,6 +125,7 @@ public class IpaController {
         return ResponseEntity.ok(ApiResponse.success(ipaService.getBookmarkedPhonemes(userId)));
     }
 
+    @RateLimitedAi(description = "IPA pronunciation practice")
     @Operation(summary = "Luyện tập phát âm từ ví dụ (Gửi file audio chấm điểm AI)")
     @PostMapping(value = "/practice", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<PronunciationResultResponse>> practice(

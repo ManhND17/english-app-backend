@@ -1,6 +1,7 @@
 package com.example.english_app.service.practice;
 
 import com.example.english_app.dto.response.practice.AdminSkillExerciseResponse;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.service.audio.AzureTtsService;
@@ -36,11 +37,19 @@ public class ListeningAudioService {
     }
 
     public AdminSkillExerciseResponse generate(Long exerciseId) {
-        GenerationStage stage = GenerationStage.LOAD_SOURCE;
-        SkillExerciseAudioStore.AudioSource source = audioStore.loadSource(exerciseId);
+        return generateFromSource(exerciseId, audioStore.loadSource(exerciseId));
+    }
+
+    public AdminSkillExerciseResponse generate(Long exerciseId, User actor) {
+        return generateFromSource(exerciseId, audioStore.loadSource(exerciseId, actor));
+    }
+
+    private AdminSkillExerciseResponse generateFromSource(
+            Long exerciseId,
+            SkillExerciseAudioStore.AudioSource source) {
+        GenerationStage stage = GenerationStage.BUILD_SSML;
         CloudinaryService.UploadedFile uploaded = null;
         try {
-            stage = GenerationStage.BUILD_SSML;
             String ssml = ssmlBuilder.build(source.transcript());
 
             stage = GenerationStage.SYNTHESIZE_TTS;

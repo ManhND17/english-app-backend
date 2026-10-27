@@ -1,21 +1,24 @@
 package com.example.english_app.service.ipa;
 
-import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.response.PronunciationScoreResult;
 import com.example.english_app.dto.response.ipa.PronunciationResultResponse;
 import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.ipa.PronunciationPracticeLog;
+import com.example.english_app.event.PronunciationCompletedEvent;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
+import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository.WordMaxScoreProjection;
+import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.service.audio.AudioAssessmentPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -25,30 +28,31 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
-/**
- * Unit tests cho IpaPronunciationServiceImpl — Phase 2: Assessment Engine.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("IpaPronunciationServiceImpl Unit Tests")
 class IpaPronunciationServiceImplTest {
 
-    @Mock private AudioAssessmentPort                audioAssessmentPort;
-    @Mock private IpaExampleWordRepository           exampleWordRepository;
+    @Mock private AudioAssessmentPort audioAssessmentPort;
+    @Mock private IpaExampleWordRepository exampleWordRepository;
     @Mock private PronunciationPracticeLogRepository practiceLogRepository;
-    @Mock private UserRepository                     userRepository;
-    @Mock private ApplicationEventPublisher          eventPublisher;
-    @Mock private ObjectMapper                       objectMapper;
-    @Mock private MultipartFile                      audioFile;
-    @Mock private LearningActivityEvents             learningActivityEvents;
+    @Mock private UserRepository userRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private ObjectMapper objectMapper;
+    @Mock private MultipartFile audioFile;
+    @Mock private LearningActivityEvents learningActivityEvents;
 
     @InjectMocks
     private IpaPronunciationServiceImpl pronunciationService;
@@ -57,6 +61,8 @@ class IpaPronunciationServiceImplTest {
 
     @BeforeEach
     void setUp() throws Exception {
+        pronunciationService.resetBurstCounters();
+        pronunciationService.setMaxAttemptsPerMinute(20);
         mockExampleWord = IpaExampleWord.builder()
                 .id(10L)
                 .word("ship")
@@ -64,15 +70,12 @@ class IpaPronunciationServiceImplTest {
                 .build();
 
         given(audioFile.getBytes()).willReturn(new byte[]{0x52, 0x49, 0x46, 0x46});
-        given(objectMapper.writeValueAsString(any())).willReturn("[{\"phoneme\":\"ʃɪp\",\"accuracyScore\":85,\"color\":\"GREEN\"}]");
+        given(objectMapper.writeValueAsString(any()))
+                .willReturn("[{\"phoneme\":\"ʃɪp\",\"accuracyScore\":85,\"color\":\"GREEN\"}]");
         given(practiceLogRepository.save(any(PronunciationPracticeLog.class)))
                 .willAnswer(inv -> {
                     PronunciationPracticeLog log = inv.getArgument(0);
-                    try {
-                        var field = PronunciationPracticeLog.class.getDeclaredField("id");
-                        field.setAccessible(true);
-                        field.set(log, 99L);
-                    } catch (Exception ignored) {}
+                    log.setId(99L);
                     return log;
                 });
     }
@@ -98,8 +101,10 @@ class IpaPronunciationServiceImplTest {
         assertThat(result.overallScore()).isEqualTo((short) 85);
         assertThat(result.fluencyScore()).isEqualTo((short) 80);
         verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
-        // verify event được publish với đúng Object type (không phải ApplicationEvent overload)
-        verify(eventPublisher).publishEvent(any(Object.class));
+        ArgumentCaptor<PronunciationCompletedEvent> eventCaptor =
+                ArgumentCaptor.forClass(PronunciationCompletedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getXpReward()).isEqualTo(20);
         verify(learningActivityEvents).pronunciationPracticed(eq(1L), any(), any(), any(), eq((short) 85));
     }
 
@@ -151,16 +156,158 @@ class IpaPronunciationServiceImplTest {
     }
 
     @Test
-    @DisplayName("assess: overallScore >= 80 → XP event = 20 (HIGH tier)")
-    void assess_highScore_publishesXp20() {
+    void assess_lowScoreBelowThreshold_savesLogWithoutAwardingXp() {
         given(exampleWordRepository.findById(10L)).willReturn(Optional.of(mockExampleWord));
-        given(audioAssessmentPort.assess(any(), any())).willReturn(
+        given(audioAssessmentPort.assess(any(), eq("ship"))).willReturn(
                 PronunciationScoreResult.builder()
-                        .word("ship").overallScore((short) 90).status("SCORED").scoreColor("GREEN").build()
+                        .word("ship")
+                        .overallScore((short) 25)
+                        .accuracyScore((short) 10)
+                        .fluencyScore((short) 15)
+                        .completenessScore((short) 100)
+                        .scoreColor("RED")
+                        .status("SCORED")
+                        .build()
         );
+
+        PronunciationResultResponse result = pronunciationService.assess(1L, 10L, audioFile);
+
+        assertThat(result.overallScore()).isEqualTo((short) 25);
+        verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void assess_repeatingSameWordSameDay_awardsZeroDuplicateXp() {
+        given(exampleWordRepository.findById(10L)).willReturn(Optional.of(mockExampleWord));
+        given(audioAssessmentPort.assess(any(), eq("ship"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("ship")
+                        .overallScore((short) 85)
+                        .status("SCORED")
+                        .scoreColor("GREEN")
+                        .build()
+        );
+        given(practiceLogRepository.findDailyWordMaxScores(eq(1L), any(), any()))
+                .willReturn(List.of(wordScore(10L, (short) 85)));
 
         pronunciationService.assess(1L, 10L, audioFile);
 
-        verify(eventPublisher).publishEvent(any(Object.class));
+        verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void assess_improvingScoreOnSameWordSameDay_awardsOnlyTierDelta() {
+        given(exampleWordRepository.findById(10L)).willReturn(Optional.of(mockExampleWord));
+        given(audioAssessmentPort.assess(any(), eq("ship"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("ship")
+                        .overallScore((short) 88)
+                        .status("SCORED")
+                        .scoreColor("GREEN")
+                        .build()
+        );
+        given(practiceLogRepository.findDailyWordMaxScores(eq(1L), any(), any()))
+                .willReturn(List.of(wordScore(10L, (short) 65)));
+
+        pronunciationService.assess(1L, 10L, audioFile);
+
+        ArgumentCaptor<PronunciationCompletedEvent> eventCaptor =
+                ArgumentCaptor.forClass(PronunciationCompletedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getXpReward()).isEqualTo(5);
+    }
+
+    @Test
+    void assess_dailyXpCapClampsRewardAndBlocksExcessXp() {
+        given(exampleWordRepository.findById(10L)).willReturn(Optional.of(mockExampleWord));
+        given(audioAssessmentPort.assess(any(), eq("ship"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("ship")
+                        .overallScore((short) 90)
+                        .status("SCORED")
+                        .scoreColor("GREEN")
+                        .build()
+        );
+        given(practiceLogRepository.findDailyWordMaxScores(eq(1L), any(), any()))
+                .willReturn(List.of(
+                        wordScore(1L, (short) 70),
+                        wordScore(2L, (short) 70),
+                        wordScore(3L, (short) 70),
+                        wordScore(4L, (short) 70),
+                        wordScore(5L, (short) 70),
+                        wordScore(6L, (short) 70)
+                ));
+
+        pronunciationService.assess(1L, 10L, audioFile);
+
+        ArgumentCaptor<PronunciationCompletedEvent> eventCaptor =
+                ArgumentCaptor.forClass(PronunciationCompletedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().getXpReward()).isEqualTo(10);
+    }
+
+    @Test
+    void assess_dailyXpCapFullyReached_awardsZeroXp() {
+        given(exampleWordRepository.findById(10L)).willReturn(Optional.of(mockExampleWord));
+        given(audioAssessmentPort.assess(any(), eq("ship"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("ship")
+                        .overallScore((short) 95)
+                        .status("SCORED")
+                        .scoreColor("GREEN")
+                        .build()
+        );
+        given(practiceLogRepository.findDailyWordMaxScores(eq(1L), any(), any()))
+                .willReturn(List.of(
+                        wordScore(1L, (short) 85),
+                        wordScore(2L, (short) 85),
+                        wordScore(3L, (short) 85),
+                        wordScore(4L, (short) 85),
+                        wordScore(5L, (short) 85)
+                ));
+
+        pronunciationService.assess(1L, 10L, audioFile);
+
+        verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
+        verify(eventPublisher, never()).publishEvent(any());
+    }
+
+    @Test
+    void assess_exceedingPerMinuteBurstLimit_rejectsBeforeCallingAzure() {
+        pronunciationService.setMaxAttemptsPerMinute(2);
+        given(exampleWordRepository.findById(10L)).willReturn(Optional.of(mockExampleWord));
+        given(audioAssessmentPort.assess(any(), eq("ship"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("ship")
+                        .overallScore((short) 80)
+                        .status("SCORED")
+                        .scoreColor("GREEN")
+                        .build()
+        );
+
+        pronunciationService.assess(1L, 10L, audioFile);
+        pronunciationService.assess(1L, 10L, audioFile);
+
+        assertThatThrownBy(() -> pronunciationService.assess(1L, 10L, audioFile))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RATE_LIMIT_EXCEEDED));
+
+        verify(audioAssessmentPort, times(2)).assess(any(), eq("ship"));
+    }
+
+    private static WordMaxScoreProjection wordScore(Long refId, Short maxScore) {
+        return new WordMaxScoreProjection() {
+            @Override
+            public Long getRefId() {
+                return refId;
+            }
+
+            @Override
+            public Short getMaxScore() {
+                return maxScore;
+            }
+        };
     }
 }

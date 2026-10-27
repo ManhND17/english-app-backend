@@ -12,13 +12,24 @@ import com.example.english_app.entity.enums.ExerciseItemType;
 import com.example.english_app.entity.enums.ExerciseOrigin;
 import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.practice.GrammarPoint;
+import com.example.english_app.entity.practice.SkillExercise;
+import com.example.english_app.entity.practice.SkillExerciseItem;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.practice.GrammarPointRepository;
+import com.example.english_app.repository.practice.SkillExerciseItemRepository;
+import com.example.english_app.repository.practice.SkillExerciseRepository;
+import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
+import com.example.english_app.service.audio.AzureTtsService;
 import com.example.english_app.service.integration.AiTextService;
+import com.example.english_app.service.integration.CloudinaryService;
+import com.example.english_app.service.notification.NotificationOutboxService;
+import com.example.english_app.service.storage.StoredFileStore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,13 +38,22 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -51,6 +71,8 @@ class SkillExerciseGenerationServiceTest {
     @Mock
     private SkillExerciseAdminService adminService;
     @Mock
+    private SkillExerciseEditorAccess editorAccess;
+    @Mock
     private TopicRepository topicRepository;
     @Mock
     private GrammarPointRepository grammarPointRepository;
@@ -60,6 +82,7 @@ class SkillExerciseGenerationServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private SkillExerciseGenerationService service;
     private Topic topic;
+    private User admin;
 
     @BeforeEach
     void setUp() {
@@ -68,6 +91,7 @@ class SkillExerciseGenerationServiceTest {
                 promptFactory,
                 contentValidator,
                 adminService,
+                editorAccess,
                 topicRepository,
                 grammarPointRepository,
                 listeningAudioService,
@@ -78,10 +102,18 @@ class SkillExerciseGenerationServiceTest {
                 .nameVi("Đời sống")
                 .isActive(true)
                 .build();
+        admin = User.builder()
+                .id(7L)
+                .email("admin@example.com")
+                .fullName("Admin")
+                .role(Role.ADMIN)
+                .build();
+        lenient().when(editorAccess.currentUser()).thenReturn(admin);
     }
 
     @AfterEach
     void tearDown() {
+        SecurityContextHolder.clearContext();
         service.close();
     }
 
@@ -92,7 +124,7 @@ class SkillExerciseGenerationServiceTest {
         when(promptFactory.initial(request, topic, null, 1)).thenReturn("initial");
         when(aiTextService.generateSkillExercise("initial")).thenReturn(aiReading());
         when(contentValidator.validate(any(), any(), any())).thenReturn(valid());
-        when(adminService.createGeneratedDraft(any())).thenReturn(adminResponse(10L));
+        when(adminService.createGeneratedDraft(any(), eq(admin))).thenReturn(adminResponse(10L));
 
         SkillExerciseGenerationResponse response = service.generate(request);
 
@@ -101,7 +133,7 @@ class SkillExerciseGenerationServiceTest {
         assertThat(response.failedCount()).isZero();
         ArgumentCaptor<SkillExerciseUpsertRequest> candidate =
                 ArgumentCaptor.forClass(SkillExerciseUpsertRequest.class);
-        verify(adminService).createGeneratedDraft(candidate.capture());
+        verify(adminService).createGeneratedDraft(candidate.capture(), eq(admin));
         assertThat(candidate.getValue().topicId()).isEqualTo((short) 2);
         assertThat(candidate.getValue().audioUrl()).isNull();
         assertThat(candidate.getValue().items()).hasSize(5);
@@ -155,7 +187,7 @@ class SkillExerciseGenerationServiceTest {
         when(aiTextService.generateSkillExercise("initial")).thenReturn(aiReading());
         when(aiTextService.generateSkillExercise("correction")).thenReturn(aiReading());
         when(contentValidator.validate(any(), any(), any())).thenReturn(invalid, valid());
-        when(adminService.createGeneratedDraft(any())).thenReturn(adminResponse(11L));
+        when(adminService.createGeneratedDraft(any(), eq(admin))).thenReturn(adminResponse(11L));
 
         SkillExerciseGenerationResponse response = service.generate(request);
 
@@ -163,7 +195,7 @@ class SkillExerciseGenerationServiceTest {
         assertThat(response.failed()).isEmpty();
         verify(aiTextService).generateSkillExercise("initial");
         verify(aiTextService).generateSkillExercise("correction");
-        verify(adminService).createGeneratedDraft(any());
+        verify(adminService).createGeneratedDraft(any(), eq(admin));
     }
 
     @Test
@@ -185,7 +217,7 @@ class SkillExerciseGenerationServiceTest {
                 .extracting(ExerciseContentIssueResponse::code)
                 .containsExactly("MCQ_OPTIONS");
         verify(aiTextService, times(2)).generateSkillExercise(any());
-        verify(adminService, never()).createGeneratedDraft(any());
+        verify(adminService, never()).createGeneratedDraft(any(), any());
     }
 
     @Test
@@ -198,7 +230,7 @@ class SkillExerciseGenerationServiceTest {
                 .thenThrow(ErrorCode.SKILL_EXERCISE_GENERATION_FAILED.toException());
         when(aiTextService.generateSkillExercise("correction")).thenReturn(aiReading());
         when(contentValidator.validate(any(), any(), any())).thenReturn(valid());
-        when(adminService.createGeneratedDraft(any())).thenReturn(adminResponse(12L));
+        when(adminService.createGeneratedDraft(any(), eq(admin))).thenReturn(adminResponse(12L));
 
         SkillExerciseGenerationResponse response = service.generate(request);
 
@@ -221,10 +253,10 @@ class SkillExerciseGenerationServiceTest {
         when(aiTextService.generateSkillExercise("variant-2")).thenReturn(invalidAi);
         when(aiTextService.generateSkillExercise("variant-2-correction")).thenReturn(invalidAi);
         when(contentValidator.validate(any(), any(), any())).thenAnswer(invocation -> {
-            com.example.english_app.entity.practice.SkillExercise exercise = invocation.getArgument(0);
+            SkillExercise exercise = invocation.getArgument(0);
             return "Valid variant".equals(exercise.getTitle()) ? valid() : invalid;
         });
-        when(adminService.createGeneratedDraft(any())).thenReturn(adminResponse(14L));
+        when(adminService.createGeneratedDraft(any(), eq(admin))).thenReturn(adminResponse(14L));
 
         SkillExerciseGenerationResponse response = service.generate(request);
 
@@ -232,7 +264,7 @@ class SkillExerciseGenerationServiceTest {
         assertThat(response.generatedCount()).isEqualTo(1);
         assertThat(response.failedCount()).isEqualTo(1);
         assertThat(response.failed().getFirst().variant()).isEqualTo(2);
-        verify(adminService, times(1)).createGeneratedDraft(any());
+        verify(adminService, times(1)).createGeneratedDraft(any(), eq(admin));
     }
 
     @Test
@@ -246,8 +278,8 @@ class SkillExerciseGenerationServiceTest {
         when(promptFactory.initial(request, topic, null, 1)).thenReturn("listening");
         when(aiTextService.generateSkillExercise("listening")).thenReturn(aiListening());
         when(contentValidator.validate(any(), any(), any())).thenReturn(valid());
-        when(adminService.createGeneratedDraft(any())).thenReturn(draft);
-        when(listeningAudioService.generate(30L)).thenReturn(withAudio);
+        when(adminService.createGeneratedDraft(any(), eq(admin))).thenReturn(draft);
+        when(listeningAudioService.generate(30L, admin)).thenReturn(withAudio);
 
         SkillExerciseGenerationResponse response = service.generate(request);
 
@@ -255,7 +287,7 @@ class SkillExerciseGenerationServiceTest {
                 .extracting(AdminSkillExerciseResponse::audioUrl)
                 .isEqualTo("https://cdn/listening.mp3");
         assertThat(response.warnings()).isEmpty();
-        verify(listeningAudioService).generate(30L);
+        verify(listeningAudioService).generate(30L, admin);
     }
 
     @Test
@@ -266,8 +298,8 @@ class SkillExerciseGenerationServiceTest {
         when(promptFactory.initial(request, topic, null, 1)).thenReturn("listening");
         when(aiTextService.generateSkillExercise("listening")).thenReturn(aiListening());
         when(contentValidator.validate(any(), any(), any())).thenReturn(valid());
-        when(adminService.createGeneratedDraft(any())).thenReturn(adminListeningResponse(31L, null, null));
-        when(listeningAudioService.generate(31L))
+        when(adminService.createGeneratedDraft(any(), eq(admin))).thenReturn(adminListeningResponse(31L, null, null));
+        when(listeningAudioService.generate(31L, admin))
                 .thenThrow(ErrorCode.LISTENING_AUDIO_FAILED.toException());
 
         SkillExerciseGenerationResponse response = service.generate(request);
@@ -279,6 +311,140 @@ class SkillExerciseGenerationServiceTest {
             assertThat(warning.exerciseId()).isEqualTo(31L);
             assertThat(warning.code()).isEqualTo("LISTENING_AUDIO_FAILED");
         });
+    }
+
+    @Test
+    void listeningGenerationAcrossVirtualThreadAttachesAudioWithoutSecurityContextLeak() {
+        User teacher = User.builder()
+                .id(42L)
+                .email("teacher@example.com")
+                .fullName("Teacher")
+                .role(Role.TEACHER)
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(
+                        teacher.getEmail(),
+                        "n/a",
+                        List.of(new SimpleGrantedAuthority("ROLE_TEACHER"))));
+
+        UserRepository userRepository = mock(UserRepository.class);
+        SkillExerciseRepository exerciseRepository = mock(SkillExerciseRepository.class);
+        SkillExerciseItemRepository itemRepository = mock(SkillExerciseItemRepository.class);
+        StoredFileStore storedFileStore = mock(StoredFileStore.class);
+        NotificationOutboxService notificationOutboxService = mock(NotificationOutboxService.class);
+        ListeningSsmlBuilder ssmlBuilder = mock(ListeningSsmlBuilder.class);
+        AzureTtsService azureTtsService = mock(AzureTtsService.class);
+        CloudinaryService cloudinaryService = mock(CloudinaryService.class);
+
+        when(userRepository.findByEmail(teacher.getEmail())).thenReturn(Optional.of(teacher));
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(contentValidator.validate(any(), anyList(), any())).thenReturn(valid());
+
+        AtomicReference<SkillExercise> storedExercise = new AtomicReference<>();
+        List<SkillExerciseItem> storedItems = new ArrayList<>();
+        when(exerciseRepository.saveAndFlush(any())).thenAnswer(invocation -> {
+            SkillExercise incoming = invocation.getArgument(0);
+            if (incoming.getId() == null) {
+                incoming.setId(88L);
+                incoming.setLockVersion(0L);
+            }
+            storedExercise.set(incoming);
+            return incoming;
+        });
+        when(itemRepository.saveAllAndFlush(anyList())).thenAnswer(invocation -> {
+            List<SkillExerciseItem> items = invocation.getArgument(0);
+            storedItems.clear();
+            storedItems.addAll(items);
+            return items;
+        });
+        when(exerciseRepository.findDetailedById(88L)).thenAnswer(invocation -> Optional.ofNullable(storedExercise.get()));
+        when(exerciseRepository.findByIdForUpdate(88L)).thenAnswer(invocation -> Optional.ofNullable(storedExercise.get()));
+        when(itemRepository.findAllByExerciseIdOrderByPositionAsc(88L)).thenAnswer(invocation -> List.copyOf(storedItems));
+
+        byte[] mp3 = new byte[600];
+        mp3[0] = 'I';
+        mp3[1] = 'D';
+        mp3[2] = '3';
+        when(ssmlBuilder.build(any())).thenReturn("<speak>dialog</speak>");
+        when(azureTtsService.synthesizeSsml("<speak>dialog</speak>")).thenAnswer(invocation -> {
+            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+            return mp3;
+        });
+        when(cloudinaryService.uploadWithMetadataStaged(mp3, "video", "skill-exercises/listening"))
+                .thenReturn(new CloudinaryService.UploadedFile(
+                        "https://cdn/generated-listening.mp3",
+                        "skill-exercises/listening_88",
+                        "video",
+                        45.0,
+                        101L));
+
+        SkillExerciseEditorAccess realEditorAccess = new SkillExerciseEditorAccess(userRepository);
+        SkillExerciseAdminService realAdminService = new SkillExerciseAdminService(
+                exerciseRepository,
+                itemRepository,
+                grammarPointRepository,
+                topicRepository,
+                realEditorAccess,
+                contentValidator,
+                storedFileStore,
+                notificationOutboxService);
+        SkillExerciseAudioStore realAudioStore = new SkillExerciseAudioStore(
+                exerciseRepository,
+                itemRepository,
+                contentValidator,
+                storedFileStore,
+                realEditorAccess);
+        ListeningAudioService realListeningAudioService = new ListeningAudioService(
+                realAudioStore,
+                ssmlBuilder,
+                azureTtsService,
+                cloudinaryService,
+                storedFileStore,
+                realAdminService);
+
+        SkillExerciseGenerationService integratedService = new SkillExerciseGenerationService(
+                aiTextService,
+                promptFactory,
+                contentValidator,
+                realAdminService,
+                realEditorAccess,
+                topicRepository,
+                grammarPointRepository,
+                realListeningAudioService,
+                3);
+        try {
+            SkillExerciseGenerateRequest request = new SkillExerciseGenerateRequest(
+                    PracticeSkill.LISTENING, CefrLevel.A1, (short) 2, null, 1);
+            when(promptFactory.initial(request, topic, null, 1)).thenReturn("listening-prompt");
+            when(aiTextService.generateSkillExercise("listening-prompt")).thenReturn(aiListening());
+
+            SkillExerciseGenerationResponse response = integratedService.generate(request);
+
+            assertThat(response.generatedCount()).isEqualTo(1);
+            assertThat(response.warnings()).isEmpty();
+            assertThat(response.generated()).singleElement().satisfies(generated -> {
+                assertThat(generated.id()).isEqualTo(88L);
+                assertThat(generated.audioUrl()).isEqualTo("https://cdn/generated-listening.mp3");
+                assertThat(generated.audioDurationSeconds()).isEqualTo((short) 45);
+                assertThat(generated.createdBy().id()).isEqualTo(42L);
+            });
+            verify(storedFileStore).activate(101L);
+        } finally {
+            integratedService.close();
+        }
+    }
+
+    @Test
+    void unauthenticatedCallerIsRejectedBeforeCallingGemini() {
+        SkillExerciseGenerateRequest request = readingRequest(CefrLevel.A1);
+        when(topicRepository.findByIdAndIsActiveTrue((short) 2)).thenReturn(Optional.of(topic));
+        when(editorAccess.currentUser()).thenThrow(ErrorCode.UNAUTHORIZED.toException());
+
+        assertThatThrownBy(() -> service.generate(request))
+                .isInstanceOfSatisfying(AppException.class,
+                        exception -> assertThat(exception.getErrorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+
+        verify(aiTextService, never()).generateSkillExercise(any());
     }
 
     @Test
@@ -300,13 +466,13 @@ class SkillExerciseGenerationServiceTest {
         when(promptFactory.initial(request, null, grammarPoint, 1)).thenReturn("initial");
         when(aiTextService.generateSkillExercise("initial")).thenReturn(ai);
         when(contentValidator.validate(any(), any(), any())).thenReturn(valid());
-        when(adminService.createGeneratedDraft(any())).thenReturn(adminResponse(13L));
+        when(adminService.createGeneratedDraft(any(), eq(admin))).thenReturn(adminResponse(13L));
 
         service.generate(request);
 
         ArgumentCaptor<SkillExerciseUpsertRequest> candidate =
                 ArgumentCaptor.forClass(SkillExerciseUpsertRequest.class);
-        verify(adminService).createGeneratedDraft(candidate.capture());
+        verify(adminService).createGeneratedDraft(candidate.capture(), eq(admin));
         assertThat(candidate.getValue().passage()).isEqualTo("Quy tắc đã được Admin kiểm duyệt.");
         assertThat(candidate.getValue().topicId()).isNull();
         assertThat(candidate.getValue().grammarPointId()).isEqualTo((short) 5);

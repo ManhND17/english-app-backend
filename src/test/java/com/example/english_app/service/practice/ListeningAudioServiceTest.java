@@ -1,6 +1,8 @@
 package com.example.english_app.service.practice;
 
 import com.example.english_app.dto.response.practice.AdminSkillExerciseResponse;
+import com.example.english_app.entity.enums.Role;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.service.audio.AzureTtsService;
@@ -64,6 +66,27 @@ class ListeningAudioServiceTest {
         verify(audioStore).attach(9L, "A: Hello.\nB: Hi.", "https://cdn/audio.mp3", (short) 46);
         verify(storedFileStore).activate(77L);
         verify(storedFileStore, never()).queueDeletionByUrl(any());
+    }
+
+    @Test
+    void explicitActorOverloadLoadsSourceWithActor() {
+        User teacher = User.builder().id(15L).role(Role.TEACHER).build();
+        AdminSkillExerciseResponse response = org.mockito.Mockito.mock(AdminSkillExerciseResponse.class);
+        when(audioStore.loadSource(9L, teacher)).thenReturn(
+                new SkillExerciseAudioStore.AudioSource(9L, "A: Hello.\nB: Hi."));
+        when(ssmlBuilder.build(any())).thenReturn("<speak>script</speak>");
+        when(azureTtsService.synthesizeSsml(any())).thenReturn(mp3);
+        when(cloudinaryService.uploadWithMetadataStaged(mp3, "video", "skill-exercises/listening"))
+                .thenReturn(new CloudinaryService.UploadedFile(
+                        "https://cdn/audio.mp3", "skill-exercises/listening_1", "video", 45.0, 77L));
+        when(adminService.get(9L)).thenReturn(response);
+
+        AdminSkillExerciseResponse actual = service.generate(9L, teacher);
+
+        assertThat(actual).isSameAs(response);
+        verify(audioStore).loadSource(9L, teacher);
+        verify(audioStore, never()).loadSource(9L);
+        verify(audioStore).attach(9L, "A: Hello.\nB: Hi.", "https://cdn/audio.mp3", (short) 45);
     }
 
     @Test

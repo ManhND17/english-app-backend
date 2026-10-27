@@ -13,8 +13,9 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;
-import com.example.english_app.service.subscription.AiPlanLimits;
 import com.example.english_app.service.speaking.SpeakingQuotaIdentity;
+import com.example.english_app.service.subscription.AiPlanLimits;
+import com.example.english_app.util.EmailUtils;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -38,17 +39,18 @@ public class RateLimitAspect {
             throw new AppException(ErrorCode.INVALID_TOKEN);
         }
 
-        String email = authentication.getName();
+        String email = EmailUtils.normalize(authentication.getName());
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
 
-        String key = null;
         if (rateLimitedAi.idempotent()) {
-            key = request.getHeader("Idempotency-Key");
+            String key = request.getHeader("Idempotency-Key");
             if (key == null || !key.matches("[A-Za-z0-9_-]{8,100}")) {
                 throw ErrorCode.INVALID_REQUEST.toException();
             }
-            if (speakingQuota.committed(user.getId(), request.getRequestURI(), key)) return;
+            if (speakingQuota.committed(user.getId(), request.getRequestURI(), key)) {
+                return;
+            }
         }
 
         Integer limit = planLimits.of(user).dailyAiLimit();
@@ -63,7 +65,5 @@ public class RateLimitAspect {
             log.warn("User {} exceeded AI quota limit of {}", email, limit);
             throw new AppException(ErrorCode.QUOTA_EXCEEDED);
         }
-
     }
 }
-

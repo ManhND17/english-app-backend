@@ -6,6 +6,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Optional;
+
+import org.aspectj.lang.JoinPoint;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -14,14 +20,29 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.multipart.MultipartFile;
 
+import com.example.english_app.annotation.RateLimitedAi;
+import com.example.english_app.aspect.RateLimitAspect;
+import com.example.english_app.dto.response.ApiResponse;
+import com.example.english_app.dto.response.ipa.PronunciationResultResponse;
+import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.audio.IpaTtsService;
+import com.example.english_app.service.integration.AiRateLimiterService;
 import com.example.english_app.service.ipa.IpaPronunciationService;
 import com.example.english_app.service.ipa.IpaService;
+import com.example.english_app.service.speaking.SpeakingQuotaIdentity;
+import com.example.english_app.service.subscription.AiPlanLimits;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 @ExtendWith(MockitoExtension.class)
 class IpaControllerTest {
@@ -33,13 +54,14 @@ class IpaControllerTest {
     @InjectMocks
     private IpaController controller;
 
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
     @Test
     void streamTts_delegatesToServiceWithExtractedUserId() {
-        Authentication auth = mock(Authentication.class);
-        Jwt jwt = mock(Jwt.class);
-        when(auth.getPrincipal()).thenReturn(jwt);
-        when(jwt.getClaim("userId")).thenReturn(42L);
-
+        Authentication auth = jwtAuth(42L);
         byte[] audio = new byte[] { 1, 2, 3 };
         when(ipaTtsService.streamTts(42L, "cat", "WORD", "MALE")).thenReturn(audio);
 
@@ -82,5 +104,60 @@ class IpaControllerTest {
                 .isInstanceOf(AppException.class)
                 .extracting(e -> ((AppException) e).getErrorCode())
                 .isEqualTo(ErrorCode.UNAUTHORIZED);
+    }
+
+    @Test
+    void practice_isProtectedByRateLimitedAiAndBlockedWhenQuotaExceeded() throws Exception {
+        Method practiceMethod = IpaController.class.getMethod(
+                "practice", Long.class, MultipartFile.class, Authentication.class);
+        RateLimitedAi annotation = practiceMethod.getAnnotation(RateLimitedAi.class);
+        assertThat(annotation).isNotNull();
+        assertThat(annotation.idempotent()).isFalse();
+
+        AiRateLimiterService rateLimiter = mock(AiRateLimiterService.class);
+        UserRepository userRepository = mock(UserRepository.class);
+        AiPlanLimits planLimits = mock(AiPlanLimits.class);
+        RateLimitAspect aspect = new RateLimitAspect(
+                rateLimiter,
+                userRepository,
+                planLimits,
+                mock(HttpServletRequest.class),
+                mock(SpeakingQuotaIdentity.class));
+
+        User student = User.builder().id(42L).email("student@example.com").build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("Student@Example.com", "", List.of()));
+        when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
+        when(planLimits.of(student)).thenReturn(new AiPlanLimits.Limits(PlanName.BASIC, 10, 3, 10));
+        when(rateLimiter.checkAndIncrementUsage("student@example.com", 10)).thenReturn(false);
+
+        assertThatThrownBy(() -> aspect.checkRateLimit(mock(JoinPoint.class), annotation))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QUOTA_EXCEEDED));
+    }
+
+    @Test
+    void practice_delegatesToPronunciationService() {
+        Authentication auth = jwtAuth(42L);
+        MultipartFile audio = mock(MultipartFile.class);
+        PronunciationResultResponse expected = new PronunciationResultResponse(
+                100L, 10L, (short) 1, (short) 85, "EXCELLENT", (short) 80, (short) 95, null, List.of());
+        when(ipaPronunciationService.assess(42L, 10L, audio)).thenReturn(expected);
+
+        ResponseEntity<ApiResponse<PronunciationResultResponse>> response =
+                controller.practice(10L, audio, auth);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getData()).isEqualTo(expected);
+        verify(ipaPronunciationService).assess(42L, 10L, audio);
+    }
+
+    private static Authentication jwtAuth(Long userId) {
+        Authentication auth = mock(Authentication.class);
+        Jwt jwt = mock(Jwt.class);
+        when(auth.getPrincipal()).thenReturn(jwt);
+        when(jwt.getClaim("userId")).thenReturn(userId);
+        return auth;
     }
 }

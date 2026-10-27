@@ -16,6 +16,7 @@ import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.entity.practice.GrammarPoint;
 import com.example.english_app.entity.practice.SkillExercise;
 import com.example.english_app.entity.practice.SkillExerciseItem;
+import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
@@ -40,11 +41,11 @@ public class SkillExerciseGenerationService {
     private final SkillExercisePromptFactory promptFactory;
     private final ExerciseContentValidator contentValidator;
     private final SkillExerciseAdminService adminService;
+    private final SkillExerciseEditorAccess editorAccess;
     private final TopicRepository topicRepository;
     private final GrammarPointRepository grammarPointRepository;
     private final ListeningAudioService listeningAudioService;
     private final int maxCount;
-    /** Gemini is blocking network I/O; virtual threads keep servlet and common-pool threads free. */
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public SkillExerciseGenerationService(
@@ -52,6 +53,7 @@ public class SkillExerciseGenerationService {
             SkillExercisePromptFactory promptFactory,
             ExerciseContentValidator contentValidator,
             SkillExerciseAdminService adminService,
+            SkillExerciseEditorAccess editorAccess,
             TopicRepository topicRepository,
             GrammarPointRepository grammarPointRepository,
             ListeningAudioService listeningAudioService,
@@ -60,18 +62,16 @@ public class SkillExerciseGenerationService {
         this.promptFactory = promptFactory;
         this.contentValidator = contentValidator;
         this.adminService = adminService;
+        this.editorAccess = editorAccess;
         this.topicRepository = topicRepository;
         this.grammarPointRepository = grammarPointRepository;
         this.listeningAudioService = listeningAudioService;
         this.maxCount = Math.max(1, Math.min(3, maxCount));
     }
 
-    /**
-     * Provider work runs concurrently, but persistence stays on the authenticated request thread so the
-     * Spring SecurityContext used for createdBy audit is never lost.
-     */
     public SkillExerciseGenerationResponse generate(SkillExerciseGenerateRequest request) {
         GenerationTarget target = requireValidTarget(request);
+        User actor = editorAccess.currentUser();
 
         List<CompletableFuture<GenerationOutcome>> futures = IntStream.rangeClosed(1, request.count())
                 .mapToObj(variant -> CompletableFuture.supplyAsync(
@@ -85,7 +85,7 @@ public class SkillExerciseGenerationService {
             GenerationOutcome outcome = future.join();
             if (outcome.request() != null) {
                 persisted.add(new PersistedDraft(
-                        outcome.variant(), adminService.createGeneratedDraft(outcome.request())));
+                        outcome.variant(), adminService.createGeneratedDraft(outcome.request(), actor)));
             } else {
                 failed.add(outcome.failure());
             }
@@ -93,7 +93,7 @@ public class SkillExerciseGenerationService {
 
         List<CompletableFuture<AudioOutcome>> audioFutures = persisted.stream()
                 .filter(draft -> draft.response().skill() == PracticeSkill.LISTENING)
-                .map(draft -> CompletableFuture.supplyAsync(() -> generateAudio(draft), executor))
+                .map(draft -> CompletableFuture.supplyAsync(() -> generateAudio(draft, actor), executor))
                 .toList();
         CompletableFuture.allOf(audioFutures.toArray(CompletableFuture[]::new)).join();
 
@@ -156,14 +156,13 @@ public class SkillExerciseGenerationService {
                     ? Attempt.success(candidate)
                     : Attempt.invalid(validation.errors());
         } catch (AppException exception) {
-            // AiTextService logs provider/parser details without prompt or generated content.
             return Attempt.failedProvider();
         }
     }
 
-    private AudioOutcome generateAudio(PersistedDraft draft) {
+    private AudioOutcome generateAudio(PersistedDraft draft, User actor) {
         try {
-            return new AudioOutcome(listeningAudioService.generate(draft.response().id()), null);
+            return new AudioOutcome(listeningAudioService.generate(draft.response().id(), actor), null);
         } catch (AppException exception) {
             return new AudioOutcome(draft.response(), new SkillExerciseGenerationWarningResponse(
                     draft.variant(),

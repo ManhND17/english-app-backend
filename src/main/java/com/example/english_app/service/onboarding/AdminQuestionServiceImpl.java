@@ -10,20 +10,27 @@ import com.example.english_app.entity.enums.Skill;
 import com.example.english_app.entity.question.Question;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.question.PlacementTestAnswerRepository;
 import com.example.english_app.repository.question.QuestionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -31,14 +38,14 @@ import java.util.Map;
 public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     private final QuestionRepository questionRepository;
+    private final PlacementTestAnswerRepository placementTestAnswerRepository;
     private final ObjectMapper objectMapper;
     private final PlacementQuestionQualityValidator qualityValidator;
 
-    // ─── List / Detail ─────────────────────────────────────────────────────────
-
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AdminQuestionResponse> getQuestions(CefrLevel level, Skill skill, Boolean isActive, String keyword, Pageable pageable) {
+    public PageResponse<AdminQuestionResponse> getQuestions(
+            CefrLevel level, Skill skill, Boolean isActive, String keyword, Pageable pageable) {
         String cleanKeyword = (keyword != null && !keyword.isBlank()) ? keyword.trim() : null;
         Page<Question> page = questionRepository.findByFilters(level, skill, isActive, cleanKeyword, pageable);
         return PageResponse.of(page.map(this::mapToResponse));
@@ -49,8 +56,6 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
     public AdminQuestionResponse getQuestionById(Long id) {
         return mapToResponse(findOrThrow(id));
     }
-
-    // ─── Create / Update / Delete ──────────────────────────────────────────────
 
     @Override
     @Transactional
@@ -72,7 +77,9 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
                 .isActive(active)
                 .build();
 
-        if (active) qualityValidator.validateForActivation(q);
+        if (active) {
+            qualityValidator.validateForActivation(q);
+        }
 
         return mapToResponse(questionRepository.save(q));
     }
@@ -93,17 +100,20 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
         q.setContentJson(normalized.contentJson());
         q.setCorrectAnswer(request.getCorrectAnswer());
         q.setTimeoutSeconds(request.getTimeoutSeconds());
-        if (request.getDifficultyIndex() != null) q.setDifficultyIndex(request.getDifficultyIndex());
+        if (request.getDifficultyIndex() != null) {
+            q.setDifficultyIndex(request.getDifficultyIndex());
+        }
         q.setIsActive(active);
         if (request.getQuestionType() == QuestionType.LISTENING) {
-            // Any content edit invalidates the old generated recording unless a new opaque URL
-            // was explicitly supplied by the administrator.
+            // Any content edit invalidates the old generated recording unless a new opaque URL was explicitly supplied.
             q.setPlacementAudioUrl(normalized.audioUrl());
         } else {
             q.setPlacementAudioUrl(null);
         }
 
-        if (active) qualityValidator.validateForActivation(q);
+        if (active) {
+            qualityValidator.validateForActivation(q);
+        }
 
         return mapToResponse(questionRepository.save(q));
     }
@@ -111,64 +121,65 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
     @Override
     @Transactional
     public void deleteQuestion(Long id) {
-        if (!questionRepository.existsById(id)) {
-            throw new AppException(ErrorCode.PLACEMENT_TEST_NOT_FOUND);
+        Question question = findOrThrow(id);
+        if (placementTestAnswerRepository.existsByQuestionId(id)) {
+            throw ErrorCode.QUESTION_IN_USE.toException();
         }
-        questionRepository.deleteById(id);
+        try {
+            questionRepository.delete(question);
+            // Flush here so references from active sessions or pronunciation claims fail as 409 instead of 500 at commit.
+            questionRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw ErrorCode.QUESTION_IN_USE.toException();
+        }
     }
-
-    // ─── Toggle Active ─────────────────────────────────────────────────────────
 
     @Override
     @Transactional
     public AdminQuestionResponse toggleActive(Long id, boolean active) {
         Question q = findOrThrow(id);
         validateListeningActivation(q.getQuestionType(), active, q.getPlacementAudioUrl());
-        if (active) qualityValidator.validateForActivation(q);
+        if (active) {
+            qualityValidator.validateForActivation(q);
+        }
         q.setIsActive(active);
         return mapToResponse(questionRepository.save(q));
     }
 
-    // ─── Stats ─────────────────────────────────────────────────────────────────
-
     @Override
     @Transactional(readOnly = true)
     public QuestionBankStatsResponse getStats() {
-        long totalActive   = questionRepository.countByIsActiveTrue();
+        long totalActive = questionRepository.countByIsActiveTrue();
         long totalInactive = questionRepository.countByIsActiveFalse();
 
-        // Breakdown theo level
         Map<CefrLevel, Long> byLevel = new EnumMap<>(CefrLevel.class);
         for (Object[] row : questionRepository.countActiveGroupByLevel()) {
             byLevel.put((CefrLevel) row[0], (Long) row[1]);
         }
 
-        // Breakdown theo skill
         Map<Skill, Long> bySkill = new EnumMap<>(Skill.class);
         for (Object[] row : questionRepository.countActiveGroupBySkill()) {
             bySkill.put((Skill) row[0], (Long) row[1]);
         }
 
-        // Breakdown chi tiết (level × skill × active)
         List<QuestionBankStatsResponse.CellStat> breakdown = questionRepository
                 .countGroupByLevelAndSkillAndActive().stream()
-                .collect(
-                    java.util.stream.Collectors.groupingBy(
-                        row -> row[0].toString() + "|" + row[1].toString()
-                    )
-                )
+                .collect(Collectors.groupingBy(row -> row[0].toString() + "|" + row[1].toString()))
                 .entrySet().stream()
                 .map(entry -> {
                     List<Object[]> rows = entry.getValue();
                     CefrLevel level = (CefrLevel) rows.get(0)[0];
-                    Skill skill     = (Skill)     rows.get(0)[1];
-                    long activeCount   = 0L;
+                    Skill skill = (Skill) rows.get(0)[1];
+                    long activeCount = 0L;
                     long inactiveCount = 0L;
                     for (Object[] row : rows) {
                         boolean isActive = (Boolean) row[2];
                         long cnt = (Long) row[3];
-                        if (isActive) activeCount = cnt;
-                        else inactiveCount = cnt;
+                        if (isActive) {
+                            activeCount = cnt;
+                        } else {
+                            inactiveCount = cnt;
+                        }
                     }
                     return QuestionBankStatsResponse.CellStat.builder()
                             .cefrLevel(level)
@@ -177,7 +188,7 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
                             .inactiveCount(inactiveCount)
                             .build();
                 })
-                .sorted(java.util.Comparator
+                .sorted(Comparator
                         .comparing(QuestionBankStatsResponse.CellStat::getCefrLevel)
                         .thenComparing(QuestionBankStatsResponse.CellStat::getSkill))
                 .toList();
@@ -191,11 +202,9 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
                 .build();
     }
 
-    // ─── Helper ────────────────────────────────────────────────────────────────
-
     private Question findOrThrow(Long id) {
         return questionRepository.findById(id)
-                .orElseThrow(() -> new AppException(ErrorCode.PLACEMENT_TEST_NOT_FOUND));
+                .orElseThrow(ErrorCode.QUESTION_NOT_FOUND::toException);
     }
 
     private AdminQuestionResponse mapToResponse(Question q) {
@@ -215,11 +224,6 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
                 .build();
     }
 
-    /**
-     * Kiểm tra {@code contentJson} có chứa các field bắt buộc theo từng {@code questionType}.
-     * Ném {@code AppException(INVALID_INPUT)} nếu JSON không hợp lệ / thiếu field.
-     * Giúp Admin biết ngay lỗi schema thay vì lưu data sai vào DB.
-     */
     private NormalizedContent normalizeAndValidateContent(
             QuestionType type,
             String contentJson,
@@ -251,31 +255,31 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
             switch (type) {
                 case MULTIPLE_CHOICE -> {
                     requireField(root, "question", type);
-                    requireField(root, "options",  type);
+                    requireField(root, "options", type);
                 }
                 case FILL_BLANK -> requireField(root, "question", type);
                 case READING_COMPREHENSION -> {
-                    requireField(root, "passage",  type);
+                    requireField(root, "passage", type);
                     requireField(root, "question", type);
-                    requireField(root, "options",  type);
+                    requireField(root, "options", type);
                 }
                 case LISTENING -> {
                     requireField(root, "transcript", type);
                     requireField(root, "question", type);
-                    requireField(root, "options",  type);
+                    requireField(root, "options", type);
                 }
                 case PRONUNCIATION -> {
-                    requireField(root, "word",             type);
-                    requireField(root, "referenceText",    type);
+                    requireField(root, "word", type);
+                    requireField(root, "referenceText", type);
                     requireField(root, "ipaTranscription", type);
-                    requireField(root, "assessmentFocus",  type);
+                    requireField(root, "assessmentFocus", type);
                 }
             }
 
             validateOptionsAndAnswer(type, root, correctAnswer);
             return new NormalizedContent(objectMapper.writeValueAsString(root), blankToNull(audioUrl));
         } catch (AppException e) {
-            throw e; // re-throw validation errors
+            throw e;
         } catch (Exception e) {
             throw new AppException(ErrorCode.INVALID_REQUEST,
                     "contentJson không phải JSON hợp lệ: " + e.getMessage());
@@ -304,18 +308,22 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
             }
             return;
         }
-        if (type == QuestionType.FILL_BLANK) return;
+        if (type == QuestionType.FILL_BLANK) {
+            return;
+        }
         JsonNode options = root.get("options");
         if (options == null || !options.isArray() || options.size() < 2) {
             throw new AppException(ErrorCode.INVALID_REQUEST,
                     "contentJson options must contain at least two choices");
         }
         boolean matches = false;
-        java.util.Set<String> unique = new java.util.HashSet<>();
+        Set<String> unique = new HashSet<>();
         for (JsonNode option : options) {
             String value = option.asText().trim();
-            unique.add(value.toLowerCase(java.util.Locale.ROOT));
-            if (value.equalsIgnoreCase(correctAnswer.trim())) matches = true;
+            unique.add(value.toLowerCase(Locale.ROOT));
+            if (value.equalsIgnoreCase(correctAnswer.trim())) {
+                matches = true;
+            }
         }
         if (unique.size() != options.size()) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "contentJson options must be unique");
@@ -347,4 +355,3 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
         }
     }
 }
-
