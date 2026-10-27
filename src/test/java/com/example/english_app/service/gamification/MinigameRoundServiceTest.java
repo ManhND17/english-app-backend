@@ -254,6 +254,7 @@ class MinigameRoundServiceTest {
         assertThat(result.getTopic().getDone()).isEqualTo(6L);
         assertThat(result.getTopic().getTotal()).isEqualTo(10L);
         verify(events).minigameRoundCompleted(round);
+        verify(statRepository).recordActivityDay(eq(7L), any(LocalDate.class));
     }
 
     @Test

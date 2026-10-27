@@ -170,6 +170,8 @@ public class MinigameRoundService {
         round.setCompletedAt(now());
         roundRepository.save(round);
 
+        studentStatRepository.recordActivityDay(student.getId(), round.getCompletedAt().toLocalDate());
+
         Vocabulary word = round.getVocabulary();
         StudentVocabularyProgress progress = progressRepository
                 .findByStudentIdAndVocabularyId(student.getId(), word.getId())

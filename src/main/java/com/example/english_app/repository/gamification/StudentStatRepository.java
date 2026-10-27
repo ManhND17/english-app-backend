@@ -48,14 +48,14 @@ public interface StudentStatRepository extends JpaRepository<StudentStat, Long> 
             values (:studentId, 0, 1, 1, 0, 0, :today, CURRENT_TIMESTAMP)
             on conflict (student_id) do update set
                 current_streak = case
-                    when student_stats.last_activity_date = :today then student_stats.current_streak
+                    when student_stats.last_activity_date >= :today then student_stats.current_streak
                     when student_stats.last_activity_date = CAST(:today AS date) - 1 then student_stats.current_streak + 1
                     else 1 end,
                 longest_streak = greatest(student_stats.longest_streak, case
-                    when student_stats.last_activity_date = :today then student_stats.current_streak
+                    when student_stats.last_activity_date >= :today then student_stats.current_streak
                     when student_stats.last_activity_date = CAST(:today AS date) - 1 then student_stats.current_streak + 1
                     else 1 end),
-                last_activity_date = :today,
+                last_activity_date = greatest(student_stats.last_activity_date, :today),
                 updated_at = CURRENT_TIMESTAMP
             """, nativeQuery = true)
     int recordActivityDay(@Param("studentId") Long studentId, @Param("today") LocalDate today);

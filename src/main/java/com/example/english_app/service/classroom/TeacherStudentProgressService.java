@@ -7,6 +7,7 @@ import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.entity.adaptive.RoadmapVersion;
 import com.example.english_app.repository.adaptive.RoadmapVersionRepository;
 import com.example.english_app.entity.enums.Role;
+import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
@@ -55,6 +56,30 @@ public class TeacherStudentProgressService {
                 .orElse(false);
         RoadmapProgressResponse roadmap = hasRoadmap ? onboardingLifecycleService.getRoadmapProgress(studentId) : null;
 
+        StudentStat stat = studentStatRepository.findByStudentId(studentId).orElse(null);
+        Long minutes = studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(studentId);
+        int totalStudyMinutes = minutes == null ? 0 : minutes.intValue();
+        StudentStatResponse statResponse = null;
+        if (stat != null) {
+            statResponse = StudentStatResponse.builder()
+                    .totalXp(stat.getTotalXp())
+                    .currentStreak(StreakCalculator.activeStreakShort(stat))
+                    .longestStreak(stat.getLongestStreak())
+                    .streakFreezeCount(stat.getStreakFreezeCount())
+                    .lastActivityDate(stat.getLastActivityDate())
+                    .totalStudyMinutes(totalStudyMinutes)
+                    .updatedAt(stat.getUpdatedAt())
+                    .build();
+        } else if (totalStudyMinutes > 0) {
+            statResponse = StudentStatResponse.builder()
+                    .totalXp(0)
+                    .currentStreak((short) 0)
+                    .longestStreak((short) 0)
+                    .streakFreezeCount((short) 0)
+                    .totalStudyMinutes(totalStudyMinutes)
+                    .build();
+        }
+
         return TeacherStudentProgressResponse.builder()
                 .student(UserResponse.builder()
                         .id(student.getId())
@@ -62,21 +87,7 @@ public class TeacherStudentProgressService {
                         .fullName(student.getFullName())
                         .avatarUrl(student.getAvatarUrl())
                         .build())
-                .stats(studentStatRepository.findByStudentId(studentId)
-                        .map(stat -> {
-                            Long minutes = studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(studentId);
-                            int totalStudyMinutes = minutes == null ? 0 : minutes.intValue();
-                            return StudentStatResponse.builder()
-                                    .totalXp(stat.getTotalXp())
-                                    .currentStreak(StreakCalculator.activeStreakShort(stat))
-                                    .longestStreak(stat.getLongestStreak())
-                                    .streakFreezeCount(stat.getStreakFreezeCount())
-                                    .lastActivityDate(stat.getLastActivityDate())
-                                    .totalStudyMinutes(totalStudyMinutes)
-                                    .updatedAt(stat.getUpdatedAt())
-                                    .build();
-                        })
-                        .orElse(null))
+                .stats(statResponse)
                 .profile(unlessNoPlacement(() -> learnerProfileService.getProfile(studentId)))
                 .summary(unlessNoPlacement(() -> progressSummaryService.summary(studentId)))
                 .history(progressHistoryService.history(studentId, range))

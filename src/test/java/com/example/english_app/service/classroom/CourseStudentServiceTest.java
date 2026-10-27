@@ -86,6 +86,34 @@ class CourseStudentServiceTest {
     }
 
     @Test
+    void studentDetailCarriesDefaultStatsWhenStatIsAbsentButStudyMinutesExist() {
+        Course course = Course.builder().id(10L).build();
+        User student = User.builder().id(7L).fullName("An").email("an@test.vn").build();
+        CourseStudent enrollment = CourseStudent.builder().id(5L).course(course).student(student)
+                .status(ClassStudentStatus.ACTIVE).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(enrollment));
+        when(studentStatRepository.findByStudentIdIn(List.of(7L))).thenReturn(List.of());
+        StudentDailyActivityRepository.StudentStudyMinutesProjection projection = mock(StudentDailyActivityRepository.StudentStudyMinutesProjection.class);
+        when(projection.getStudentId()).thenReturn(7L);
+        when(projection.getTotalStudyMinutes()).thenReturn(75L);
+        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentIdIn(List.of(7L))).thenReturn(List.of(projection));
+        when(classroomMapper.toCourseStudentDetailResponse(eq(enrollment), any(), any())).thenAnswer(invocation ->
+                CourseStudentDetailResponse.builder()
+                        .id(5L)
+                        .studentInfo(invocation.getArgument(1))
+                        .studentProgress(invocation.getArgument(2))
+                        .build());
+
+        CourseStudentDetailResponse detail = service.getStudentInCourse(1L, 10L, 7L);
+
+        assertNotNull(detail.getStudentProgress());
+        assertEquals(75, detail.getStudentProgress().getTotalStudyMinutes());
+        assertEquals(0, detail.getStudentProgress().getTotalXp());
+        assertEquals((short) 0, detail.getStudentProgress().getCurrentStreak());
+    }
+
+    @Test
     void studentDetailCarriesProfileAndAssignmentResultsOfTheCourse() {
         Course course = Course.builder().id(10L).build();
         User student = User.builder().id(7L).fullName("An").email("an@test.vn").phone("0901").build();

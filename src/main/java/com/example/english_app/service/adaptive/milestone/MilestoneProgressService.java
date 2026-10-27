@@ -1,6 +1,5 @@
 package com.example.english_app.service.adaptive.milestone;
 
-import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.dto.response.adaptive.AchievedMilestoneResponse;
 import com.example.english_app.dto.response.adaptive.MilestonesResponse;
@@ -28,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;

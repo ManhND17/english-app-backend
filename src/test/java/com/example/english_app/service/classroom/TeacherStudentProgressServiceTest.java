@@ -131,6 +131,20 @@ class TeacherStudentProgressServiceTest {
     }
 
     @Test
+    void returnsDefaultStatsWithTotalStudyMinutesWhenStatIsAbsentButActivityExists() {
+        when(onboardingRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
+        when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
+        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentId(STUDENT_ID)).thenReturn(45L);
+
+        TeacherStudentProgressResponse response = service.getProgress(TEACHER_ID, STUDENT_ID, "30d");
+
+        assertThat(response.getStats()).isNotNull();
+        assertThat(response.getStats().getTotalStudyMinutes()).isEqualTo(45);
+        assertThat(response.getStats().getTotalXp()).isEqualTo(0);
+        assertThat(response.getStats().getCurrentStreak()).isEqualTo((short) 0);
+    }
+
+    @Test
     void unexpectedErrorsAreNotHidden() {
         when(onboardingRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());
         when(studentStatRepository.findByStudentId(STUDENT_ID)).thenReturn(Optional.empty());

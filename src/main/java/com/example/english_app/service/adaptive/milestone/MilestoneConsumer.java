@@ -1,6 +1,5 @@
 package com.example.english_app.service.adaptive.milestone;
 
-import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerSkillState;
@@ -8,7 +7,6 @@ import com.example.english_app.entity.adaptive.LearningEvent;
 import com.example.english_app.entity.enums.LearnerEvidenceSource;
 import com.example.english_app.entity.enums.LearningEventType;
 import com.example.english_app.entity.enums.NotificationType;
-import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.repository.adaptive.LearnerMilestoneStore;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
@@ -21,7 +19,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;

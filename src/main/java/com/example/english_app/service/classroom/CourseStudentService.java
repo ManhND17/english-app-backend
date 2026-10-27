@@ -191,8 +191,8 @@ public class CourseStudentService {
                     .build();
 
             StudentStatResponse statInfo = null;
+            int totalStudyMinutes = studyMinutes.getOrDefault(student.getId(), 0);
             if (stat != null) {
-                int totalStudyMinutes = studyMinutes.getOrDefault(student.getId(), 0);
                 statInfo = StudentStatResponse.builder()
                         .totalXp(stat.getTotalXp())
                         .currentStreak(StreakCalculator.activeStreakShort(stat))
@@ -201,6 +201,14 @@ public class CourseStudentService {
                         .lastActivityDate(stat.getLastActivityDate())
                         .totalStudyMinutes(totalStudyMinutes)
                         .updatedAt(stat.getUpdatedAt())
+                        .build();
+            } else if (totalStudyMinutes > 0) {
+                statInfo = StudentStatResponse.builder()
+                        .totalXp(0)
+                        .currentStreak((short) 0)
+                        .longestStreak((short) 0)
+                        .streakFreezeCount((short) 0)
+                        .totalStudyMinutes(totalStudyMinutes)
                         .build();
             }
 
