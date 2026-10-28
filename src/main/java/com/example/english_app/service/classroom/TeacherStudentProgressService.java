@@ -86,6 +86,10 @@ public class TeacherStudentProgressService {
                         .email(student.getEmail())
                         .fullName(student.getFullName())
                         .avatarUrl(student.getAvatarUrl())
+                        // The admin's learning profile has no course row to take these from.
+                        .phone(student.getPhone())
+                        .isActive(student.getIsActive())
+                        .createdAt(student.getCreatedAt())
                         .build())
                 .stats(statResponse)
                 .profile(unlessNoPlacement(() -> learnerProfileService.getProfile(studentId)))
