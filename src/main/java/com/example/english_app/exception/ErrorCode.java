@@ -81,6 +81,11 @@ public enum ErrorCode {
     GOAL_SURVEY_LOCKED(5023, "Không thể thay đổi khảo sát mục tiêu sau khi đã bắt đầu bài kiểm tra phân loại", HttpStatus.CONFLICT),
     QUESTION_NOT_FOUND(5024, "Không tìm thấy câu hỏi kiểm tra phân loại", HttpStatus.NOT_FOUND),
     QUESTION_IN_USE(5025, "Câu hỏi đã được sử dụng trong bài kiểm tra phân loại; hãy vô hiệu hóa thay vì xóa", HttpStatus.CONFLICT),
+    // Final test (docs/final_assessment); FINAL_TEST_NOT_ELIGIBLE carries data.reason
+    FINAL_TEST_NOT_ELIGIBLE(5101, "Chưa đủ điều kiện làm bài kiểm tra cuối khóa", HttpStatus.CONFLICT),
+    FINAL_TEST_ALREADY_TAKEN(5102, "Bạn đã làm bài kiểm tra cuối khóa cho lộ trình này", HttpStatus.CONFLICT),
+    FINAL_REPORT_ALREADY_USED(5103, "Báo cáo này đã được dùng để tạo lộ trình mới", HttpStatus.CONFLICT),
+    FINAL_REPORT_NOT_FOUND(5104, "Không tìm thấy báo cáo cuối khóa", HttpStatus.NOT_FOUND),
 
     // AI Quota
     QUOTA_EXCEEDED(6001, "Bạn đã hết lượt sử dụng AI hôm nay. Vui lòng nâng cấp gói Premium!", HttpStatus.FORBIDDEN),

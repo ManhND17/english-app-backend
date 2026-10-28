@@ -41,6 +41,16 @@ public class RoadmapGenerationJob {
     @Column(name = "goal_survey_json", columnDefinition = "jsonb")
     private String goalSurveyJson;
 
+    /** Target the student chose for the roadmap after a final test; null = one level above {@link #cefrLevel}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_cefr", length = 2)
+    private CefrLevel targetCefr;
+
+    /** CEFR per skill from a final test ({"READING":"A2",...}) for skill modules; null = all at {@link #cefrLevel}. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "skill_levels", columnDefinition = "jsonb")
+    private String skillLevels;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default

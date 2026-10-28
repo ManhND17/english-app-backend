@@ -11,6 +11,8 @@ public enum LearningEventType {
     ROADMAP_GENERATED,
     ROADMAP_MODULE_COMPLETED,
     ROADMAP_WEEK_COMPLETED,
-    ROADMAP_COMPLETED
+    ROADMAP_COMPLETED,
+    /** End-of-roadmap test submitted (docs/final_assessment); payload like PLACEMENT_COMPLETED. */
+    FINAL_TEST_COMPLETED
 }
 

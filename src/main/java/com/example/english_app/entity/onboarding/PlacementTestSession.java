@@ -1,6 +1,7 @@
 package com.example.english_app.entity.onboarding;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -37,6 +38,16 @@ public class PlacementTestSession {
     @Column(name = "is_completed", nullable = false)
     @Builder.Default
     private Boolean isCompleted = false;
+
+    /** Onboarding placement or end-of-roadmap test; both use the same CAT and tables. */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private TestPurpose purpose = TestPurpose.PLACEMENT;
+
+    /** Roadmap version a FINAL test assesses; null for PLACEMENT. */
+    @Column(name = "roadmap_version")
+    private Integer roadmapVersion;
 
     @Column(name = "current_question_index", nullable = false)
     @Builder.Default
