@@ -212,12 +212,14 @@ google-play:
     expiring-within-hours: ${GOOGLE_PLAY_RECONCILE_EXPIRING_WITHIN_HOURS:48}
 
 auth:
-  # Quên mật khẩu bằng mã OTP 6 số gửi qua email.
+  # Mã OTP 6 số gửi qua email, dùng cho đăng ký và quên mật khẩu.
+  otp:
+    ttl: ${AUTH_OTP_TTL:10m}
+    max-attempts: ${AUTH_OTP_MAX_ATTEMPTS:5}
+    resend-cooldown: ${AUTH_OTP_RESEND_COOLDOWN:60s}
+    max-sends-per-hour: ${AUTH_OTP_MAX_SENDS_PER_HOUR:5}
   password-reset:
-    otp-ttl: ${PASSWORD_RESET_OTP_TTL:10m}
-    max-attempts: ${PASSWORD_RESET_MAX_ATTEMPTS:5}
-    resend-cooldown: ${PASSWORD_RESET_RESEND_COOLDOWN:60s}
-    max-sends-per-hour: ${PASSWORD_RESET_MAX_SENDS_PER_HOUR:5}
+    # Thời gian dùng resetToken (nhận được sau khi nhập đúng mã) để đặt mật khẩu mới.
     reset-token-ttl: ${PASSWORD_RESET_TOKEN_TTL:10m}
 
 app:

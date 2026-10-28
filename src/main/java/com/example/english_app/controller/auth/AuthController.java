@@ -5,10 +5,10 @@ import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
 import com.example.english_app.dto.request.ResetPasswordRequest;
-import com.example.english_app.dto.request.VerifyResetOtpRequest;
+import com.example.english_app.dto.request.VerifyOtpRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.AuthResponse;
-import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.dto.response.RegisterOtpResponse;
 import com.example.english_app.dto.response.VerifyResetOtpResponse;
 import com.example.english_app.service.auth.AuthService;
 import com.example.english_app.service.auth.PasswordResetService;
@@ -30,10 +30,25 @@ public class AuthController {
     private final AuthService authService;
     private final PasswordResetService passwordResetService;
 
-    @Operation(summary = "Đăng ký tài khoản mới")
+    @Operation(summary = "Đăng ký (bước 1): kiểm tra thông tin, gửi mã OTP 6 số qua email; chưa tạo tài khoản")
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<UserResponse>> register(@Valid @RequestBody RegisterRequest request) {
-        return ResponseEntity.ok(ApiResponse.success(authService.register(request)));
+    public ResponseEntity<ApiResponse<RegisterOtpResponse>> register(@Valid @RequestBody RegisterRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(authService.register(request),
+                "Mã OTP xác minh email đã được gửi"));
+    }
+
+    @Operation(summary = "Đăng ký (bước 2): xác minh mã OTP, tạo tài khoản và đăng nhập")
+    @PostMapping("/register/verify")
+    public ResponseEntity<ApiResponse<AuthResponse>> verifyRegistration(@Valid @RequestBody VerifyOtpRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                authService.verifyRegistration(request.getEmail(), request.getOtp()), "Đăng ký thành công"));
+    }
+
+    @Operation(summary = "Đăng ký: gửi lại mã OTP cho lượt đăng ký đang chờ xác minh")
+    @PostMapping("/register/resend-otp")
+    public ResponseEntity<ApiResponse<RegisterOtpResponse>> resendRegisterOtp(@RequestParam String email) {
+        return ResponseEntity.ok(ApiResponse.success(authService.resendRegisterOtp(email),
+                "Mã OTP mới đã được gửi"));
     }
 
     @Operation(summary = "Đăng nhập hệ thống")
@@ -57,7 +72,7 @@ public class AuthController {
 
     @Operation(summary = "Quên mật khẩu (bước 2): xác minh mã OTP, nhận resetToken")
     @PostMapping("/verify-reset-otp")
-    public ResponseEntity<ApiResponse<VerifyResetOtpResponse>> verifyResetOtp(@Valid @RequestBody VerifyResetOtpRequest request) {
+    public ResponseEntity<ApiResponse<VerifyResetOtpResponse>> verifyResetOtp(@Valid @RequestBody VerifyOtpRequest request) {
         return ResponseEntity.ok(ApiResponse.success(
                 passwordResetService.verifyOtp(request.getEmail(), request.getOtp()), "Mã OTP hợp lệ"));
     }

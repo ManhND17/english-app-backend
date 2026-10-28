@@ -57,6 +57,21 @@ public class EmailService {
         }
     }
 
+    /** Sign-up code: the account is created only once this code is entered in the app. Same layout as the reset code. */
+    @Async
+    public void sendRegisterOtpEmail(String email, String otp, long validMinutes) {
+        try {
+            LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
+            send(email, otp + " là mã xác minh đăng ký " + APP_NAME + " (" + now.format(SUBJECT_TIME) + ")",
+                    "register-otp",
+                    Map.of("email", email, "requestedAt", now.format(TIME), "otp", otp,
+                            "validMinutes", String.valueOf(validMinutes), "supportSentence", supportSentence()));
+            log.info("Sign-up code email sent successfully to {}", email);
+        } catch (Exception e) {
+            log.error("Failed to send sign-up code email to {}", email, e);
+        }
+    }
+
     /**
      * Welcome email after sign-up: login details, the first three steps, what the app offers, the free plan.
      * Sent in the background; a failure is only logged.

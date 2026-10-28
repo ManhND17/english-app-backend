@@ -21,6 +21,7 @@ public enum ErrorCode {
     OTP_TOO_MANY_ATTEMPTS(1014, "Nhập sai mã OTP quá nhiều lần, vui lòng gửi lại mã mới", HttpStatus.BAD_REQUEST),
     OTP_RESEND_TOO_SOON(1015, "Vui lòng chờ trước khi gửi lại mã OTP", HttpStatus.TOO_MANY_REQUESTS),
     OTP_SEND_LIMIT_REACHED(1016, "Đã gửi quá nhiều mã OTP, vui lòng thử lại sau", HttpStatus.TOO_MANY_REQUESTS),
+    REGISTRATION_EXPIRED(1017, "Phiên đăng ký đã hết hạn, vui lòng đăng ký lại", HttpStatus.BAD_REQUEST),
 
     // User
     USER_NOT_FOUND(2001, "Người dùng không tồn tại", HttpStatus.NOT_FOUND),

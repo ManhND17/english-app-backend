@@ -1,0 +1,16 @@
+Xác minh đăng ký NexLingo
+
+Bạn vừa đăng ký tài khoản NexLingo bằng email {{email}} lúc {{requestedAt}}.
+
+Mã xác minh của bạn: {{otp}}
+
+Nhập mã này vào ứng dụng NexLingo để hoàn tất đăng ký. Mã có hiệu lực trong {{validMinutes}} phút và chỉ dùng được một lần; gửi mã mới thì mã này hết hiệu lực. Tài khoản chỉ được tạo sau khi bạn nhập đúng mã.
+
+Không chia sẻ mã này với bất kỳ ai, kể cả người tự nhận là nhân viên NexLingo.
+
+Nếu bạn không đăng ký NexLingo, hãy bỏ qua email này: sẽ không có tài khoản nào được tạo.
+
+Đội ngũ NexLingo
+
+---
+Email tự động, vui lòng không trả lời{{supportSentence}}.

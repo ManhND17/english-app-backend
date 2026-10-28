@@ -39,6 +39,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
 
+    boolean existsByPhone(String phone);
+
     @Query("SELECT u.tokenVersion FROM User u WHERE u.id = :id AND u.isActive = true AND u.deletedAt IS NULL")
     Optional<Integer> findActiveTokenVersion(@Param("id") Long id);
 

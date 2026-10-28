@@ -7,10 +7,11 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/** An emailed 6-digit code: POST /auth/register/verify and POST /auth/verify-reset-otp. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-public class VerifyResetOtpRequest {
+public class VerifyOtpRequest {
     @NotBlank(message = "Email không được để trống")
     @Email(message = "Email không hợp lệ")
     private String email;

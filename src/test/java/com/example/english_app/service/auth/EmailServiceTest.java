@@ -67,6 +67,23 @@ class EmailServiceTest {
                 .doesNotContain("http").doesNotContain("{{");
     }
 
+    @Test
+    void signUpEmailCarriesTheCode() throws Exception {
+        JavaMailSender sender = mock(JavaMailSender.class);
+        when(sender.createMimeMessage()).thenReturn(new MimeMessage(Session.getInstance(new Properties())));
+        EmailService service = new EmailService(sender);
+        ReflectionTestUtils.setField(service, "fromEmail", "noreply@example.com");
+
+        service.sendRegisterOtpEmail("lan@example.com", "731204", 10);
+
+        ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(sender).send(sent.capture());
+        assertThat(sent.getValue().getSubject()).startsWith("731204 là mã xác minh đăng ký NexLingo (");
+        assertThat(text(sent.getValue()))
+                .contains("731204").contains("hoàn tất đăng ký").contains("10 phút")
+                .doesNotContain("http").doesNotContain("{{");
+    }
+
     /** Every text part of the message, decoded. */
     private static String text(jakarta.mail.Part part) throws Exception {
         Object content = part.getContent();

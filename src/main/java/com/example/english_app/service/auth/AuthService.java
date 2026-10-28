@@ -5,13 +5,14 @@ import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
 import com.example.english_app.dto.response.AuthResponse;
-import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.dto.response.RegisterOtpResponse;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.security.oauth2.OAuth2ExchangeCodeService;
+import com.example.english_app.service.auth.OtpService.Purpose;
 import com.example.english_app.service.notification.NotificationService;
 import com.example.english_app.util.EmailUtils;
 import lombok.RequiredArgsConstructor;
@@ -21,13 +22,20 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Duration;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class AuthService {
+
+    /** Sign-up details waiting in Redis with the code (OtpService data fields). */
+    private static final String PENDING_FULL_NAME = "fullName";
+    private static final String PENDING_PHONE = "phone";
+    private static final String PENDING_PASSWORD_HASH = "passwordHash";
 
     @Value("${jwt.access-token-expiration}")
     private long accessTokenExpiration;
@@ -42,18 +50,61 @@ public class AuthService {
     private final RedisTemplate<String, String> redisTemplate;
     private final OAuth2ExchangeCodeService oAuth2ExchangeCodeService;
     private final NotificationService notificationService;
+    private final OtpService otpService;
 
-    public UserResponse register(RegisterRequest request) {
+    /**
+     * Sign-up, step 1: checks the details and emails a 6-digit code. No account yet: the details (password already
+     * hashed) wait in Redis with the code until {@link #verifyRegistration}. Signing up again with the same email
+     * replaces them.
+     */
+    public RegisterOtpResponse register(RegisterRequest request) {
         String email = EmailUtils.normalize(request.getEmail());
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw ErrorCode.EMAIL_ALREADY_EXISTS.toException();
+        }
+        String phone = StringUtils.hasText(request.getPhone()) ? request.getPhone().trim() : "";
+        if (!phone.isEmpty() && userRepository.existsByPhone(phone)) {
+            throw ErrorCode.PHONE_ALREADY_EXISTS.toException();
+        }
+        otpService.checkSendLimits(Purpose.REGISTER, email);
+
+        String otp = otpService.issue(Purpose.REGISTER, email, Map.of(
+                PENDING_FULL_NAME, request.getFullName().trim(),
+                PENDING_PHONE, phone,
+                PENDING_PASSWORD_HASH, passwordEncoder.encode(request.getPassword())));
+        emailService.sendRegisterOtpEmail(email, otp, otpService.ttl().toMinutes());
+        return registerOtpResponse(email);
+    }
+
+    /** Sign-up: a new code for a sign-up that is still waiting (details kept, lifetime and attempts restarted). */
+    public RegisterOtpResponse resendRegisterOtp(String rawEmail) {
+        String email = EmailUtils.normalize(rawEmail);
+        if (!otpService.isPending(Purpose.REGISTER, email)) {
+            throw ErrorCode.REGISTRATION_EXPIRED.toException();
+        }
+        otpService.checkSendLimits(Purpose.REGISTER, email);
+
+        String otp = otpService.reissue(Purpose.REGISTER, email, ErrorCode.REGISTRATION_EXPIRED);
+        emailService.sendRegisterOtpEmail(email, otp, otpService.ttl().toMinutes());
+        return registerOtpResponse(email);
+    }
+
+    /**
+     * Sign-up, step 2: a right code creates the student account from the waiting details and signs them in.
+     * The email is checked again: it may have been taken (e.g. with Google) while the code was on its way.
+     */
+    public AuthResponse verifyRegistration(String rawEmail, String otp) {
+        String email = EmailUtils.normalize(rawEmail);
+        Map<String, String> pending = otpService.verify(Purpose.REGISTER, email, otp);
         if (userRepository.findByEmail(email).isPresent()) {
             throw ErrorCode.EMAIL_ALREADY_EXISTS.toException();
         }
 
         User user = new User();
         user.setEmail(email);
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
-        user.setFullName(request.getFullName().trim());
-        user.setPhone(request.getPhone());
+        user.setPassword(pending.get(PENDING_PASSWORD_HASH));
+        user.setFullName(pending.get(PENDING_FULL_NAME));
+        user.setPhone(StringUtils.hasText(pending.get(PENDING_PHONE)) ? pending.get(PENDING_PHONE) : null);
         user.setRole(Role.STUDENT);
         user.setProvider(AuthProvider.LOCAL);
         user.setIsActive(true);
@@ -64,7 +115,14 @@ public class AuthService {
         // Sent asynchronously; saveAndFlush above ensures DB constraints succeed before dispatching mail
         emailService.sendWelcomeEmail(user.getEmail(), user.getFullName());
 
-        return toUserResponse(user);
+        String accessToken = tokenService.generateAccessToken(user);
+        String refreshToken = tokenService.generateRefreshToken(user);
+        storeRefreshToken(user, refreshToken);
+        return buildAuthResponse(user, accessToken, refreshToken);
+    }
+
+    private RegisterOtpResponse registerOtpResponse(String email) {
+        return new RegisterOtpResponse(email, otpService.ttl().toSeconds(), otpService.resendCooldown().toSeconds());
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -208,20 +266,6 @@ public class AuthService {
                 .onboardingCompleted(Role.STUDENT.equals(user.getRole())
                         ? Boolean.TRUE.equals(user.getOnboardingCompleted())
                         : null)
-                .build();
-    }
-
-    private UserResponse toUserResponse(User user) {
-        return UserResponse.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .fullName(user.getFullName())
-                .phone(user.getPhone())
-                .role(user.getRole() != null ? user.getRole().name() : null)
-                .avatarUrl(user.getAvatarUrl())
-                .provider(user.getProvider() != null ? user.getProvider().name() : null)
-                .isActive(user.getIsActive())
-                .createdAt(user.getCreatedAt())
                 .build();
     }
 }

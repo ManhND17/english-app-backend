@@ -5,6 +5,7 @@ import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
 import com.example.english_app.dto.response.AuthResponse;
+import com.example.english_app.dto.response.RegisterOtpResponse;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -26,11 +27,13 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -48,6 +51,7 @@ class AuthServiceTest {
     @Mock private ValueOperations<String, String> valueOperations;
     @Mock private OAuth2ExchangeCodeService exchangeCodeService;
     @Mock private NotificationService notificationService;
+    @Mock private OtpService otpService;
 
     @InjectMocks private AuthService authService;
 
@@ -58,18 +62,86 @@ class AuthServiceTest {
     }
 
     @Test
-    void registeringWelcomesTheNewStudent() {
+    void registeringEmailsACodeAndCreatesNoAccountYet() {
         RegisterRequest request = new RegisterRequest();
         request.setEmail(" Lan@Example.com ");
-        request.setFullName("Lan");
+        request.setFullName(" Lan ");
         request.setPassword("secret123");
         when(userRepository.findByEmail("lan@example.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.encode("secret123")).thenReturn("hashed");
+        when(otpService.issue(eq(OtpService.Purpose.REGISTER), eq("lan@example.com"), any())).thenReturn("042917");
+        when(otpService.ttl()).thenReturn(Duration.ofMinutes(10));
+        when(otpService.resendCooldown()).thenReturn(Duration.ofSeconds(60));
 
-        authService.register(request);
+        RegisterOtpResponse response = authService.register(request);
 
-        verify(notificationService).sendWelcome(argThat(user ->
-                "lan@example.com".equals(user.getEmail())));
+        assertThat(response).isEqualTo(new RegisterOtpResponse("lan@example.com", 600, 60));
+        verify(otpService).checkSendLimits(OtpService.Purpose.REGISTER, "lan@example.com");
+        verify(otpService).issue(OtpService.Purpose.REGISTER, "lan@example.com",
+                Map.of("fullName", "Lan", "phone", "", "passwordHash", "hashed"));
+        verify(emailService).sendRegisterOtpEmail("lan@example.com", "042917", 10L);
+        verify(userRepository, never()).saveAndFlush(any());
+        verify(emailService, never()).sendWelcomeEmail(any(), any());
+    }
+
+    @Test
+    void registeringWithATakenPhoneSendsNoCode() {
+        RegisterRequest request = new RegisterRequest("lan@example.com", "Lan", "secret123", "0912345678");
+        when(userRepository.findByEmail("lan@example.com")).thenReturn(Optional.empty());
+        when(userRepository.existsByPhone("0912345678")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.PHONE_ALREADY_EXISTS));
+        verify(otpService, never()).issue(any(), any(), any());
+    }
+
+    @Test
+    void theRightCodeCreatesTheStudentAndSignsThemIn() {
+        when(otpService.verify(OtpService.Purpose.REGISTER, "lan@example.com", "042917"))
+                .thenReturn(Map.of("fullName", "Lan", "phone", "", "passwordHash", "hashed"));
+        when(userRepository.findByEmail("lan@example.com")).thenReturn(Optional.empty());
+        when(userRepository.saveAndFlush(any())).thenAnswer(saved -> {
+            User user = saved.getArgument(0);
+            user.setId(42L);
+            return user;
+        });
+        when(tokenService.generateAccessToken(any())).thenReturn("access");
+        when(tokenService.generateRefreshToken(any())).thenReturn("refresh");
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+
+        AuthResponse response = authService.verifyRegistration(" Lan@Example.com ", "042917");
+
+        verify(userRepository).saveAndFlush(argThat(user -> "lan@example.com".equals(user.getEmail())
+                && "hashed".equals(user.getPassword()) && "Lan".equals(user.getFullName())
+                && user.getPhone() == null && user.getRole() == Role.STUDENT
+                && user.getProvider() == AuthProvider.LOCAL));
+        verify(notificationService).sendWelcome(argThat(user -> "lan@example.com".equals(user.getEmail())));
         verify(emailService).sendWelcomeEmail("lan@example.com", "Lan");
+        assertThat(response.getAccessToken()).isEqualTo("access");
+        assertThat(response.getRefreshToken()).isEqualTo("refresh");
+    }
+
+    @Test
+    void anEmailTakenWhileTheCodeWasPendingIsNotRegisteredTwice() {
+        when(otpService.verify(OtpService.Purpose.REGISTER, "lan@example.com", "042917"))
+                .thenReturn(Map.of("fullName", "Lan", "phone", "", "passwordHash", "hashed"));
+        when(userRepository.findByEmail("lan@example.com")).thenReturn(Optional.of(student(AuthProvider.GOOGLE)));
+
+        assertThatThrownBy(() -> authService.verifyRegistration("lan@example.com", "042917"))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.EMAIL_ALREADY_EXISTS));
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void resendingWithoutAPendingSignUpFails() {
+        when(otpService.isPending(OtpService.Purpose.REGISTER, "lan@example.com")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.resendRegisterOtp("lan@example.com"))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.REGISTRATION_EXPIRED));
+        verify(emailService, never()).sendRegisterOtpEmail(any(), any(), anyLong());
     }
 
     @Test
