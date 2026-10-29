@@ -1,7 +1,13 @@
 # Mobile API integration notes
 
-Tài liệu này tổng hợp các contract mobile đã thay đổi. Đợt sửa lỗi 23/10/2026 (việc app phải sửa / kiểm tra):
-[mobile_changes_2026-10-23.md](mobile_changes_2026-10-23.md). Contract chuyên biệt:
+Tài liệu này tổng hợp các contract mobile đã thay đổi. Các đợt thay đổi gần đây:
+
+- Đợt 29/10/2026 (TTS token, avatar upload, rate-limit IPA, chuẩn hóa streak): [mobile_changes_2026-10-29.md](mobile_changes_2026-10-29.md)
+- Đợt 28/10/2026 (Đăng ký xác minh OTP): [mobile_changes_2026-10-28.md](mobile_changes_2026-10-28.md)
+- Đợt 27/10/2026 (Quên mật khẩu OTP): [mobile_changes_2026-10-27.md](mobile_changes_2026-10-27.md)
+- Đợt 23/10/2026: [mobile_changes_2026-10-23.md](mobile_changes_2026-10-23.md)
+
+Contract chuyên biệt:
 
 - Onboarding/placement/weekly roadmap: [module_0/README.md](module_0/README.md)
 - Today Plan và adaptive learning: [module_5/mobile_integration_guide.md](module_5/mobile_integration_guide.md)
