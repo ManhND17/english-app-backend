@@ -104,7 +104,7 @@ class Module0And1FlowTest {
     @Mock private com.example.english_app.repository.ipa.IpaExampleWordRepository exampleWordRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
 
-    @InjectMocks private IpaServiceImpl ipaService;
+    private IpaServiceImpl ipaService;
     private IpaPronunciationServiceImpl ipaPronunciationService;
 
     private User mockUser;
@@ -116,6 +116,17 @@ class Module0And1FlowTest {
                 .email("student@test.com")
                 .fullName("Nguyễn Văn Học")
                 .build();
+
+        ipaService = new IpaServiceImpl(
+                ipaPhonemeRepository,
+                bookmarkRepository,
+                userRepository,
+                practiceLogRepository,
+                minimalPairRepository,
+                ruleRepository,
+                objectMapper,
+                new com.example.english_app.service.ipa.IpaPhonemeDetailCache(ipaPhonemeRepository)
+        );
 
         ipaPronunciationService = new IpaPronunciationServiceImpl(
                 audioAssessmentPort,

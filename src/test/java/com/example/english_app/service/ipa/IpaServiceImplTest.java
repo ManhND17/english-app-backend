@@ -9,14 +9,17 @@ import com.example.english_app.entity.ipa.IpaPhoneme;
 import com.example.english_app.entity.ipa.StudentPhonemeBookmarkId;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.repository.ipa.IpaMinimalPairRepository;
 import com.example.english_app.repository.ipa.IpaPhonemeRepository;
+import com.example.english_app.repository.ipa.IpaPronunciationRuleRepository;
+import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.ipa.StudentPhonemeBookmarkRepository;
+import com.example.english_app.repository.user.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -36,17 +39,32 @@ import static org.mockito.Mockito.*;
 @DisplayName("IpaServiceImpl Unit Tests")
 class IpaServiceImplTest {
 
-    @Mock private IpaPhonemeRepository             phonemeRepository;
+    @Mock private IpaPhonemeRepository phonemeRepository;
     @Mock private StudentPhonemeBookmarkRepository bookmarkRepository;
-    @Mock private UserRepository                   userRepository;
+    @Mock private UserRepository userRepository;
+    @Mock private PronunciationPracticeLogRepository practiceLogRepository;
+    @Mock private IpaMinimalPairRepository minimalPairRepository;
+    @Mock private IpaPronunciationRuleRepository ruleRepository;
+    @Mock private ObjectMapper objectMapper;
 
-    @InjectMocks
+    private IpaPhonemeDetailCache phonemeDetailCache;
     private IpaServiceImpl ipaService;
 
     private IpaPhoneme mockPhoneme;
 
     @BeforeEach
     void setUp() {
+        phonemeDetailCache = new IpaPhonemeDetailCache(phonemeRepository);
+        ipaService = new IpaServiceImpl(
+                phonemeRepository,
+                bookmarkRepository,
+                userRepository,
+                practiceLogRepository,
+                minimalPairRepository,
+                ruleRepository,
+                objectMapper,
+                phonemeDetailCache
+        );
         mockPhoneme = IpaPhoneme.builder()
                 .id((short) 1)
                 .symbol("ʃ")
@@ -142,5 +160,24 @@ class IpaServiceImplTest {
         assertThat(result.isBookmarked()).isFalse();
         assertThat(result.getPhonemeId()).isEqualTo((short) 1);
         verify(bookmarkRepository).deleteById(any(StudentPhonemeBookmarkId.class));
+    }
+
+    @Test
+    void getPhonemeDetail_withUserId_attachesBookmarkStatus() {
+        given(phonemeRepository.findByIdWithWords((short) 1)).willReturn(Optional.of(mockPhoneme));
+        given(bookmarkRepository.existsById(new StudentPhonemeBookmarkId(1L, (short) 1))).willReturn(true);
+
+        IpaPhonemeDetailResponse detail = ipaService.getPhonemeDetail(1L, (short) 1);
+
+        assertThat(detail.isBookmarked()).isTrue();
+        assertThat(detail.symbol()).isEqualTo("ʃ");
+    }
+
+    @Test
+    void phonemeDetailCacheHasCacheableAnnotation() throws NoSuchMethodException {
+        var method = IpaPhonemeDetailCache.class.getMethod("getPhonemeDetail", Short.class);
+        var cacheable = method.getAnnotation(org.springframework.cache.annotation.Cacheable.class);
+        assertThat(cacheable).isNotNull();
+        assertThat(cacheable.value()).contains("ipa_phoneme_detail_v2");
     }
 }
