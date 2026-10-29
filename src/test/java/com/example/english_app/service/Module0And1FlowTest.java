@@ -90,7 +90,6 @@ class Module0And1FlowTest {
     @Mock private RoadmapProgressService roadmapProgressService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Mock private LearningActivityEvents learningActivityEvents;
-    @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
 
     @InjectMocks private OnboardingLifecycleService lifecycleService;
     @InjectMocks private PlacementTestService placementTestService;
@@ -179,11 +178,10 @@ class Module0And1FlowTest {
             assertThat(result.isRoadmapGenerated()).isFalse();
             assertThat(result.getDiagnosticTips()).isNotEmpty();
 
-            verify(onboardingRepository, atLeastOnce()).save(argThat(saved ->
+            verify(roadmapJobService).requestNewVersion(argThat(saved ->
                     saved.getPlacementCefrLevel() == CefrLevel.A1 &&
                     saved.getPlacementVocabScore() == 20
-            ));
-            verify(roadmapJobService).enqueue(1L, 1, CefrLevel.A1, "{}");
+            ), eq(1L), eq(CefrLevel.A1));
         }
 
         @Test
@@ -307,6 +305,7 @@ class Module0And1FlowTest {
             assertThat(ob.getRoadmapGenerationVersion()).isEqualTo(4);
             assertThat(ob.getOnboardingCompleted()).isFalse();
             assertThat(mockUser.getOnboardingCompleted()).isFalse();
+            verify(roadmapJobService).supersedeCurrentVersion(1L);
             verify(onboardingRepository).save(ob);
         }
     }

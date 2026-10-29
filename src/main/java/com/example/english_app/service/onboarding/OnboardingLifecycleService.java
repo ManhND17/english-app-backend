@@ -414,19 +414,14 @@ public class OnboardingLifecycleService {
         log.info("Onboarding completed for user {}", userId);
     }
 
-    /**
-     * Reset toàn bộ kết quả onboarding và placement test (chỉ ADMIN được gọi — guard ở Controller).
-     * Đảm bảo tất cả fields — kể cả dailyGoalXp và reminderTime — được reset về giá trị mặc định
-     * để tránh getStatus() trả settingsDone=true sau khi reset.
-     */
     public void resetOnboarding(Long userId) {
-        // Serialize reset with start/skip and lock the active session so an in-flight final answer
-        // cannot republish placement state after the reset.
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         requireStudent(user);
         Optional<PlacementTestSession> activeSession =
                 sessionRepository.findActiveByStudentIdForUpdate(userId);
+
+        roadmapJobService.supersedeCurrentVersion(userId);
 
         onboardingRepository.findByStudentId(userId).ifPresent(ob -> {
             ob.setGoalSurveyJson(null);
@@ -505,17 +500,7 @@ public class OnboardingLifecycleService {
     }
 
     private void queueRoadmapRegeneration(StudentOnboarding onboarding, Long userId) {
-        int nextVersion = Optional.ofNullable(onboarding.getRoadmapGenerationVersion()).orElse(0) + 1;
-        LocalDateTime now = LocalDateTime.now();
-        onboarding.setRoadmapJson(null);
-        onboarding.setRoadmapStatus(RoadmapGenerationStatus.PENDING);
-        onboarding.setRoadmapGenerationVersion(nextVersion);
-        onboarding.setRoadmapGenerationAttempts(0);
-        onboarding.setRoadmapLastError(null);
-        onboarding.setRoadmapUpdatedAt(now);
-        onboardingRepository.save(onboarding);
-        roadmapJobService.enqueue(
-                userId, nextVersion, onboarding.getPlacementCefrLevel(), onboarding.getGoalSurveyJson());
+        roadmapJobService.requestNewVersion(onboarding, userId, onboarding.getPlacementCefrLevel());
     }
 
     private boolean isRoadmapReady(StudentOnboarding onboarding) {

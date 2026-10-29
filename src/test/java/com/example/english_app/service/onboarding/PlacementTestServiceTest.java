@@ -56,7 +56,6 @@ class PlacementTestServiceTest {
     @Mock private PlacementSessionExpiryService expiryService;
     @Mock private RoadmapJobService roadmapJobService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
-    @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks
@@ -296,7 +295,7 @@ class PlacementTestServiceTest {
                         .isEqualTo(ErrorCode.GOAL_SURVEY_REQUIRED));
 
         verify(sessionRepository, never()).findActiveByStudentIdForUpdate(anyLong());
-        verify(roadmapJobService, never()).enqueue(anyLong(), anyInt(), any(), any());
+        verify(roadmapJobService, never()).requestNewVersion(any(), anyLong(), any());
     }
 
     @Test
@@ -314,7 +313,7 @@ class PlacementTestServiceTest {
 
         assertThat(session.getIsCompleted()).isFalse();
         verify(resultFactory, never()).calculateAllSkills(anyList());
-        verify(roadmapJobService, never()).enqueue(anyLong(), anyInt(), any(), any());
+        verify(roadmapJobService, never()).requestNewVersion(any(), anyLong(), any());
     }
 
     @Test
@@ -350,6 +349,7 @@ class PlacementTestServiceTest {
         assertThat(session.getIsCompleted()).isTrue();
         assertThat(session.getCurrentQuestionId()).isNull();
         verify(questionRepository, never()).findBestAvailableForPlacement(anyLong(), anyString(), anyInt());
+        verify(roadmapJobService).requestNewVersion(eq(onboarding), eq(1L), eq(CefrLevel.B1));
     }
 
     private Question question(Long id, Skill skill, QuestionType type, String correctAnswer) {

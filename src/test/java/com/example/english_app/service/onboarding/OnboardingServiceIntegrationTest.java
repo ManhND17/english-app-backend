@@ -49,7 +49,6 @@ class PlacementTestServiceIntegrationTest {
     @Mock private PlacementSessionExpiryService expiryService;
     @Mock private RoadmapJobService roadmapJobService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
-    @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
     @InjectMocks
@@ -111,8 +110,7 @@ class PlacementTestServiceIntegrationTest {
 
         assertThat(result).isSameAs(expected);
         assertThat(session.getIsCompleted()).isTrue();
-        verify(onboardingRepository).save(onboarding);
-        verify(roadmapJobService).enqueue(1L, 1, CefrLevel.B1, "{}");
+        verify(roadmapJobService).requestNewVersion(eq(onboarding), eq(1L), eq(CefrLevel.B1));
         ArgumentCaptor<LearningEventRequest> event = ArgumentCaptor.forClass(LearningEventRequest.class);
         verify(learningEventOutboxService).saveOutbox(event.capture());
         assertThat(event.getValue().getEventType()).isEqualTo(LearningEventType.PLACEMENT_COMPLETED);

@@ -340,6 +340,48 @@ class RoadmapJobServiceTest {
         assertThat(resetOnboarding.getRoadmapJson()).isNull();
     }
 
+    @Test
+    void supersedeCurrentVersion_marksAllActiveVersionsAsSuperseded() {
+        com.example.english_app.entity.adaptive.RoadmapVersion v1 = com.example.english_app.entity.adaptive.RoadmapVersion.builder()
+                .studentId(7L).roadmapVersion(1).build();
+        when(roadmapVersionRepository.findByStudentIdAndSupersededAtIsNull(7L)).thenReturn(List.of(v1));
+
+        service.supersedeCurrentVersion(7L);
+
+        assertThat(v1.getSupersededAt()).isNotNull();
+    }
+
+    @Test
+    void requestNewVersion_incrementsVersionSupersedesOldAndEnqueuesJob() {
+        StudentOnboarding onboarding = StudentOnboarding.builder()
+                .student(com.example.english_app.entity.user.User.builder().id(7L).build())
+                .roadmapGenerationVersion(1)
+                .roadmapStatus(RoadmapGenerationStatus.READY)
+                .roadmapJson("{\"old\":true}")
+                .goalSurveyJson("{\"goal\":\"WORK\"}")
+                .build();
+        com.example.english_app.entity.adaptive.RoadmapVersion v1 = com.example.english_app.entity.adaptive.RoadmapVersion.builder()
+                .studentId(7L).roadmapVersion(1).build();
+        when(roadmapVersionRepository.findByStudentIdAndSupersededAtIsNull(7L)).thenReturn(List.of(v1));
+        when(jobRepository.existsByStudentIdAndGenerationVersion(7L, 2)).thenReturn(false);
+
+        service.requestNewVersion(onboarding, 7L, CefrLevel.B1);
+
+        assertThat(v1.getSupersededAt()).isNotNull();
+        assertThat(onboarding.getRoadmapGenerationVersion()).isEqualTo(2);
+        assertThat(onboarding.getRoadmapStatus()).isEqualTo(RoadmapGenerationStatus.PENDING);
+        assertThat(onboarding.getRoadmapJson()).isNull();
+        assertThat(onboarding.getRoadmapGenerationAttempts()).isEqualTo(0);
+        assertThat(onboarding.getRoadmapLastError()).isNull();
+        verify(onboardingRepository).save(onboarding);
+
+        ArgumentCaptor<RoadmapGenerationJob> jobCaptor = ArgumentCaptor.forClass(RoadmapGenerationJob.class);
+        verify(jobRepository).save(jobCaptor.capture());
+        assertThat(jobCaptor.getValue().getGenerationVersion()).isEqualTo(2);
+        assertThat(jobCaptor.getValue().getStudentId()).isEqualTo(7L);
+        assertThat(jobCaptor.getValue().getCefrLevel()).isEqualTo(CefrLevel.B1);
+    }
+
     private RoadmapGenerationJob job(int version) {
         return RoadmapGenerationJob.builder()
                 .id(11L)
