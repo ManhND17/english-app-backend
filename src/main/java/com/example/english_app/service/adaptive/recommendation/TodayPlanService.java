@@ -25,7 +25,12 @@ import com.example.english_app.service.onboarding.GoalSurveyParser;
 import com.example.english_app.util.StreakCalculator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.OptimisticLockException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.retry.annotation.Backoff;
+import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,7 +73,16 @@ public class TodayPlanService {
     private final TodayPlanFreshness freshness;
     private final AdaptiveRecommendationProperties properties;
     private final ObjectMapper objectMapper;
+    private final EntityManager entityManager;
 
+    @Retryable(
+            retryFor = {
+                ObjectOptimisticLockingFailureException.class,
+                OptimisticLockException.class
+            },
+            maxAttempts = 2,
+            backoff = @Backoff(delay = 50)
+    )
     @Transactional
     public TodayPlanResponse getTodayPlan(Long studentId, Integer requestedBudgetMinutes) {
         LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
@@ -101,6 +115,9 @@ public class TodayPlanService {
                 roadmap.progress());
 
         TodayPlan plan = planRepository.findForUpdate(studentId, today, AppTimeZone.ID).orElse(null);
+        if (plan != null) {
+            entityManager.refresh(plan);
+        }
         List<TodayPlanItem> items = plan == null
                 ? new ArrayList<>()
                 : new ArrayList<>(itemRepository.findByPlanIdOrderByPositionAsc(plan.getId()));

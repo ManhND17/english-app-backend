@@ -29,6 +29,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,6 +56,7 @@ class TodayPlanServiceTest {
     @Mock private StudentDailyActivityRepository dailyActivityRepository;
     @Mock private GoalSurveyParser goalSurveyParser;
     @Mock private TodayPlanFreshness freshness;
+    @Mock private jakarta.persistence.EntityManager entityManager;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TodayPlanService service;
@@ -98,7 +101,8 @@ class TodayPlanServiceTest {
                 goalSurveyParser,
                 freshness,
                 properties,
-                objectMapper);
+                objectMapper,
+                entityManager);
     }
 
     @Test
@@ -190,5 +194,36 @@ class TodayPlanServiceTest {
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.getTodayPlan(1L, null))
                 .hasMessage("rebuild reached");
+    }
+
+    @Test
+    void refreshesExistingPlanAfterLocking() {
+        User user = User.builder().id(1L).build();
+        StudentOnboarding onboarding = StudentOnboarding.builder().student(user).roadmapJson("{}").build();
+        LearnerProfile profile = LearnerProfile.builder().studentId(1L).profileVersion(1L).build();
+        RoadmapProgressResponse progress = RoadmapProgressResponse.builder().roadmapVersion(1).milestones(List.of()).build();
+        TodayPlan existing = TodayPlan.builder()
+                .id(99L).studentId(1L).revision(1).budgetMinutes(15).inputHash("old-hash")
+                .generatedAt(LocalDateTime.now()).expiresAt(LocalDateTime.now().plusDays(1))
+                .build();
+
+        when(onboardingRepository.findByStudentIdWithUser(1L)).thenReturn(Optional.of(onboarding));
+        when(goalSurveyParser.parse(any())).thenReturn(new GoalSurveyParser.ParsedGoalSurvey(
+                com.example.english_app.entity.enums.LearningGoal.GENERAL, List.of(), List.of(), 15));
+        when(freshness.isFresh(any(), org.mockito.ArgumentMatchers.eq(15), any())).thenReturn(false);
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+        when(learnerProfileService.ensureProfile(1L)).thenReturn(profile);
+        when(skillRepository.findByStudentIdOrderBySkillAsc(1L)).thenReturn(List.of());
+        when(roadmapProgressService.compute(onboarding)).thenReturn(
+                new RoadmapProgressService.RoadmapProgressResult(new RoadmapResponse(), progress));
+        when(planRepository.findForUpdate(any(), any(), any())).thenReturn(Optional.of(existing));
+        when(itemRepository.findByPlanIdOrderByPositionAsc(99L)).thenReturn(new ArrayList<>());
+        when(statRepository.findByStudentId(1L)).thenReturn(Optional.empty());
+        when(dailyActivityRepository.findByStudentIdAndActivityDate(any(), any())).thenReturn(Optional.empty());
+        when(completionService.hasLearningActivitySince(any(), any())).thenReturn(false);
+
+        service.getTodayPlan(1L, null);
+
+        verify(entityManager).refresh(existing);
     }
 }
