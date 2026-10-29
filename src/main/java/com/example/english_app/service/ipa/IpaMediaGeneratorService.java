@@ -12,15 +12,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Service điều phối tự động sinh file âm thanh bằng Azure TTS và upload lên Azure Blob Storage.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -32,15 +27,7 @@ public class IpaMediaGeneratorService {
     private final AzureTtsService ttsService;
     private final AzureBlobStorageService blobStorageService;
 
-    /**
-     * Tự động quét DB, sinh âm thanh qua Azure TTS và lưu vào Azure Blob Storage.
-     *
-     * @param overwriteAll nếu true sẽ sinh lại toàn bộ kể cả khi đã có link Azure.
-     *                     nếu false chỉ sinh cho những record chưa có link Azure Blob Storage.
-     * @return Báo cáo kết quả
-     */
     @CacheEvict(value = {"ipa_phonemes_v2", "ipa_phoneme_detail_v2"}, allEntries = true)
-    @Transactional
     public Map<String, Object> generateAllIpaAudio(boolean overwriteAll) {
         log.info("Starting batch IPA audio generation with Azure TTS (overwriteAll={})...", overwriteAll);
 
@@ -48,7 +35,6 @@ public class IpaMediaGeneratorService {
         int wordsUpdated = 0;
         int pairsUpdated = 0;
 
-        // 1. Xử lý âm vị (Phonemes)
         List<IpaPhoneme> phonemes = phonemeRepository.findAll();
         for (IpaPhoneme phoneme : phonemes) {
             boolean needMale = overwriteAll || isPlaceholder(phoneme.getAudioMaleUrl());

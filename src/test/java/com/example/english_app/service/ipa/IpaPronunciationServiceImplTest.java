@@ -57,13 +57,26 @@ class IpaPronunciationServiceImplTest {
     @Mock private MultipartFile audioFile;
     @Mock private LearningActivityEvents learningActivityEvents;
 
-    @InjectMocks
+    private IpaPronunciationStore store;
     private IpaPronunciationServiceImpl pronunciationService;
 
     private IpaExampleWord mockExampleWord;
 
     @BeforeEach
     void setUp() throws Exception {
+        store = new IpaPronunciationStore(
+                practiceLogRepository,
+                userRepository,
+                studentStatRepository,
+                eventPublisher,
+                learningActivityEvents
+        );
+        pronunciationService = new IpaPronunciationServiceImpl(
+                audioAssessmentPort,
+                exampleWordRepository,
+                objectMapper,
+                store
+        );
         pronunciationService.resetBurstCounters();
         pronunciationService.setMaxAttemptsPerMinute(20);
         mockExampleWord = IpaExampleWord.builder()
@@ -299,6 +312,16 @@ class IpaPronunciationServiceImplTest {
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RATE_LIMIT_EXCEEDED));
 
         verify(audioAssessmentPort, times(2)).assess(any(), eq("ship"));
+    }
+
+    @Test
+    void assessMethodIsNotTransactionalWhileStoreRecordMethodIs() throws NoSuchMethodException {
+        assertThat(IpaPronunciationServiceImpl.class.getMethod("assess", Long.class, Long.class, MultipartFile.class)
+                .isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class)).isFalse();
+
+        assertThat(IpaPronunciationStore.class.getMethod("recordAssessmentResult",
+                Long.class, Long.class, Short.class, Short.class, Short.class, Short.class, Boolean.class, String.class)
+                .isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class)).isTrue();
     }
 
     private static WordMaxScoreProjection wordScore(Long refId, Short maxScore) {
