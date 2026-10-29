@@ -103,6 +103,11 @@ class PlacementTestServiceIntegrationTest {
         when(resultFactory.calculateAllSkills(anyList())).thenReturn(scores);
         when(resultFactory.calculateFinalCefrMedian(anyMap())).thenReturn(CefrLevel.B1);
         when(onboardingRepository.findByStudentId(1L)).thenReturn(Optional.of(onboarding));
+        doAnswer(invocation -> {
+            StudentOnboarding target = invocation.getArgument(0);
+            target.setRoadmapGenerationVersion(1);
+            return null;
+        }).when(roadmapJobService).requestNewVersion(eq(onboarding), eq(1L), eq(CefrLevel.B1));
         when(resultFactory.buildResponse(eq(CefrLevel.B1), anyMap(), eq(scores), anyList(),
                 isNull(), eq(false))).thenReturn(expected);
 
