@@ -123,7 +123,7 @@ class TodayPlanServiceTest {
                 15));
         when(learnerProfileService.ensureProfile(1L)).thenReturn(profile);
         when(skillRepository.findByStudentIdOrderBySkillAsc(1L)).thenReturn(List.of());
-        when(roadmapProgressService.recalculateAll(onboarding)).thenReturn(
+        when(roadmapProgressService.compute(onboarding)).thenReturn(
                 new RoadmapProgressService.RoadmapProgressResult(new RoadmapResponse(), progress));
         when(planRepository.findForUpdate(any(), any(), any())).thenReturn(Optional.empty());
         when(planRepository.saveAndFlush(any())).thenAnswer(invocation -> {
@@ -175,7 +175,7 @@ class TodayPlanServiceTest {
         assertThat(response.getActivities()).singleElement()
                 .satisfies(activity -> assertThat(activity.getRecommendationId()).isEqualTo("r1"));
         verify(userRepository, never()).findByIdForUpdate(any());
-        verify(roadmapProgressService, never()).recalculateAll(any(StudentOnboarding.class));
+        verify(roadmapProgressService, never()).compute(any(StudentOnboarding.class));
         verify(planRepository, never()).save(any());
     }
 

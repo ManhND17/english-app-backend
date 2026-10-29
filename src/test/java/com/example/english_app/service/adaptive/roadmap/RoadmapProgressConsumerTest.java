@@ -67,7 +67,7 @@ class RoadmapProgressConsumerTest {
                 .milestones(List.of(milestone))
                 .build();
         when(onboardingRepository.findByStudentId(7L)).thenReturn(Optional.of(onboarding));
-        when(progressService.recalculateAll(onboarding)).thenReturn(
+        when(progressService.persist(onboarding)).thenReturn(
                 new RoadmapProgressService.RoadmapProgressResult(
                         RoadmapResponse.builder().build(), progress));
 

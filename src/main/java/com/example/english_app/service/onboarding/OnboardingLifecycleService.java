@@ -260,7 +260,7 @@ public class OnboardingLifecycleService {
         }
 
         try {
-            return roadmapProgressService.recalculateAll(ob).roadmap();
+            return roadmapProgressService.compute(ob).roadmap();
         } catch (IllegalStateException e) {
             log.error("Failed to resolve roadmap for user {}", userId, e);
             throw ErrorCode.SYSTEM_ERROR.toException();
@@ -286,10 +286,7 @@ public class OnboardingLifecycleService {
         return getRoadmapGenerationStatus(userId);
     }
 
-    /**
-     * Lấy tiến độ học tập trên lộ trình (Roadmap Progress).
-     */
-    @Transactional
+    @Transactional(readOnly = true)
     public RoadmapProgressResponse getRoadmapProgress(Long userId) {
         StudentOnboarding ob = onboardingRepository.findByStudentId(userId)
                 .orElseThrow(() -> ErrorCode.SYSTEM_ERROR.toException());
@@ -299,7 +296,7 @@ public class OnboardingLifecycleService {
         }
 
         try {
-            return roadmapProgressService.recalculateAll(ob).progress();
+            return roadmapProgressService.compute(ob).progress();
         } catch (IllegalStateException e) {
             log.error("Failed to calculate roadmap progress for user {}", userId, e);
             throw ErrorCode.SYSTEM_ERROR.toException();

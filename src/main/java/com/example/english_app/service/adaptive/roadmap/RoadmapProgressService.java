@@ -44,15 +44,41 @@ public class RoadmapProgressService {
     private final PronunciationPracticeLogRepository pronunciationPracticeLogRepository;
     private final SkillExerciseAttemptRepository skillExerciseAttemptRepository;
 
-    @Transactional
-    public RoadmapProgressResult recalculateAll(Long studentId) {
+    @Transactional(readOnly = true)
+    public RoadmapProgressResult compute(Long studentId) {
         StudentOnboarding onboarding = onboardingRepository.findByStudentId(studentId)
                 .orElseThrow(() -> ErrorCode.ROADMAP_NOT_GENERATED.toException());
-        return recalculateAll(onboarding);
+        return compute(onboarding);
+    }
+
+    @Transactional(readOnly = true)
+    public RoadmapProgressResult compute(StudentOnboarding onboarding) {
+        return calculate(onboarding, false);
+    }
+
+    @Transactional
+    public RoadmapProgressResult persist(Long studentId) {
+        StudentOnboarding onboarding = onboardingRepository.findByStudentId(studentId)
+                .orElseThrow(() -> ErrorCode.ROADMAP_NOT_GENERATED.toException());
+        return persist(onboarding);
+    }
+
+    @Transactional
+    public RoadmapProgressResult persist(StudentOnboarding onboarding) {
+        return calculate(onboarding, true);
+    }
+
+    @Transactional
+    public RoadmapProgressResult recalculateAll(Long studentId) {
+        return persist(studentId);
     }
 
     @Transactional
     public RoadmapProgressResult recalculateAll(StudentOnboarding onboarding) {
+        return persist(onboarding);
+    }
+
+    private RoadmapProgressResult calculate(StudentOnboarding onboarding, boolean shouldPersist) {
         if (onboarding.getRoadmapJson() == null) {
             throw ErrorCode.ROADMAP_NOT_GENERATED.toException();
         }
@@ -68,42 +94,97 @@ public class RoadmapProgressService {
             throw new IllegalStateException("Roadmap has no milestones");
         }
         CompletionIndex completionIndex = loadCompletionIndex(studentId, milestones);
+
         List<RoadmapProgressBatchWriter.ProgressUpdate> updates = new ArrayList<>();
-
-        for (RoadmapMilestone milestone : milestones) {
-            List<RoadmapModule> modules = modules(milestone);
-            if (modules.isEmpty()) {
-                throw new IllegalStateException("Roadmap contains an empty milestone");
-            }
-            for (int moduleIndex = 0; moduleIndex < modules.size(); moduleIndex++) {
-                RoadmapModule module = modules.get(moduleIndex);
-                List<Long> contentIds = requireValidModule(module);
-                int totalCount = contentIds.size();
-                int doneCount = completionIndex.doneCount(module.getType(), contentIds);
-                RoadmapModuleStatus status = persistedStatus(doneCount, totalCount);
-                updates.add(new RoadmapProgressBatchWriter.ProgressUpdate(
-                        studentId,
-                        roadmapVersion,
-                        milestone.getWeekNumber(),
-                        moduleIndex,
-                        module.getModuleKey(),
-                        module.getType(),
-                        module.getTopicId(),
-                        doneCount,
-                        totalCount,
-                        status,
-                        status == RoadmapModuleStatus.COMPLETED ? now : null,
-                        now));
-            }
-        }
-        progressBatchWriter.upsertAll(updates);
-
-        List<RoadmapModuleProgress> persisted = progressRepository
-                .findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
-                        studentId, roadmapVersion);
         Map<String, RoadmapModuleProgress> byModuleKey = new HashMap<>();
-        for (RoadmapModuleProgress progress : persisted) {
-            byModuleKey.put(progress.getModuleKey(), progress);
+
+        if (shouldPersist) {
+            for (RoadmapMilestone milestone : milestones) {
+                List<RoadmapModule> modules = modules(milestone);
+                if (modules.isEmpty()) {
+                    throw new IllegalStateException("Roadmap contains an empty milestone");
+                }
+                for (int moduleIndex = 0; moduleIndex < modules.size(); moduleIndex++) {
+                    RoadmapModule module = modules.get(moduleIndex);
+                    List<Long> contentIds = requireValidModule(module);
+                    int totalCount = contentIds.size();
+                    int doneCount = completionIndex.doneCount(module.getType(), contentIds);
+                    RoadmapModuleStatus status = persistedStatus(doneCount, totalCount);
+                    updates.add(new RoadmapProgressBatchWriter.ProgressUpdate(
+                            studentId,
+                            roadmapVersion,
+                            milestone.getWeekNumber(),
+                            moduleIndex,
+                            module.getModuleKey(),
+                            module.getType(),
+                            module.getTopicId(),
+                            doneCount,
+                            totalCount,
+                            status,
+                            status == RoadmapModuleStatus.COMPLETED ? now : null,
+                            now));
+                }
+            }
+            progressBatchWriter.upsertAll(updates);
+
+            List<RoadmapModuleProgress> persisted = progressRepository
+                    .findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
+                            studentId, roadmapVersion);
+            for (RoadmapModuleProgress progress : persisted) {
+                byModuleKey.put(progress.getModuleKey(), progress);
+            }
+        } else {
+            List<RoadmapModuleProgress> persisted = progressRepository
+                    .findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
+                            studentId, roadmapVersion);
+            for (RoadmapModuleProgress progress : persisted) {
+                byModuleKey.put(progress.getModuleKey(), progress);
+            }
+            for (RoadmapMilestone milestone : milestones) {
+                List<RoadmapModule> modules = modules(milestone);
+                if (modules.isEmpty()) {
+                    throw new IllegalStateException("Roadmap contains an empty milestone");
+                }
+                for (int moduleIndex = 0; moduleIndex < modules.size(); moduleIndex++) {
+                    RoadmapModule module = modules.get(moduleIndex);
+                    List<Long> contentIds = requireValidModule(module);
+                    int totalCount = contentIds.size();
+                    int doneCount = completionIndex.doneCount(module.getType(), contentIds);
+                    RoadmapModuleProgress existing = byModuleKey.get(module.getModuleKey());
+                    int effectiveDone = existing == null
+                            ? doneCount
+                            : Math.min(totalCount, Math.max(existing.getDoneCount(), doneCount));
+                    RoadmapModuleStatus status = (existing != null && existing.getStatus() == RoadmapModuleStatus.COMPLETED)
+                            ? RoadmapModuleStatus.COMPLETED
+                            : persistedStatus(effectiveDone, totalCount);
+                    LocalDateTime completedAt = (existing != null && existing.getCompletedAt() != null)
+                            ? existing.getCompletedAt()
+                            : (status == RoadmapModuleStatus.COMPLETED ? now : null);
+
+                    if (existing == null) {
+                        byModuleKey.put(module.getModuleKey(), RoadmapModuleProgress.builder()
+                                .studentId(studentId)
+                                .roadmapVersion(roadmapVersion)
+                                .weekNumber(milestone.getWeekNumber())
+                                .moduleIndex(moduleIndex)
+                                .moduleKey(module.getModuleKey())
+                                .moduleType(module.getType())
+                                .topicId(module.getTopicId())
+                                .doneCount(effectiveDone)
+                                .totalCount(totalCount)
+                                .status(status)
+                                .completedAt(completedAt)
+                                .updatedAt(now)
+                                .build());
+                    } else {
+                        existing.setDoneCount(effectiveDone);
+                        existing.setStatus(status);
+                        if (existing.getCompletedAt() == null && status == RoadmapModuleStatus.COMPLETED) {
+                            existing.setCompletedAt(completedAt);
+                        }
+                    }
+                }
+            }
         }
         return summarize(roadmap, roadmapVersion, byModuleKey);
     }

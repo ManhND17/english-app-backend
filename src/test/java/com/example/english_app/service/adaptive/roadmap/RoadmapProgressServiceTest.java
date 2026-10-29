@@ -99,6 +99,37 @@ class RoadmapProgressServiceTest {
     }
 
     @Test
+    void compute_calculatesProgressWithoutCallingUpsertAll() {
+        RoadmapModule vocabulary = module("VOCABULARY", "VOCABULARY:1", List.of(1L, 2L));
+        RoadmapModule ipa = module("IPA_PRONUNCIATION", "IPA:BASIC", List.of(3L, 4L));
+        RoadmapModule speaking = module("SPEAKING", "SPEAKING:2", List.of(5L));
+        RoadmapResponse roadmap = roadmap(List.of(
+                RoadmapMilestone.builder().weekNumber(1).modules(List.of(vocabulary, ipa)).build(),
+                RoadmapMilestone.builder().weekNumber(2).modules(List.of(speaking)).build()));
+        StudentOnboarding onboarding = onboarding(roadmap, 3);
+        when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
+        when(vocabularyProgressRepository.findPracticedVocabularyIds(10L, List.of(1L, 2L)))
+                .thenReturn(List.of(1L, 2L));
+        when(pronunciationPracticeLogRepository.findPracticedPhonemeIds(
+                10L, List.of((short) 3, (short) 4))).thenReturn(List.of((short) 3));
+        when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(5)))
+                .thenReturn(List.of(5));
+        when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
+                10L, 3)).thenReturn(List.of(
+                        progress("VOCABULARY:1", 1, 0, 2, 2, RoadmapModuleStatus.COMPLETED),
+                        progress("IPA:BASIC", 1, 1, 1, 2, RoadmapModuleStatus.IN_PROGRESS),
+                        progress("SPEAKING:2", 2, 0, 1, 1, RoadmapModuleStatus.COMPLETED)));
+
+        RoadmapProgressResponse result = service.compute(onboarding).progress();
+
+        assertThat(result.getRoadmapVersion()).isEqualTo(3);
+        assertThat(result.getCurrentWeek()).isEqualTo(1);
+        assertThat(result.getCompletedWeeks()).isEqualTo(1);
+        assertThat(result.getPercentCompleted()).isEqualTo(80.0);
+        verify(progressBatchWriter, never()).upsertAll(any());
+    }
+
+    @Test
     void exposesAllModulesInCurrentWeekAndLocksFutureWeeks() {
         RoadmapModule vocabulary = module("VOCABULARY", "VOCABULARY:1", List.of(1L));
         RoadmapModule ipa = module("IPA_PRONUNCIATION", "IPA:BASIC", List.of(2L));

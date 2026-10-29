@@ -88,7 +88,7 @@ public class TodayPlanService {
 
         LearnerProfile profile = learnerProfileService.ensureProfile(studentId);
         RoadmapProgressService.RoadmapProgressResult roadmap = roadmapProgressService
-                .recalculateAll(onboarding);
+                .compute(onboarding);
         TodayPlanContext context = new TodayPlanContext(
                 studentId,
                 today,

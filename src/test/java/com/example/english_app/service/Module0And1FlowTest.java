@@ -215,7 +215,7 @@ class Module0And1FlowTest {
                     .nextSuggestedModule("Từ vựng 1")
                     .milestones(mockRoadmap.getMilestones())
                     .build();
-            given(roadmapProgressService.recalculateAll(ob))
+            given(roadmapProgressService.compute(ob))
                     .willReturn(new RoadmapProgressService.RoadmapProgressResult(mockRoadmap, calculated));
 
             RoadmapProgressResponse progress = lifecycleService.getRoadmapProgress(1L);
