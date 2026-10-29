@@ -44,6 +44,7 @@ public class IpaServiceImpl implements IpaService {
     private final IpaMinimalPairRepository minimalPairRepository;
     private final IpaPronunciationRuleRepository ruleRepository;
     private final ObjectMapper objectMapper;
+    private final IpaPhonemeDetailCache phonemeDetailCache;
 
     @Override
     @Cacheable(
@@ -59,22 +60,14 @@ public class IpaServiceImpl implements IpaService {
     }
 
     @Override
-    @Cacheable(
-            value = "ipa_phoneme_detail_v2",
-            key = "#id",
-            sync = true
-    )
-    @Transactional(readOnly = true)
     public IpaPhonemeDetailResponse getPhonemeDetail(Short id) {
-        return ipaPhonemeRepository.findByIdWithWords(id)
-                .map(this::mapToDetailResponse)
-                .orElseThrow(() -> new AppException(ErrorCode.PHONEME_NOT_FOUND));
+        return phonemeDetailCache.getPhonemeDetail(id);
     }
 
     @Override
     @Transactional(readOnly = true)
     public IpaPhonemeDetailResponse getPhonemeDetail(Long userId, Short id) {
-        IpaPhonemeDetailResponse base = getPhonemeDetail(id);
+        IpaPhonemeDetailResponse base = phonemeDetailCache.getPhonemeDetail(id);
         if (userId == null) {
             return base;
         }
@@ -271,19 +264,6 @@ public class IpaServiceImpl implements IpaService {
         return new IpaPhonemeResponse(
                 p.getId(), p.getSymbol(), p.getPhonemeType(), p.getNameVi(),
                 p.getAudioMaleUrl(), p.getAudioFemaleUrl(), p.getIsCommonVnError(), p.getCefrIntroLevel()
-        );
-    }
-
-    private IpaPhonemeDetailResponse mapToDetailResponse(IpaPhoneme p) {
-        var words = p.getExampleWords().stream()
-                .map(w -> IpaExampleWordResponse.of(w.getId(), w.getWord(), w.getIpaTranscription(),
-                        w.getAudioUrl(), w.getMeaningVi(), w.getImageUrl()))
-                .toList();
-        return new IpaPhonemeDetailResponse(
-                p.getId(), p.getSymbol(), p.getPhonemeType(), p.getNameVi(),
-                p.getAudioMaleUrl(), p.getAudioFemaleUrl(), p.getVideoMouthUrl(),
-                p.getIsCommonVnError(), p.getPronunciationTipVi(), p.getCefrIntroLevel(), words,
-                null
         );
     }
 

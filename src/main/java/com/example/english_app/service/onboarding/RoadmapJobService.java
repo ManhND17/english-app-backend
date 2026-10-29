@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import com.example.english_app.entity.enums.NotificationType;
@@ -42,6 +43,41 @@ public class RoadmapJobService {
     private final LearningEventOutboxService learningEventOutboxService;
     private final com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
     private final NotificationOutboxService notificationOutboxService;
+
+    @Transactional
+    public void supersedeCurrentVersion(Long studentId) {
+        supersedeCurrentVersion(studentId, LocalDateTime.now());
+    }
+
+    @Transactional
+    public void supersedeCurrentVersion(Long studentId, LocalDateTime supersededAt) {
+        roadmapVersionRepository.findByStudentIdAndSupersededAtIsNull(studentId)
+                .forEach(version -> version.setSupersededAt(supersededAt));
+    }
+
+    @Transactional
+    public void requestNewVersion(StudentOnboarding onboarding, Long studentId, CefrLevel level) {
+        int nextVersion = Optional.ofNullable(onboarding.getRoadmapGenerationVersion()).orElse(0) + 1;
+        LocalDateTime now = LocalDateTime.now();
+        supersedeCurrentVersion(studentId, now);
+        onboarding.setRoadmapJson(null);
+        onboarding.setRoadmapStatus(RoadmapGenerationStatus.PENDING);
+        onboarding.setRoadmapGenerationVersion(nextVersion);
+        onboarding.setRoadmapGenerationAttempts(0);
+        onboarding.setRoadmapLastError(null);
+        onboarding.setRoadmapUpdatedAt(now);
+        onboardingRepository.save(onboarding);
+        enqueue(studentId, nextVersion, level, onboarding.getGoalSurveyJson());
+    }
+
+    @Transactional
+    public void requestNewVersion(StudentOnboarding onboarding) {
+        Long studentId = onboarding.getStudent() != null ? onboarding.getStudent().getId() : null;
+        if (studentId == null) {
+            throw new IllegalArgumentException("StudentOnboarding must have a non-null student");
+        }
+        requestNewVersion(onboarding, studentId, onboarding.getPlacementCefrLevel());
+    }
 
     @Transactional
     public void enqueue(

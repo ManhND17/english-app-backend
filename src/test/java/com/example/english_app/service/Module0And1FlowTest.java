@@ -90,7 +90,6 @@ class Module0And1FlowTest {
     @Mock private RoadmapProgressService roadmapProgressService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Mock private LearningActivityEvents learningActivityEvents;
-    @Mock private com.example.english_app.repository.adaptive.RoadmapVersionRepository roadmapVersionRepository;
 
     @InjectMocks private OnboardingLifecycleService lifecycleService;
     @InjectMocks private PlacementTestService placementTestService;
@@ -105,8 +104,8 @@ class Module0And1FlowTest {
     @Mock private com.example.english_app.repository.ipa.IpaExampleWordRepository exampleWordRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
 
-    @InjectMocks private IpaServiceImpl ipaService;
-    @InjectMocks private IpaPronunciationServiceImpl ipaPronunciationService;
+    private IpaServiceImpl ipaService;
+    private IpaPronunciationServiceImpl ipaPronunciationService;
 
     private User mockUser;
 
@@ -117,6 +116,30 @@ class Module0And1FlowTest {
                 .email("student@test.com")
                 .fullName("Nguyễn Văn Học")
                 .build();
+
+        ipaService = new IpaServiceImpl(
+                ipaPhonemeRepository,
+                bookmarkRepository,
+                userRepository,
+                practiceLogRepository,
+                minimalPairRepository,
+                ruleRepository,
+                objectMapper,
+                new com.example.english_app.service.ipa.IpaPhonemeDetailCache(ipaPhonemeRepository)
+        );
+
+        ipaPronunciationService = new IpaPronunciationServiceImpl(
+                audioAssessmentPort,
+                exampleWordRepository,
+                objectMapper,
+                new com.example.english_app.service.ipa.IpaPronunciationStore(
+                        practiceLogRepository,
+                        userRepository,
+                        studentStatRepository,
+                        eventPublisher,
+                        learningActivityEvents
+                )
+        );
     }
 
     // =========================================================================
@@ -179,11 +202,10 @@ class Module0And1FlowTest {
             assertThat(result.isRoadmapGenerated()).isFalse();
             assertThat(result.getDiagnosticTips()).isNotEmpty();
 
-            verify(onboardingRepository, atLeastOnce()).save(argThat(saved ->
+            verify(roadmapJobService).requestNewVersion(argThat(saved ->
                     saved.getPlacementCefrLevel() == CefrLevel.A1 &&
                     saved.getPlacementVocabScore() == 20
-            ));
-            verify(roadmapJobService).enqueue(1L, 1, CefrLevel.A1, "{}");
+            ), eq(1L), eq(CefrLevel.A1));
         }
 
         @Test
@@ -217,7 +239,7 @@ class Module0And1FlowTest {
                     .nextSuggestedModule("Từ vựng 1")
                     .milestones(mockRoadmap.getMilestones())
                     .build();
-            given(roadmapProgressService.recalculateAll(ob))
+            given(roadmapProgressService.compute(ob))
                     .willReturn(new RoadmapProgressService.RoadmapProgressResult(mockRoadmap, calculated));
 
             RoadmapProgressResponse progress = lifecycleService.getRoadmapProgress(1L);
@@ -307,6 +329,7 @@ class Module0And1FlowTest {
             assertThat(ob.getRoadmapGenerationVersion()).isEqualTo(4);
             assertThat(ob.getOnboardingCompleted()).isFalse();
             assertThat(mockUser.getOnboardingCompleted()).isFalse();
+            verify(roadmapJobService).supersedeCurrentVersion(1L);
             verify(onboardingRepository).save(ob);
         }
     }

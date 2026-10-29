@@ -35,6 +35,8 @@ class PlacementQuestionQualityValidatorTest {
                 "https://api.example.com/tts/stream?text=hello")).isFalse();
         assertThat(validator.isTrustedAudioUrl(
                 "https://account.blob.core.windows.net/audio/q_1.mp3")).isTrue();
+        assertThat(validator.isTrustedAudioUrl(
+                "  HTTPS://account.blob.core.windows.net/audio/q_1.mp3  ")).isTrue();
     }
 
     @Test

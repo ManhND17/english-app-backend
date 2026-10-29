@@ -61,7 +61,7 @@ public class MilestoneDetector {
 
     public MilestoneCandidate detectRoadmap(LearningEventType type, JsonNode payload) {
         JsonNode safePayload = payload == null ? objectMapper.createObjectNode() : payload;
-        int version = requiredPositiveInt(safePayload, "roadmapVersion", type);
+        int version = requiredNonNegativeInt(safePayload, "roadmapVersion", type);
         return switch (type) {
             case ROADMAP_MODULE_COMPLETED -> {
                 int week = requiredPositiveInt(safePayload, "weekNumber", type);
@@ -89,6 +89,14 @@ public class MilestoneDetector {
                     objectMapper.createObjectNode().put("roadmapVersion", version));
             default -> throw new IllegalArgumentException("Unsupported roadmap milestone event: " + type);
         };
+    }
+
+    private int requiredNonNegativeInt(JsonNode payload, String field, LearningEventType type) {
+        JsonNode value = payload.path(field);
+        if (!value.canConvertToInt() || value.asInt() < 0) {
+            throw new IllegalArgumentException(type + " payload has invalid " + field);
+        }
+        return value.asInt();
     }
 
     private int requiredPositiveInt(JsonNode payload, String field, LearningEventType type) {

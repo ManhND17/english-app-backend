@@ -43,6 +43,32 @@ class MilestoneDetectorTest {
     }
 
     @Test
+    void roadmapEventWithVersionZeroProducesValidMilestone() {
+        var payload = mapper.createObjectNode()
+                .put("roadmapVersion", 0)
+                .put("weekNumber", 1)
+                .put("moduleKey", "VOCABULARY:10");
+
+        var result = detector.detectRoadmap(LearningEventType.ROADMAP_MODULE_COMPLETED, payload);
+
+        assertThat(result.type()).isEqualTo(MilestoneType.ROADMAP_MODULE);
+        assertThat(result.key()).isEqualTo("0:VOCABULARY:10");
+        assertThat(result.payload().path("roadmapVersion").asInt()).isEqualTo(0);
+    }
+
+    @Test
+    void negativeRoadmapVersionIsRejected() {
+        var payload = mapper.createObjectNode()
+                .put("roadmapVersion", -1)
+                .put("weekNumber", 1)
+                .put("moduleKey", "VOCABULARY:10");
+
+        assertThatThrownBy(() -> detector.detectRoadmap(LearningEventType.ROADMAP_MODULE_COMPLETED, payload))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("roadmapVersion");
+    }
+
+    @Test
     void malformedRoadmapPayloadFailsTheEventInsteadOfCreatingCorruptData() {
         assertThatThrownBy(() -> detector.detectRoadmap(
                 LearningEventType.ROADMAP_WEEK_COMPLETED,

@@ -145,7 +145,7 @@ class OnboardingRoadmapLifecycleTest {
                         .isEqualTo(ErrorCode.GOAL_SURVEY_LOCKED));
 
         verify(onboardingRepository, never()).save(any());
-        verify(roadmapJobService, never()).enqueue(any(), org.mockito.ArgumentMatchers.anyInt(), any(), any());
+        verify(roadmapJobService, never()).requestNewVersion(any(), any(), any());
     }
 
     @Test
@@ -160,14 +160,10 @@ class OnboardingRoadmapLifecycleTest {
 
         service.submitGoalSurvey(1L, request);
 
-        assertThat(onboarding.getRoadmapGenerationVersion()).isEqualTo(2);
-        assertThat(onboarding.getRoadmapStatus()).isEqualTo(RoadmapGenerationStatus.PENDING);
-        assertThat(onboarding.getRoadmapJson()).isNull();
-        verify(roadmapJobService).enqueue(
+        verify(roadmapJobService).requestNewVersion(
+                org.mockito.ArgumentMatchers.eq(onboarding),
                 org.mockito.ArgumentMatchers.eq(1L),
-                org.mockito.ArgumentMatchers.eq(2),
-                org.mockito.ArgumentMatchers.eq(CefrLevel.B1),
-                contains("TRAVEL"));
+                org.mockito.ArgumentMatchers.eq(CefrLevel.B1));
     }
 
     @Test
@@ -180,7 +176,7 @@ class OnboardingRoadmapLifecycleTest {
         service.submitGoalSurvey(1L, request);
 
         verify(onboardingRepository, never()).save(any());
-        verify(roadmapJobService, never()).enqueue(any(), org.mockito.ArgumentMatchers.anyInt(), any(), any());
+        verify(roadmapJobService, never()).requestNewVersion(any(), any(), any());
     }
 
     @Test

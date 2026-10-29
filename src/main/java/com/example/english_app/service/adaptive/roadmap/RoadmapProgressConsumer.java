@@ -60,7 +60,7 @@ public class RoadmapProgressConsumer implements LearningEventConsumer {
                 .orElse(null);
         if (onboarding == null) return;
 
-        RoadmapProgressService.RoadmapProgressResult result = progressService.recalculateAll(onboarding);
+        RoadmapProgressService.RoadmapProgressResult result = progressService.persist(onboarding);
         int roadmapVersion = result.progress().getRoadmapVersion();
         List<RoadmapMilestone> milestones = result.progress().getMilestones();
 
