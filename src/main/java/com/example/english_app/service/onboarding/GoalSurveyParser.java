@@ -37,7 +37,8 @@ public class GoalSurveyParser {
                     : legacyCategories(legacyPurpose);
             List<LearnerSkill> focusSkills = parseFocusSkills(root.path("focusSkills"));
             Integer dailyStudyMinutes = integer(root, "dailyStudyMinutes");
-            return new ParsedGoalSurvey(learningGoal, categories, focusSkills, dailyStudyMinutes);
+            String otherGoalText = text(root, "otherGoalText");
+            return new ParsedGoalSurvey(learningGoal, categories, focusSkills, dailyStudyMinutes, otherGoalText);
         } catch (Exception e) {
             log.warn("Failed to parse goal_survey_json", e);
             return defaultSurvey();
@@ -184,6 +185,15 @@ public class GoalSurveyParser {
             LearningGoal learningGoal,
             List<TopicCategory> categories,
             List<LearnerSkill> focusSkills,
-            Integer dailyStudyMinutes) {
+            Integer dailyStudyMinutes,
+            String otherGoalText) {
+
+        public ParsedGoalSurvey(
+                LearningGoal learningGoal,
+                List<TopicCategory> categories,
+                List<LearnerSkill> focusSkills,
+                Integer dailyStudyMinutes) {
+            this(learningGoal, categories, focusSkills, dailyStudyMinutes, null);
+        }
     }
 }

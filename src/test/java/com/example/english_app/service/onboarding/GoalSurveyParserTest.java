@@ -78,4 +78,14 @@ class GoalSurveyParserTest {
         assertNotNull(skills);
         assertTrue(skills.isEmpty());
     }
+
+    @Test
+    void parseOtherGoalText_whenPresent_populatesField() {
+        String json = """
+                {"learningGoal":"GENERAL","otherGoalText":"Pass IELTS 7.0 for scholarship"}
+                """;
+        GoalSurveyParser.ParsedGoalSurvey survey = parser.parse(json);
+        assertEquals(LearningGoal.GENERAL, survey.learningGoal());
+        assertEquals("Pass IELTS 7.0 for scholarship", survey.otherGoalText());
+    }
 }
