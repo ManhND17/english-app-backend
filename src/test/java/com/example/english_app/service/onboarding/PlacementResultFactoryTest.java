@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -404,5 +405,13 @@ class PlacementResultFactoryTest {
                 .vocab((short) 0).grammar((short) 0)
                 .reading((short) 0).listening((short) 0).pronunciation((short) 0)
                 .build();
+    }
+
+    @Test
+    void buildResponseWithNullSkillScoresDoesNotThrowNpe() {
+        SkillScores nullScores = SkillScores.builder().build();
+        assertThatCode(() ->
+                factory.buildResponse(CefrLevel.A1, Map.of(), nullScores, List.of(), "{}", false))
+                .doesNotThrowAnyException();
     }
 }

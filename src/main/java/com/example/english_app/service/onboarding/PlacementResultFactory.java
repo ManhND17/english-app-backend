@@ -206,11 +206,11 @@ public class PlacementResultFactory {
 
     private Map<String, Short> buildSkillScoreMap(SkillScores s) {
         Map<String, Short> map = new LinkedHashMap<>();
-        map.put("Từ vựng",  s.getVocab());
-        map.put("Ngữ pháp", s.getGrammar());
-        map.put("Đọc hiểu", s.getReading());
-        map.put("Nghe",     s.getListening());
-        map.put("Phát âm",  s.getPronunciation());
+        map.put("Từ vựng",  safeScore(s != null ? s.getVocab() : null));
+        map.put("Ngữ pháp", safeScore(s != null ? s.getGrammar() : null));
+        map.put("Đọc hiểu", safeScore(s != null ? s.getReading() : null));
+        map.put("Nghe",     safeScore(s != null ? s.getListening() : null));
+        map.put("Phát âm",  safeScore(s != null ? s.getPronunciation() : null));
         return map;
     }
 
@@ -222,23 +222,23 @@ public class PlacementResultFactory {
 
         map.put(Skill.VOCABULARY.name(), PlacementResultResponse.SkillResult.builder()
                 .cefr(safeCefrs.getOrDefault(Skill.VOCABULARY, CefrLevel.A2).name())
-                .score(scores.getVocab())
+                .score(safeScore(scores != null ? scores.getVocab() : null))
                 .build());
         map.put(Skill.GRAMMAR.name(), PlacementResultResponse.SkillResult.builder()
                 .cefr(safeCefrs.getOrDefault(Skill.GRAMMAR, CefrLevel.A2).name())
-                .score(scores.getGrammar())
+                .score(safeScore(scores != null ? scores.getGrammar() : null))
                 .build());
         map.put(Skill.READING.name(), PlacementResultResponse.SkillResult.builder()
                 .cefr(safeCefrs.getOrDefault(Skill.READING, CefrLevel.A2).name())
-                .score(scores.getReading())
+                .score(safeScore(scores != null ? scores.getReading() : null))
                 .build());
         map.put(Skill.LISTENING.name(), PlacementResultResponse.SkillResult.builder()
                 .cefr(safeCefrs.getOrDefault(Skill.LISTENING, CefrLevel.A2).name())
-                .score(scores.getListening())
+                .score(safeScore(scores != null ? scores.getListening() : null))
                 .build());
         map.put(Skill.PRONUNCIATION.name(), PlacementResultResponse.SkillResult.builder()
                 .cefr(safeCefrs.getOrDefault(Skill.PRONUNCIATION, CefrLevel.A2).name())
-                .score(scores.getPronunciation())
+                .score(safeScore(scores != null ? scores.getPronunciation() : null))
                 .build());
 
         return map;
@@ -307,19 +307,19 @@ public class PlacementResultFactory {
 
     private List<String> buildDiagnosticTips(SkillScores scores, CefrLevel level) {
         List<String> tips = new ArrayList<>();
-        if (scores.getPronunciation() < 60) {
+        if (safeScore(scores != null ? scores.getPronunciation() : null) < 60) {
             tips.add("Phát âm: Cần luyện kỹ bảng âm IPA (đặc biệt các cặp âm dễ nhầm như /iː/-/ɪ/, /s/-/ʃ/) để cải thiện độ chuẩn xác.");
         }
-        if (scores.getListening() < 60) {
+        if (safeScore(scores != null ? scores.getListening() : null) < 60) {
             tips.add("Kỹ năng nghe: Luyện nghe các đoạn hội thoại ngắn có phụ đề, chú ý nhận diện âm đuôi và nối âm.");
         }
-        if (scores.getVocab() < 60) {
+        if (safeScore(scores != null ? scores.getVocab() : null) < 60) {
             tips.add("Từ vựng: Cần bổ sung 10-15 từ vựng chủ đề mỗi ngày và duy trì ôn tập lặp lại qua Flashcard.");
         }
-        if (scores.getGrammar() < 60) {
+        if (safeScore(scores != null ? scores.getGrammar() : null) < 60) {
             tips.add("Ngữ pháp: Củng cố lại các thì cơ bản (Hiện tại đơn, Quá khứ đơn) và cấu trúc câu thông dụng.");
         }
-        if (scores.getReading() < 60) {
+        if (safeScore(scores != null ? scores.getReading() : null) < 60) {
             tips.add("Đọc hiểu: Tập thói quen đọc các bài đọc ngắn và rèn luyện kỹ năng Skimming/Scanning để nắm ý chính.");
         }
         if (tips.isEmpty()) {
@@ -328,18 +328,17 @@ public class PlacementResultFactory {
         return tips;
     }
 
-    // ─── Value Object ─────────────────────────────────────────────────────────
+    private static short safeScore(Short score) {
+        return score != null ? score : 0;
+    }
 
-    /**
-     * Value object chứa điểm 5 kỹ năng. Tránh truyền 5 tham số rời rạc giữa các method.
-     */
     @lombok.Value
     @lombok.Builder
     public static class SkillScores {
-        short vocab;
-        short grammar;
-        short reading;
-        short listening;
-        short pronunciation;
+        Short vocab;
+        Short grammar;
+        Short reading;
+        Short listening;
+        Short pronunciation;
     }
 }
