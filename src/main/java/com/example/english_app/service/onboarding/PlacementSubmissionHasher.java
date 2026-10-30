@@ -6,19 +6,18 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** Creates non-reversible fingerprints used to reject idempotency-key payload conflicts. */
-final class PlacementSubmissionHasher {
+public final class PlacementSubmissionHasher {
 
     private PlacementSubmissionHasher() {
     }
 
-    static String answer(Long sessionId, Long questionId, String answer, Integer timeSpentMs) {
+    public static String answer(Long sessionId, Long questionId, String answer, Integer timeSpentMs) {
         String canonical = "ANSWER\n" + sessionId + "\n" + questionId + "\n"
                 + (answer == null ? "" : answer.trim()) + "\n" + timeSpentMs;
         return sha256(canonical.getBytes(StandardCharsets.UTF_8));
     }
 
-    static String pronunciation(
+    public static String pronunciation(
             Long sessionId,
             Long questionId,
             byte[] audioBytes) {

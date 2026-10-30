@@ -12,6 +12,7 @@ import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.enums.RoadmapGenerationStatus;
 import com.example.english_app.entity.enums.Role;
+import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.gamification.DailyGoalRepository;
@@ -31,67 +32,28 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
-/**
- * Quản lý vòng đời (lifecycle) của quá trình Onboarding.
- *
- * <p><b>Trách nhiệm:</b>
- * <ul>
- *   <li>Trạng thái và điều hướng từng bước (step status / next step)
- *   <li>Goal Survey (lưu mục tiêu)
- *   <li>Settings (daily goal XP, reminder)
- *   <li>Complete / Reset onboarding
- *   <li>Lấy lộ trình (roadmap) từ JSON đã lưu
- * </ul>
- *
- * <p><b>Dependency graph (không vòng):</b>
- * {@code OnboardingController} → {@code OnboardingLifecycleService}  (lifecycle only)
- * {@code OnboardingController} → {@code PlacementTestService}         (test only)
- * {@code OnboardingLifecycleService} KHÔNG phụ thuộc vào {@code PlacementTestService}
- *   hoặc {@code PlacementResultFactory}.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
 public class OnboardingLifecycleService {
 
-    private final UserRepository              userRepository;
-    private final OnboardingRepository        onboardingRepository;
+    private final UserRepository userRepository;
+    private final OnboardingRepository onboardingRepository;
     private final PlacementTestSessionRepository sessionRepository;
-    private final DailyGoalRepository         dailyGoalRepository;
-    private final StudentStatRepository       studentStatRepository;
-    private final ObjectMapper                objectMapper;
-    private final RoadmapJobService           roadmapJobService;
-    private final RoadmapProgressService      roadmapProgressService;
+    private final DailyGoalRepository dailyGoalRepository;
+    private final StudentStatRepository studentStatRepository;
+    private final ObjectMapper objectMapper;
+    private final RoadmapJobService roadmapJobService;
+    private final RoadmapProgressService roadmapProgressService;
 
-    // ─── Step constants (dùng chung với frontend) ────────────────────────────
-    // Flow: GOAL_SURVEY(1) → PLACEMENT_TEST(2) → ROADMAP_VIEW(3) → SETTINGS(4) → COMPLETED(5)
-    private static final int STEP_GOAL_SURVEY    = 1;
+    private static final int STEP_GOAL_SURVEY = 1;
     private static final int STEP_PLACEMENT_TEST = 2;
-    private static final int STEP_ROADMAP_VIEW   = 3;  // Xem lộ trình tự động sau khi làm xong bài test
-    private static final int STEP_SETTINGS       = 4;
-    private static final int STEP_COMPLETED      = 5;
-    private static final int TOTAL_STEPS         = 5;
+    private static final int STEP_ROADMAP_VIEW = 3;
+    private static final int STEP_SETTINGS = 4;
+    private static final int STEP_COMPLETED = 5;
+    private static final int TOTAL_STEPS = 5;
 
-    // ─── Status ───────────────────────────────────────────────────────────────
-
-    /**
-     * Tính toán và trả về trạng thái onboarding hiện tại của user.
-     *
-     * <p><b>Flow chuẩn:</b> GOAL_SURVEY (1) → PLACEMENT_TEST (2) → ROADMAP_VIEW (3)
-     * → SETTINGS/COMPLETE (4) → COMPLETED (5)
-     *
-     * <p><b>Invariant (FE contract):</b>
-     * <ul>
-     *   <li>Goal survey chưa xong (và placement chưa xong)     → nextStep = GOAL_SURVEY
-     *   <li>Goal xong, placement IN_PROGRESS                   → nextStep = PLACEMENT_TEST
-     *   <li>Goal xong, placement chưa xử lý                   → nextStep = PLACEMENT_TEST
-     *   <li>Placement xong, roadmap chưa sẵn sàng              → nextStep = ROADMAP_GENERATING/ROADMAP_FAILED
-     *   <li>Goal + Placement đã xong, Settings chưa xong       → nextStep = SETTINGS
-     *   <li>Goal + Placement + Settings xong, chưa complete     → nextStep = COMPLETE
-     *   <li>Onboarding completed                               → nextStep = COMPLETED (Terminal)
-     * </ul>
-     */
     @Transactional(readOnly = true)
     public OnboardingStatusResponse getStatus(Long userId) {
         Optional<StudentOnboarding> opt = onboardingRepository.findByStudentIdWithUser(userId);
@@ -116,15 +78,14 @@ public class OnboardingLifecycleService {
         }
 
         StudentOnboarding ob = opt.get();
-        String userName       = ob.getStudent().getFullName();
-        boolean goalDone      = ob.getGoalSurveyJson() != null;
+        String userName = ob.getStudent().getFullName();
+        boolean goalDone = ob.getGoalSurveyJson() != null;
         boolean placementDone = ob.getPlacementCefrLevel() != null;
-        boolean roadmapDone   = isRoadmapReady(ob);
+        boolean roadmapDone = isRoadmapReady(ob);
         RoadmapGenerationStatus roadmapStatus = effectiveRoadmapStatus(ob);
-        boolean settingsDone  = ob.getDailyGoalXp() != null && ob.getDailyGoalXp() > 0;
-        boolean isCompleted   = Boolean.TRUE.equals(ob.getOnboardingCompleted());
+        boolean settingsDone = ob.getDailyGoalXp() != null && ob.getDailyGoalXp() > 0;
+        boolean isCompleted = Boolean.TRUE.equals(ob.getOnboardingCompleted());
 
-        // 1. Phân loại trạng thái Placement Test rõ ràng (Section 3.2)
         String placementStatus = "NOT_STARTED";
         Long activeSessionId = null;
 
@@ -136,7 +97,7 @@ public class OnboardingLifecycleService {
             }
         } else if (goalDone) {
             var activeSessionOpt = sessionRepository
-                    .findTopByStudentIdAndIsCompletedFalseOrderByStartedAtDesc(userId);
+                    .findTopByStudentIdAndPurposeAndIsCompletedFalseOrderByStartedAtDesc(userId, TestPurpose.PLACEMENT);
             if (activeSessionOpt.isPresent()) {
                 var s = activeSessionOpt.get();
                 if (!s.isExpired()) {
@@ -146,7 +107,6 @@ public class OnboardingLifecycleService {
             }
         }
 
-        // 2. Xác định nextStep tuân thủ tuyệt đối bảng Invariant (Section 3.1 & 3.2)
         String nextStep;
         int stepNumber;
 
@@ -168,7 +128,6 @@ public class OnboardingLifecycleService {
             nextStep = "SETTINGS";
             stepNumber = STEP_SETTINGS;
         } else if (!isCompleted) {
-            // ĐÃ XONG CẢ 3 BƯỚC NHƯNG CHƯA BẤM COMPLETE -> BƯỚC TIẾP LÀ COMPLETE (KHÔNG BAO GIỜ LÀ SETTINGS)
             nextStep = "COMPLETE";
             stepNumber = STEP_SETTINGS;
         } else {
@@ -196,11 +155,7 @@ public class OnboardingLifecycleService {
                 .build();
     }
 
-    // ─── Goal Survey ──────────────────────────────────────────────────────────
-
-    /** Lưu kết quả khảo sát mục tiêu. Tạo StudentOnboarding record nếu chưa có. */
     public void submitGoalSurvey(Long userId, GoalSurveyRequest request) {
-        // Serialize concurrent survey retries/changes with placement start/skip for this learner.
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
@@ -215,7 +170,6 @@ public class OnboardingLifecycleService {
             throw ErrorCode.SYSTEM_ERROR.toException();
         }
 
-        // Network retries must stay idempotent, including after placement/onboarding completion.
         if (sameJson(ob.getGoalSurveyJson(), goalSurveyJson)) {
             return;
         }
@@ -237,13 +191,6 @@ public class OnboardingLifecycleService {
         onboardingRepository.save(ob);
     }
 
-    // ─── Roadmap ──────────────────────────────────────────────────────────────
-
-    /**
-     * Đọc lộ trình đã được sinh ra và lưu trong StudentOnboarding.
-     * Lộ trình được tạo bởi RoadmapGenerationService (trong PlacementTestService).
-     * Đây chỉ là đọc — không sinh lại.
-     */
     @Transactional
     public RoadmapResponse getRoadmap(Long userId) {
         StudentOnboarding ob = onboardingRepository.findByStudentId(userId)
@@ -303,15 +250,11 @@ public class OnboardingLifecycleService {
         }
     }
 
-    // ─── Settings ─────────────────────────────────────────────────────────────
-
-    /** Lưu cài đặt cá nhân hoá và khởi tạo DailyGoal + StudentStat nếu chưa có. */
     public void saveSettings(Long userId, OnboardingSettingsRequest request) {
         if (!request.isValidDailyGoalXp()) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
 
-        // Serialize settings with /complete so a late request cannot skip or reopen onboarding.
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         requireStudent(user);
@@ -321,8 +264,9 @@ public class OnboardingLifecycleService {
         if (Boolean.TRUE.equals(ob.getOnboardingCompleted())) {
             boolean sameSettings = Objects.equals(ob.getDailyGoalXp(), request.getDailyGoalXp())
                     && (request.getReminderTime() == null
-                    || Objects.equals(ob.getReminderTime(), request.getReminderTime()));
-            if (sameSettings) return;
+                            || Objects.equals(ob.getReminderTime(), request.getReminderTime()));
+            if (sameSettings)
+                return;
             throw ErrorCode.ONBOARDING_ALREADY_COMPLETED.toException();
         }
         if (isBlank(ob.getGoalSurveyJson())) {
@@ -344,7 +288,6 @@ public class OnboardingLifecycleService {
         }
         onboardingRepository.save(ob);
 
-        // Khởi tạo DailyGoal cho ngày hôm nay (nếu chưa có)
         LocalDate today = LocalDate.now();
         if (!dailyGoalRepository.existsByStudentIdAndGoalDate(userId, today)) {
             dailyGoalRepository.save(DailyGoal.builder()
@@ -355,19 +298,12 @@ public class OnboardingLifecycleService {
             log.info("Created DailyGoal for user {} with targetXp={}", userId, request.getDailyGoalXp());
         }
 
-        // Khởi tạo StudentStat (nếu chưa có)
         if (!studentStatRepository.existsById(userId)) {
             studentStatRepository.save(StudentStat.builder().student(user).build());
             log.info("Initialized StudentStat for user {}", userId);
         }
     }
 
-    // ─── Complete / Reset ─────────────────────────────────────────────────────
-
-    /**
-     * Đánh dấu hoàn tất toàn bộ onboarding.
-     * Pre-condition: goalSurvey + placementTest + settings đều phải xong.
-     */
     public void completeOnboarding(Long userId) {
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
@@ -375,8 +311,6 @@ public class OnboardingLifecycleService {
         StudentOnboarding ob = onboardingRepository.findByStudentId(userId)
                 .orElseThrow(() -> ErrorCode.SYSTEM_ERROR.toException());
 
-        // Mobile may retry after the first 200 response was lost. Treat completion as a terminal,
-        // idempotent command and repair the read-optimized users flag if necessary.
         if (Boolean.TRUE.equals(ob.getOnboardingCompleted())) {
             if (!Boolean.TRUE.equals(user.getOnboardingCompleted())) {
                 user.setOnboardingCompleted(true);
@@ -385,8 +319,6 @@ public class OnboardingLifecycleService {
             return;
         }
 
-        // Pre-condition: tất cả 3 bước (goal, placement, settings) phải hoàn tất.
-        // roadmapJson cũng phải tồn tại — nếu không, Mobile sẽ vào home mà không có lộ trình.
         boolean allDone = ob.getGoalSurveyJson() != null
                 && ob.getPlacementCefrLevel() != null
                 && ob.getDailyGoalXp() != null && ob.getDailyGoalXp() > 0
@@ -394,7 +326,7 @@ public class OnboardingLifecycleService {
 
         if (!allDone) {
             log.warn("completeOnboarding() called with incomplete state for user {}: " +
-                            "goalSurvey={}, placement={}, dailyGoalXp={}, roadmap={}",
+                    "goalSurvey={}, placement={}, dailyGoalXp={}, roadmap={}",
                     userId,
                     ob.getGoalSurveyJson() != null,
                     ob.getPlacementCefrLevel() != null,
@@ -415,8 +347,10 @@ public class OnboardingLifecycleService {
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         requireStudent(user);
-        Optional<PlacementTestSession> activeSession =
-                sessionRepository.findActiveByStudentIdForUpdate(userId);
+        List<PlacementTestSession> activeSessions = Arrays.stream(TestPurpose.values())
+                .map(purpose -> sessionRepository.findActiveByStudentIdAndPurposeForUpdate(userId, purpose))
+                .flatMap(Optional::stream)
+                .toList();
 
         roadmapJobService.supersedeCurrentVersion(userId);
 
@@ -444,8 +378,6 @@ public class OnboardingLifecycleService {
             ob.setRoadmapGenerationAttempts(0);
             ob.setRoadmapLastError(null);
             ob.setRoadmapUpdatedAt(null);
-            // Reset settings — quan trọng: nếu không reset, getStatus() sẽ thấy
-            // settingsDone=true (dailyGoalXp vẫn còn giá trị cũ) và bỏ qua bước Settings.
             ob.setDailyGoalXp(null);
             ob.setReminderTime(null);
             onboardingRepository.save(ob);
@@ -455,14 +387,12 @@ public class OnboardingLifecycleService {
         user.setOnboardingCompleted(false);
         userRepository.save(user);
 
-        activeSession.ifPresent(s -> {
+        activeSessions.forEach(s -> {
             s.setIsCompleted(true);
             s.setCurrentQuestionId(null);
             sessionRepository.save(s);
         });
     }
-
-    // ─── Private ──────────────────────────────────────────────────────────────
 
     private User findUser(Long userId) {
         return userRepository.findById(userId)
@@ -476,14 +406,17 @@ public class OnboardingLifecycleService {
     }
 
     private boolean hasPlacementStarted(Long userId, StudentOnboarding onboarding) {
-        if (onboarding.getPlacementCefrLevel() != null) return true;
-        return sessionRepository.findTopByStudentIdAndIsCompletedFalseOrderByStartedAtDesc(userId)
+        if (onboarding.getPlacementCefrLevel() != null)
+            return true;
+        return sessionRepository
+                .findTopByStudentIdAndPurposeAndIsCompletedFalseOrderByStartedAtDesc(userId, TestPurpose.PLACEMENT)
                 .filter(session -> !session.isExpired())
                 .isPresent();
     }
 
     private boolean sameJson(String currentJson, String requestedJson) {
-        if (isBlank(currentJson)) return false;
+        if (isBlank(currentJson))
+            return false;
         try {
             return objectMapper.readTree(currentJson).equals(objectMapper.readTree(requestedJson));
         } catch (JsonProcessingException exception) {
@@ -503,11 +436,12 @@ public class OnboardingLifecycleService {
     private boolean isRoadmapReady(StudentOnboarding onboarding) {
         return onboarding.getRoadmapJson() != null
                 && (onboarding.getRoadmapStatus() == null
-                || onboarding.getRoadmapStatus() == RoadmapGenerationStatus.READY);
+                        || onboarding.getRoadmapStatus() == RoadmapGenerationStatus.READY);
     }
 
     private RoadmapGenerationStatus effectiveRoadmapStatus(StudentOnboarding onboarding) {
-        if (isRoadmapReady(onboarding)) return RoadmapGenerationStatus.READY;
+        if (isRoadmapReady(onboarding))
+            return RoadmapGenerationStatus.READY;
         return onboarding.getRoadmapStatus();
     }
 

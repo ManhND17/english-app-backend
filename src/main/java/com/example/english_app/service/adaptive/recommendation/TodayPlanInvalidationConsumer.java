@@ -20,6 +20,7 @@ public class TodayPlanInvalidationConsumer implements LearningEventConsumer {
 
     private static final Set<LearningEventType> SUPPORTED = EnumSet.of(
             LearningEventType.PLACEMENT_COMPLETED,
+            LearningEventType.FINAL_TEST_COMPLETED,
             LearningEventType.VOCAB_REVIEWED,
             LearningEventType.VOCAB_ROUND_COMPLETED,
             LearningEventType.PRONUNCIATION_PRACTICED,

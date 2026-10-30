@@ -2,7 +2,10 @@ package com.example.english_app.service.onboarding;
 
 import com.example.english_app.dto.response.PlacementPronunciationAnswerResponse;
 import com.example.english_app.dto.response.PronunciationScoreResult;
+import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.assessment.CatSessionService;
+import com.example.english_app.service.assessment.PronunciationSubmissionPreparation;
 import com.example.english_app.service.audio.AudioAssessmentPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,7 +15,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.UUID;
 
-/** Handles audio assessment while placement state remains owned by PlacementTestService. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -20,24 +22,30 @@ public class PronunciationService {
 
     private final AudioAssessmentPort audioAssessmentPort;
     private final PlacementTestService placementTestService;
+    private final CatSessionService catSessionService;
     private final PronunciationSubmissionClaimService claimService;
 
-    /**
-     * Validate first, assess without a DB transaction, then revalidate and persist under row lock.
-     */
     public PlacementPronunciationAnswerResponse submitPronunciationWithProgression(
             Long userId,
             Long sessionId,
             Long questionId,
             UUID submissionId,
             MultipartFile audioFile) {
+        return submitPronunciationWithProgression(
+                userId, sessionId, questionId, submissionId, audioFile, TestPurpose.PLACEMENT);
+    }
 
+    public PlacementPronunciationAnswerResponse submitPronunciationWithProgression(
+            Long userId,
+            Long sessionId,
+            Long questionId,
+            UUID submissionId,
+            MultipartFile audioFile,
+            TestPurpose purpose) {
         byte[] audioBytes = readAudioBytes(audioFile);
-        String requestHash = PlacementSubmissionHasher.pronunciation(
-                sessionId, questionId, audioBytes);
-        PlacementTestService.PronunciationSubmissionPreparation preparation =
-                placementTestService.preparePronunciationSubmission(
-                        userId, sessionId, questionId, submissionId, requestHash);
+        String requestHash = PlacementSubmissionHasher.pronunciation(sessionId, questionId, audioBytes);
+        PronunciationSubmissionPreparation preparation = prepareSubmission(
+                userId, sessionId, questionId, submissionId, requestHash, purpose);
         if (preparation.replayResponse() != null) {
             return preparation.replayResponse();
         }
@@ -47,29 +55,57 @@ public class PronunciationService {
         try {
             // External network call intentionally runs outside a database transaction.
             PronunciationScoreResult result = audioAssessmentPort.assess(audioBytes, referenceText);
-            log.info("Pronunciation assessed: userId={}, sessionId={}, questionId={}, status={}, score={}",
-                    userId, sessionId, questionId,
+            log.info("Pronunciation assessed: userId={}, sessionId={}, questionId={}, purpose={}, status={}, score={}",
+                    userId, sessionId, questionId, purpose,
                     result != null ? result.getStatus() : "NULL",
                     result != null ? result.getOverallScore() : null);
 
-            // Provider/network failures are not learner mistakes. Keep the current question assigned
-            // so Mobile can safely retry without changing the placement state.
             if (result == null
                     || !"SCORED".equals(result.getStatus())
                     || result.getOverallScore() == null) {
                 throw ErrorCode.PRONUNCIATION_UNAVAILABLE.toException();
             }
 
-            PlacementPronunciationAnswerResponse response = placementTestService.recordPronunciationAssessment(
-                    userId, sessionId, questionId, submissionId, requestHash, result);
+            PlacementPronunciationAnswerResponse response = recordAssessment(
+                    userId, sessionId, questionId, submissionId, requestHash, result, purpose);
             claimService.complete(sessionId, submissionId, requestHash);
             return response;
         } catch (RuntimeException exception) {
-            // The claim is coordination metadata, not placement progress. Releasing it lets the
-            // same logical submit retry after invalid audio, provider outage, or a transient error.
+            // Releasing the claim lets the same submissionId retry after transient provider failures.
             claimService.release(sessionId, submissionId, requestHash);
             throw exception;
         }
+    }
+
+    private PronunciationSubmissionPreparation prepareSubmission(
+            Long userId,
+            Long sessionId,
+            Long questionId,
+            UUID submissionId,
+            String requestHash,
+            TestPurpose purpose) {
+        if (purpose == TestPurpose.FINAL) {
+            return catSessionService.preparePronunciationSubmission(
+                    userId, sessionId, questionId, submissionId, requestHash, TestPurpose.FINAL, null);
+        }
+        return placementTestService.preparePronunciationSubmission(
+                userId, sessionId, questionId, submissionId, requestHash);
+    }
+
+    private PlacementPronunciationAnswerResponse recordAssessment(
+            Long userId,
+            Long sessionId,
+            Long questionId,
+            UUID submissionId,
+            String requestHash,
+            PronunciationScoreResult result,
+            TestPurpose purpose) {
+        if (purpose == TestPurpose.FINAL) {
+            return catSessionService.recordPronunciationAssessment(
+                    userId, sessionId, questionId, submissionId, requestHash, result, TestPurpose.FINAL, null);
+        }
+        return placementTestService.recordPronunciationAssessment(
+                userId, sessionId, questionId, submissionId, requestHash, result);
     }
 
     private byte[] readAudioBytes(MultipartFile audioFile) {

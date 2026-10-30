@@ -17,11 +17,12 @@ import com.example.english_app.repository.question.PlacementTestSessionRepositor
 import com.example.english_app.repository.question.QuestionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
+import com.example.english_app.service.assessment.CatScoreCalculator;
+import com.example.english_app.service.assessment.CatSessionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -51,7 +52,6 @@ class PlacementTestServiceIntegrationTest {
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
-    @InjectMocks
     private PlacementTestService placementTestService;
 
     private PlacementTestSession session;
@@ -59,7 +59,24 @@ class PlacementTestServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(placementTestService, "maxPlacementQuestions", 20);
+        CatSessionService catSessionService = new CatSessionService(
+                sessionRepository,
+                answerRepository,
+                questionRepository,
+                questionContentMapper,
+                expiryService,
+                new CatScoreCalculator(resultFactory));
+        ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
+        ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
+        placementTestService = new PlacementTestService(
+                sessionRepository,
+                onboardingRepository,
+                userRepository,
+                resultFactory,
+                roadmapJobService,
+                learningEventOutboxService,
+                objectMapper,
+                catSessionService);
         User user = User.builder().id(1L).build();
         session = PlacementTestSession.builder()
                 .id(100L)

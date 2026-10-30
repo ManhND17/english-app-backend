@@ -1,5 +1,7 @@
 package com.example.english_app.service;
 
+import com.example.english_app.entity.enums.TestPurpose;
+
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.dto.request.GoalSurveyRequest;
 import com.example.english_app.dto.request.OnboardingSettingsRequest;
@@ -92,7 +94,7 @@ class Module0And1FlowTest {
     @Mock private LearningActivityEvents learningActivityEvents;
 
     @InjectMocks private OnboardingLifecycleService lifecycleService;
-    @InjectMocks private PlacementTestService placementTestService;
+    private PlacementTestService placementTestService;
 
     // ─── Module 1 Dependencies ───────────────────────────────────────────────
     @Mock private IpaPhonemeRepository ipaPhonemeRepository;
@@ -116,6 +118,26 @@ class Module0And1FlowTest {
                 .email("student@test.com")
                 .fullName("Nguyễn Văn Học")
                 .build();
+
+        com.example.english_app.service.assessment.CatSessionService catSessionService =
+                new com.example.english_app.service.assessment.CatSessionService(
+                        sessionRepository,
+                        answerRepository,
+                        questionRepository,
+                        questionContentMapper,
+                        expiryService,
+                        new com.example.english_app.service.assessment.CatScoreCalculator(resultFactory));
+        org.springframework.test.util.ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
+        org.springframework.test.util.ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
+        placementTestService = new PlacementTestService(
+                sessionRepository,
+                onboardingRepository,
+                userRepository,
+                resultFactory,
+                roadmapJobService,
+                learningEventOutboxService,
+                objectMapper,
+                catSessionService);
 
         ipaService = new IpaServiceImpl(
                 ipaPhonemeRepository,
@@ -191,7 +213,7 @@ class Module0And1FlowTest {
             given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(mockUser));
             StudentOnboarding ob = StudentOnboarding.builder().student(mockUser).goalSurveyJson("{}").build();
             given(onboardingRepository.findByStudentId(1L)).willReturn(Optional.of(ob));
-            given(sessionRepository.findActiveByStudentIdForUpdate(1L)).willReturn(Optional.empty());
+            given(sessionRepository.findActiveByStudentIdAndPurposeForUpdate(1L, TestPurpose.PLACEMENT)).willReturn(Optional.empty());
 
             PlacementResultResponse result = placementTestService.skipTest(1L);
 
@@ -317,7 +339,7 @@ class Module0And1FlowTest {
 
             given(userRepository.findByIdForUpdate(1L)).willReturn(Optional.of(mockUser));
             given(onboardingRepository.findByStudentId(1L)).willReturn(Optional.of(ob));
-            given(sessionRepository.findActiveByStudentIdForUpdate(1L)).willReturn(Optional.empty());
+            given(sessionRepository.findActiveByStudentIdAndPurposeForUpdate(1L, TestPurpose.PLACEMENT)).willReturn(Optional.empty());
 
             lifecycleService.resetOnboarding(1L);
 

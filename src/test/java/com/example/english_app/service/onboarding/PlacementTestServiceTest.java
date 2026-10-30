@@ -1,5 +1,7 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.entity.enums.TestPurpose;
+
 import com.example.english_app.dto.request.PlacementAnswerRequest;
 import com.example.english_app.dto.response.PlacementQuestionResponse;
 import com.example.english_app.dto.response.PlacementPronunciationAnswerResponse;
@@ -21,12 +23,14 @@ import com.example.english_app.repository.question.PlacementTestSessionRepositor
 import com.example.english_app.repository.question.QuestionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
+import com.example.english_app.service.assessment.CatScoreCalculator;
+import com.example.english_app.service.assessment.CatSessionService;
+import com.example.english_app.service.assessment.SessionScore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -34,6 +38,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.Collections;
@@ -58,14 +63,33 @@ class PlacementTestServiceTest {
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
-    @InjectMocks
+    private CatScoreCalculator scoreCalculator;
+    private CatSessionService catSessionService;
     private PlacementTestService service;
 
     private PlacementTestSession session;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(service, "maxPlacementQuestions", 20);
+        scoreCalculator = new CatScoreCalculator(resultFactory);
+        catSessionService = new CatSessionService(
+                sessionRepository,
+                answerRepository,
+                questionRepository,
+                questionContentMapper,
+                expiryService,
+                scoreCalculator);
+        ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
+        ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
+        service = new PlacementTestService(
+                sessionRepository,
+                onboardingRepository,
+                userRepository,
+                resultFactory,
+                roadmapJobService,
+                learningEventOutboxService,
+                objectMapper,
+                catSessionService);
         session = PlacementTestSession.builder()
                 .id(100L)
                 .student(User.builder().id(1L).build())
@@ -252,7 +276,7 @@ class PlacementTestServiceTest {
     void startTest_failsBeforeCreatingSessionWhenAnySkillCannotSupplyFourQuestions() {
         when(onboardingRepository.findByStudentId(1L)).thenReturn(Optional.of(
                 StudentOnboarding.builder().student(session.getStudent()).goalSurveyJson("{}").build()));
-        when(sessionRepository.findTopByStudentIdAndIsCompletedFalseOrderByStartedAtDesc(1L))
+        when(sessionRepository.findTopByStudentIdAndPurposeAndIsCompletedFalseOrderByStartedAtDesc(1L, TestPurpose.PLACEMENT))
                 .thenReturn(Optional.empty());
         when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(session.getStudent()));
         when(questionRepository.countPlacementReadyGroupBySkill()).thenReturn(List.of(
@@ -294,7 +318,7 @@ class PlacementTestServiceTest {
                 .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.GOAL_SURVEY_REQUIRED));
 
-        verify(sessionRepository, never()).findActiveByStudentIdForUpdate(anyLong());
+        verify(sessionRepository, never()).findActiveByStudentIdAndPurposeForUpdate(anyLong(), any());
         verify(roadmapJobService, never()).requestNewVersion(any(), anyLong(), any());
     }
 
@@ -350,6 +374,110 @@ class PlacementTestServiceTest {
         assertThat(session.getCurrentQuestionId()).isNull();
         verify(questionRepository, never()).findBestAvailableForPlacement(anyLong(), anyString(), anyInt());
         verify(roadmapJobService).requestNewVersion(eq(onboarding), eq(1L), eq(CefrLevel.B1));
+    }
+
+    @Test
+    void getNextQuestion_rejectsFinalSessionOnPlacementFlow() {
+        session.setPurpose(TestPurpose.FINAL);
+        session.setRoadmapVersion(1);
+        when(sessionRepository.findByIdWithStudentForUpdate(100L)).thenReturn(Optional.of(session));
+
+        assertThatThrownBy(() -> service.getNextQuestion(100L, 1L))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                        .isEqualTo(ErrorCode.PLACEMENT_TEST_NOT_FOUND));
+
+        verify(expiryService).closeIfExpired(100L, 1L, TestPurpose.PLACEMENT);
+        verifyNoInteractions(questionRepository);
+    }
+
+    @Test
+    void getNextQuestion_rejectsFinalSessionOwnedByAnotherUserAsAccessDenied() {
+        session.setPurpose(TestPurpose.FINAL);
+        when(sessionRepository.findByIdWithStudentForUpdate(100L)).thenReturn(Optional.of(session));
+
+        assertThatThrownBy(() -> service.getNextQuestion(100L, 2L))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                        .isEqualTo(ErrorCode.ACCESS_DENIED));
+    }
+
+    @Test
+    void maxQuestions_isConfiguredPerPurpose() {
+        assertThat(catSessionService.maxQuestions(TestPurpose.PLACEMENT)).isEqualTo(20);
+        assertThat(catSessionService.maxQuestions(TestPurpose.FINAL)).isEqualTo(25);
+    }
+
+    @Test
+    void openSession_storesPurposeRoadmapVersionAndStartLevels() {
+        when(sessionRepository.save(any(PlacementTestSession.class))).thenAnswer(call -> call.getArgument(0));
+
+        PlacementTestSession opened = catSessionService.openSession(
+                session.getStudent(), TestPurpose.FINAL, 3, Map.of(Skill.LISTENING, CefrLevel.B1));
+
+        assertThat(opened.getPurpose()).isEqualTo(TestPurpose.FINAL);
+        assertThat(opened.getRoadmapVersion()).isEqualTo(3);
+        assertThat(opened.getListeningCefrEstimate()).isEqualTo(CefrLevel.B1);
+        assertThat(opened.getVocabCefrEstimate()).isEqualTo(CefrLevel.A2);
+        assertThat(opened.getIsCompleted()).isFalse();
+    }
+
+    @Test
+    void openSession_defaultsToA2ForEverySkillWithoutStartLevels() {
+        when(sessionRepository.save(any(PlacementTestSession.class))).thenAnswer(call -> call.getArgument(0));
+
+        PlacementTestSession opened = catSessionService.openSession(
+                session.getStudent(), TestPurpose.PLACEMENT, null, Map.of());
+
+        assertThat(opened.getPurpose()).isEqualTo(TestPurpose.PLACEMENT);
+        assertThat(opened.getRoadmapVersion()).isNull();
+        assertThat(scoreCalculator.getAllSkillEstimates(opened).values()).containsOnly(CefrLevel.A2);
+    }
+
+    @Test
+    void scoreSession_boundsEstimatesByHardestLevelSeenAndTakesMedian() {
+        session.setListeningCefrEstimate(CefrLevel.C1);
+        List<PlacementTestAnswer> answers = List.of(PlacementTestAnswer.builder()
+                .question(question(10L, Skill.LISTENING, QuestionType.MULTIPLE_CHOICE, "A"))
+                .build());
+        PlacementResultFactory.SkillScores scores = PlacementResultFactory.SkillScores.builder().build();
+        when(resultFactory.calculateAllSkills(answers)).thenReturn(scores);
+        when(resultFactory.calculateFinalCefrMedian(anyMap())).thenReturn(CefrLevel.A2);
+
+        SessionScore result = catSessionService.scoreSession(session, answers);
+
+        assertThat(result.skillCefrs().get(Skill.LISTENING)).isEqualTo(CefrLevel.A2);
+        assertThat(result.overall()).isEqualTo(CefrLevel.A2);
+        assertThat(result.scores()).isSameAs(scores);
+    }
+
+    @Test
+    void getNextQuestion_finalSessionSelectsQuestionByStudentAndUses25TotalQuestions() {
+        session.setPurpose(TestPurpose.FINAL);
+        session.setRoadmapVersion(1);
+        session.setVocabCefrEstimate(CefrLevel.B2);
+        Question nextQuestion = question(42L, Skill.VOCABULARY, QuestionType.MULTIPLE_CHOICE, "B");
+        when(sessionRepository.findByIdWithStudentForUpdate(100L)).thenReturn(Optional.of(session));
+        when(questionRepository.findBestAvailableForStudent(100L, 1L, "VOCABULARY", CefrLevel.B2.ordinal()))
+                .thenReturn(Optional.of(nextQuestion));
+        when(questionContentMapper.toLearnerContent(nextQuestion, 100L)).thenReturn(Collections.emptyMap());
+
+        PlacementQuestionResponse response = catSessionService.getNextQuestion(100L, 1L, TestPurpose.FINAL);
+
+        assertThat(response.getQuestionId()).isEqualTo(42L);
+        assertThat(response.getTotalQuestions()).isEqualTo(25);
+        assertThat(session.getCurrentQuestionId()).isEqualTo(42L);
+        verify(questionRepository, never()).findBestAvailableForPlacement(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    void getTargetSkill_cyclesFiveSkillsEvenlyAcross25Questions() {
+        Map<Skill, Integer> counts = new java.util.EnumMap<>(Skill.class);
+        for (int i = 0; i < 25; i++) {
+            counts.merge(scoreCalculator.getTargetSkill(i), 1, Integer::sum);
+        }
+        assertThat(counts).containsOnlyKeys(Skill.values());
+        assertThat(counts.values()).containsOnly(5);
     }
 
     private Question question(Long id, Skill skill, QuestionType type, String correctAnswer) {

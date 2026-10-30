@@ -45,6 +45,7 @@ public class AccountDataPurgeService {
             "DELETE FROM speaking_sessions WHERE student_id = ?",
             "DELETE FROM speaking_scenarios WHERE owner_id = ?",
 
+            "DELETE FROM course_assessments WHERE student_id = ?",
             "DELETE FROM placement_pronunciation_submissions WHERE session_id IN "
                     + "(SELECT id FROM placement_test_sessions WHERE student_id = ?)",
             "DELETE FROM placement_test_answers WHERE session_id IN "
@@ -99,7 +100,7 @@ public class AccountDataPurgeService {
     @Transactional
     public void purge(Long userId) {
         User user = userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
         if (user.getDeletedAt() != null) {
             return;
         }
@@ -115,10 +116,10 @@ public class AccountDataPurgeService {
 
     @Transactional
     public void hardDelete(Long userId) {
-        // Lock active admins in id order before locking target row to match AdminUserService lock order
+        // Lock active admins in id order before locking target row to match AdminUserService lock order.
         List<Long> lockedActiveAdmins = userRepository.lockActiveIdsByRole(Role.ADMIN);
         User user = userRepository.findByIdForUpdate(userId)
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
         if (Role.ADMIN.equals(user.getRole())
                 && Boolean.TRUE.equals(user.getIsActive())
                 && user.getDeletedAt() == null
@@ -126,7 +127,7 @@ public class AccountDataPurgeService {
             throw ErrorCode.CANNOT_DEACTIVATE_LAST_ADMIN.toException();
         }
         int deletedRows = deletePersonalData(user);
-        // Retain anonymized row when billing records exist to preserve payment reconciliation and Play webhook FK integrity
+        // Retain anonymized row when billing records exist to preserve payment reconciliation and Play webhook FK integrity.
         if (paymentTransactionRepository.existsByUserId(userId) || storeSubscriptionRepository.existsByUserId(userId)) {
             keepAnonymizedForBilling(user);
             log.info("Account deleted by admin, anonymous row kept for billing history: userId={}, deletedRows={}",

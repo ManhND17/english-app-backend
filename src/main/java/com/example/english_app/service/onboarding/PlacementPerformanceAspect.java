@@ -13,7 +13,6 @@ import org.springframework.stereotype.Component;
 
 import java.util.concurrent.TimeUnit;
 
-/** Low-cardinality latency instrumentation for the placement hot paths. */
 @Slf4j
 @Aspect
 @Order(10)
@@ -24,7 +23,7 @@ public class PlacementPerformanceAspect {
     private static final long ANSWER_SLO_MS = 300;
     private final MeterRegistry meterRegistry;
 
-    @Around("execution(* com.example.english_app.service.onboarding.PlacementTestService.submitAnswer(..))")
+    @Around("execution(* com.example.english_app.service.assessment.CatSessionService.submitAnswer(..))")
     public Object measureAnswerSubmit(ProceedingJoinPoint joinPoint) throws Throwable {
         long started = System.nanoTime();
         String outcome = "success";

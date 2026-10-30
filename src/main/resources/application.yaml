@@ -92,6 +92,10 @@ server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
 
+final-test:
+  max-questions: ${FINAL_TEST_MAX_QUESTIONS:25}
+  reminder-after-days: ${FINAL_TEST_REMINDER_AFTER_DAYS:3}
+
 onboarding:
   placement:
     max-questions: 20
@@ -108,6 +112,7 @@ adaptive:
   learner:
     alpha: ${ADAPTIVE_LEARNER_ALPHA:0.2}
     placement-confidence: ${ADAPTIVE_LEARNER_PLACEMENT_CONFIDENCE:0.3}
+    final-test-confidence: ${ADAPTIVE_LEARNER_FINAL_TEST_CONFIDENCE:0.8}
     vocabulary-review-reliability: ${ADAPTIVE_LEARNER_VOCABULARY_RELIABILITY:0.3}
     pronunciation-reliability: ${ADAPTIVE_LEARNER_PRONUNCIATION_RELIABILITY:0.6}
     speaking-reliability: ${ADAPTIVE_LEARNER_SPEAKING_RELIABILITY:1.0}
@@ -165,6 +170,8 @@ reminders:
   assignment-due:
     enabled: ${REMINDERS_ASSIGNMENT_DUE_ENABLED:true}
     lookahead-hours: ${REMINDERS_ASSIGNMENT_DUE_HOURS:24}
+  final-test:
+    enabled: ${REMINDERS_FINAL_TEST_ENABLED:true}
 
 account:
   deletion:

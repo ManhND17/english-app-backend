@@ -17,11 +17,6 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     List<Question> findByCefrLevelAndIsActiveTrue(CefrLevel cefrLevel);
 
-    /**
-     * Chọn một câu chưa được trả lời bằng một DB round-trip.
-     * Ưu tiên CEFR gần target nhất; nếu cùng khoảng cách thì ưu tiên level thấp hơn,
-     * sau đó random giữa các câu cùng hạng.
-     */
     @Query(value = """
             SELECT q.*
             FROM questions q
@@ -67,6 +62,61 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             @Param("skill") String skill,
             @Param("targetRank") int targetRank);
 
+    @Query(value = """
+            SELECT q.*
+            FROM questions q
+            LEFT JOIN LATERAL (
+                SELECT MAX(a.answered_at) AS last_answered_at
+                FROM placement_test_answers a
+                JOIN placement_test_sessions s ON s.id = a.session_id
+                WHERE a.question_id = q.id
+                  AND s.student_id = :studentId
+            ) seen ON true
+            WHERE q.skill = :skill
+              AND q.is_active = true
+              AND (:skill <> 'LISTENING' OR (
+                    LOWER(TRIM(q.placement_audio_url)) LIKE 'https://%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%soundhelix.com%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%example.com%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%localhost%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%/tts/stream%'
+              ))
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM placement_test_answers a
+                  WHERE a.session_id = :sessionId
+                    AND a.question_id = q.id
+              )
+            ORDER BY
+              CASE WHEN seen.last_answered_at IS NULL THEN 0 ELSE 1 END,
+              ABS((CASE q.cefr_level
+                    WHEN 'A1' THEN 0
+                    WHEN 'A2' THEN 1
+                    WHEN 'B1' THEN 2
+                    WHEN 'B2' THEN 3
+                    WHEN 'C1' THEN 4
+                    WHEN 'C2' THEN 5
+                    ELSE 99
+                  END) - :targetRank),
+              CASE WHEN (CASE q.cefr_level
+                    WHEN 'A1' THEN 0
+                    WHEN 'A2' THEN 1
+                    WHEN 'B1' THEN 2
+                    WHEN 'B2' THEN 3
+                    WHEN 'C1' THEN 4
+                    WHEN 'C2' THEN 5
+                    ELSE 99
+                  END) < :targetRank THEN 0 ELSE 1 END,
+              seen.last_answered_at ASC NULLS FIRST,
+              RANDOM()
+            LIMIT 1
+            """, nativeQuery = true)
+    Optional<Question> findBestAvailableForStudent(
+            @Param("sessionId") Long sessionId,
+            @Param("studentId") Long studentId,
+            @Param("skill") String skill,
+            @Param("targetRank") int targetRank);
+
     long countByCefrLevelAndIsActiveTrue(CefrLevel cefrLevel);
 
     @Query("SELECT q FROM Question q WHERE " +
@@ -87,11 +137,9 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     long countByIsActiveTrue();
     long countByIsActiveFalse();
 
-    /** Đếm số câu hỏi active theo từng CEFR level: trả về [cefrLevel, count]. */
     @Query("SELECT q.cefrLevel, COUNT(q) FROM Question q WHERE q.isActive = true GROUP BY q.cefrLevel")
     List<Object[]> countActiveGroupByLevel();
 
-    /** Đếm số câu hỏi active theo từng kỹ năng: trả về [skill, count]. */
     @Query("SELECT q.skill, COUNT(q) FROM Question q WHERE q.isActive = true GROUP BY q.skill")
     List<Object[]> countActiveGroupBySkill();
 
@@ -106,7 +154,6 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     List<Question> findBySkillAndQuestionType(Skill skill, QuestionType questionType);
 
-    /** Breakdown đầy đủ (cefrLevel, skill, isActive, count) cho bảng thống kê chi tiết. */
     @Query("SELECT q.cefrLevel, q.skill, q.isActive, COUNT(q) FROM Question q " +
            "GROUP BY q.cefrLevel, q.skill, q.isActive ORDER BY q.cefrLevel, q.skill")
     List<Object[]> countGroupByLevelAndSkillAndActive();

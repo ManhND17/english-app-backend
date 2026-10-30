@@ -1,5 +1,7 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.entity.enums.TestPurpose;
+
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.user.User;
@@ -11,32 +13,28 @@ import com.example.english_app.repository.question.PlacementTestSessionRepositor
 import com.example.english_app.repository.question.QuestionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
+import com.example.english_app.service.assessment.CatScoreCalculator;
+import com.example.english_app.service.assessment.CatSessionService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
-/**
- * Unit tests cho auto-save session timeout 30 phút.
- * Đã migrate từ OnboardingService → PlacementTestService sau refactoring SRP.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("PlacementTestService — Session Timeout Tests")
@@ -47,15 +45,13 @@ class OnboardingSessionTimeoutTest {
     @Mock private PlacementTestSessionRepository sessionRepository;
     @Mock private PlacementTestAnswerRepository  answerRepository;
     @Mock private QuestionRepository             questionRepository;
-    @Mock private RoadmapGenerationService       roadmapGenerationService;
     @Mock private PlacementResultFactory         resultFactory;
-    @Spy private ObjectMapper                   objectMapper = new ObjectMapper();
+    @Spy private ObjectMapper                    objectMapper = new ObjectMapper();
     @Mock private PlacementQuestionContentMapper questionContentMapper;
-    @Mock private PlacementSessionExpiryService expiryService;
-    @Mock private RoadmapJobService roadmapJobService;
-    @Mock private LearningEventOutboxService learningEventOutboxService;
+    @Mock private PlacementSessionExpiryService  expiryService;
+    @Mock private RoadmapJobService              roadmapJobService;
+    @Mock private LearningEventOutboxService     learningEventOutboxService;
 
-    @InjectMocks
     private PlacementTestService placementTestService;
 
     private User                 mockUser;
@@ -63,6 +59,24 @@ class OnboardingSessionTimeoutTest {
 
     @BeforeEach
     void setUp() {
+        CatSessionService catSessionService = new CatSessionService(
+                sessionRepository,
+                answerRepository,
+                questionRepository,
+                questionContentMapper,
+                expiryService,
+                new CatScoreCalculator(resultFactory));
+        ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
+        ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
+        placementTestService = new PlacementTestService(
+                sessionRepository,
+                onboardingRepository,
+                userRepository,
+                resultFactory,
+                roadmapJobService,
+                learningEventOutboxService,
+                objectMapper,
+                catSessionService);
         mockUser = User.builder().id(1L).build();
 
         activeSession = PlacementTestSession.builder()
@@ -94,7 +108,7 @@ class OnboardingSessionTimeoutTest {
     @DisplayName("Session hết hạn (45 phút trước) → throw PLACEMENT_TEST_EXPIRED + đánh dấu completed")
     void sessionExpired_45MinAgo_throwsExpiredException() {
         activeSession.setLastActivityAt(LocalDateTime.now().minusMinutes(45));
-        given(expiryService.closeIfExpired(100L, 1L)).willReturn(true);
+        given(expiryService.closeIfExpired(100L, 1L, TestPurpose.PLACEMENT)).willReturn(true);
         given(sessionRepository.findByIdWithStudentForUpdate(100L)).willReturn(Optional.of(activeSession));
 
         assertThatThrownBy(() -> placementTestService.getNextQuestion(100L, 1L))
@@ -103,7 +117,7 @@ class OnboardingSessionTimeoutTest {
                         .isEqualTo(ErrorCode.PLACEMENT_TEST_EXPIRED));
 
         // Session phải được đánh dấu is_completed = true
-        verify(expiryService).closeIfExpired(100L, 1L);
+        verify(expiryService).closeIfExpired(100L, 1L, TestPurpose.PLACEMENT);
     }
 
     @Test
@@ -126,7 +140,7 @@ class OnboardingSessionTimeoutTest {
     void noLastActivity_oldStartedAt_sessionExpired() {
         activeSession.setLastActivityAt(null);
         activeSession.setStartedAt(LocalDateTime.now().minusMinutes(60));
-        given(expiryService.closeIfExpired(100L, 1L)).willReturn(true);
+        given(expiryService.closeIfExpired(100L, 1L, TestPurpose.PLACEMENT)).willReturn(true);
         given(sessionRepository.findByIdWithStudentForUpdate(100L)).willReturn(Optional.of(activeSession));
 
         assertThatThrownBy(() -> placementTestService.getNextQuestion(100L, 1L))

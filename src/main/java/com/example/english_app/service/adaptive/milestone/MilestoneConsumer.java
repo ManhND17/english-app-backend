@@ -1,6 +1,5 @@
 package com.example.english_app.service.adaptive.milestone;
 
-import com.example.english_app.util.StreakCalculator;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerSkillState;
 import com.example.english_app.entity.adaptive.LearningEvent;
@@ -14,6 +13,7 @@ import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.service.adaptive.event.LearningEventConsumer;
 import com.example.english_app.service.adaptive.event.LearningEventConsumerStage;
 import com.example.english_app.service.notification.NotificationOutboxService;
+import com.example.english_app.util.StreakCalculator;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +25,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Awards immutable achievements after all state-changing consumers have run. */
 @Component
 @RequiredArgsConstructor
 public class MilestoneConsumer implements LearningEventConsumer {
@@ -83,13 +82,28 @@ public class MilestoneConsumer implements LearningEventConsumer {
                         .map(message -> new NotificationCandidate(candidate, message)))
                 .flatMap(Optional::stream)
                 .max(Comparator.comparingInt(value -> value.message().priority()))
-                .ifPresent(value -> notificationOutboxService.enqueue(
-                        event.getStudentId(),
-                        NotificationType.SYSTEM,
-                        value.message().title(),
-                        value.message().body(),
-                        "milestone:" + event.getStudentId() + ":"
-                                + value.candidate().type() + ":" + value.candidate().key()));
+                .ifPresent(value -> enqueueNotification(event.getStudentId(), value));
+    }
+
+    private void enqueueNotification(Long studentId, NotificationCandidate value) {
+        String idempotencyKey = "milestone:" + studentId + ":"
+                + value.candidate().type() + ":" + value.candidate().key();
+        if (value.message().target() != null) {
+            notificationOutboxService.enqueue(
+                    studentId,
+                    NotificationType.SYSTEM,
+                    value.message().title(),
+                    value.message().body(),
+                    idempotencyKey,
+                    value.message().target());
+            return;
+        }
+        notificationOutboxService.enqueue(
+                studentId,
+                NotificationType.SYSTEM,
+                value.message().title(),
+                value.message().body(),
+                idempotencyKey);
     }
 
     private List<MilestoneCandidate> stateCandidates(Long studentId) {
