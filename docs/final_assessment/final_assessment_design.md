@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Phiên bản | 0.1 |
-| Ngày | 28/10/2026 |
+| Phiên bản | 0.2 (đồng bộ sau khi merge PR A `#132` @ `9f32b9f`) |
+| Ngày | 30/10/2026 (v0.1: 28/10/2026) |
 | Đặc tả | [final_assessment_spec.md](final_assessment_spec.md) v0.3 (nghiệp vụ, luật, tiêu chí nghiệm thu) |
 | Kế hoạch | [final_assessment_plan.md](final_assessment_plan.md) (chia việc 2 dev) |
-| Cơ sở code | `main` @ `bbafe2a` |
+| Hướng dẫn Mobile | [final_assessment_mobile_guide.md](final_assessment_mobile_guide.md) |
 
 Tài liệu này mô tả **cách làm**: thay đổi dữ liệu, lớp / service, API, job nền, điểm nối với code hiện có. Luật nghiệp vụ (điều kiện làm bài, xếp mạnh / yếu, gợi ý lộ trình) không chép lại; tham chiếu theo số mục của đặc tả (ĐT §x).
 
@@ -42,8 +42,8 @@ ALTER TABLE placement_test_sessions
     ADD COLUMN roadmap_version INT;
 
 ALTER TABLE placement_test_sessions
-    ADD CONSTRAINT chk_pts_purpose CHECK (purpose IN ('PLACEMENT', 'FINAL')),
-    ADD CONSTRAINT chk_pts_final_version CHECK (purpose = 'PLACEMENT' OR roadmap_version IS NOT NULL);
+    ADD CONSTRAINT chk_placement_sessions_purpose CHECK (purpose IN ('PLACEMENT', 'FINAL')),
+    ADD CONSTRAINT chk_placement_sessions_final_version CHECK (purpose = 'PLACEMENT' OR roadmap_version IS NOT NULL);
 
 -- Thay index V22 (một phiên đang làm / học viên) bằng một phiên đang làm / học viên / loại bài.
 DROP INDEX IF EXISTS uidx_placement_sessions_one_active_per_student;
@@ -51,7 +51,7 @@ CREATE UNIQUE INDEX uidx_placement_sessions_one_active_per_purpose
     ON placement_test_sessions (student_id, purpose) WHERE is_completed = false;
 
 -- Chọn câu tránh lặp theo học viên (§2.3).
-CREATE INDEX idx_placement_answers_question ON placement_test_answers (question_id, session_id);
+CREATE INDEX IF NOT EXISTS idx_placement_answers_question ON placement_test_answers (question_id, session_id);
 ```
 
 Dữ liệu cũ không vướng index mới: index V22 đã bảo đảm mỗi học viên chỉ một phiên đang làm.
@@ -78,12 +78,12 @@ CREATE TABLE course_assessments (
     completed_at         TIMESTAMP   NOT NULL,
     created_at           TIMESTAMP   NOT NULL DEFAULT NOW(),
     updated_at           TIMESTAMP   NOT NULL DEFAULT NOW(),
-    CONSTRAINT uq_course_assessment_version UNIQUE (student_id, roadmap_version),
-    CONSTRAINT chk_ca_status CHECK (status IN ('PENDING', 'READY')),
-    CONSTRAINT chk_ca_source CHECK (feedback_source IS NULL OR feedback_source IN ('AI', 'TEMPLATE'))
+    CONSTRAINT uk_course_assessment_version UNIQUE (student_id, roadmap_version),
+    CONSTRAINT chk_course_assessment_status CHECK (status IN ('PENDING', 'READY')),
+    CONSTRAINT chk_course_assessment_source CHECK (feedback_source IS NULL OR feedback_source IN ('AI', 'TEMPLATE'))
 );
-CREATE INDEX idx_ca_student_created ON course_assessments (student_id, created_at DESC);
-CREATE INDEX idx_ca_pending ON course_assessments (status, updated_at) WHERE status = 'PENDING';
+CREATE INDEX idx_course_assessments_student_created ON course_assessments (student_id, created_at DESC);
+CREATE INDEX idx_course_assessments_pending ON course_assessments (updated_at) WHERE status = 'PENDING';
 
 ALTER TABLE roadmap_generation_jobs
     ADD COLUMN target_cefr  VARCHAR(2),   -- Q5: mục tiêu học viên chọn; NULL = bậc hiện tại + 1 như cũ
@@ -97,70 +97,76 @@ ALTER TABLE roadmap_generation_jobs
 | Mới / sửa | Nội dung |
 |---|---|
 | `enum TestPurpose { PLACEMENT, FINAL }` | `entity/enums` |
-| `PlacementTestSession` | thêm `purpose` (`@Enumerated(STRING)`, mặc định `PLACEMENT`), `roadmapVersion` (đã map; code chưa dùng) |
+| `PlacementTestSession` | thêm `purpose` (`@Enumerated(STRING)`, mặc định `PLACEMENT`), `roadmapVersion` |
 | `CourseAssessment` + `CourseAssessmentRepository` | `entity/assessment`, `repository/assessment`; JSONB là `String` qua `@JdbcTypeCode(SqlTypes.JSON)` như `LearnerMilestone` |
 | `CourseAssessmentStatus { PENDING, READY }`, `FeedbackSource { AI, TEMPLATE }` | enum mới |
 | `LearningEventType.FINAL_TEST_COMPLETED` | event mới |
-| `RoadmapGenerationJob` | thêm `targetCefr`, `skillLevels` (đã map; code chưa dùng) |
+| `RoadmapGenerationJob` | thêm `targetCefr`, `skillLevels` |
 
 ---
 
 ## 2. Bài kiểm tra: dùng lại CAT
 
-### 2.1 Cách tách
+### 2.1 Cách tách (đã hoàn thành ở PR A)
 
-Không viết CAT thứ hai. `PlacementTestService` đã xử lý phiên theo `sessionId` (hỏi câu, trả lời, phát âm, hết hạn); chỉ **bắt đầu** và **kết thúc** khác nhau theo loại bài.
+Không viết CAT thứ hai. Toàn bộ phần quản lý phiên CAT và chấm điểm đã được tách khỏi `PlacementTestService` thành hai lớp dùng chung trong `service/assessment` để không phụ thuộc chéo giữa `assessment` và `onboarding`:
 
 ```
-FinalTestController ──► FinalTestService ──┬─► PlacementTestService (CAT: câu tiếp theo, trả lời, phát âm, chấm)
-                                           ├─► FinalAssessmentService (tạo báo cáo PENDING, §4)
+FinalTestController ──► FinalTestService ──┬─► CatSessionService ──► CatScoreCalculator
+                                           ├─► FinalAssessmentService (tạo báo cáo PENDING / skipped, §4)
                                            └─► LearningEventOutboxService (FINAL_TEST_COMPLETED)
-OnboardingController ─► PlacementTestService (như cũ, chỉ làm việc với purpose = PLACEMENT)
+
+OnboardingController ─► PlacementTestService ──► CatSessionService ──► CatScoreCalculator
+                        (giữ nguyên queueRoadmapGeneration cho Dev B tách thành RoadmapQueueService)
+
+PronunciationService ──────────────────────────► CatSessionService (nhận TestPurpose: PLACEMENT | FINAL)
 ```
 
-Thay đổi trong `PlacementTestService`:
-
-| Chỗ | Thay đổi |
+| Lớp | Trách nhiệm |
 |---|---|
-| `requireSession…` | Nhận `TestPurpose expected`; phiên khác loại → `PLACEMENT_TEST_NOT_FOUND`. Endpoint placement truyền `PLACEMENT`, final truyền `FINAL` (không dùng phiên này cho API kia) |
-| Mọi truy vấn phiên đang làm (`findActiveByStudentIdForUpdate`, `findTopByStudentIdAndIsCompletedFalse…`, `PlacementSessionExpiryService`, `OnboardingLifecycleService`) | Thêm điều kiện `purpose` |
-| `startNewSession` | Tách phần tạo phiên thành `openSession(user, purpose, roadmapVersion, Map<Skill, CefrLevel> startLevels)`; placement gọi với A2 mọi kỹ năng như cũ |
-| `maxPlacementQuestions` | `maxQuestions(purpose)`: placement 20, final 25 (`final-test.max-questions`) |
-| `pickNextQuestion` | Final dùng truy vấn mới (§2.3) |
-| `completeTestInternal` | Tách phần tính kết quả thành `scoreSession(session, answers) → SessionScore(skillCefrs, scores, finalLevel)` dùng chung; phần ghi `student_onboarding` + roadmap + event giữ cho placement |
+| `CatScoreCalculator` | Thuần tính toán CAT: vòng 5 kỹ năng (`getTargetSkill`), tăng/giảm bậc ước lượng, trần bằng chứng, `scoreSession(session, answers) → SessionScore` |
+| `CatSessionService` | Quản lý phiên theo `TestPurpose`: `openSession`, `getNextQuestion`, `submitAnswer` (có `SessionCompletionCallback` cho placement câu #20; truyền `null` cho final câu #25), chuẩn bị & ghi nhận chấm phát âm, kiểm tra hết hạn, idempotency replay |
+| `PlacementTestService` | Nghiệp vụ đầu vào (`purpose = PLACEMENT`, 20 câu, bắt đầu A2): ghi `student_onboarding.placement_*`, phát `PLACEMENT_COMPLETED`, giữ `queueRoadmapGeneration(...)` để Dev B tách `RoadmapQueueService` |
+| `FinalTestService` | Nghiệp vụ cuối khóa (`purpose = FINAL`, 25 câu): `eligibility`, `start`, `nextQuestion`, `submitAnswer`, `complete`, `skip` |
 
 ### 2.2 Cấu hình
 
 ```yaml
 final-test:
   max-questions: ${FINAL_TEST_MAX_QUESTIONS:25}
-  feedback:
-    max-attempts: ${FINAL_TEST_FEEDBACK_MAX_ATTEMPTS:2}   # gọi AI tối đa 2 lần rồi dùng mẫu
-    sweep-ms: ${FINAL_TEST_FEEDBACK_SWEEP_MS:300000}      # quét báo cáo PENDING bị treo
-  reminder-after-days: 3
+  reminder-after-days: ${FINAL_TEST_REMINDER_AFTER_DAYS:3}
+  feedback:                                                 # Dev B thêm ở PR B
+    max-attempts: ${FINAL_TEST_FEEDBACK_MAX_ATTEMPTS:2}     # gọi AI tối đa 2 lần rồi dùng mẫu
+    sweep-ms: ${FINAL_TEST_FEEDBACK_SWEEP_MS:300000}        # quét báo cáo PENDING bị treo
+
 adaptive:
   learner:
     final-test-confidence: ${ADAPTIVE_LEARNER_FINAL_TEST_CONFIDENCE:0.8}
+
+reminders:
+  final-test:
+    enabled: ${REMINDERS_FINAL_TEST_ENABLED:true}
 ```
 
-Thứ tự kỹ năng theo câu (`getTargetSkill`) giữ nguyên vòng 5 kỹ năng; 25 câu = 5 câu mỗi kỹ năng.
+Thứ tự kỹ năng theo câu (`CatScoreCalculator.getTargetSkill`) giữ nguyên vòng 5 kỹ năng; 25 câu = 5 câu mỗi kỹ năng (câu #25 ở index `24` là câu Phát âm).
 
 ### 2.3 Chọn câu tránh lặp (ĐT §4)
 
-Truy vấn mới trong `QuestionRepository`, cùng cách xếp hạng với `findBestAvailableForPlacement` nhưng loại câu theo **học viên**:
+Truy vấn `QuestionRepository.findBestAvailableForStudent(:sessionId, :studentId, :skill, :targetRank)` cùng cách lọc với `findBestAvailableForPlacement` nhưng loại câu theo **học viên**:
 
 ```sql
--- findBestAvailableForStudent(:sessionId, :studentId, :skill, :targetRank)
 ... WHERE <các điều kiện hiện có của findBestAvailableForPlacement: kỹ năng, câu đang dùng, audio Nghe hợp lệ>
       AND NOT EXISTS (SELECT 1 FROM placement_test_answers a WHERE a.session_id = :sessionId AND a.question_id = q.id)
 ORDER BY
-      -- câu học viên chưa từng gặp ở mọi phiên trước
+      -- 1) câu học viên chưa từng gặp ở mọi phiên trước (placement + final cũ)
       CASE WHEN EXISTS (SELECT 1 FROM placement_test_answers a
                         JOIN placement_test_sessions s ON s.id = a.session_id
-                        WHERE s.student_id = :studentId AND a.question_id = q.id) THEN 1 ELSE 0 END,
-      -- đã gặp thì ưu tiên câu gặp lâu nhất
-      (SELECT MAX(a.answered_at) ...) NULLS FIRST,
-      ABS(rank - :targetRank), …, RANDOM()
+                        WHERE s.student_id = :studentId AND a.question_id = q.id) THEN 1 ELSE 0 END ASC,
+      -- 2) độ lệch bậc CEFR gần nhất
+      ABS(rank - :targetRank) ASC,
+      -- 3) nếu đã gặp thì ưu tiên câu gặp lâu nhất
+      (SELECT MAX(a.answered_at) ...) ASC NULLS FIRST,
+      RANDOM()
 LIMIT 1
 ```
 
@@ -176,53 +182,52 @@ Không bao giờ hết câu vì luôn có thể dùng lại câu cũ; `PLACEMENT
 
 ### 3.1 API học viên (`/api/v1/final-test`, `ROLE_STUDENT`)
 
-| API | Gọi xuống | Ghi chú |
-|---|---|---|
-| `GET /eligibility` | `FinalTestService.eligibility` | `{ eligible, reason, roadmapVersion, activeSessionId, latestReportId }` |
-| `POST /start` | kiểm tra điều kiện → `openSession(FINAL)` hoặc trả phiên đang làm | Response như `PlacementQuestionResponse` |
-| `GET /next-question?sessionId=` | `PlacementTestService.getNextQuestion(…, FINAL)` | |
-| `POST /submit-answer` | `submitAnswer(…, FINAL)` | Body như placement |
-| `POST /pronunciation/submit-answer` (multipart) | luồng phát âm placement | |
-| `POST /{sessionId}/complete` | §3.3 | `{ assessmentId, overallCefr, skills[] }` |
-| `POST /skip` | §3.5 | `{ assessmentId }` (báo cáo không có bài thi) |
-| `GET /reports`, `GET /reports/{id}` | `FinalAssessmentService` | §4.4 |
-| `POST /reports/{id}/next-roadmap` | `NextRoadmapService` | §5 |
+Để tránh xung đột file giữa hai dev, nhóm API dưới `/api/v1/final-test` được tách thành **2 controller riêng** (URL với client không đổi; `SecurityConfig` đã yêu cầu đăng nhập cho `/api/v1/final-test/**`):
 
-Đặt endpoint giống placement để mobile dùng lại màn làm bài, chỉ đổi base path.
+| Controller | API | Gọi xuống | Ghi chú |
+|---|---|---|---|
+| `FinalTestController` *(Dev A — đã có trên `main`)* | `GET /eligibility` | `FinalTestService.eligibility` | `{ eligible, reason, roadmapVersion, activeSessionId, latestReportId }` (`Cache-Control: no-store`) |
+| `FinalTestController` | `POST /start` | `FinalTestService.start` | Trả `PlacementQuestionResponse` (`totalQuestions = 25`) |
+| `FinalTestController` | `GET /next-question?sessionId=` | `FinalTestService.nextQuestion` | Dùng khi khôi phục phiên đang làm |
+| `FinalTestController` | `POST /submit-answer` | `FinalTestService.submitAnswer` | Body `PlacementAnswerRequest` như placement. Câu #25 trả `isTestCompleted = true`, `placementResult = null` (chưa chốt phiên) |
+| `FinalTestController` | `POST /pronunciation/submit-answer` (multipart) | `PronunciationService.submitPronunciationWithProgression(…, FINAL)` | Form fields `sessionId`, `questionId`, `submissionId`, `audioFile`. Câu #25 trả `isTestCompleted = true`, `placementResult = null` |
+| `FinalTestController` | `POST /{sessionId}/complete` | `FinalTestService.complete` (§3.3) | **Bắt buộc gọi sau câu #25**; trả `{ assessmentId, overallCefr, skills[] }` |
+| `FinalTestController` | `POST /skip` | `FinalTestService.skip` (§3.5) | Trả `{ assessmentId }` |
+| `FinalReportController` *(Dev B — PR B)* | `GET /reports`, `GET /reports/{id}` | `FinalAssessmentService` | §4.4 |
+| `FinalReportController` *(Dev B — PR B)* | `POST /reports/{id}/next-roadmap` | `NextRoadmapService` | §5 |
 
 ### 3.2 Điều kiện (`FinalTestService.eligibility`)
 
 Theo thứ tự, lý do đầu tiên không thỏa là `reason`:
 
-| Lý do | Kiểm tra |
-|---|---|
-| `NO_PLACEMENT` | `student_onboarding.placement_cefr_level IS NULL` |
-| `ROADMAP_GENERATING` | `roadmap_status IN (PENDING, PROCESSING)` |
-| `ROADMAP_NOT_COMPLETED` | Chưa có event `ROADMAP_COMPLETED` với `sourceReference = "{studentId}:{version}:ALL"` cho phiên bản hiện tại (`roadmap_generation_version`). Dùng event vì `RoadmapProgressConsumer` chỉ phát khi đủ 100% module |
-| `ALREADY_TAKEN` | Có `course_assessments` cho `(student, version)` |
+| Lý do | Kiểm tra | Mã lỗi khi gọi `POST /start` hoặc `POST /skip` |
+|---|---|---|
+| `NO_PLACEMENT` | `student_onboarding.placement_cefr_level IS NULL` | `5101` (`FINAL_TEST_NOT_ELIGIBLE`) kèm `data.reason = "NO_PLACEMENT"` |
+| `ROADMAP_GENERATING` | `roadmap_status IN (PENDING, PROCESSING)` | `5101` kèm `data.reason = "ROADMAP_GENERATING"` |
+| `ROADMAP_NOT_COMPLETED` | Chưa có event `ROADMAP_COMPLETED` với `sourceReference = "{studentId}:{version}:ALL"` cho phiên bản hiện tại (`roadmap_generation_version`) | `5101` kèm `data.reason = "ROADMAP_NOT_COMPLETED"` |
+| `ALREADY_TAKEN` | Có `course_assessments` cho `(student, version)` | `5102` (`FINAL_TEST_ALREADY_TAKEN`) |
 
-`start` kiểm tra lại dưới khóa `users … FOR UPDATE` (giống `startNewSession`) để hai request đồng thời không tạo hai phiên.
+`start` và `skip` đều kiểm tra lại dưới khóa `users … FOR UPDATE` để hai request đồng thời không tạo hai phiên hoặc hai báo cáo.
 
 ### 3.3 Nộp bài
 
 `FinalTestService.complete(sessionId, userId)`, một transaction:
 
-1. Khóa phiên (`findByIdWithStudentForUpdate`), kiểm tra `purpose = FINAL`, chưa hết hạn, đủ số câu (như placement).
-2. `scoreSession` → CEFR từng kỹ năng (giới hạn theo bằng chứng), điểm 0–100, CEFR tổng = trung vị.
-3. Đóng phiên. **Không** ghi `student_onboarding.placement_*`.
-4. `FinalAssessmentService.createPending(student, version, session, score)`: tính số liệu §4.1, xếp hạng §4.2, gợi ý §5.1, lưu `status = PENDING`.
-5. Outbox `FINAL_TEST_COMPLETED` (payload giống `PLACEMENT_COMPLETED`: `overallCefr`, `skills{score,cefr}`, thêm `assessmentId`, `roadmapVersion`).
-6. Sau commit: `FinalFeedbackRequested(assessmentId)` → worker viết nhận xét (§4.3).
+1. Kiểm tra hết hạn ngoài giao dịch chính (`rejectAndCommitIfExpired`), khóa phiên (`requireSessionForUpdate(…, FINAL)`), kiểm tra đủ 25 câu đã lưu.
+2. `catSessionService.scoreSession` → CEFR từng kỹ năng (giới hạn theo bằng chứng), điểm 0–100, CEFR tổng = trung vị.
+3. Đóng phiên (`isCompleted = true`, `currentQuestionId = null`). **Không** ghi `student_onboarding.placement_*`.
+4. `FinalAssessmentService.createPending(student, version, session, score)`: tính số liệu §4.1, xếp hạng §4.2, gợi ý §5.1, lưu `status = PENDING` và **đăng ký sự kiện `FinalFeedbackRequested(assessmentId)` ngay bên trong `createPending`** (bắt qua `@TransactionalEventListener(phase = AFTER_COMMIT)` để gọi worker viết nhận xét §4.3 — `FinalTestService` không tự bắn event này).
+5. Outbox `FINAL_TEST_COMPLETED` (payload giống `PLACEMENT_COMPLETED`: `overallCefr`, `skipped = false`, `skills{score,cefr}`, thêm `assessmentId`, `roadmapVersion`).
 
-Trả CEFR ngay, không chờ nhận xét.
+Trả CEFR ngay (`FinalTestCompleteResponse`), không chờ nhận xét AI. Nếu phiên đã nộp hoặc đụng unique `(student_id, roadmap_version)` → `5102` (`FINAL_TEST_ALREADY_TAKEN`).
 
 ### 3.4 Learner model (N3)
 
-`LearnerModelConsumer` nhận thêm `FINAL_TEST_COMPLETED` → `LearnerProfileService.applyFinalTest(event)`: cùng thân với `applyPlacement` (tách hàm chung `applyAssessment(event, source, confidence)`), `cefrSource = "FINAL_TEST"`, độ tin `final-test-confidence`. Các consumer khác (`ProgressSnapshotConsumer`, `TodayPlanInvalidationConsumer`, `StudentActivityService`) thêm `FINAL_TEST_COMPLETED` vào danh sách event quan tâm; `MilestoneConsumer` không cần.
+`LearnerModelConsumer` nhận thêm `FINAL_TEST_COMPLETED` → `LearnerProfileService.applyFinalTest(event)`: tách hàm chung `applyAssessment(event, source, confidence, overwritePracticed)`, đặt `cefrSource = "FINAL_TEST"`, độ tin tối thiểu `final-test-confidence` (`0.800`), ghi đè cả kỹ năng đã `PRACTICE` (giữ nguyên `SPEAKING`). Các consumer khác (`ProgressSnapshotConsumer`, `TodayPlanInvalidationConsumer`, `StudentActivityService`) đã nhận thêm `FINAL_TEST_COMPLETED`; `MilestoneConsumer` không cần.
 
 ### 3.5 Bỏ qua bài (ĐT §3.3)
 
-`skip` tạo `course_assessments` với `skipped = true`, `session_id = NULL`, `cefr_after` = CEFR tổng learner model, `skills` chỉ có cột "sau" từ learner model, `status = READY`, `feedback = NULL`, kèm `recommendation`. Chiếm luôn lượt của phiên bản lộ trình (không làm bài sau khi đã bỏ qua).
+`skip` đóng phiên `FINAL` đang dở (nếu có), lấy CEFR tổng hiện tại từ `learner_profiles` (fallback về `student_onboarding.placement_cefr_level` hoặc `A2`), gọi `finalAssessmentService.createSkipped(studentId, version, currentLevel)` tạo `course_assessments` với `skipped = true`, `session_id = NULL`, `status = READY`, `feedback = NULL`, kèm `recommendation`. Không phát `FINAL_TEST_COMPLETED`. Chiếm luôn lượt của phiên bản lộ trình.
 
 ---
 
@@ -324,11 +329,11 @@ Placement gọi với `targetCefr = null`, `skillLevels = null` → hành vi cũ
 
 | Khi | Cách làm |
 |---|---|
-| Hoàn thành lộ trình | Sửa thông điệp `ROADMAP` trong `MilestoneCatalog`: tiêu đề ĐT §7, `target.route = FINAL_TEST`. Không thêm thông báo thứ hai |
-| Báo cáo READY | `NotificationOutboxService.enqueue(SYSTEM, …, route FINAL_REPORT, assessmentId)` trong cùng transaction chuyển `READY` |
-| Nhắc sau 3 ngày | Luật mới trong `ReminderService` (job mỗi giờ): có `ROADMAP_COMPLETED` cho phiên bản hiện tại ≥ 3 ngày, chưa có `course_assessments`, chưa nhắc (khóa chống lặp theo `studentId:version`) |
+| Hoàn thành lộ trình *(đã có trên `main`)* | `MilestoneCatalog` (case `ROADMAP`) + `MilestoneConsumer`: tiêu đề ĐT §7, `target = {"route": "FINAL_TEST"}`, idempotency key `milestone:{studentId}:ROADMAP:{version}` |
+| Báo cáo READY *(Dev B)* | `NotificationOutboxService.enqueue(SYSTEM, …, route FINAL_REPORT, assessmentId)` trong cùng transaction chuyển `READY` |
+| Nhắc sau 3 ngày *(đã có trên `main`)* | `ReminderService.remindFinalTests` (mỗi giờ): có `ROADMAP_COMPLETED` cho phiên bản hiện tại ≥ 3 ngày (`final-test.reminder-after-days`), chưa có `course_assessments`, idempotency key `final-test-reminder:{studentId}:{version}`, `target = {"route": "FINAL_TEST"}` |
 
-Thêm `FINAL_TEST`, `FINAL_REPORT` vào danh sách route trong `notifications_mobile_guide.md`.
+Dev B cập nhật thêm cả 2 route `FINAL_TEST`, `FINAL_REPORT` vào bảng route trong `notifications_mobile_guide.md`.
 
 ---
 
@@ -336,19 +341,17 @@ Thêm `FINAL_TEST`, `FINAL_REPORT` vào danh sách route trong `notifications_mo
 
 | Tên | `code` | HTTP | Khi nào |
 |---|---|---|---|
-| `FINAL_TEST_NOT_ELIGIBLE` | 5101 | 409 | Chưa đủ điều kiện; `data.reason` (§3.2) |
-| `FINAL_TEST_ALREADY_TAKEN` | 5102 | 409 | Đã có báo cáo cho phiên bản lộ trình |
+| `FINAL_TEST_NOT_ELIGIBLE` | 5101 | 409 | Chưa đủ điều kiện (`NO_PLACEMENT`, `ROADMAP_GENERATING`, `ROADMAP_NOT_COMPLETED`); kèm `data.reason` (§3.2) |
+| `FINAL_TEST_ALREADY_TAKEN` | 5102 | 409 | Đã có báo cáo cho phiên bản lộ trình hiện tại |
 | `FINAL_REPORT_ALREADY_USED` | 5103 | 409 | Báo cáo đã dùng tạo lộ trình |
 | `FINAL_REPORT_NOT_FOUND` | 5104 | 404 | Không có / không phải của mình |
-
-Thêm cả 4 dòng vào `ErrorCode` trong **một commit đầu** để 2 dev không sửa cùng chỗ (xem kế hoạch).
 
 ---
 
 ## 8. Xóa tài khoản, bảo mật
 
-- `AccountDataPurgeService`: xóa `course_assessments` (FK `ON DELETE CASCADE` đã đủ nếu purge xóa `users`; nếu purge xóa theo bảng thì thêm bước trước bước xóa `placement_test_sessions`).
-- `SecurityConfig`: `/api/v1/final-test/**` cần đăng nhập, `@PreAuthorize("hasRole('STUDENT')")` ở controller.
+- `AccountDataPurgeService`: đã thêm `DELETE FROM course_assessments WHERE student_id = ?` ngay trước `placement_test_sessions` trong `DELETE_PERSONAL_DATA_SQL` (đảm bảo xóa sạch cả ở luồng `purge` giữ dòng ẩn danh lẫn `hardDelete`).
+- `SecurityConfig`: `/api/v1/final-test/**` yêu cầu đăng nhập (`.authenticated()`), `@PreAuthorize("hasRole('STUDENT')")` ở controller.
 - Prompt AI chỉ chứa tên gọi và số liệu tổng hợp (ĐT §5.3 "Không gửi").
 
 ---
@@ -364,7 +367,7 @@ Trang chi tiết học viên (`StudentDetailPage`): thẻ "Đánh giá cuối kh
 | Mức | Nội dung |
 |---|---|
 | Đơn vị | `StrengthWeaknessRanker` (mọi nhánh §4.2, N1), `RoadmapRecommender`, `FinalFeedbackValidator` (skill lạ, số lạ, quá dài), `FinalFeedbackTemplate` |
-| Service (Mockito) | Điều kiện §3.2 từng lý do; `complete` không ghi `placement_*`, tạo PENDING, phát event; nộp lần hai → 5102; `skip`; `next-roadmap` hai lần → 5103 |
-| Repository (Postgres thật / Testcontainers nếu có) | `findBestAvailableForStudent`: ưu tiên câu chưa gặp, rồi câu gặp lâu nhất; unique index phiên đang làm theo `purpose` |
+| Service (Mockito) | Điều kiện §3.2 từng lý do; `complete` không ghi `placement_*`, tạo PENDING, phát event; nộp hai lần → 5102; `skip`; `next-roadmap` hai lần → 5103 |
+| Repository (Postgres thật) | `findBestAvailableForStudent`: ưu tiên câu chưa gặp, rồi câu gặp lâu nhất ở CEFR gần nhất; unique index phiên đang làm theo `purpose`; `findFinalTestReminders` |
 | Hồi quy placement | Test placement hiện có chạy xanh; placement và final cùng lúc không đụng nhau |
 | Worker | AI trả JSON sai 2 lần → `TEMPLATE`; AI 429 → `TEMPLATE`; chạy `generate` hai lần → một kết quả, một thông báo |

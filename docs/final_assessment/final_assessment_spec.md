@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| Phiên bản | 0.3 (đã chốt Q3, N2; Q1, Q2, Q4, Q5, N1, N3–N5 có đề xuất, chờ chốt) |
-| Ngày | 28/10/2026 (v0.2: 24/10/2026) |
+| Phiên bản | 0.3 (đã chốt Q3, N2; phần bài kiểm tra PR A đã lên `main` 30/10/2026) |
+| Ngày | 30/10/2026 (v0.3: 28/10/2026, v0.2: 24/10/2026) |
 | Thuộc | Module 0 (Onboarding, placement, lộ trình) và Module 5 (Học thích ứng) |
-| Trạng thái | Chưa triển khai: đối chiếu `main` @ `bbafe2a` (28/10) không có code nào của chức năng (không có `final-test`, `course_assessments`, cột `purpose`, route `FINAL_TEST`). Xem mục 1.1 |
-| Tài liệu liên quan | [module_0/README.md](../module_0/README.md) (placement, lộ trình), [module_5/adaptive_learning_design.md](../module_5/adaptive_learning_design.md) (learner model, event), [notifications_mobile_guide.md](../notifications_mobile_guide.md) (thông báo, `target`) |
+| Trạng thái | Đang triển khai: phần bài kiểm tra, cập nhật năng lực & thông báo `FINAL_TEST` (PR A `#132`) đã merge vào `main`; phần báo cáo AI & tạo lộ trình tiếp theo (PR B) đang hoàn thiện |
+| Tài liệu liên quan | [final_assessment_design.md](final_assessment_design.md) (thiết kế kỹ thuật), [final_assessment_mobile_guide.md](final_assessment_mobile_guide.md) (hướng dẫn tích hợp Flutter), [module_0/README.md](../module_0/README.md) (placement, lộ trình), [module_5/adaptive_learning_design.md](../module_5/adaptive_learning_design.md) (learner model, event), [notifications_mobile_guide.md](../notifications_mobile_guide.md) (thông báo, `target`) |
 
 ---
 
@@ -46,7 +46,7 @@ Các câu hỏi dưới đây có **đề xuất mặc định**; tài liệu vi
 
 | Thành phần | Hiện có | Dùng lại thế nào |
 |---|---|---|
-| Bài kiểm tra đầu vào | CAT 20 câu, 5 kỹ năng (Từ vựng, Ngữ pháp, Đọc, Nghe, Phát âm), câu phát âm thu âm; CEFR tổng = trung vị 5 kỹ năng (`PlacementTestService`, `PlacementResultFactory`) | Cùng thuật toán, cùng ngân hàng câu hỏi, cùng cách chấm |
+| Bài kiểm tra đầu vào | CAT 20 câu, 5 kỹ năng (Từ vựng, Ngữ pháp, Đọc, Nghe, Phát âm), câu phát âm thu âm; CEFR tổng = trung vị 5 kỹ năng (`CatSessionService`, `CatScoreCalculator`) | Cùng thuật toán, cùng ngân hàng câu hỏi, cùng cách chấm |
 | Kết quả đầu vào | `student_onboarding.placement_*_cefr`, `placement_*_score`, `placement_cefr_level` | Mốc "trước khóa" để so sánh |
 | Năng lực trong quá trình học | `learner_skill_states` (điểm 0–100, CEFR từng kỹ năng), lượt bài luyện, luyện nói, từ vựng, phát âm, thời gian học | Bằng chứng cho điểm mạnh / yếu |
 | Lộ trình | Sinh theo CEFR và khảo sát mục tiêu (gồm `focusSkills`), chạy nền (`RoadmapJobService`), lưu từng phiên bản (`roadmap_versions`) | Lộ trình tiếp theo = phiên bản mới, truyền CEFR mới và kỹ năng cần tập trung |
@@ -108,12 +108,12 @@ Hoàn thành lộ trình (ROADMAP_COMPLETED)
 ### 3.2 Không làm lại (Q3)
 
 - Mỗi phiên bản lộ trình có **đúng một bài kiểm tra cuối khóa đã nộp** và một báo cáo. Nộp xong thì không làm lại được; muốn đo lại thì học hết lộ trình tiếp theo.
-- Phiên **hết hạn hoặc bỏ dở mà chưa nộp** không tính là đã làm: học viên được bắt đầu phiên mới (mục 3.4). Chỉ việc nộp bài mới khóa lượt làm.
+- Phiên **hết hạn hoặc bỏ dở mà chưa nộp** không tính là lượt làm: học viên được bắt đầu phiên mới (mục 3.4). Chỉ việc nộp bài (hoặc bấm bỏ qua) mới khóa lượt làm.
 - Lý do: kết quả là mốc so sánh trước / sau và căn cứ tạo lộ trình mới; cho làm lại thì học viên dễ làm đến khi được điểm cao, mốc mất ý nghĩa.
 
 ### 3.3 Bỏ qua bài kiểm tra
 
-Học viên có thể bỏ qua và tạo lộ trình mới ngay: dùng CEFR hiện tại từ learner model, không có báo cáo, không có so sánh.
+Học viên có thể bỏ qua và tạo lộ trình mới ngay: tạo dòng `course_assessments` đánh dấu `skipped = true` dùng CEFR hiện tại từ learner model (không có nhận xét AI, không có so sánh điểm thi), trả `assessmentId` để mở thẳng bước xác nhận lộ trình tiếp theo.
 
 ### 3.4 Bỏ dở, hết hạn
 
@@ -128,7 +128,7 @@ Như bài đầu vào: phiên làm bài có hạn; hết hạn thì đóng, **kh
 | Số câu | 25 (5 kỹ năng × 5), cấu hình riêng `final-test.max-questions` (N4) |
 | Thuật toán | CAT của placement, theo từng kỹ năng |
 | Mức bắt đầu | CEFR hiện tại của từng kỹ năng (learner model), không bắt đầu từ mức mặc định như bài đầu vào |
-| Chọn câu | Loại các câu đã gặp ở bài đầu vào và các bài cuối khóa trước; hết câu chưa gặp ở một ô CEFR × kỹ năng thì cho dùng lại câu cũ nhất |
+| Chọn câu | Loại các câu đã gặp ở bài đầu vào và các bài cuối khóa trước; hết câu chưa gặp ở một ô CEFR × kỹ năng thì cho dùng lại câu cũ nhất ở bậc CEFR gần nhất |
 | Câu phát âm | Thu âm và chấm như bài đầu vào |
 | Thời hạn phiên | Như bài đầu vào |
 | Kết quả | CEFR từng kỹ năng (giới hạn theo bằng chứng như placement), CEFR tổng = trung vị, điểm 0–100 từng kỹ năng |
@@ -269,7 +269,7 @@ Việc làm cùng chức năng này (thêm khoảng 0,5 ngày vào bước 4 ở
 |---|---|---|---|
 | Hoàn thành lộ trình | 🎉 Hoàn thành lộ trình! Làm bài kiểm tra cuối khóa để xem bạn tiến bộ thế nào | `SYSTEM` | `FINAL_TEST` |
 | Báo cáo sẵn sàng | Báo cáo cuối khóa của bạn đã sẵn sàng | `SYSTEM` | `FINAL_REPORT` (`assessmentId`) |
-| 3 ngày sau khi xong lộ trình, chưa làm bài (tùy chọn) | Bạn chưa làm bài kiểm tra cuối khóa | `SYSTEM` | `FINAL_TEST` |
+| 3 ngày sau khi xong lộ trình, chưa làm bài | Bạn chưa làm bài kiểm tra cuối khóa | `SYSTEM` | `FINAL_TEST` |
 
 Thông báo "Hoàn thành lộ trình" hiện có được thay bằng dòng đầu, không gửi hai thông báo liền nhau. Nhắc sau 3 ngày là một luật mới trong job nhắc nhở mỗi giờ.
 
@@ -311,15 +311,19 @@ Ràng buộc: `UNIQUE (student_id, roadmap_version)`: mỗi phiên bản lộ tr
 
 ## 9. API
 
-### 9.1 Học viên (`STUDENT`)
+> Chi tiết request / response JSON cho mobile xem tại [final_assessment_mobile_guide.md](final_assessment_mobile_guide.md).
+
+### 9.1 Học viên (`STUDENT`, prefix `/api/v1`)
 
 | API | Việc |
 |---|---|
-| `GET /final-test/eligibility` | `eligible`, lý do nếu không (`ROADMAP_NOT_COMPLETED`, `ALREADY_TAKEN`, `ROADMAP_GENERATING`…), báo cáo hiện có |
-| `POST /final-test/start` | Bắt đầu hoặc tiếp tục; trả câu hỏi như placement |
-| `POST /final-test/answer` | Trả lời một câu; câu phát âm dùng luồng thu âm của placement |
-| `POST /final-test/{sessionId}/complete` | Kết thúc, trả CEFR ngay và `assessmentId` |
-| `POST /final-test/skip` | Bỏ qua bài kiểm tra, trả gợi ý lộ trình từ CEFR hiện tại |
+| `GET /final-test/eligibility` | `eligible`, lý do nếu không (`NO_PLACEMENT`, `ROADMAP_GENERATING`, `ROADMAP_NOT_COMPLETED`, `ALREADY_TAKEN`), `roadmapVersion`, `activeSessionId`, `latestReportId` |
+| `POST /final-test/start` | Bắt đầu hoặc tiếp tục phiên đang mở; trả `PlacementQuestionResponse` (`totalQuestions = 25`) |
+| `GET /final-test/next-question?sessionId=` | Lấy lại câu đang làm của phiên chưa hết hạn |
+| `POST /final-test/submit-answer` | Trả lời một câu trắc nghiệm / điền từ |
+| `POST /final-test/pronunciation/submit-answer` | Trả lời câu phát âm (`multipart/form-data`, giống placement) |
+| `POST /final-test/{sessionId}/complete` | Chốt phiên sau khi trả lời đủ 25 câu, trả CEFR ngay và `assessmentId` |
+| `POST /final-test/skip` | Bỏ qua bài kiểm tra cho phiên bản lộ trình hiện tại, trả `{ assessmentId }` |
 | `GET /final-test/reports` | Lịch sử báo cáo, mới nhất trước |
 | `GET /final-test/reports/{id}` | Báo cáo (mục 5.1); `status = PENDING` thì chưa có `feedback` |
 | `POST /final-test/reports/{id}/next-roadmap` | Body tùy chọn `{ targetCefr, dailyStudyMinutes, focusSkills }`; tạo lộ trình mới, trả trạng thái tạo lộ trình như hiện tại |
@@ -334,12 +338,10 @@ Ràng buộc: `UNIQUE (student_id, roadmap_version)`: mỗi phiên bản lộ tr
 
 | `code` | HTTP | Khi nào |
 |---|---|---|
-| 5101 | 409 | Chưa đủ điều kiện làm bài (kèm lý do) |
-| 5102 | 409 | Đã làm bài cuối khóa cho lộ trình này (không làm lại) |
+| 5101 | 409 | Chưa đủ điều kiện làm bài (`NO_PLACEMENT`, `ROADMAP_GENERATING`, `ROADMAP_NOT_COMPLETED`, kèm `data.reason`) |
+| 5102 | 409 | Đã làm hoặc đã bỏ qua bài cuối khóa cho lộ trình này (không làm lại) |
 | 5103 | 409 | Báo cáo đã được dùng để tạo lộ trình |
 | 5104 | 404 | Không tìm thấy báo cáo |
-
-(Số mã chốt khi triển khai, tránh trùng `ErrorCode` hiện có.)
 
 ---
 
@@ -348,7 +350,7 @@ Ràng buộc: `UNIQUE (student_id, roadmap_version)`: mỗi phiên bản lộ tr
 | Nơi | Nội dung |
 |---|---|
 | Mobile: màn lộ trình khi đã hoàn thành | Thẻ "Làm bài kiểm tra cuối khóa" / "Xem báo cáo" |
-| Mobile: làm bài | Dùng lại màn bài đầu vào, đổi tiêu đề |
+| Mobile: làm bài | Dùng lại màn bài đầu vào, đổi tiêu đề, sau câu #25 gọi `POST /final-test/{sessionId}/complete` |
 | Mobile: báo cáo | Biểu đồ trước / sau theo kỹ năng, điểm mạnh, điểm yếu, nhận xét, thẻ gợi ý lộ trình với nút "Bắt đầu lộ trình mới" và "Điều chỉnh" |
 | Web: trang chi tiết học viên | Thẻ "Đánh giá cuối khóa": CEFR trước / sau, điểm mạnh / yếu, nhận xét, ngày làm |
 
