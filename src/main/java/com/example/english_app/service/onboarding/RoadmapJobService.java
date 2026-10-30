@@ -57,6 +57,16 @@ public class RoadmapJobService {
 
     @Transactional
     public void requestNewVersion(StudentOnboarding onboarding, Long studentId, CefrLevel level) {
+        requestNewVersion(onboarding, studentId, level, null, null);
+    }
+
+    /**
+     * A new roadmap version after a final test: {@code targetCefr} is the level the student chose and
+     * {@code skillLevelsJson} the CEFR per skill ({"READING":"A2",...}); both null for a placement roadmap.
+     */
+    @Transactional
+    public void requestNewVersion(StudentOnboarding onboarding, Long studentId, CefrLevel level,
+                                  CefrLevel targetCefr, String skillLevelsJson) {
         int nextVersion = Optional.ofNullable(onboarding.getRoadmapGenerationVersion()).orElse(0) + 1;
         LocalDateTime now = LocalDateTime.now();
         supersedeCurrentVersion(studentId, now);
@@ -67,7 +77,7 @@ public class RoadmapJobService {
         onboarding.setRoadmapLastError(null);
         onboarding.setRoadmapUpdatedAt(now);
         onboardingRepository.save(onboarding);
-        enqueue(studentId, nextVersion, level, onboarding.getGoalSurveyJson());
+        enqueue(studentId, nextVersion, level, onboarding.getGoalSurveyJson(), targetCefr, skillLevelsJson);
     }
 
     @Transactional
@@ -85,6 +95,17 @@ public class RoadmapJobService {
             int generationVersion,
             CefrLevel level,
             String goalSurveyJson) {
+        enqueue(userId, generationVersion, level, goalSurveyJson, null, null);
+    }
+
+    @Transactional
+    public void enqueue(
+            Long userId,
+            int generationVersion,
+            CefrLevel level,
+            String goalSurveyJson,
+            CefrLevel targetCefr,
+            String skillLevelsJson) {
         if (jobRepository.existsByStudentIdAndGenerationVersion(userId, generationVersion)) return;
         LocalDateTime availableAt = LocalDateTime.now();
         jobRepository.save(RoadmapGenerationJob.builder()
@@ -92,6 +113,8 @@ public class RoadmapJobService {
                 .generationVersion(generationVersion)
                 .cefrLevel(level)
                 .goalSurveyJson(goalSurveyJson)
+                .targetCefr(targetCefr)
+                .skillLevels(skillLevelsJson)
                 .status(RoadmapGenerationStatus.PENDING)
                 .availableAt(availableAt)
                 .build());

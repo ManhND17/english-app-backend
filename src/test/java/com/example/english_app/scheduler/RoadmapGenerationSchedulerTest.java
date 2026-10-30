@@ -1,5 +1,6 @@
 package com.example.english_app.scheduler;
 
+import com.example.english_app.service.onboarding.RoadmapOptions;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.onboarding.RoadmapGenerationJob;
@@ -45,6 +46,7 @@ class RoadmapGenerationSchedulerTest {
         RoadmapGenerationJob job = job();
         RoadmapResponse roadmap = RoadmapResponse.builder().cefrLevel("B1").build();
         when(jobService.claimBatch(1)).thenReturn(List.of(job), List.of());
+        when(generationService.optionsFor(any())).thenReturn(RoadmapOptions.NONE);
         when(generationService.generateRoadmap(CefrLevel.B1, "{}")).thenReturn(roadmap);
 
         scheduler.triggerOnAvailableJob(
@@ -76,6 +78,7 @@ class RoadmapGenerationSchedulerTest {
         RoadmapGenerationJob job = job();
         IllegalStateException failure = new IllegalStateException("database unavailable");
         when(jobService.claimBatch(1)).thenReturn(List.of(job), List.of());
+        when(generationService.optionsFor(any())).thenReturn(RoadmapOptions.NONE);
         when(generationService.generateRoadmap(CefrLevel.B1, "{}")).thenThrow(failure);
 
         scheduler.generatePendingRoadmaps();

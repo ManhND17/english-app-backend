@@ -107,4 +107,44 @@ public interface SkillExerciseAttemptRepository extends JpaRepository<SkillExerc
     List<Long> findSubmittedLineageRootIds(
             @Param("studentId") Long studentId,
             @Param("exerciseIds") Collection<Long> exerciseIds);
+
+    /**
+     * Every skill exercise the student has submitted, plus the newer versions of those exercises, so a new roadmap
+     * does not hand back the same exercise under a new version.
+     */
+    @Query(value = """
+            WITH RECURSIVE done AS (
+                SELECT DISTINCT a.exercise_id AS id
+                FROM skill_exercise_attempts a
+                WHERE a.student_id = :studentId AND a.status = 'SUBMITTED'
+                UNION
+                SELECT child.id
+                FROM skill_exercises child
+                JOIN done d ON child.previous_version_id = d.id
+            )
+            SELECT id FROM done
+            """, nativeQuery = true)
+    List<Long> findSubmittedExerciseIdsWithNewerVersions(@Param("studentId") Long studentId);
+
+    /** Submitted practice per skill in a time window: average score and attempts (end-of-roadmap report). */
+    @Query("""
+            SELECT e.skill AS skill, AVG(a.score) AS averageScore, COUNT(a.id) AS attempts
+            FROM SkillExerciseAttempt a JOIN a.exercise e
+            WHERE a.student.id = :studentId
+              AND a.status = com.example.english_app.entity.enums.ExerciseAttemptStatus.SUBMITTED
+              AND a.submittedAt >= :from AND a.submittedAt < :to
+            GROUP BY e.skill
+            """)
+    List<SkillPracticeStat> summarizeSubmittedBySkill(
+            @Param("studentId") Long studentId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    interface SkillPracticeStat {
+        PracticeSkill getSkill();
+
+        Double getAverageScore();
+
+        Long getAttempts();
+    }
 }

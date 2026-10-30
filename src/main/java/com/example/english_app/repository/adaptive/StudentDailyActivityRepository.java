@@ -54,4 +54,25 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
         Long getStudentId();
         Long getTotalStudyMinutes();
     }
+
+    /** Study minutes, days with activity and activities between two dates, inclusive (end-of-roadmap report). */
+    @Query("""
+            SELECT COALESCE(SUM(s.measuredSeconds + s.estimatedSeconds), 0L) / 60 AS studyMinutes,
+                   COUNT(CASE WHEN s.activityCount > 0 THEN 1 END) AS activeDays,
+                   COALESCE(SUM(s.activityCount), 0L) AS activities
+            FROM StudentDailyActivity s
+            WHERE s.studentId = :studentId AND s.activityDate >= :from AND s.activityDate <= :to
+            """)
+    StudyOverview summarizeBetween(
+            @Param("studentId") Long studentId,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
+
+    interface StudyOverview {
+        Long getStudyMinutes();
+
+        Long getActiveDays();
+
+        Long getActivities();
+    }
 }

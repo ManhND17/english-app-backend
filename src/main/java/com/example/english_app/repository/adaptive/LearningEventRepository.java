@@ -1,7 +1,7 @@
 package com.example.english_app.repository.adaptive;
 
-import com.example.english_app.entity.adaptive.LearningEvent;
 import com.example.english_app.entity.enums.LearningEventType;
+import com.example.english_app.entity.adaptive.LearningEvent;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -81,4 +81,36 @@ public interface LearningEventRepository extends JpaRepository<LearningEvent, UU
             @Param("occurredAt") LocalDateTime occurredAt,
             @Param("causationEventId") UUID causationEventId,
             @Param("nextRetryAt") LocalDateTime nextRetryAt);
+
+    /**
+     * Vocabulary recall in a time window, from flashcard reviews (FAIR, GOOD and EASY count as remembered, as in
+     * SpacedRepetition) and mini-game rounds (correct out of total).
+     */
+    @Query(value = """
+            SELECT COUNT(*) AS events,
+                   COALESCE(SUM(CASE WHEN event_type = 'VOCAB_REVIEWED' THEN 1
+                                     ELSE COALESCE((payload ->> 'totalQuestions')::int, 0) END), 0) AS answered,
+                   COALESCE(SUM(CASE WHEN event_type = 'VOCAB_REVIEWED'
+                                     THEN CASE WHEN payload ->> 'rating' IN ('FAIR', 'GOOD', 'EASY') THEN 1 ELSE 0 END
+                                     ELSE COALESCE((payload ->> 'correctCount')::int, 0) END), 0) AS remembered
+            FROM learning_events
+            WHERE student_id = :studentId
+              AND event_type IN ('VOCAB_REVIEWED', 'VOCAB_ROUND_COMPLETED')
+              AND occurred_at >= :from AND occurred_at < :to
+            """, nativeQuery = true)
+    VocabularyRecall summarizeVocabularyRecall(
+            @Param("studentId") Long studentId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    interface VocabularyRecall {
+        Long getEvents();
+
+        Long getAnswered();
+
+        Long getRemembered();
+    }
+
+    long countByStudentIdAndEventTypeAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
+            Long studentId, LearningEventType eventType, LocalDateTime from, LocalDateTime to);
 }

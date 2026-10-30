@@ -1,5 +1,6 @@
 package com.example.english_app.service.integration;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +63,14 @@ public class AiTextService {
     public AiSkillExerciseResponse generateSkillExercise(String prompt) {
         return generateJson(prompt, AiSkillExerciseResponse.class, true,
                 ErrorCode.SKILL_EXERCISE_GENERATION_FAILED);
+    }
+
+    /**
+     * Feedback of an end-of-roadmap report as a JSON object. Checking it belongs to the caller; it is not charged to
+     * the student's AI quota (spec §5.3).
+     */
+    public JsonNode generateFinalFeedback(String prompt) {
+        return generateJson(prompt, JsonNode.class, true, ErrorCode.SYSTEM_ERROR);
     }
 
     private <T> T generateJson(

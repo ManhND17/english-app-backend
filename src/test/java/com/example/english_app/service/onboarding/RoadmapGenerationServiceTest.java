@@ -24,6 +24,7 @@ import org.springframework.data.domain.PageRequest;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -199,6 +200,36 @@ class RoadmapGenerationServiceTest {
         assertThat(result.getMilestones()).singleElement().satisfies(week ->
                 assertThat(week.getModules()).extracting(RoadmapModule::getModuleKey)
                         .containsExactly("VOCABULARY:1", "READING:W1", "LISTENING:W1", "GRAMMAR:W1"));
+    }
+
+    @Test
+    void afterAFinalTestItAimsAtTheChosenTargetAndPutsWeakSkillsAtTheirOwnLevel() {
+        when(goalSurveyParser.parse("{}")).thenReturn(survey(LearningGoal.GENERAL, List.of()));
+        when(topicRepository.findForRoadmap(eq(CefrLevel.B1), any(), any())).thenReturn(List.of(topic));
+        when(grammarPointRepository.findAllByIsActiveTrueAndCefrLevelOrderBySortOrderAscIdAsc(CefrLevel.B1))
+                .thenReturn(List.of());
+        RoadmapModule reading = module("READING", "READING:W1", 102L);
+        RoadmapModule listening = module("LISTENING", "LISTENING:W1", 201L);
+        // Exercise 101 was done in the last roadmap: with it excluded nothing is left at first, so the reading
+        // module is asked again without the done exercises (fallback) - here it then finds 102.
+        when(contentSnapshotService.readingModule(eq(topic), eq(CefrLevel.B1), argThat(ids -> ids.contains(101L)), eq(1)))
+                .thenReturn(Optional.empty());
+        when(contentSnapshotService.readingModule(eq(topic), eq(CefrLevel.B1), argThat(ids -> !ids.contains(101L)), eq(1)))
+                .thenReturn(Optional.of(reading));
+        when(contentSnapshotService.listeningModule(eq(topic), eq(CefrLevel.A2), any(), eq(1)))
+                .thenReturn(Optional.of(listening));
+
+        RoadmapOptions options = new RoadmapOptions(CefrLevel.C1,
+                java.util.Map.of(LearnerSkill.LISTENING, CefrLevel.A2, LearnerSkill.READING, CefrLevel.B2),
+                java.util.Set.of(101L));
+        RoadmapResponse result = service.generateRoadmap(CefrLevel.B1, "{}", options);
+
+        assertThat(result.getTargetCefrLevel()).isEqualTo("C1");
+        assertThat(result.getCurrentCefrLevel()).isEqualTo("B1");
+        // Listening (A2) is below the roadmap's B1, so its module is at A2; reading (B2) stays at B1.
+        assertThat(result.getMilestones()).singleElement().satisfies(week ->
+                assertThat(week.getModules()).extracting(RoadmapModule::getModuleKey)
+                        .containsExactly("READING:W1", "LISTENING:W1"));
     }
 
     private RoadmapContentSnapshotService.IpaModuleGroup ipaGroup(String key) {

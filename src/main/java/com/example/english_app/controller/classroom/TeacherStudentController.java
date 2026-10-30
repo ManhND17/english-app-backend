@@ -1,5 +1,8 @@
 package com.example.english_app.controller.classroom;
 
+import java.util.List;
+import com.example.english_app.service.assessment.FinalReportService;
+import com.example.english_app.dto.response.FinalAssessmentResponse;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.SessionEvaluationResponse;
@@ -45,6 +48,7 @@ public class TeacherStudentController {
     private final StudentActivityService activityService;
     private final StudentLearningService learningService;
     private final SkillPracticeTeacherService skillPracticeService;
+    private final FinalReportService finalReportService;
     private final UserRepository userRepository;
 
     @Operation(summary = "Tiến bộ, streak, CEFR, lộ trình của học viên",
@@ -144,6 +148,14 @@ public class TeacherStudentController {
                                                                                  Authentication authentication) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(learningService.speakingSession(actorId(authentication), studentId, sessionId)));
+    }
+
+    @Operation(summary = "Báo cáo cuối khóa của học viên", description = "Mới nhất trước. Quyền như API tiến bộ.")
+    @GetMapping("/{studentId}/final-assessments")
+    public ResponseEntity<ApiResponse<List<FinalAssessmentResponse>>> finalAssessments(@PathVariable Long studentId,
+                                                                                      Authentication authentication) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(finalReportService.reportsForViewer(actorId(authentication), studentId)));
     }
 
     @Operation(summary = "Đọc · Nghe · Ngữ pháp của học viên",

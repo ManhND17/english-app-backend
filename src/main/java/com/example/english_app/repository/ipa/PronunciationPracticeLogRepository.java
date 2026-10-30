@@ -98,4 +98,41 @@ public interface PronunciationPracticeLogRepository extends JpaRepository<Pronun
             @Param("studentId") Long studentId,
             @Param("phonemeId") Short phonemeId,
             @Param("since") LocalDateTime since);
+
+    /** Pronunciation practice in a time window: attempts and average overall score (end-of-roadmap report). */
+    @Query("""
+            SELECT COUNT(l.id) AS practiceCount, AVG(l.overallScore) AS averageScore, MAX(l.practicedAt) AS lastPracticedAt
+            FROM PronunciationPracticeLog l
+            WHERE l.student.id = :studentId AND l.overallScore IS NOT NULL
+              AND l.practicedAt >= :from AND l.practicedAt < :to
+            """)
+    PracticeTotals findTotalsBetween(
+            @Param("studentId") Long studentId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    /** Phonemes with their average score in a time window, lowest first. */
+    @Query("""
+            SELECT p.symbol AS symbol, AVG(l.overallScore) AS averageScore, COUNT(l.id) AS practiceCount
+            FROM PronunciationPracticeLog l JOIN IpaExampleWord w ON l.refId = w.id JOIN w.phoneme p
+            WHERE l.student.id = :studentId
+              AND l.practiceType = com.example.english_app.entity.enums.PracticeType.IPA_PHONEME
+              AND l.overallScore IS NOT NULL
+              AND l.practicedAt >= :from AND l.practicedAt < :to
+            GROUP BY p.id, p.symbol
+            ORDER BY AVG(l.overallScore) ASC
+            """)
+    List<PhonemeScore> findPhonemeScoresBetween(
+            @Param("studentId") Long studentId,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            Pageable pageable);
+
+    interface PhonemeScore {
+        String getSymbol();
+
+        Double getAverageScore();
+
+        Long getPracticeCount();
+    }
 }

@@ -173,4 +173,14 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
             @Param("topicId") Short topicId);
 
     List<StudentVocabularyProgress> findByStudentIdAndVocabularyIdIn(Long studentId, Collection<Long> vocabularyIds);
+
+    long countByStudentIdAndStatus(Long studentId, com.example.english_app.entity.enums.LearningStatus status);
+
+    /** Words the student forgot most often, most forgotten first (end-of-roadmap report). */
+    @Query("""
+            SELECT v.word FROM StudentVocabularyProgress p JOIN p.vocabulary v
+            WHERE p.student.id = :studentId AND p.incorrectCount > 0
+            ORDER BY p.incorrectCount DESC, p.lastPracticedAt DESC
+            """)
+    List<String> findMostForgottenWords(@Param("studentId") Long studentId, Pageable pageable);
 }

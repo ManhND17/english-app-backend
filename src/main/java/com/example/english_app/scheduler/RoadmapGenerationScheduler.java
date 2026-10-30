@@ -1,5 +1,6 @@
 package com.example.english_app.scheduler;
 
+import com.example.english_app.service.onboarding.RoadmapOptions;
 import com.example.english_app.entity.onboarding.RoadmapGenerationJob;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.service.onboarding.RoadmapGenerationService;
@@ -48,8 +49,10 @@ public class RoadmapGenerationScheduler {
             if (claimed.isEmpty()) return;
             RoadmapGenerationJob job = claimed.getFirst();
             try {
-                RoadmapResponse roadmap = generationService.generateRoadmap(
-                        job.getCefrLevel(), job.getGoalSurveyJson());
+                RoadmapOptions options = generationService.optionsFor(job);
+                RoadmapResponse roadmap = options == RoadmapOptions.NONE
+                        ? generationService.generateRoadmap(job.getCefrLevel(), job.getGoalSurveyJson())
+                        : generationService.generateRoadmap(job.getCefrLevel(), job.getGoalSurveyJson(), options);
                 jobService.markReady(job, roadmap);
             } catch (Exception exception) {
                 log.warn("Roadmap generation failed: jobId={}, userId={}, version={}",
