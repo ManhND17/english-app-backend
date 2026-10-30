@@ -135,4 +135,23 @@ public interface PronunciationPracticeLogRepository extends JpaRepository<Pronun
 
         Long getPracticeCount();
     }
+
+    /** Phonemes of several students with their average score in a time window, lowest first. */
+    @Query("""
+            SELECT p.symbol AS symbol, AVG(l.overallScore) AS averageScore, COUNT(l.id) AS practiceCount
+            FROM PronunciationPracticeLog l JOIN IpaExampleWord w ON l.refId = w.id JOIN w.phoneme p
+            WHERE l.student.id IN :studentIds
+              AND l.practiceType = com.example.english_app.entity.enums.PracticeType.IPA_PHONEME
+              AND l.overallScore IS NOT NULL
+              AND l.practicedAt >= :from AND l.practicedAt < :to
+            GROUP BY p.id, p.symbol
+            HAVING COUNT(l.id) >= :minPractice
+            ORDER BY AVG(l.overallScore) ASC
+            """)
+    List<PhonemeScore> findClassPhonemeScores(
+            @Param("studentIds") java.util.Collection<Long> studentIds,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("minPractice") long minPractice,
+            Pageable pageable);
 }

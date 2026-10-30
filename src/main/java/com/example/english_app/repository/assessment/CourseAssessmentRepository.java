@@ -24,4 +24,8 @@ public interface CourseAssessmentRepository extends JpaRepository<CourseAssessme
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM CourseAssessment a WHERE a.id = :id")
     Optional<CourseAssessment> findByIdForUpdate(@Param("id") Long id);
+
+    /** Latest final assessments of several students, newest first. */
+    List<CourseAssessment> findByStudentIdInOrderByCompletedAtDesc(java.util.Collection<Long> studentIds,
+            org.springframework.data.domain.Pageable pageable);
 }

@@ -138,4 +138,8 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
            "ORDER BY a.deadlineAt ASC NULLS LAST, a.id")
     List<Assignment> findOpenVocabularyAssignments(@Param("studentId") Long studentId, @Param("topicId") Long topicId,
             @Param("attendablePlans") java.util.Collection<com.example.english_app.entity.enums.PlanName> attendablePlans);
+
+    /** Assignments of several courses whose deadline falls in [from, to]. */
+    List<Assignment> findByCourseIdInAndDeadlineAtBetween(java.util.Collection<Long> courseIds,
+            java.time.LocalDateTime from, java.time.LocalDateTime to);
 }

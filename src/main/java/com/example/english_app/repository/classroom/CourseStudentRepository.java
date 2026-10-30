@@ -91,4 +91,14 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
            @Param("covering") Collection<PlanName> covering,
            @Param("coveredSince") LocalDateTime coveredSince,
            @Param("now") LocalDateTime now);
+
+    /** Active enrollments of several courses, with student and course. */
+    @Query("SELECT cs FROM CourseStudent cs JOIN FETCH cs.student JOIN FETCH cs.course " +
+            "WHERE cs.course.id IN :courseIds AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE")
+    List<CourseStudent> findActiveInCourses(@Param("courseIds") java.util.Collection<Long> courseIds);
+
+    /** Latest joins to several courses, newest first. */
+    @Query("SELECT cs FROM CourseStudent cs JOIN FETCH cs.student JOIN FETCH cs.course " +
+            "WHERE cs.course.id IN :courseIds ORDER BY cs.joinedAt DESC")
+    List<CourseStudent> findRecentJoins(@Param("courseIds") java.util.Collection<Long> courseIds, Pageable pageable);
 }

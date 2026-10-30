@@ -183,4 +183,15 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
             ORDER BY p.incorrectCount DESC, p.lastPracticedAt DESC
             """)
     List<String> findMostForgottenWords(@Param("studentId") Long studentId, Pageable pageable);
+
+    /** A word several students get wrong: total misses and hits, and how many students missed it. */
+    record WordMistake(Long vocabularyId, String word, String definitionVi, Long incorrect, Long correct, Long students) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository$WordMistake("
+            + "v.id, v.word, v.definitionVi, SUM(p.incorrectCount), SUM(p.correctCount), COUNT(p.id)) "
+            + "FROM StudentVocabularyProgress p JOIN p.vocabulary v "
+            + "WHERE p.student.id IN :studentIds AND p.incorrectCount > 0 "
+            + "GROUP BY v.id, v.word, v.definitionVi ORDER BY SUM(p.incorrectCount) DESC, COUNT(p.id) DESC")
+    List<WordMistake> findMostMissedWords(@Param("studentIds") Collection<Long> studentIds, Pageable pageable);
 }
