@@ -13,11 +13,42 @@ import java.util.UUID;
 
 public interface LearningEventRepository extends JpaRepository<LearningEvent, UUID> {
 
+    record FinalTestReminder(Long studentId, Integer roadmapVersion) {
+    }
+
     List<LearningEvent> findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
             Long studentId, LocalDateTime from, LocalDateTime to);
 
     boolean existsByStudentIdAndEventTypeAndSourceReference(
             Long studentId, LearningEventType eventType, String sourceReference);
+
+    @Query("""
+            SELECT new com.example.english_app.repository.adaptive.LearningEventRepository$FinalTestReminder(
+                u.id, ob.roadmapGenerationVersion)
+            FROM StudentOnboarding ob
+            JOIN ob.student u
+            WHERE u.isActive = true
+              AND u.deletedAt IS NULL
+              AND ob.placementCefrLevel IS NOT NULL
+              AND (ob.roadmapStatus IS NULL
+                   OR ob.roadmapStatus NOT IN (
+                       com.example.english_app.entity.enums.RoadmapGenerationStatus.PENDING,
+                       com.example.english_app.entity.enums.RoadmapGenerationStatus.PROCESSING))
+              AND EXISTS (
+                  SELECT 1 FROM LearningEvent le
+                  WHERE le.studentId = u.id
+                    AND le.eventType = com.example.english_app.entity.enums.LearningEventType.ROADMAP_COMPLETED
+                    AND le.sourceReference = CONCAT(CAST(u.id AS string), ':', CAST(ob.roadmapGenerationVersion AS string), ':ALL')
+                    AND le.occurredAt <= :completedBefore)
+              AND NOT EXISTS (
+                  SELECT 1 FROM CourseAssessment ca
+                  WHERE ca.studentId = u.id
+                    AND ca.roadmapVersion = ob.roadmapGenerationVersion)
+              AND NOT EXISTS (
+                  SELECT 1 FROM NotificationOutboxEvent no
+                  WHERE no.idempotencyKey = CONCAT('final-test-reminder:', CAST(u.id AS string), ':', CAST(ob.roadmapGenerationVersion AS string)))
+            """)
+    List<FinalTestReminder> findFinalTestReminders(@Param("completedBefore") LocalDateTime completedBefore);
 
     @Modifying
     @Query(value = """
@@ -51,4 +82,3 @@ public interface LearningEventRepository extends JpaRepository<LearningEvent, UU
             @Param("causationEventId") UUID causationEventId,
             @Param("nextRetryAt") LocalDateTime nextRetryAt);
 }
-

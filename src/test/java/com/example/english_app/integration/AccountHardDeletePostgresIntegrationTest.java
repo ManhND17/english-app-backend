@@ -24,7 +24,6 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
-/** Admin hard delete against the real schema: every table that points at a user is cleared, then the user row. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @EnabledIfEnvironmentVariable(
@@ -41,10 +40,6 @@ class AccountHardDeletePostgresIntegrationTest {
                 () -> System.getenv().getOrDefault("ONBOARDING_TEST_DB_PASSWORD", "postgres"));
     }
 
-    /**
-     * Columns pointing at a user that the hard delete does not delete rows from, and why: classroom ownership is
-     * refused before deleting (AdminUserService), authored content keeps living without an author.
-     */
     private static final Set<String> NOT_DELETED = Set.of(
             "classes.teacher_id", "assignments.teacher_id", "teaching_materials.teacher_id",
             "vocabulary.created_by", "skill_exercises.created_by", "skill_exercises.published_by");
@@ -92,6 +87,14 @@ class AccountHardDeletePostgresIntegrationTest {
                 INSERT INTO student_stats (student_id, current_streak, longest_streak, streak_freeze_count, total_study_minutes,
                     total_xp, updated_at) VALUES (?, 1, 1, 0, 5, 10, now())
                 """, student);
+        Long finalSession = jdbc.queryForObject("""
+                INSERT INTO placement_test_sessions (student_id, purpose, roadmap_version, current_question_index, started_at, last_activity_at, is_completed)
+                VALUES (?, 'FINAL', 1, 25, now(), now(), true) RETURNING id
+                """, Long.class, student);
+        jdbc.update("""
+                INSERT INTO course_assessments (student_id, roadmap_version, session_id, status, cefr_after, skills, recommendation, completed_at)
+                VALUES (?, 1, ?, 'PENDING', 'B1', '{"items":[]}'::jsonb, '{}'::jsonb, now())
+                """, student, finalSession);
         Long exercise = jdbc.queryForObject("SELECT id FROM skill_exercises ORDER BY id LIMIT 1", Long.class);
         jdbc.update("""
                 INSERT INTO skill_exercise_attempts (exercise_id, student_id, attempt_no, status, started_at)
@@ -110,11 +113,34 @@ class AccountHardDeletePostgresIntegrationTest {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE user_id = ?", Integer.class, student))
                     .as(table).isZero();
         }
-        for (String table : List.of("student_stats", "skill_exercise_attempts")) {
+        for (String table : List.of("student_stats", "skill_exercise_attempts", "course_assessments", "placement_test_sessions")) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE student_id = ?", Integer.class, student))
                     .as(table).isZero();
         }
         assertThat(jdbc.queryForObject("SELECT created_by FROM vocabulary WHERE id = ?", Long.class, word)).isNull();
+    }
+
+    @Test
+    void purgeDeletesCourseAssessmentsAndSessionsWhileKeepingAnonymizedUserRow() {
+        Long student = jdbc.queryForObject("""
+                INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active, created_at, updated_at)
+                VALUES (?, 'x', 'To purge', 'STUDENT', 'LOCAL', 'vi', false, now(), now()) RETURNING id
+                """, Long.class, "it-purge-" + UUID.randomUUID() + "@example.test");
+        Long finalSession = jdbc.queryForObject("""
+                INSERT INTO placement_test_sessions (student_id, purpose, roadmap_version, current_question_index, started_at, last_activity_at, is_completed)
+                VALUES (?, 'FINAL', 2, 25, now(), now(), true) RETURNING id
+                """, Long.class, student);
+        jdbc.update("""
+                INSERT INTO course_assessments (student_id, roadmap_version, session_id, status, cefr_after, skills, recommendation, completed_at)
+                VALUES (?, 2, ?, 'PENDING', 'B1', '{"items":[]}'::jsonb, '{}'::jsonb, now())
+                """, student, finalSession);
+
+        service().purge(student);
+        userRepository.flush();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, student)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM course_assessments WHERE student_id = ?", Integer.class, student)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM placement_test_sessions WHERE student_id = ?", Integer.class, student)).isZero();
     }
 
     private boolean cascadesFromUser(String column) {

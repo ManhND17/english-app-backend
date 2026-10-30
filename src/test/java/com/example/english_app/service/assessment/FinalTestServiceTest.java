@@ -344,12 +344,12 @@ class FinalTestServiceTest {
                 when(catSessionService.getNextQuestion(500L, 7L, TestPurpose.FINAL)).thenReturn(next);
                 assertThat(service.nextQuestion(500L, 7L)).isSameAs(next);
 
-                PlacementAnswerRequest request = PlacementAnswerRequest.builder()
-                                .sessionId(500L)
-                                .questionId(11L)
-                                .answerGiven("A")
-                                .submissionId(UUID.randomUUID())
-                                .build();
+                PlacementAnswerRequest request = new PlacementAnswerRequest(
+                                UUID.randomUUID(),
+                                500L,
+                                11L,
+                                "A",
+                                1200);
                 PlacementQuestionResponse submitted = PlacementQuestionResponse.builder()
                                 .sessionId(500L)
                                 .sessionStatus("COMPLETED")

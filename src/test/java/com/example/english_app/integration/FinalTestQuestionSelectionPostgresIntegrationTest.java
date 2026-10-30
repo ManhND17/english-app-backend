@@ -8,6 +8,7 @@ import com.example.english_app.entity.onboarding.PlacementTestAnswer;
 import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.question.Question;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.repository.adaptive.LearningEventRepository;
 import com.example.english_app.repository.question.PlacementTestAnswerRepository;
 import com.example.english_app.repository.question.PlacementTestSessionRepository;
 import com.example.english_app.repository.question.QuestionRepository;
@@ -24,6 +25,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,6 +50,7 @@ class FinalTestQuestionSelectionPostgresIntegrationTest {
     @Autowired private QuestionRepository questionRepository;
     @Autowired private PlacementTestSessionRepository sessionRepository;
     @Autowired private PlacementTestAnswerRepository answerRepository;
+    @Autowired private LearningEventRepository learningEventRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private JdbcTemplate jdbc;
 
@@ -116,6 +119,52 @@ class FinalTestQuestionSelectionPostgresIntegrationTest {
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
+    @Test
+    void findFinalTestReminders_returnsOnlyEligibleUnremindedStudentsPastCutoff() {
+        LocalDateTime now = LocalDateTime.of(2026, 10, 30, 12, 0);
+        LocalDateTime cutoff = now.minusDays(3);
+
+        insertCompletedRoadmap(student.getId(), 2, now.minusDays(4));
+        insertCompletedRoadmap(anotherStudent.getId(), 1, now.minusDays(2));
+
+        List<LearningEventRepository.FinalTestReminder> due = learningEventRepository.findFinalTestReminders(cutoff);
+        assertThat(due).contains(new LearningEventRepository.FinalTestReminder(student.getId(), 2));
+        assertThat(due).doesNotContain(new LearningEventRepository.FinalTestReminder(anotherStudent.getId(), 1));
+
+        jdbc.update("""
+                INSERT INTO notification_outbox (idempotency_key, recipient_id, notification_type, title, body, status, attempt_count, available_at, created_at)
+                VALUES (?, ?, 'SYSTEM', 'Reminder', 'Body', 'PENDING', 0, ?, ?)
+                """, "final-test-reminder:" + student.getId() + ":2", student.getId(), now, now);
+
+        assertThat(learningEventRepository.findFinalTestReminders(cutoff))
+                .doesNotContain(new LearningEventRepository.FinalTestReminder(student.getId(), 2));
+    }
+
+    private void insertCompletedRoadmap(Long studentId, int version, LocalDateTime completedAt) {
+        jdbc.update("""
+                INSERT INTO student_onboarding (student_id, placement_cefr_level, is_placement_skipped, roadmap_status,
+                    roadmap_generation_version, roadmap_generation_attempts, onboarding_completed)
+                VALUES (?, 'A2', false, 'READY', ?, 1, true)
+                """, studentId, version);
+        learningEventRepository.insertIfAbsent(
+                UUID.randomUUID(),
+                studentId,
+                "ROADMAP_COMPLETED",
+                "ROADMAP",
+                studentId + ":" + version + ":ALL",
+                null,
+                "ROADMAP",
+                null,
+                null,
+                null,
+                null,
+                "{\"roadmapVersion\":" + version + "}",
+                (short) 1,
+                completedAt,
+                null,
+                completedAt);
+    }
+
     private User createStudent(String prefix) {
         Long id = jdbc.queryForObject("""
                 INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active,
@@ -164,4 +213,3 @@ class FinalTestQuestionSelectionPostgresIntegrationTest {
                 .build());
     }
 }
-

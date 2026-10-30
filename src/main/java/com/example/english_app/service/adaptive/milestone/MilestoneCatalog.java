@@ -1,12 +1,12 @@
 package com.example.english_app.service.adaptive.milestone;
 
-import com.example.english_app.entity.enums.MilestoneType;
+import com.example.english_app.service.notification.NotificationOutboxService;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Optional;
 
-/** Single source of milestone thresholds, notification policy and user-facing copy. */
 @Component
 public class MilestoneCatalog {
 
@@ -32,13 +32,16 @@ public class MilestoneCatalog {
             }
             case ROADMAP -> Optional.of(new NotificationMessage(
                     300,
-                    "🎉 Hoàn thành lộ trình",
-                    "Bạn đã hoàn thành toàn bộ lộ trình hiện tại. Hãy tiếp tục chinh phục mục tiêu mới!"));
+                    "🎉 Hoàn thành lộ trình! Làm bài kiểm tra cuối khóa để xem bạn tiến bộ thế nào",
+                    "Bạn đã hoàn thành toàn bộ lộ trình hiện tại. Làm bài kiểm tra cuối khóa để nhận đánh giá và gợi ý lộ trình tiếp theo!",
+                    NotificationOutboxService.target("FINAL_TEST")));
             default -> Optional.empty();
         };
     }
 
-    public record NotificationMessage(int priority, String title, String body) {
+    public record NotificationMessage(int priority, String title, String body, JsonNode target) {
+        public NotificationMessage(int priority, String title, String body) {
+            this(priority, title, body, null);
+        }
     }
 }
-

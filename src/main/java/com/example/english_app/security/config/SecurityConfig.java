@@ -51,7 +51,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-        // Google Pub/Sub sends its own OIDC bearer token verified in GooglePlayPushVerifier
+        // Google Pub/Sub sends its own OIDC bearer token verified in GooglePlayPushVerifier.
         private static final String GOOGLE_PLAY_NOTIFICATIONS_PATH = "/api/v1/iap/google/notifications";
 
         private final CustomUserDetailsService userDetailsService;
@@ -105,11 +105,13 @@ public class SecurityConfig {
                                                 .permitAll()
                                                 .requestMatchers("/actuator/**")
                                                 .hasRole("ADMIN")
+                                                .requestMatchers(HttpMethod.OPTIONS, "/**")
+                                                .permitAll()
+                                                .requestMatchers("/api/v1/final-test/**")
+                                                .authenticated()
                                                 .requestMatchers("/api/v1/ipa/phonemes/tts/**")
                                                 .authenticated()
                                                 .requestMatchers(HttpMethod.GET, "/api/v1/ipa/phonemes/**", "/speaking/avatars/**")
-                                                .permitAll()
-                                                .requestMatchers(HttpMethod.OPTIONS, "/**")
                                                 .permitAll()
                                                 .anyRequest().authenticated())
                                 .formLogin(form -> form.disable())

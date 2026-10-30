@@ -94,6 +94,7 @@ server:
 
 final-test:
   max-questions: ${FINAL_TEST_MAX_QUESTIONS:25}
+  reminder-after-days: ${FINAL_TEST_REMINDER_AFTER_DAYS:3}
 
 onboarding:
   placement:
@@ -169,6 +170,8 @@ reminders:
   assignment-due:
     enabled: ${REMINDERS_ASSIGNMENT_DUE_ENABLED:true}
     lookahead-hours: ${REMINDERS_ASSIGNMENT_DUE_HOURS:24}
+  final-test:
+    enabled: ${REMINDERS_FINAL_TEST_ENABLED:true}
 
 account:
   deletion:

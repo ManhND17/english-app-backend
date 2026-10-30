@@ -1,9 +1,11 @@
 package com.example.english_app.service.notification;
 
+import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.repository.adaptive.LearningEventRepository;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
@@ -14,6 +16,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,14 +36,17 @@ class ReminderServiceTest {
 
     private final StudentStatRepository stats = mock(StudentStatRepository.class);
     private final AssignmentRepository assignments = mock(AssignmentRepository.class);
+    private final LearningEventRepository learningEvents = mock(LearningEventRepository.class);
     private final PlanAccessService planAccess = mock(PlanAccessService.class);
     private final NotificationOutboxService outbox = mock(NotificationOutboxService.class);
-    private final ReminderService service = new ReminderService(stats, assignments, planAccess, outbox);
+    private final ReminderService service = new ReminderService(
+            stats, assignments, learningEvents, planAccess, outbox);
 
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "minStreak", (short) 3);
         ReflectionTestUtils.setField(service, "lookaheadHours", 24);
+        ReflectionTestUtils.setField(service, "finalTestReminderAfterDays", 3);
     }
 
     @Test
@@ -66,8 +72,9 @@ class ReminderServiceTest {
         when(assignments.findDueReminders(now, now.plusHours(24))).thenReturn(List.of(
                 new AssignmentRepository.DueReminder(3L, "Unit 3", deadline, 10L, PlanName.BASIC, 7L),
                 new AssignmentRepository.DueReminder(3L, "Unit 3", deadline, 10L, PlanName.PREMIUM, 8L)));
-        when(planAccess.canAttend(7L, PlanName.BASIC)).thenReturn(true);
-        when(planAccess.canAttend(8L, PlanName.PREMIUM)).thenReturn(false);
+        when(planAccess.currentPlans(List.of(7L, 8L))).thenReturn(Map.of(
+                7L, PlanName.BASIC,
+                8L, PlanName.BASIC));
 
         assertThat(service.remindDueAssignments(now)).isEqualTo(1);
 
@@ -79,14 +86,34 @@ class ReminderServiceTest {
     }
 
     @Test
-    void streakRemindersWaitForTheirHour() {
+    void remindsFinalTestThreeDaysAfterRoadmapCompletionKeyedByStudentAndVersion() {
+        LocalDateTime now = LocalDateTime.of(2026, 10, 30, 10, 0);
+        when(learningEvents.findFinalTestReminders(now.minusDays(3))).thenReturn(List.of(
+                new LearningEventRepository.FinalTestReminder(7L, 2)));
+
+        assertThat(service.remindFinalTests(now)).isEqualTo(1);
+
+        verify(outbox).enqueue(
+                eq(7L),
+                eq(NotificationType.SYSTEM),
+                eq("Bạn chưa làm bài kiểm tra cuối khóa"),
+                anyString(),
+                eq("final-test-reminder:7:2"),
+                argThat(target -> "FINAL_TEST".equals(target.path("route").asText())));
+    }
+
+    @Test
+    void streakAndFinalTestRemindersRespectScheduleAndFeatureFlags() {
         ReflectionTestUtils.setField(service, "streakEnabled", true);
         ReflectionTestUtils.setField(service, "assignmentDueEnabled", false);
-        ReflectionTestUtils.setField(service, "streakHour", (LocalDateTime.now(com.example.english_app.config.AppTimeZone.ZONE).getHour() + 1) % 24);
+        ReflectionTestUtils.setField(service, "finalTestEnabled", false);
+        ReflectionTestUtils.setField(service, "streakHour",
+                (LocalDateTime.now(AppTimeZone.ZONE).getHour() + 1) % 24);
 
         service.run();
 
         verify(stats, never()).findStreaksAtRisk(anyShort(), any(), any());
+        verify(learningEvents, never()).findFinalTestReminders(any());
         verify(outbox, never()).enqueue(anyLong(), any(), anyString(), anyString(), anyString(), any());
     }
 }

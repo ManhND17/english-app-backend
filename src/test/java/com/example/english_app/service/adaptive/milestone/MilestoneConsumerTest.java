@@ -28,9 +28,11 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -67,7 +69,7 @@ class MilestoneConsumerTest {
 
         consumer.apply(event(LearningEventType.VOCAB_ROUND_COMPLETED));
 
-        verify(store, org.mockito.Mockito.times(6)).insertIfAbsent(
+        verify(store, times(6)).insertIfAbsent(
                 eq(7L), any(), anyString(), any(), anyString(), any());
         verify(store, never()).insertIfAbsent(
                 eq(7L), eq(MilestoneType.SKILL_MASTERY), eq("READING:60"), any(), anyString(), any());
@@ -84,10 +86,11 @@ class MilestoneConsumerTest {
         consumer.apply(event(LearningEventType.VOCAB_ROUND_COMPLETED));
 
         verify(notifications, never()).enqueue(any(), any(), anyString(), anyString(), anyString());
+        verify(notifications, never()).enqueue(any(), any(), anyString(), anyString(), anyString(), any());
     }
 
     @Test
-    void roadmapCompletionUsesItsPayloadAndDoesNotNeedALearnerProfileRead() {
+    void roadmapWeekCompletionUsesItsPayloadAndDoesNotNeedALearnerProfileRead() {
         when(store.insertIfAbsent(eq(7L), any(), anyString(), any(), anyString(), any()))
                 .thenReturn(true);
         LearningEvent event = event(LearningEventType.ROADMAP_WEEK_COMPLETED);
@@ -101,6 +104,27 @@ class MilestoneConsumerTest {
                 eq(7L), eq(NotificationType.SYSTEM), eq("Hoàn thành tuần 3"), anyString(),
                 eq("milestone:7:ROADMAP_WEEK:2:3"));
         verify(profiles, never()).findById(any());
+    }
+
+    @Test
+    void roadmapCompletionSendsSingleFinalTestNotificationWithRouteTarget() {
+        when(store.insertIfAbsent(eq(7L), any(), anyString(), any(), anyString(), any()))
+                .thenReturn(true);
+        LearningEvent event = event(LearningEventType.ROADMAP_COMPLETED);
+        event.setPayload(mapper.createObjectNode().put("roadmapVersion", 2));
+
+        consumer.apply(event);
+
+        verify(store).insertIfAbsent(
+                eq(7L), eq(MilestoneType.ROADMAP), eq("2"), any(), anyString(), any());
+        verify(notifications).enqueue(
+                eq(7L),
+                eq(NotificationType.SYSTEM),
+                eq("🎉 Hoàn thành lộ trình! Làm bài kiểm tra cuối khóa để xem bạn tiến bộ thế nào"),
+                anyString(),
+                eq("milestone:7:ROADMAP:2"),
+                argThat(target -> target != null && "FINAL_TEST".equals(target.path("route").asText())));
+        verify(notifications, never()).enqueue(any(), any(), anyString(), anyString(), anyString());
     }
 
     private LearningEvent event(LearningEventType type) {

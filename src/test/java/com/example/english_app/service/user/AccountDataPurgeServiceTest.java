@@ -55,7 +55,7 @@ class AccountDataPurgeServiceTest {
     private AccountDataPurgeService service;
 
     @Test
-    void purge_anonymizesStudentAndMarksDeletionComplete() {
+    void purge_anonymizesStudentAndDeletesCourseAssessmentsBeforePlacementSessions() {
         User user = User.builder()
                 .id(42L)
                 .email("student@example.com")
@@ -80,12 +80,19 @@ class AccountDataPurgeServiceTest {
 
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
         verify(jdbcTemplate, atLeastOnce()).update(sqlCaptor.capture(), eq(42L));
-        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learning_events"));
-        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_profiles"));
-        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_milestones"));
-        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("learner_progress_snapshots"));
-        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("student_daily_activity"));
-        assertThat(sqlCaptor.getAllValues()).anySatisfy(sql -> assertThat(sql).contains("today_plans"));
+        List<String> statements = sqlCaptor.getAllValues();
+        assertThat(statements).anySatisfy(sql -> assertThat(sql).contains("course_assessments"));
+        assertThat(statements).anySatisfy(sql -> assertThat(sql).contains("learning_events"));
+        assertThat(statements).anySatisfy(sql -> assertThat(sql).contains("learner_profiles"));
+        assertThat(statements).anySatisfy(sql -> assertThat(sql).contains("learner_milestones"));
+        assertThat(statements).anySatisfy(sql -> assertThat(sql).contains("learner_progress_snapshots"));
+        assertThat(statements).anySatisfy(sql -> assertThat(sql).contains("student_daily_activity"));
+        assertThat(statements).anySatisfy(sql -> assertThat(sql).contains("today_plans"));
+
+        int assessmentsIndex = statements.indexOf("DELETE FROM course_assessments WHERE student_id = ?");
+        int sessionsIndex = statements.indexOf("DELETE FROM placement_test_sessions WHERE student_id = ?");
+        assertThat(assessmentsIndex).isGreaterThanOrEqualTo(0);
+        assertThat(assessmentsIndex).isLessThan(sessionsIndex);
     }
 
     @Test
