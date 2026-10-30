@@ -3,6 +3,7 @@ package com.example.english_app.service.onboarding;
 import com.example.english_app.dto.response.PlacementPronunciationAnswerResponse;
 import com.example.english_app.dto.response.PronunciationScoreResult;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.assessment.PronunciationSubmissionPreparation;
 import com.example.english_app.service.audio.AudioAssessmentPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,7 +13,6 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.UUID;
 
-/** Handles audio assessment while placement state remains owned by PlacementTestService. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -22,9 +22,6 @@ public class PronunciationService {
     private final PlacementTestService placementTestService;
     private final PronunciationSubmissionClaimService claimService;
 
-    /**
-     * Validate first, assess without a DB transaction, then revalidate and persist under row lock.
-     */
     public PlacementPronunciationAnswerResponse submitPronunciationWithProgression(
             Long userId,
             Long sessionId,
@@ -35,7 +32,7 @@ public class PronunciationService {
         byte[] audioBytes = readAudioBytes(audioFile);
         String requestHash = PlacementSubmissionHasher.pronunciation(
                 sessionId, questionId, audioBytes);
-        PlacementTestService.PronunciationSubmissionPreparation preparation =
+        PronunciationSubmissionPreparation preparation =
                 placementTestService.preparePronunciationSubmission(
                         userId, sessionId, questionId, submissionId, requestHash);
         if (preparation.replayResponse() != null) {

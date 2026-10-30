@@ -94,7 +94,7 @@ class Module0And1FlowTest {
     @Mock private LearningActivityEvents learningActivityEvents;
 
     @InjectMocks private OnboardingLifecycleService lifecycleService;
-    @InjectMocks private PlacementTestService placementTestService;
+    private PlacementTestService placementTestService;
 
     // ─── Module 1 Dependencies ───────────────────────────────────────────────
     @Mock private IpaPhonemeRepository ipaPhonemeRepository;
@@ -118,6 +118,26 @@ class Module0And1FlowTest {
                 .email("student@test.com")
                 .fullName("Nguyễn Văn Học")
                 .build();
+
+        com.example.english_app.service.assessment.CatSessionService catSessionService =
+                new com.example.english_app.service.assessment.CatSessionService(
+                        sessionRepository,
+                        answerRepository,
+                        questionRepository,
+                        questionContentMapper,
+                        expiryService,
+                        new com.example.english_app.service.assessment.CatScoreCalculator(resultFactory));
+        org.springframework.test.util.ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
+        org.springframework.test.util.ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
+        placementTestService = new PlacementTestService(
+                sessionRepository,
+                onboardingRepository,
+                userRepository,
+                resultFactory,
+                roadmapJobService,
+                learningEventOutboxService,
+                objectMapper,
+                catSessionService);
 
         ipaService = new IpaServiceImpl(
                 ipaPhonemeRepository,

@@ -23,13 +23,14 @@ import com.example.english_app.repository.question.PlacementTestSessionRepositor
 import com.example.english_app.repository.question.QuestionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
+import com.example.english_app.service.assessment.CatScoreCalculator;
+import com.example.english_app.service.assessment.CatSessionService;
 import com.example.english_app.service.assessment.SessionScore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -62,15 +63,33 @@ class PlacementTestServiceTest {
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Spy private ObjectMapper objectMapper = new ObjectMapper();
 
-    @InjectMocks
+    private CatScoreCalculator scoreCalculator;
+    private CatSessionService catSessionService;
     private PlacementTestService service;
 
     private PlacementTestSession session;
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(service, "maxPlacementQuestions", 20);
-        ReflectionTestUtils.setField(service, "finalTestMaxQuestions", 25);
+        scoreCalculator = new CatScoreCalculator(resultFactory);
+        catSessionService = new CatSessionService(
+                sessionRepository,
+                answerRepository,
+                questionRepository,
+                questionContentMapper,
+                expiryService,
+                scoreCalculator);
+        ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
+        ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
+        service = new PlacementTestService(
+                sessionRepository,
+                onboardingRepository,
+                userRepository,
+                resultFactory,
+                roadmapJobService,
+                learningEventOutboxService,
+                objectMapper,
+                catSessionService);
         session = PlacementTestSession.builder()
                 .id(100L)
                 .student(User.builder().id(1L).build())
@@ -385,17 +404,15 @@ class PlacementTestServiceTest {
 
     @Test
     void maxQuestions_isConfiguredPerPurpose() {
-        ReflectionTestUtils.setField(service, "finalTestMaxQuestions", 25);
-
-        assertThat(service.maxQuestions(TestPurpose.PLACEMENT)).isEqualTo(20);
-        assertThat(service.maxQuestions(TestPurpose.FINAL)).isEqualTo(25);
+        assertThat(catSessionService.maxQuestions(TestPurpose.PLACEMENT)).isEqualTo(20);
+        assertThat(catSessionService.maxQuestions(TestPurpose.FINAL)).isEqualTo(25);
     }
 
     @Test
     void openSession_storesPurposeRoadmapVersionAndStartLevels() {
         when(sessionRepository.save(any(PlacementTestSession.class))).thenAnswer(call -> call.getArgument(0));
 
-        PlacementTestSession opened = service.openSession(
+        PlacementTestSession opened = catSessionService.openSession(
                 session.getStudent(), TestPurpose.FINAL, 3, Map.of(Skill.LISTENING, CefrLevel.B1));
 
         assertThat(opened.getPurpose()).isEqualTo(TestPurpose.FINAL);
@@ -409,12 +426,12 @@ class PlacementTestServiceTest {
     void openSession_defaultsToA2ForEverySkillWithoutStartLevels() {
         when(sessionRepository.save(any(PlacementTestSession.class))).thenAnswer(call -> call.getArgument(0));
 
-        PlacementTestSession opened = service.openSession(
+        PlacementTestSession opened = catSessionService.openSession(
                 session.getStudent(), TestPurpose.PLACEMENT, null, Map.of());
 
         assertThat(opened.getPurpose()).isEqualTo(TestPurpose.PLACEMENT);
         assertThat(opened.getRoadmapVersion()).isNull();
-        assertThat(service.getAllSkillEstimates(opened).values()).containsOnly(CefrLevel.A2);
+        assertThat(scoreCalculator.getAllSkillEstimates(opened).values()).containsOnly(CefrLevel.A2);
     }
 
     @Test
@@ -427,7 +444,7 @@ class PlacementTestServiceTest {
         when(resultFactory.calculateAllSkills(answers)).thenReturn(scores);
         when(resultFactory.calculateFinalCefrMedian(anyMap())).thenReturn(CefrLevel.A2);
 
-        SessionScore result = service.scoreSession(session, answers);
+        SessionScore result = catSessionService.scoreSession(session, answers);
 
         assertThat(result.skillCefrs().get(Skill.LISTENING)).isEqualTo(CefrLevel.A2);
         assertThat(result.overall()).isEqualTo(CefrLevel.A2);
@@ -445,7 +462,7 @@ class PlacementTestServiceTest {
                 .thenReturn(Optional.of(nextQuestion));
         when(questionContentMapper.toLearnerContent(nextQuestion, 100L)).thenReturn(Collections.emptyMap());
 
-        PlacementQuestionResponse response = service.getNextQuestion(100L, 1L, TestPurpose.FINAL);
+        PlacementQuestionResponse response = catSessionService.getNextQuestion(100L, 1L, TestPurpose.FINAL);
 
         assertThat(response.getQuestionId()).isEqualTo(42L);
         assertThat(response.getTotalQuestions()).isEqualTo(25);
@@ -457,7 +474,7 @@ class PlacementTestServiceTest {
     void getTargetSkill_cyclesFiveSkillsEvenlyAcross25Questions() {
         Map<Skill, Integer> counts = new java.util.EnumMap<>(Skill.class);
         for (int i = 0; i < 25; i++) {
-            counts.merge(service.getTargetSkill(i), 1, Integer::sum);
+            counts.merge(scoreCalculator.getTargetSkill(i), 1, Integer::sum);
         }
         assertThat(counts).containsOnlyKeys(Skill.values());
         assertThat(counts.values()).containsOnly(5);

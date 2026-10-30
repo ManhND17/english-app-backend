@@ -23,7 +23,6 @@ import com.example.english_app.repository.assessment.CourseAssessmentRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.question.PlacementTestSessionRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.onboarding.PlacementTestService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,7 +56,7 @@ class FinalTestServiceTest {
     @Mock private PlacementTestSessionRepository sessionRepository;
     @Mock private LearnerProfileRepository learnerProfileRepository;
     @Mock private LearnerSkillStateRepository learnerSkillStateRepository;
-    @Mock private PlacementTestService placementTestService;
+    @Mock private CatSessionService catSessionService;
 
     @InjectMocks
     private FinalTestService service;
@@ -217,12 +216,12 @@ class FinalTestServiceTest {
                 .build();
         when(sessionRepository.findActiveByStudentIdAndPurposeForUpdate(7L, TestPurpose.FINAL))
                 .thenReturn(Optional.of(active));
-        when(placementTestService.getNextQuestion(400L, 7L, TestPurpose.FINAL)).thenReturn(resumedQuestion);
+        when(catSessionService.getNextQuestion(400L, 7L, TestPurpose.FINAL)).thenReturn(resumedQuestion);
 
         PlacementQuestionResponse response = service.start(7L);
 
         assertThat(response).isSameAs(resumedQuestion);
-        verify(placementTestService, never()).openSession(any(), any(), any(), any());
+        verify(catSessionService, never()).openSession(any(), any(), any(), any());
     }
 
     @Test
@@ -256,13 +255,13 @@ class FinalTestServiceTest {
                 .purpose(TestPurpose.FINAL)
                 .roadmapVersion(2)
                 .build();
-        when(placementTestService.openSession(eq(student), eq(TestPurpose.FINAL), eq(2), any()))
+        when(catSessionService.openSession(eq(student), eq(TestPurpose.FINAL), eq(2), any()))
                 .thenReturn(opened);
         PlacementQuestionResponse firstQuestion = PlacementQuestionResponse.builder()
                 .sessionId(401L)
                 .totalQuestions(25)
                 .build();
-        when(placementTestService.getNextQuestion(401L, 7L, TestPurpose.FINAL)).thenReturn(firstQuestion);
+        when(catSessionService.getNextQuestion(401L, 7L, TestPurpose.FINAL)).thenReturn(firstQuestion);
 
         PlacementQuestionResponse response = service.start(7L);
 
@@ -270,13 +269,13 @@ class FinalTestServiceTest {
         assertThat(expired.getIsCompleted()).isTrue();
         assertThat(expired.getCurrentQuestionId()).isNull();
 
-        InOrder order = inOrder(sessionRepository, placementTestService);
+        InOrder order = inOrder(sessionRepository, catSessionService);
         order.verify(sessionRepository).saveAndFlush(expired);
-        order.verify(placementTestService).ensureQuestionBankCapacity(TestPurpose.FINAL);
+        order.verify(catSessionService).ensureQuestionBankCapacity(TestPurpose.FINAL);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Map<Skill, CefrLevel>> levelsCaptor = ArgumentCaptor.forClass(Map.class);
-        order.verify(placementTestService).openSession(eq(student), eq(TestPurpose.FINAL), eq(2), levelsCaptor.capture());
+        order.verify(catSessionService).openSession(eq(student), eq(TestPurpose.FINAL), eq(2), levelsCaptor.capture());
         assertThat(levelsCaptor.getValue()).containsExactlyInAnyOrderEntriesOf(Map.of(
                 Skill.VOCABULARY, CefrLevel.B2,
                 Skill.LISTENING, CefrLevel.A2,
@@ -304,4 +303,3 @@ class FinalTestServiceTest {
         when(courseAssessmentRepository.existsByStudentIdAndRoadmapVersion(7L, 2)).thenReturn(false);
     }
 }
-

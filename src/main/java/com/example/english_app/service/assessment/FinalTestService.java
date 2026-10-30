@@ -23,7 +23,6 @@ import com.example.english_app.repository.assessment.CourseAssessmentRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.question.PlacementTestSessionRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.onboarding.PlacementTestService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -47,7 +46,7 @@ public class FinalTestService {
     private final PlacementTestSessionRepository sessionRepository;
     private final LearnerProfileRepository learnerProfileRepository;
     private final LearnerSkillStateRepository learnerSkillStateRepository;
-    private final PlacementTestService placementTestService;
+    private final CatSessionService catSessionService;
 
     @Transactional(readOnly = true)
     public FinalTestEligibilityResponse eligibility(Long userId) {
@@ -94,7 +93,7 @@ public class FinalTestService {
         if (active.isPresent()) {
             PlacementTestSession existing = active.get();
             if (!existing.isExpired() && Objects.equals(existing.getRoadmapVersion(), roadmapVersion)) {
-                return placementTestService.getNextQuestion(existing.getId(), userId, TestPurpose.FINAL);
+                return catSessionService.getNextQuestion(existing.getId(), userId, TestPurpose.FINAL);
             }
             existing.setIsCompleted(true);
             existing.setCurrentQuestionId(null);
@@ -102,11 +101,11 @@ public class FinalTestService {
             sessionRepository.saveAndFlush(existing);
         }
 
-        placementTestService.ensureQuestionBankCapacity(TestPurpose.FINAL);
+        catSessionService.ensureQuestionBankCapacity(TestPurpose.FINAL);
         Map<Skill, CefrLevel> startLevels = resolveStartLevels(userId);
-        PlacementTestSession session = placementTestService.openSession(
+        PlacementTestSession session = catSessionService.openSession(
                 user, TestPurpose.FINAL, roadmapVersion, startLevels);
-        return placementTestService.getNextQuestion(session.getId(), userId, TestPurpose.FINAL);
+        return catSessionService.getNextQuestion(session.getId(), userId, TestPurpose.FINAL);
     }
 
     public Map<Skill, CefrLevel> resolveStartLevels(Long userId) {
@@ -164,4 +163,3 @@ public class FinalTestService {
                 .orElse(null);
     }
 }
-

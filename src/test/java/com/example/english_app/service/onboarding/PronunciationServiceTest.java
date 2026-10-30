@@ -4,6 +4,7 @@ import com.example.english_app.dto.response.PlacementPronunciationAnswerResponse
 import com.example.english_app.dto.response.PronunciationScoreResult;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.assessment.PronunciationSubmissionPreparation;
 import com.example.english_app.service.audio.AudioAssessmentPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,7 @@ class PronunciationServiceTest {
 
         when(placementTestService.preparePronunciationSubmission(
                 eq(1L), eq(100L), eq(200L), eq(submissionId), anyString()))
-                .thenReturn(new PlacementTestService.PronunciationSubmissionPreparation("hello", null));
+                .thenReturn(new PronunciationSubmissionPreparation("hello", null));
         when(audioAssessmentPort.assess(any(byte[].class), eq("hello"))).thenReturn(score);
         when(placementTestService.recordPronunciationAssessment(
                 eq(1L), eq(100L), eq(200L), eq(submissionId), anyString(), eq(score)))
@@ -72,7 +73,7 @@ class PronunciationServiceTest {
                 .word("hello").overallScore((short) 59).status("SCORED").build();
         when(placementTestService.preparePronunciationSubmission(
                 eq(1L), eq(100L), eq(200L), eq(submissionId), anyString()))
-                .thenReturn(new PlacementTestService.PronunciationSubmissionPreparation("hello", null));
+                .thenReturn(new PronunciationSubmissionPreparation("hello", null));
         when(audioAssessmentPort.assess(any(byte[].class), eq("hello"))).thenReturn(score);
         when(placementTestService.recordPronunciationAssessment(
                 eq(1L), eq(100L), eq(200L), eq(submissionId), anyString(), eq(score)))
@@ -91,7 +92,7 @@ class PronunciationServiceTest {
                 .sessionId(100L).submittedQuestionId(200L).build();
         when(placementTestService.preparePronunciationSubmission(
                 eq(1L), eq(100L), eq(200L), eq(submissionId), anyString()))
-                .thenReturn(new PlacementTestService.PronunciationSubmissionPreparation("hello", replay));
+                .thenReturn(new PronunciationSubmissionPreparation("hello", replay));
 
         PlacementPronunciationAnswerResponse result = pronunciationService.submitPronunciationWithProgression(
                 1L, 100L, 200L, submissionId, audioFile);
@@ -125,7 +126,7 @@ class PronunciationServiceTest {
                 .word("hello").status("UNAVAILABLE").build();
         when(placementTestService.preparePronunciationSubmission(
                 eq(1L), eq(100L), eq(200L), eq(submissionId), anyString()))
-                .thenReturn(new PlacementTestService.PronunciationSubmissionPreparation("hello", null));
+                .thenReturn(new PronunciationSubmissionPreparation("hello", null));
         when(audioAssessmentPort.assess(any(byte[].class), eq("hello"))).thenReturn(unavailable);
 
         assertThatThrownBy(() -> pronunciationService.submitPronunciationWithProgression(
