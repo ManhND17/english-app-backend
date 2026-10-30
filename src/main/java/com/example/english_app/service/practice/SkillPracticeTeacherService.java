@@ -38,11 +38,15 @@ public class SkillPracticeTeacherService {
     private final SkillExerciseService skillExerciseService;
     private final CourseAccessService courseAccessService;
 
-    /** Published exercises a teacher can assign, by level (A1 first), newest first within a level. */
+    /**
+     * Published exercises a teacher can assign, by level (A1 first), newest first within a level; optionally those
+     * whose title contains {@code keyword}.
+     */
     public PageResponse<SkillExerciseSummaryResponse> catalog(PracticeSkill skill, CefrLevel cefr, Short topicId,
-            Short grammarPointId, int page, int size) {
+            Short grammarPointId, String keyword, int page, int size) {
         return SkillExerciseService.page(exerciseRepository
-                .findPublished(skill, cefr, topicId, grammarPointId, null, PageRequest.of(page, size))
+                .findPublished(skill, cefr, topicId, grammarPointId, SkillExerciseService.keyword(keyword), null,
+                        PageRequest.of(page, size))
                 .map(exercise -> SkillExerciseSummaryResponse.of(exercise).build()));
     }
 

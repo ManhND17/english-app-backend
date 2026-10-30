@@ -28,10 +28,11 @@ Ba kỹ năng dùng chung một bộ API; khác nhau ở nội dung:
 ## 2. Danh sách bài
 
 ```http
-GET /api/v1/skill-exercises?skill=READING&cefr=A2&topicId=3&grammarPointId=&page=0&size=20
+GET /api/v1/skill-exercises?skill=READING&cefr=A2&topicId=3&grammarPointId=&keyword=farm&page=0&size=20
 ```
 
 - Mọi tham số đều tùy chọn. `page` bắt đầu từ 0, `size` 1–100.
+- `keyword`: tìm theo một phần **tiêu đề**, không phân biệt hoa thường, bỏ khoảng trắng hai đầu; để trống là không lọc. Dùng được cho cả Đọc, Nghe và Ngữ pháp, kết hợp được với các bộ lọc khác.
 - Không truyền `cefr`: trả mọi trình độ, bài ở **trình độ hiện tại của học viên trong kỹ năng đó** xếp trước (chỉ khi có `skill`).
 - Chỉ trả bài đã xuất bản.
 

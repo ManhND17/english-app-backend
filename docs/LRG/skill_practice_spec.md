@@ -201,7 +201,7 @@ CREATE UNIQUE INDEX uk_attempt_open ON skill_exercise_attempts (exercise_id, stu
 
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
-| `GET` | `/api/v1/skill-exercises?skill=READING&cefr=A2&topicId=&grammarPointId=&page=` | Danh sách bài `PUBLISHED`, kèm điểm cao nhất của học viên |
+| `GET` | `/api/v1/skill-exercises?skill=READING&cefr=A2&topicId=&grammarPointId=&keyword=&page=` | Danh sách bài `PUBLISHED`, kèm điểm cao nhất của học viên |
 | `GET` | `/api/v1/grammar-points?cefr=` | Danh mục chủ điểm ngữ pháp |
 | `POST` | `/api/v1/skill-exercises/{id}/attempts` | Bắt đầu (hoặc lấy lại lượt đang làm); trả ngữ liệu và câu hỏi **không có đáp án**; bài Nghe không trả `transcript` |
 | `POST` | `/api/v1/skill-exercises/attempts/{attemptId}/submit` | Body `{ "answers": [{ "itemId": 1, "answer": "B" }], "listenCount": 2 }`; trả điểm, đúng/sai từng câu, đáp án, giải thích, transcript; trả `409 EXERCISE_CHANGED` nếu bản của lượt làm đã bị `ARCHIVED` (trừ luồng assignment) |

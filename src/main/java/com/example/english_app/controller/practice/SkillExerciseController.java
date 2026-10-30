@@ -44,16 +44,18 @@ public class SkillExerciseController {
 
     @GetMapping
     @Operation(summary = "Published exercises",
-            description = "With the student's best score on each; with a skill, those at the student's level come first")
+            description = "With the student's best score on each; with a skill, those at the student's level come first. "
+                    + "keyword: part of the title, case-insensitive")
     public ResponseEntity<ApiResponse<PageResponse<SkillExerciseSummaryResponse>>> list(
             @RequestParam(required = false) PracticeSkill skill,
             @RequestParam(required = false) CefrLevel cefr,
             @RequestParam(required = false) Short topicId,
             @RequestParam(required = false) Short grammarPointId,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok(ApiResponse.success(skillExerciseService.list(
-                currentStudentId(), skill, cefr, topicId, grammarPointId, page, size)));
+                currentStudentId(), skill, cefr, topicId, grammarPointId, keyword, page, size)));
     }
 
     @GetMapping("/{exerciseId}/current")

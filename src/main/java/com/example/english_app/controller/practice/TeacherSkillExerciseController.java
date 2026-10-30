@@ -32,15 +32,17 @@ public class TeacherSkillExerciseController {
     @GetMapping
     @Operation(summary = "Bài luyện đã xuất bản để giao",
             description = "Chọn một bài làm nội dung bài tập loại READING, LISTENING hoặc GRAMMAR (refId = id bài). "
-                    + "Bài đã giao giữ nguyên phiên bản, kể cả khi Admin xuất bản bản mới. page bắt đầu từ 0.")
+                    + "Bài đã giao giữ nguyên phiên bản, kể cả khi Admin xuất bản bản mới. page bắt đầu từ 0. "
+                    + "keyword: một phần tiêu đề, không phân biệt hoa thường.")
     public ResponseEntity<ApiResponse<PageResponse<SkillExerciseSummaryResponse>>> catalog(
             @RequestParam(required = false) PracticeSkill skill,
             @RequestParam(required = false) CefrLevel cefr,
             @RequestParam(required = false) Short topicId,
             @RequestParam(required = false) Short grammarPointId,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return ResponseEntity.ok(ApiResponse.success(
-                teacherService.catalog(skill, cefr, topicId, grammarPointId, page, size)));
+                teacherService.catalog(skill, cefr, topicId, grammarPointId, keyword, page, size)));
     }
 }

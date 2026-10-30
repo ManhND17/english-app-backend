@@ -73,7 +73,8 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
             "and (:skill is null or e.skill = :skill) " +
             "and (:cefr is null or e.cefrLevel = :cefr) " +
             "and (:topicId is null or t.id = :topicId) " +
-            "and (:grammarPointId is null or g.id = :grammarPointId) ";
+            "and (:grammarPointId is null or g.id = :grammarPointId) " +
+            "and (:keyword is null or lower(e.title) like lower(concat('%', cast(:keyword as string), '%'))) ";
 
     /**
      * Published exercises matching the optional filters; those of {@code preferredCefr} (the student's level in
@@ -86,7 +87,7 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
            countQuery = "select count(e) " + PUBLISHED_FILTERED)
     Page<SkillExercise> findPublished(@Param("skill") PracticeSkill skill, @Param("cefr") CefrLevel cefr,
             @Param("topicId") Short topicId, @Param("grammarPointId") Short grammarPointId,
-            @Param("preferredCefr") CefrLevel preferredCefr, Pageable pageable);
+            @Param("keyword") String keyword, @Param("preferredCefr") CefrLevel preferredCefr, Pageable pageable);
 
     @Query("SELECT e.id FROM SkillExercise e WHERE e.skill = :skill " +
            "AND e.cefrLevel = :cefr " +
