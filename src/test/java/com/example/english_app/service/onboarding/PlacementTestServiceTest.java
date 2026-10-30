@@ -70,6 +70,7 @@ class PlacementTestServiceTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(service, "maxPlacementQuestions", 20);
+        ReflectionTestUtils.setField(service, "finalTestMaxQuestions", 25);
         session = PlacementTestSession.builder()
                 .id(100L)
                 .student(User.builder().id(1L).build())
@@ -431,6 +432,35 @@ class PlacementTestServiceTest {
         assertThat(result.skillCefrs().get(Skill.LISTENING)).isEqualTo(CefrLevel.A2);
         assertThat(result.overall()).isEqualTo(CefrLevel.A2);
         assertThat(result.scores()).isSameAs(scores);
+    }
+
+    @Test
+    void getNextQuestion_finalSessionSelectsQuestionByStudentAndUses25TotalQuestions() {
+        session.setPurpose(TestPurpose.FINAL);
+        session.setRoadmapVersion(1);
+        session.setVocabCefrEstimate(CefrLevel.B2);
+        Question nextQuestion = question(42L, Skill.VOCABULARY, QuestionType.MULTIPLE_CHOICE, "B");
+        when(sessionRepository.findByIdWithStudentForUpdate(100L)).thenReturn(Optional.of(session));
+        when(questionRepository.findBestAvailableForStudent(100L, 1L, "VOCABULARY", CefrLevel.B2.ordinal()))
+                .thenReturn(Optional.of(nextQuestion));
+        when(questionContentMapper.toLearnerContent(nextQuestion, 100L)).thenReturn(Collections.emptyMap());
+
+        PlacementQuestionResponse response = service.getNextQuestion(100L, 1L, TestPurpose.FINAL);
+
+        assertThat(response.getQuestionId()).isEqualTo(42L);
+        assertThat(response.getTotalQuestions()).isEqualTo(25);
+        assertThat(session.getCurrentQuestionId()).isEqualTo(42L);
+        verify(questionRepository, never()).findBestAvailableForPlacement(anyLong(), anyString(), anyInt());
+    }
+
+    @Test
+    void getTargetSkill_cyclesFiveSkillsEvenlyAcross25Questions() {
+        Map<Skill, Integer> counts = new java.util.EnumMap<>(Skill.class);
+        for (int i = 0; i < 25; i++) {
+            counts.merge(service.getTargetSkill(i), 1, Integer::sum);
+        }
+        assertThat(counts).containsOnlyKeys(Skill.values());
+        assertThat(counts.values()).containsOnly(5);
     }
 
     private Question question(Long id, Skill skill, QuestionType type, String correctAnswer) {

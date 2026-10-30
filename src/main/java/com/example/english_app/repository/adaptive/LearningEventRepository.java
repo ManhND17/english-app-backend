@@ -1,6 +1,7 @@
 package com.example.english_app.repository.adaptive;
 
 import com.example.english_app.entity.adaptive.LearningEvent;
+import com.example.english_app.entity.enums.LearningEventType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -12,9 +13,11 @@ import java.util.UUID;
 
 public interface LearningEventRepository extends JpaRepository<LearningEvent, UUID> {
 
-    /** A student's events in [from, to); idx_learning_events_student_occurred serves it. */
     List<LearningEvent> findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
             Long studentId, LocalDateTime from, LocalDateTime to);
+
+    boolean existsByStudentIdAndEventTypeAndSourceReference(
+            Long studentId, LearningEventType eventType, String sourceReference);
 
     @Modifying
     @Query(value = """

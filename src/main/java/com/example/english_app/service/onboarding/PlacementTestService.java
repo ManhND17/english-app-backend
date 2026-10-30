@@ -177,8 +177,12 @@ public class PlacementTestService {
     }
 
     public PlacementQuestionResponse getNextQuestion(Long sessionId, Long userId) {
-        rejectAndCommitIfExpired(sessionId, userId, TestPurpose.PLACEMENT);
-        PlacementTestSession session = requireSessionForUpdate(sessionId, userId, TestPurpose.PLACEMENT);
+        return getNextQuestion(sessionId, userId, TestPurpose.PLACEMENT);
+    }
+
+    public PlacementQuestionResponse getNextQuestion(Long sessionId, Long userId, TestPurpose purpose) {
+        rejectAndCommitIfExpired(sessionId, userId, purpose);
+        PlacementTestSession session = requireSessionForUpdate(sessionId, userId, purpose);
         ensureSessionCanAcceptAnswer(session);
 
         int answeredCount = session.getCurrentQuestionIndex();
@@ -194,7 +198,7 @@ public class PlacementTestService {
 
         Skill targetSkill = getTargetSkill(answeredCount);
         CefrLevel currentLevel = getSkillEstimate(session, targetSkill);
-        Question next = pickNextQuestion(sessionId, targetSkill, currentLevel);
+        Question next = pickNextQuestion(session, targetSkill, currentLevel);
         session.setCurrentQuestionId(next.getId());
         sessionRepository.save(session);
 
@@ -617,12 +621,16 @@ public class PlacementTestService {
         return purpose == TestPurpose.FINAL ? finalTestMaxQuestions : maxPlacementQuestions;
     }
 
-    private Question pickNextQuestion(Long sessionId, Skill skill, CefrLevel level) {
-        return questionRepository.findBestAvailableForPlacement(sessionId, skill.name(), level.ordinal())
-                .orElseThrow(() -> {
-                    log.error("Exhausted all questions for skill {} in session {}", skill, sessionId);
-                    return ErrorCode.PLACEMENT_QUESTION_EXHAUSTED.toException();
-                });
+    private Question pickNextQuestion(PlacementTestSession session, Skill skill, CefrLevel level) {
+        Optional<Question> candidate = session.getPurpose() == TestPurpose.FINAL
+                ? questionRepository.findBestAvailableForStudent(
+                        session.getId(), session.getStudent().getId(), skill.name(), level.ordinal())
+                : questionRepository.findBestAvailableForPlacement(
+                        session.getId(), skill.name(), level.ordinal());
+        return candidate.orElseThrow(() -> {
+            log.error("Exhausted all questions for skill {} in session {}", skill, session.getId());
+            return ErrorCode.PLACEMENT_QUESTION_EXHAUSTED.toException();
+        });
     }
 
     private PlacementTestSession requireSession(Long sessionId, Long userId, TestPurpose expectedPurpose) {
@@ -817,7 +825,7 @@ public class PlacementTestService {
 
         Skill nextSkill = getTargetSkill(answeredCount);
         CefrLevel nextLevel = getSkillEstimate(session, nextSkill);
-        Question next = pickNextQuestion(session.getId(), nextSkill, nextLevel);
+        Question next = pickNextQuestion(session, nextSkill, nextLevel);
         session.setCurrentQuestionId(next.getId());
         return next;
     }
@@ -830,7 +838,7 @@ public class PlacementTestService {
                 && session.getPronunciationCefrEstimate() == null;
     }
 
-    private void ensureQuestionBankCapacity(TestPurpose purpose) {
+    public void ensureQuestionBankCapacity(TestPurpose purpose) {
         Map<Skill, Long> activeBySkill = new EnumMap<>(Skill.class);
         for (Object[] row : questionRepository.countPlacementReadyGroupBySkill()) {
             activeBySkill.put((Skill) row[0], ((Number) row[1]).longValue());
