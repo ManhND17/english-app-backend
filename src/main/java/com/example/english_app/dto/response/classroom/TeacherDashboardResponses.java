@@ -58,6 +58,18 @@ public final class TeacherDashboardResponses {
     public record PhonemeWeakness(String symbol, int averageScore, long practiceCount) {
     }
 
+    /** One score band, [from, to] inclusive. */
+    public record ScoreBucket(int from, int to, long count) {
+    }
+
+    /**
+     * Graded scores of the last 30 days in five bands (0-49, 50-64, 65-79, 80-89, 90-100), with how many
+     * submissions and students they cover and their average and median; null averages when nothing was graded.
+     */
+    public record ScoreDistribution(List<ScoreBucket> buckets, long submissions, long students, Integer average,
+            Integer median) {
+    }
+
     /** What the teacher's students get wrong most: words (all time) and sounds (last 30 days). */
     public record CommonMistakes(List<WordMistake> words, List<PhonemeWeakness> phonemes) {
     }

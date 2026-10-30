@@ -6,6 +6,7 @@ import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CommonMistakes;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.FinalResult;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.SkillSummary;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.service.classroom.TeacherDashboardService;
@@ -44,6 +45,14 @@ public class TeacherDashboardController {
     @GetMapping("/skill-summary")
     public ResponseEntity<ApiResponse<List<SkillSummary>>> skillSummary(Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success(dashboardService.skillSummary(userId(authentication))));
+    }
+
+    @Operation(summary = "Phân bố điểm bài đã chấm trong 30 ngày (5 khoảng), cả các lớp hoặc một lớp",
+            description = "courseId tùy chọn; lớp không do giáo viên phụ trách trả các khoảng rỗng.")
+    @GetMapping("/score-distribution")
+    public ResponseEntity<ApiResponse<ScoreDistribution>> scoreDistribution(
+            Authentication authentication, @RequestParam(required = false) Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(dashboardService.scoreDistribution(userId(authentication), courseId)));
     }
 
     @Operation(summary = "Học viên cần chú ý: hết gói, lâu không học, nộp trễ hoặc thiếu bài, điểm thấp")

@@ -5,6 +5,8 @@ import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskReason;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskStudent;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreBucket;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.SkillSummary;
 import com.example.english_app.entity.adaptive.StudentDailyActivity;
 import com.example.english_app.entity.classroom.Assignment;
@@ -181,6 +183,35 @@ class TeacherDashboardServiceTest {
         assertThat(feed).extracting(RecentActivity::type)
                 .containsExactly(ActivityType.ENROLLED, ActivityType.SUBMITTED, ActivityType.GRADED);
         assertThat(feed.get(1).title()).isEqualTo("Unit 3");
+    }
+
+    @Test
+    void scoreDistributionCountsEachBandWithAverageAndMedian() {
+        when(submissions.findGradedScores(anyCollection(), any())).thenReturn(List.of(
+                graded(11L, ModuleType.READING, 30, NOW.minusDays(1)),
+                graded(11L, ModuleType.READING, 64, NOW.minusDays(1)),
+                graded(12L, ModuleType.GRAMMAR, 79, NOW.minusDays(1)),
+                graded(13L, ModuleType.GRAMMAR, 85, NOW.minusDays(1)),
+                graded(13L, ModuleType.GRAMMAR, 100, NOW.minusDays(1))));
+
+        ScoreDistribution distribution = service.scoreDistribution(TEACHER, null, NOW);
+
+        assertThat(distribution.buckets()).extracting(ScoreBucket::count).containsExactly(1L, 1L, 1L, 1L, 1L);
+        assertThat(distribution.buckets()).extracting(ScoreBucket::from).containsExactly(0, 50, 65, 80, 90);
+        assertThat(distribution.buckets().get(4).to()).isEqualTo(100);
+        assertThat(distribution.submissions()).isEqualTo(5);
+        assertThat(distribution.students()).isEqualTo(3);
+        assertThat(distribution.average()).isEqualTo(72);
+        assertThat(distribution.median()).isEqualTo(79);
+    }
+
+    @Test
+    void aCourseTheTeacherDoesNotRunHasNoScores() {
+        ScoreDistribution distribution = service.scoreDistribution(TEACHER, 99L, NOW);
+
+        assertThat(distribution.submissions()).isZero();
+        assertThat(distribution.average()).isNull();
+        verify(submissions, never()).findGradedScores(anyCollection(), any());
     }
 
     private CourseStudent enrollment(long studentId, String name, LocalDateTime joinedAt) {

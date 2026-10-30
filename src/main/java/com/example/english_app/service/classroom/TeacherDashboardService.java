@@ -8,6 +8,8 @@ import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.FinalResult;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.PhonemeWeakness;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreBucket;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.SkillSummary;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.WordMistake;
 import com.example.english_app.entity.adaptive.StudentDailyActivity;
@@ -139,6 +141,60 @@ public class TeacherDashboardService {
             result.add(new SkillSummary(type, average(sums[0], sums[1]), average(sums[2], sums[3]), (long) sums[1]));
         }
         return result;
+    }
+
+    /** Lower bounds of the score bands; the last band ends at 100. */
+    static final int[] SCORE_BANDS = {0, 50, 65, 80, 90};
+
+    public ScoreDistribution scoreDistribution(Long teacherId, Long courseId) {
+        return scoreDistribution(teacherId, courseId, LocalDateTime.now());
+    }
+
+    /**
+     * Graded scores of the last 30 days over the teacher's courses, or over one of them; a course the teacher
+     * does not run counts as none (empty bands), so ids cannot be probed.
+     */
+    ScoreDistribution scoreDistribution(Long teacherId, Long courseId, LocalDateTime now) {
+        List<Long> courseIds = courseIds(teacherId);
+        if (courseId != null) {
+            courseIds = courseIds.contains(courseId) ? List.of(courseId) : List.of();
+        }
+        long[] counts = new long[SCORE_BANDS.length];
+        List<Double> scores = new ArrayList<>();
+        Set<Long> students = new HashSet<>();
+        if (!courseIds.isEmpty()) {
+            for (GradedScore graded : submissionRepository.findGradedScores(courseIds, now.minusDays(WINDOW_DAYS))) {
+                double score = Math.max(0, Math.min(100, graded.score().doubleValue()));
+                scores.add(score);
+                students.add(graded.studentId());
+                counts[band(score)]++;
+            }
+        }
+        List<ScoreBucket> buckets = new ArrayList<>();
+        for (int i = 0; i < SCORE_BANDS.length; i++) {
+            int to = i + 1 < SCORE_BANDS.length ? SCORE_BANDS[i + 1] - 1 : 100;
+            buckets.add(new ScoreBucket(SCORE_BANDS[i], to, counts[i]));
+        }
+        Integer average = scores.isEmpty() ? null
+                : (int) Math.round(scores.stream().mapToDouble(Double::doubleValue).average().orElse(0));
+        return new ScoreDistribution(buckets, scores.size(), students.size(), average, median(scores));
+    }
+
+    /** Bands are whole points: 49.6 rounds to 50 and falls in the second band. */
+    private static int band(double score) {
+        long rounded = Math.round(score);
+        for (int i = SCORE_BANDS.length - 1; i > 0; i--) {
+            if (rounded >= SCORE_BANDS[i]) return i;
+        }
+        return 0;
+    }
+
+    private static Integer median(List<Double> scores) {
+        if (scores.isEmpty()) return null;
+        List<Double> sorted = scores.stream().sorted().toList();
+        int middle = sorted.size() / 2;
+        double value = sorted.size() % 2 == 1 ? sorted.get(middle) : (sorted.get(middle - 1) + sorted.get(middle)) / 2;
+        return (int) Math.round(value);
     }
 
     public List<AtRiskStudent> atRiskStudents(Long teacherId, int limit) {
