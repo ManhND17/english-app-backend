@@ -13,6 +13,7 @@ import com.example.english_app.service.classroom.TeacherDashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /** The teacher overview's insight panels, over the courses the signed-in teacher runs. */
@@ -47,12 +49,17 @@ public class TeacherDashboardController {
         return ResponseEntity.ok(ApiResponse.success(dashboardService.skillSummary(userId(authentication))));
     }
 
-    @Operation(summary = "Phân bố điểm bài đã chấm trong 30 ngày (5 khoảng), cả các lớp hoặc một lớp",
-            description = "courseId tùy chọn; lớp không do giáo viên phụ trách trả các khoảng rỗng.")
+    @Operation(summary = "Phân bố điểm bài đã chấm (5 khoảng) trong một khoảng ngày, cả các lớp hoặc một lớp",
+            description = "courseId, from, to (yyyy-MM-dd) đều tùy chọn; mặc định 30 ngày gần nhất, tối đa 1 năm. "
+                    + "Lớp không do giáo viên phụ trách trả các khoảng rỗng.")
     @GetMapping("/score-distribution")
     public ResponseEntity<ApiResponse<ScoreDistribution>> scoreDistribution(
-            Authentication authentication, @RequestParam(required = false) Long courseId) {
-        return ResponseEntity.ok(ApiResponse.success(dashboardService.scoreDistribution(userId(authentication), courseId)));
+            Authentication authentication,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dashboardService.scoreDistribution(userId(authentication), courseId, from, to)));
     }
 
     @Operation(summary = "Học viên cần chú ý: hết gói, lâu không học, nộp trễ hoặc thiếu bài, điểm thấp")

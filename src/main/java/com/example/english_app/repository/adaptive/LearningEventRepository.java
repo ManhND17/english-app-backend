@@ -2,12 +2,15 @@ package com.example.english_app.repository.adaptive;
 
 import com.example.english_app.entity.enums.LearningEventType;
 import com.example.english_app.entity.adaptive.LearningEvent;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -113,4 +116,13 @@ public interface LearningEventRepository extends JpaRepository<LearningEvent, UU
 
     long countByStudentIdAndEventTypeAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(
             Long studentId, LearningEventType eventType, LocalDateTime from, LocalDateTime to);
+
+    /** Events of several students, of the given types, in [from, to), newest first: the teachers' learning log. */
+    @Query(value = "SELECT e FROM LearningEvent e WHERE e.studentId IN :studentIds AND e.eventType IN :types "
+            + "AND e.occurredAt >= :from AND e.occurredAt < :to ORDER BY e.occurredAt DESC, e.seq DESC",
+            countQuery = "SELECT COUNT(e) FROM LearningEvent e WHERE e.studentId IN :studentIds "
+                    + "AND e.eventType IN :types AND e.occurredAt >= :from AND e.occurredAt < :to")
+    Page<LearningEvent> findLog(@Param("studentIds") Collection<Long> studentIds,
+            @Param("types") Collection<LearningEventType> types,
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable pageable);
 }

@@ -63,11 +63,12 @@ public final class TeacherDashboardResponses {
     }
 
     /**
-     * Graded scores of the last 30 days in five bands (0-49, 50-64, 65-79, 80-89, 90-100), with how many
-     * submissions and students they cover and their average and median; null averages when nothing was graded.
+     * Scores graded from {@code from} to {@code to} (inclusive days) in five bands (0-49, 50-64, 65-79, 80-89,
+     * 90-100), with how many submissions and students they cover and their average and median; null averages when
+     * nothing was graded.
      */
-    public record ScoreDistribution(List<ScoreBucket> buckets, long submissions, long students, Integer average,
-            Integer median) {
+    public record ScoreDistribution(LocalDate from, LocalDate to, List<ScoreBucket> buckets, long submissions,
+            long students, Integer average, Integer median) {
     }
 
     /** What the teacher's students get wrong most: words (all time) and sounds (last 30 days). */

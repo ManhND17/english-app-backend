@@ -6,6 +6,7 @@ import com.example.english_app.dto.response.FinalAssessmentResponse;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.SessionEvaluationResponse;
+import com.example.english_app.dto.response.classroom.LearningLogEntryResponse;
 import com.example.english_app.dto.response.classroom.StudentActivityResponse;
 import com.example.english_app.dto.response.classroom.StudentPronunciationResponse;
 import com.example.english_app.dto.response.classroom.StudentSpeakingSessionResponse;
@@ -13,6 +14,7 @@ import com.example.english_app.dto.response.classroom.StudentVocabularyResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseAttemptSummaryResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseResultResponse;
 import com.example.english_app.dto.response.practice.StudentSkillPracticeResponse;
+import com.example.english_app.entity.enums.LearningEventType;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.dto.response.classroom.TeacherStudentProgressResponse;
@@ -20,6 +22,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.classroom.StudentActivityService;
 import com.example.english_app.service.classroom.StudentLearningService;
+import com.example.english_app.service.classroom.TeacherLearningLogService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.data.domain.PageRequest;
@@ -49,6 +52,7 @@ public class TeacherStudentController {
     private final StudentLearningService learningService;
     private final SkillPracticeTeacherService skillPracticeService;
     private final FinalReportService finalReportService;
+    private final TeacherLearningLogService learningLogService;
     private final UserRepository userRepository;
 
     @Operation(summary = "Tiến bộ, streak, CEFR, lộ trình của học viên",
@@ -65,6 +69,28 @@ public class TeacherStudentController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(progressService.getProgress(actorId, studentId, range)));
+    }
+
+    @Operation(summary = "Nhật ký học tập của học viên trong các lớp của giáo viên",
+            description = "Ôn flashcard, mini-game, phát âm, luyện nói AI, bài luyện kỹ năng, bài kiểm tra đầu vào và cuối khóa; "
+                    + "mới nhất trước. Lọc tùy chọn: courseId, studentId, type (LearningEventType), from/to (yyyy-MM-dd, "
+                    + "mặc định 7 ngày gần nhất, tối đa 1 năm). Lớp hoặc học viên ngoài phạm vi trả trang rỗng. Admin xem mọi lớp.")
+    @GetMapping("/learning-log")
+    public ResponseEntity<ApiResponse<PageResponse<LearningLogEntryResponse>>> learningLog(
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) Long studentId,
+            @RequestParam(required = false) LearningEventType type,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            Authentication authentication) {
+        Long actorId = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException())
+                .getId();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(learningLogService.log(actorId, courseId, studentId, type, from, to, page, size)));
     }
 
     @Operation(summary = "Hoạt động học của học viên trong một ngày",

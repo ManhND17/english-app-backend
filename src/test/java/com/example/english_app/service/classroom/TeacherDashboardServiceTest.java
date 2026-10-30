@@ -194,8 +194,10 @@ class TeacherDashboardServiceTest {
                 graded(13L, ModuleType.GRAMMAR, 85, NOW.minusDays(1)),
                 graded(13L, ModuleType.GRAMMAR, 100, NOW.minusDays(1))));
 
-        ScoreDistribution distribution = service.scoreDistribution(TEACHER, null, NOW);
+        ScoreDistribution distribution = service.scoreDistribution(TEACHER, null, null, null, NOW.toLocalDate());
 
+        assertThat(distribution.from()).isEqualTo(NOW.toLocalDate().minusDays(29));
+        assertThat(distribution.to()).isEqualTo(NOW.toLocalDate());
         assertThat(distribution.buckets()).extracting(ScoreBucket::count).containsExactly(1L, 1L, 1L, 1L, 1L);
         assertThat(distribution.buckets()).extracting(ScoreBucket::from).containsExactly(0, 50, 65, 80, 90);
         assertThat(distribution.buckets().get(4).to()).isEqualTo(100);
@@ -207,11 +209,27 @@ class TeacherDashboardServiceTest {
 
     @Test
     void aCourseTheTeacherDoesNotRunHasNoScores() {
-        ScoreDistribution distribution = service.scoreDistribution(TEACHER, 99L, NOW);
+        ScoreDistribution distribution = service.scoreDistribution(TEACHER, 99L, null, null, NOW.toLocalDate());
 
         assertThat(distribution.submissions()).isZero();
         assertThat(distribution.average()).isNull();
         verify(submissions, never()).findGradedScores(anyCollection(), any());
+    }
+
+    @Test
+    void aChosenRangeKeepsOnlyScoresGradedInsideIt() {
+        LocalDate day = NOW.toLocalDate();
+        when(submissions.findGradedScores(anyCollection(), any())).thenReturn(List.of(
+                graded(11L, ModuleType.READING, 40, day.minusDays(10).atTime(9, 0)),
+                graded(12L, ModuleType.READING, 90, day.minusDays(3).atTime(23, 59)),
+                graded(13L, ModuleType.READING, 70, day.minusDays(2).atTime(0, 0))));
+
+        ScoreDistribution distribution = service.scoreDistribution(TEACHER, null, day.minusDays(3), day.minusDays(10), day);
+
+        assertThat(distribution.from()).isEqualTo(day.minusDays(10));
+        assertThat(distribution.to()).isEqualTo(day.minusDays(3));
+        assertThat(distribution.submissions()).isEqualTo(2);
+        assertThat(distribution.average()).isEqualTo(65);
     }
 
     private CourseStudent enrollment(long studentId, String name, LocalDateTime joinedAt) {

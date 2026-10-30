@@ -134,7 +134,8 @@ public class StudentActivityService {
                 milestone.getAchievedAt(), payload);
     }
 
-    private Titles titles(List<LearningEvent> events) {
+    /** Display names of the words, sounds and scenarios the events are about, in one query each. */
+    Titles titles(List<LearningEvent> events) {
         Map<Long, String> words = vocabularyRepository.findAllById(ids(events, this::vocabularyId)).stream()
                 .collect(Collectors.toMap(Vocabulary::getId, Vocabulary::getWord));
         Map<Long, String> exampleWords = exampleWordRepository
@@ -148,7 +149,7 @@ public class StudentActivityService {
         return new Titles(this, words, exampleWords, scenarios);
     }
 
-    private record Titles(StudentActivityService service, Map<Long, String> words, Map<Long, String> exampleWords,
+    record Titles(StudentActivityService service, Map<Long, String> words, Map<Long, String> exampleWords,
                           Map<Long, String> scenarios) {
         String of(LearningEvent event) {
             return switch (event.getEventType()) {

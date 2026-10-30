@@ -146,15 +146,31 @@ public class TeacherDashboardService {
     /** Lower bounds of the score bands; the last band ends at 100. */
     static final int[] SCORE_BANDS = {0, 50, 65, 80, 90};
 
-    public ScoreDistribution scoreDistribution(Long teacherId, Long courseId) {
-        return scoreDistribution(teacherId, courseId, LocalDateTime.now());
+    /** Longest range of the score distribution, in days. */
+    static final int MAX_RANGE_DAYS = 366;
+
+    public ScoreDistribution scoreDistribution(Long teacherId, Long courseId, LocalDate from, LocalDate to) {
+        return scoreDistribution(teacherId, courseId, from, to, LocalDate.now());
     }
 
     /**
-     * Graded scores of the last 30 days over the teacher's courses, or over one of them; a course the teacher
-     * does not run counts as none (empty bands), so ids cannot be probed.
+     * Scores graded between two days (inclusive) over the teacher's courses, or over one of them. Without dates the
+     * range is the last 30 days; swapped dates are put in order, a future end becomes today and a range is at most a
+     * year. A course the teacher does not run counts as none (empty bands), so ids cannot be probed.
      */
-    ScoreDistribution scoreDistribution(Long teacherId, Long courseId, LocalDateTime now) {
+    ScoreDistribution scoreDistribution(Long teacherId, Long courseId, LocalDate from, LocalDate to, LocalDate today) {
+        LocalDate end = to == null || to.isAfter(today) ? today : to;
+        LocalDate start = from == null ? end.minusDays(WINDOW_DAYS - 1L) : from;
+        if (start.isAfter(end)) {
+            LocalDate swap = start;
+            start = end;
+            end = swap;
+        }
+        if (ChronoUnit.DAYS.between(start, end) >= MAX_RANGE_DAYS) {
+            start = end.minusDays(MAX_RANGE_DAYS - 1L);
+        }
+        LocalDateTime endExclusive = end.plusDays(1).atStartOfDay();
+
         List<Long> courseIds = courseIds(teacherId);
         if (courseId != null) {
             courseIds = courseIds.contains(courseId) ? List.of(courseId) : List.of();
@@ -163,7 +179,8 @@ public class TeacherDashboardService {
         List<Double> scores = new ArrayList<>();
         Set<Long> students = new HashSet<>();
         if (!courseIds.isEmpty()) {
-            for (GradedScore graded : submissionRepository.findGradedScores(courseIds, now.minusDays(WINDOW_DAYS))) {
+            for (GradedScore graded : submissionRepository.findGradedScores(courseIds, start.atStartOfDay())) {
+                if (!graded.gradedAt().isBefore(endExclusive)) continue;
                 double score = Math.max(0, Math.min(100, graded.score().doubleValue()));
                 scores.add(score);
                 students.add(graded.studentId());
@@ -172,12 +189,12 @@ public class TeacherDashboardService {
         }
         List<ScoreBucket> buckets = new ArrayList<>();
         for (int i = 0; i < SCORE_BANDS.length; i++) {
-            int to = i + 1 < SCORE_BANDS.length ? SCORE_BANDS[i + 1] - 1 : 100;
-            buckets.add(new ScoreBucket(SCORE_BANDS[i], to, counts[i]));
+            int upper = i + 1 < SCORE_BANDS.length ? SCORE_BANDS[i + 1] - 1 : 100;
+            buckets.add(new ScoreBucket(SCORE_BANDS[i], upper, counts[i]));
         }
         Integer average = scores.isEmpty() ? null
                 : (int) Math.round(scores.stream().mapToDouble(Double::doubleValue).average().orElse(0));
-        return new ScoreDistribution(buckets, scores.size(), students.size(), average, median(scores));
+        return new ScoreDistribution(start, end, buckets, scores.size(), students.size(), average, median(scores));
     }
 
     /** Bands are whole points: 49.6 rounds to 50 and falls in the second band. */
