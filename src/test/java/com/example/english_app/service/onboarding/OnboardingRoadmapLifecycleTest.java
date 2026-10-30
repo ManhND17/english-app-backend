@@ -1,5 +1,7 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.entity.enums.TestPurpose;
+
 import com.example.english_app.dto.request.GoalSurveyRequest;
 import com.example.english_app.dto.request.OnboardingSettingsRequest;
 import com.example.english_app.dto.response.OnboardingStatusResponse;
@@ -65,7 +67,7 @@ class OnboardingRoadmapLifecycleTest {
                 .roadmapGenerationVersion(1)
                 .roadmapGenerationAttempts(1)
                 .build();
-        lenient().when(sessionRepository.findTopByStudentIdAndIsCompletedFalseOrderByStartedAtDesc(1L))
+        lenient().when(sessionRepository.findTopByStudentIdAndPurposeAndIsCompletedFalseOrderByStartedAtDesc(1L, TestPurpose.PLACEMENT))
                 .thenReturn(Optional.empty());
     }
 
@@ -129,7 +131,7 @@ class OnboardingRoadmapLifecycleTest {
         assertThat(status.getNextStep()).isEqualTo("GOAL_SURVEY");
         assertThat(status.getStepNumber()).isEqualTo(1);
         verify(sessionRepository, never())
-                .findTopByStudentIdAndIsCompletedFalseOrderByStartedAtDesc(1L);
+                .findTopByStudentIdAndPurposeAndIsCompletedFalseOrderByStartedAtDesc(1L, TestPurpose.PLACEMENT);
     }
 
     @Test
@@ -193,7 +195,7 @@ class OnboardingRoadmapLifecycleTest {
                 .build();
         when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(onboarding.getStudent()));
         when(onboardingRepository.findByStudentId(1L)).thenReturn(Optional.of(onboarding));
-        when(sessionRepository.findTopByStudentIdAndIsCompletedFalseOrderByStartedAtDesc(1L))
+        when(sessionRepository.findTopByStudentIdAndPurposeAndIsCompletedFalseOrderByStartedAtDesc(1L, TestPurpose.PLACEMENT))
                 .thenReturn(Optional.of(active));
 
         assertThatThrownBy(() -> service.submitGoalSurvey(1L, request))

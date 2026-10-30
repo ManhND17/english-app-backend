@@ -1,5 +1,7 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.entity.enums.TestPurpose;
+
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.user.User;
@@ -94,7 +96,7 @@ class OnboardingSessionTimeoutTest {
     @DisplayName("Session hết hạn (45 phút trước) → throw PLACEMENT_TEST_EXPIRED + đánh dấu completed")
     void sessionExpired_45MinAgo_throwsExpiredException() {
         activeSession.setLastActivityAt(LocalDateTime.now().minusMinutes(45));
-        given(expiryService.closeIfExpired(100L, 1L)).willReturn(true);
+        given(expiryService.closeIfExpired(100L, 1L, TestPurpose.PLACEMENT)).willReturn(true);
         given(sessionRepository.findByIdWithStudentForUpdate(100L)).willReturn(Optional.of(activeSession));
 
         assertThatThrownBy(() -> placementTestService.getNextQuestion(100L, 1L))
@@ -103,7 +105,7 @@ class OnboardingSessionTimeoutTest {
                         .isEqualTo(ErrorCode.PLACEMENT_TEST_EXPIRED));
 
         // Session phải được đánh dấu is_completed = true
-        verify(expiryService).closeIfExpired(100L, 1L);
+        verify(expiryService).closeIfExpired(100L, 1L, TestPurpose.PLACEMENT);
     }
 
     @Test
@@ -126,7 +128,7 @@ class OnboardingSessionTimeoutTest {
     void noLastActivity_oldStartedAt_sessionExpired() {
         activeSession.setLastActivityAt(null);
         activeSession.setStartedAt(LocalDateTime.now().minusMinutes(60));
-        given(expiryService.closeIfExpired(100L, 1L)).willReturn(true);
+        given(expiryService.closeIfExpired(100L, 1L, TestPurpose.PLACEMENT)).willReturn(true);
         given(sessionRepository.findByIdWithStudentForUpdate(100L)).willReturn(Optional.of(activeSession));
 
         assertThatThrownBy(() -> placementTestService.getNextQuestion(100L, 1L))

@@ -9,6 +9,7 @@ import com.example.english_app.entity.enums.LearningEventSource;
 import com.example.english_app.entity.enums.LearningEventType;
 import com.example.english_app.entity.enums.QuestionType;
 import com.example.english_app.entity.enums.Skill;
+import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.entity.onboarding.PlacementTestAnswer;
 import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
@@ -22,6 +23,7 @@ import com.example.english_app.dto.request.PlacementAnswerRequest;
 import com.example.english_app.dto.response.PlacementQuestionResponse;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
+import com.example.english_app.service.assessment.SessionScore;
 import com.example.english_app.service.onboarding.PlacementResultFactory.SkillScores;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -49,6 +51,9 @@ public class PlacementTestService {
     @Value("${onboarding.placement.max-questions:20}")
     private int maxPlacementQuestions;
 
+    @Value("${final-test.max-questions:25}")
+    private int finalTestMaxQuestions;
+
     private static final Skill[] SKILL_BLUEPRINT = {
             Skill.VOCABULARY, Skill.GRAMMAR, Skill.READING, Skill.LISTENING, Skill.PRONUNCIATION
     };
@@ -66,10 +71,6 @@ public class PlacementTestService {
     private final ObjectMapper objectMapper;
 
     public PlacementQuestionResponse startTest(Long userId) {
-        // Guard: đã hoàn thành placement test rồi → KHÔNG throw error,
-        // trả về completion signal để FE tự động điều hướng đến màn hình kết quả.
-        // Trước đây throw exception → FE hiển thị lỗi "đã hoàn thành" gây nhầm lẫn khi
-        // mở lại app sau khi CAT kết thúc sớm (early-stop) mà user chưa kịp thấy kết quả.
         var existingOnboarding = onboardingRepository.findByStudentId(userId);
         requireGoalSurvey(existingOnboarding.orElse(null));
         if (existingOnboarding.isPresent() && existingOnboarding.get().getPlacementCefrLevel() != null) {
@@ -82,14 +83,11 @@ public class PlacementTestService {
                     .build();
         }
 
-        // Kiểm tra session đang dở
         Optional<PlacementTestSession> existing = sessionRepository
-                .findTopByStudentIdAndIsCompletedFalseOrderByStartedAtDesc(userId);
+                .findTopByStudentIdAndPurposeAndIsCompletedFalseOrderByStartedAtDesc(userId, TestPurpose.PLACEMENT);
 
         if (existing.isPresent()) {
             PlacementTestSession session = existing.get();
-            // Session được tạo bởi phiên bản cũ không có per-skill state/issued question.
-            // Không trộn hai thuật toán trong cùng một bài; đóng session cũ và bắt đầu lại.
             if (isLegacySession(session)) {
                 log.warn("Closing legacy placement session {} for user {} before starting the 20-question flow",
                         session.getId(), userId);
@@ -99,8 +97,6 @@ public class PlacementTestService {
                 return startNewSession(userId);
             }
             if (session.isExpired()) {
-                // Bài placement chỉ có giá trị khi đủ 20 câu. Session hết hạn được đóng như
-                // một attempt bị bỏ dở, tuyệt đối không sinh kết quả từ dữ liệu một phần.
                 log.warn("Session {} expired for user {} with {} answers. Starting a fresh attempt.",
                         session.getId(), userId, session.getCurrentQuestionIndex());
                 session.setIsCompleted(true);
@@ -128,13 +124,13 @@ public class PlacementTestService {
             throw ErrorCode.PLACEMENT_TEST_ALREADY_COMPLETED.toException();
         }
 
-        Optional<PlacementTestSession> skippedSession = sessionRepository.findActiveByStudentIdForUpdate(userId);
+        Optional<PlacementTestSession> skippedSession = sessionRepository
+                .findActiveByStudentIdAndPurposeForUpdate(userId, TestPurpose.PLACEMENT);
         skippedSession.ifPresent(s -> {
                     s.setIsCompleted(true);
                     s.setCurrentQuestionId(null);
                 });
 
-        // Đóng session đang dở (nếu có)
         short baselineScore = 20;
         onboarding.setPlacementCefrLevel(CefrLevel.A1);
         onboarding.setIsPlacementSkipped(true);
@@ -157,8 +153,6 @@ public class PlacementTestService {
         log.info("Placement test skipped for user {}. Assigned default CEFR: A1 with baseline scores: {}", userId,
                 baselineScore);
 
-        // Roadmap được tạo sau commit để response skip/submit không phải chờ các query lộ trình
-        // và tránh hai transaction cùng cập nhật một StudentOnboarding row.
         SkillScores scores = SkillScores.builder()
                 .vocab(baselineScore)
                 .grammar(baselineScore)
@@ -183,20 +177,19 @@ public class PlacementTestService {
     }
 
     public PlacementQuestionResponse getNextQuestion(Long sessionId, Long userId) {
-        rejectAndCommitIfExpired(sessionId, userId);
-        PlacementTestSession session = requireSessionForUpdate(sessionId, userId);
+        rejectAndCommitIfExpired(sessionId, userId, TestPurpose.PLACEMENT);
+        PlacementTestSession session = requireSessionForUpdate(sessionId, userId, TestPurpose.PLACEMENT);
         ensureSessionCanAcceptAnswer(session);
 
         int answeredCount = session.getCurrentQuestionIndex();
-        if (answeredCount >= maxPlacementQuestions) {
+        if (answeredCount >= maxQuestions(session.getPurpose())) {
             throw ErrorCode.PLACEMENT_TEST_ALREADY_COMPLETED.toException();
         }
 
-        // Idempotent: refresh/retry luôn nhận lại đúng câu đang chờ trả lời.
         if (session.getCurrentQuestionId() != null) {
             Question assigned = questionRepository.findById(session.getCurrentQuestionId())
                     .orElseThrow(() -> ErrorCode.SYSTEM_ERROR.toException());
-            return buildQuestionResponse(sessionId, answeredCount, assigned);
+            return buildQuestionResponse(session, answeredCount, assigned);
         }
 
         Skill targetSkill = getTargetSkill(answeredCount);
@@ -205,7 +198,7 @@ public class PlacementTestService {
         session.setCurrentQuestionId(next.getId());
         sessionRepository.save(session);
 
-        return buildQuestionResponse(sessionId, answeredCount, next);
+        return buildQuestionResponse(session, answeredCount, next);
     }
 
     public PlacementQuestionResponse submitAnswer(Long userId, PlacementAnswerRequest request) {
@@ -216,8 +209,8 @@ public class PlacementTestService {
                 request.getSessionId(), request.getQuestionId(),
                 request.getAnswerGiven(), request.getTimeSpentMs());
 
-        rejectAndCommitIfExpired(request.getSessionId(), userId);
-        PlacementTestSession session = requireSessionForUpdate(request.getSessionId(), userId);
+        rejectAndCommitIfExpired(request.getSessionId(), userId, TestPurpose.PLACEMENT);
+        PlacementTestSession session = requireSessionForUpdate(request.getSessionId(), userId, TestPurpose.PLACEMENT);
         PlacementTestAnswer replay = findReplayCandidate(
                 request.getSessionId(), request.getQuestionId(), request.getSubmissionId(),
                 requestHash, "ANSWER");
@@ -247,8 +240,7 @@ public class PlacementTestService {
         sessionRepository.save(session);
 
         int answeredCount = session.getCurrentQuestionIndex();
-        if (answeredCount == maxPlacementQuestions) {
-            // Bắt buộc flush answer thứ 20 trước khi guard count trong completeTestInternal.
+        if (answeredCount == maxQuestions(session.getPurpose())) {
             answerRepository.flush();
             PlacementResultResponse result = completeTestInternal(session, userId);
             return PlacementQuestionResponse.builder()
@@ -262,17 +254,13 @@ public class PlacementTestService {
                     .build();
         }
 
-        PlacementQuestionResponse response = buildQuestionResponse(session.getId(), answeredCount, next);
+        PlacementQuestionResponse response = buildQuestionResponse(session, answeredCount, next);
         response.setSubmittedQuestionId(request.getQuestionId());
         response.setSessionStatus("IN_PROGRESS");
         response.setPreviousAnswerCorrect(isCorrect);
         return response;
     }
 
-    /**
-     * Preflight nhẹ trước khi gọi dịch vụ chấm audio. Không giữ DB transaction trong lúc
-     * chờ network; state sẽ được revalidate dưới row lock khi ghi kết quả.
-     */
     @Transactional(readOnly = true)
     public PronunciationSubmissionPreparation preparePronunciationSubmission(
             Long userId,
@@ -283,7 +271,7 @@ public class PlacementTestService {
         if (submissionId == null) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
-        PlacementTestSession session = requireSession(sessionId, userId);
+        PlacementTestSession session = requireSession(sessionId, userId, TestPurpose.PLACEMENT);
         PlacementTestAnswer replay = findReplayCandidate(
                 sessionId, questionId, submissionId, requestHash, "PRONUNCIATION");
         if (replay != null) {
@@ -291,7 +279,7 @@ public class PlacementTestService {
                     replay.getQuestion().getCorrectAnswer(),
                     replayPronunciationResponse(session, userId, replay));
         }
-        rejectAndCommitIfExpired(sessionId, userId);
+        rejectAndCommitIfExpired(sessionId, userId, TestPurpose.PLACEMENT);
         if (Boolean.TRUE.equals(session.getIsCompleted())) {
             throw ErrorCode.PLACEMENT_TEST_ALREADY_COMPLETED.toException();
         }
@@ -302,7 +290,6 @@ public class PlacementTestService {
         return new PronunciationSubmissionPreparation(referenceText, null);
     }
 
-    /** Ghi kết quả pronunciation và tiến trình trong một transaction ngắn, có row lock. */
     public PlacementPronunciationAnswerResponse recordPronunciationAssessment(
             Long userId,
             Long sessionId,
@@ -320,8 +307,8 @@ public class PlacementTestService {
             throw ErrorCode.PRONUNCIATION_UNAVAILABLE.toException();
         }
 
-        rejectAndCommitIfExpired(sessionId, userId);
-        PlacementTestSession session = requireSessionForUpdate(sessionId, userId);
+        rejectAndCommitIfExpired(sessionId, userId, TestPurpose.PLACEMENT);
+        PlacementTestSession session = requireSessionForUpdate(sessionId, userId, TestPurpose.PLACEMENT);
         PlacementTestAnswer replay = findReplayCandidate(
                 sessionId, questionId, submissionId, requestHash, "PRONUNCIATION");
         if (replay != null) {
@@ -351,7 +338,7 @@ public class PlacementTestService {
                 .build());
         sessionRepository.save(session);
 
-        if (session.getCurrentQuestionIndex() == maxPlacementQuestions) {
+        if (session.getCurrentQuestionIndex() == maxQuestions(session.getPurpose())) {
             answerRepository.flush();
             PlacementResultResponse placementResult = completeTestInternal(session, userId);
             return PlacementPronunciationAnswerResponse.builder()
@@ -366,7 +353,7 @@ public class PlacementTestService {
         }
 
         PlacementQuestionResponse nextResponse = buildQuestionResponse(
-                sessionId, session.getCurrentQuestionIndex(), next);
+                session, session.getCurrentQuestionIndex(), next);
         nextResponse.setSubmittedQuestionId(questionId);
         nextResponse.setPreviousAnswerCorrect(isCorrect);
 
@@ -381,8 +368,8 @@ public class PlacementTestService {
     }
 
     public PlacementResultResponse completeTest(Long sessionId, Long userId) {
-        rejectAndCommitIfExpired(sessionId, userId);
-        PlacementTestSession session = requireSessionForUpdate(sessionId, userId);
+        rejectAndCommitIfExpired(sessionId, userId, TestPurpose.PLACEMENT);
+        PlacementTestSession session = requireSessionForUpdate(sessionId, userId, TestPurpose.PLACEMENT);
 
         if (session.getIsCompleted()) {
             return getResult(userId);
@@ -393,10 +380,11 @@ public class PlacementTestService {
 
     private PlacementResultResponse completeTestInternal(PlacementTestSession session, Long userId) {
         List<PlacementTestAnswer> answers = answerRepository.findBySessionIdOrderByAnsweredAtAsc(session.getId());
-        if (answers.size() != maxPlacementQuestions
-                || session.getCurrentQuestionIndex() != maxPlacementQuestions) {
+        int questionLimit = maxQuestions(session.getPurpose());
+        if (answers.size() != questionLimit
+                || session.getCurrentQuestionIndex() != questionLimit) {
             log.warn("Rejected early placement completion: sessionId={}, persistedAnswers={}, index={}, expected={}",
-                    session.getId(), answers.size(), session.getCurrentQuestionIndex(), maxPlacementQuestions);
+                    session.getId(), answers.size(), session.getCurrentQuestionIndex(), questionLimit);
             throw ErrorCode.PLACEMENT_TEST_INCOMPLETE.toException();
         }
 
@@ -410,14 +398,10 @@ public class PlacementTestService {
         session.setCurrentQuestionId(null);
         sessionRepository.save(session);
 
-        SkillScores scores = resultFactory.calculateAllSkills(answers);
-
-        // Bound each estimate by the hardest level the learner actually saw. This prevents a
-        // four-correct A2→B1→B2→C1 path from being reported as C2 without any C2 evidence.
-        Map<Skill, CefrLevel> skillCefrs = getEvidenceBoundedSkillEstimates(session, answers);
-
-        // Overall CEFR = median của 5 skill estimates
-        CefrLevel finalLevel = resultFactory.calculateFinalCefrMedian(skillCefrs);
+        SessionScore result = scoreSession(session, answers);
+        SkillScores scores = result.scores();
+        Map<Skill, CefrLevel> skillCefrs = result.skillCefrs();
+        CefrLevel finalLevel = result.overall();
 
         onboarding.setPlacementCefrLevel(finalLevel);
         onboarding.setIsPlacementSkipped(false);
@@ -427,7 +411,6 @@ public class PlacementTestService {
         onboarding.setPlacementListeningScore(scores.getListening());
         onboarding.setPlacementPronunciationScore(scores.getPronunciation());
 
-        // 5 per-skill CEFR columns
         onboarding.setPlacementVocabCefr(skillCefrs.get(Skill.VOCABULARY));
         onboarding.setPlacementGrammarCefr(skillCefrs.get(Skill.GRAMMAR));
         onboarding.setPlacementReadingCefr(skillCefrs.get(Skill.READING));
@@ -442,6 +425,15 @@ public class PlacementTestService {
                 userId, finalLevel, skillCefrs);
 
         return resultFactory.buildResponse(finalLevel, skillCefrs, scores, answers, null, false);
+    }
+
+    public SessionScore scoreSession(PlacementTestSession session, List<PlacementTestAnswer> answers) {
+        SkillScores scores = resultFactory.calculateAllSkills(answers);
+        // Bound each estimate by the hardest level the learner actually saw. This prevents a
+        // four-correct A2→B1→B2→C1 path from being reported as C2 without any C2 evidence.
+        Map<Skill, CefrLevel> skillCefrs = getEvidenceBoundedSkillEstimates(session, answers);
+        CefrLevel overall = resultFactory.calculateFinalCefrMedian(skillCefrs);
+        return new SessionScore(overall, skillCefrs, scores);
     }
 
     private void queueRoadmapGeneration(
@@ -493,9 +485,6 @@ public class PlacementTestService {
         skills.set(skill, value);
     }
 
-    /**
-     * Đọc kết quả bài test đã làm trước đó (không tính lại).
-     */
     @Transactional(readOnly = true)
     public PlacementResultResponse getResult(Long userId) {
         StudentOnboarding onboarding = onboardingRepository.findByStudentId(userId)
@@ -508,7 +497,7 @@ public class PlacementTestService {
         List<PlacementTestAnswer> answers = Collections.emptyList();
         if (!Boolean.TRUE.equals(onboarding.getIsPlacementSkipped())) {
             PlacementTestSession session = sessionRepository
-                    .findTopByStudentIdOrderByStartedAtDesc(userId)
+                    .findTopByStudentIdAndPurposeOrderByStartedAtDesc(userId, TestPurpose.PLACEMENT)
                     .orElseThrow(() -> ErrorCode.PLACEMENT_TEST_NOT_FOUND.toException());
             answers = answerRepository.findBySessionIdOrderByAnsweredAtAsc(session.getId());
         }
@@ -543,19 +532,10 @@ public class PlacementTestService {
                 Boolean.TRUE.equals(onboarding.getIsPlacementSkipped()));
     }
 
-    // ─── Blueprint & Skill Helpers ────────────────────────────────────────────
-
-    /**
-     * Xác định skill cho câu hỏi tiếp theo (dựa trên answeredCount).
-     * Blueprint cố định: 5 skills xoay vòng round-robin.
-     */
     public Skill getTargetSkill(int answeredCount) {
         return SKILL_BLUEPRINT[answeredCount % SKILL_BLUEPRINT.length];
     }
 
-    /**
-     * Lấy CEFR estimate hiện tại cho một skill cụ thể trong session.
-     */
     public CefrLevel getSkillEstimate(PlacementTestSession session, Skill skill) {
         CefrLevel estimate = switch (skill) {
             case VOCABULARY -> session.getVocabCefrEstimate();
@@ -567,9 +547,6 @@ public class PlacementTestService {
         return estimate != null ? estimate : CefrLevel.A2;
     }
 
-    /**
-     * Cập nhật CEFR estimate cho một skill cụ thể trong session.
-     */
     public void setSkillEstimate(PlacementTestSession session, Skill skill, CefrLevel level) {
         switch (skill) {
             case VOCABULARY -> session.setVocabCefrEstimate(level);
@@ -580,9 +557,6 @@ public class PlacementTestService {
         }
     }
 
-    /**
-     * Lấy tất cả 5 per-skill CEFR estimates từ session.
-     */
     public Map<Skill, CefrLevel> getAllSkillEstimates(PlacementTestSession session) {
         Map<Skill, CefrLevel> map = new EnumMap<>(Skill.class);
         for (Skill s : SKILL_BLUEPRINT) {
@@ -617,14 +591,6 @@ public class PlacementTestService {
         return estimates;
     }
 
-    /**
-     * Cập nhật CEFR estimate độc lập cho từng skill.
-     * Đúng: +1 bậc (tối đa C2)
-     * Sai: -1 bậc (tối thiểu A1)
-     *
-     * <p><b>Disclaimer:</b> CEFR level được tính từ placement test này là heuristic ước lượng
-     * cho mục tiêu phân loại nhanh trong app học tiếng Anh. Đây không phải chứng nhận CEFR chính thức.
-     */
     public void updateSkillCatState(PlacementTestSession session, Skill skill, boolean isCorrect) {
         CefrLevel[] levels = CefrLevel.values();
         CefrLevel current = getSkillEstimate(session, skill);
@@ -642,17 +608,15 @@ public class PlacementTestService {
             session.setCurrentWrongStreak(session.getCurrentWrongStreak() + 1);
         }
 
-        // Progress only; do not expose this value as statistical confidence.
         int answered = session.getCurrentQuestionIndex();
-        double progress = (answered / (double) maxPlacementQuestions) * 100.0;
+        double progress = (answered / (double) maxQuestions(session.getPurpose())) * 100.0;
         session.setProgressPercent(BigDecimal.valueOf(Math.min(progress, 100.0)));
     }
 
-    public int getMaxPlacementQuestions() {
-        return maxPlacementQuestions;
+    public int maxQuestions(TestPurpose purpose) {
+        return purpose == TestPurpose.FINAL ? finalTestMaxQuestions : maxPlacementQuestions;
     }
 
-    /** Chọn câu gần target nhất bằng một DB round-trip, không load toàn bộ answered IDs. */
     private Question pickNextQuestion(Long sessionId, Skill skill, CefrLevel level) {
         return questionRepository.findBestAvailableForPlacement(sessionId, skill.name(), level.ordinal())
                 .orElseThrow(() -> {
@@ -661,16 +625,20 @@ public class PlacementTestService {
                 });
     }
 
-    // Private Helpers
-    private PlacementTestSession requireSession(Long sessionId, Long userId) {
-        // JOIN FETCH student để tránh N+1: student.getId() check ngay bên dưới
-        // không cần thêm SELECT nữa.
+    private PlacementTestSession requireSession(Long sessionId, Long userId, TestPurpose expectedPurpose) {
         PlacementTestSession session = sessionRepository.findByIdWithStudent(sessionId)
                 .orElseThrow(() -> ErrorCode.PLACEMENT_TEST_NOT_FOUND.toException());
+        requireOwnedSession(session, userId, expectedPurpose);
+        return session;
+    }
+
+    private void requireOwnedSession(PlacementTestSession session, Long userId, TestPurpose expectedPurpose) {
         if (!session.getStudent().getId().equals(userId)) {
             throw ErrorCode.ACCESS_DENIED.toException();
         }
-        return session;
+        if (session.getPurpose() != expectedPurpose) {
+            throw ErrorCode.PLACEMENT_TEST_NOT_FOUND.toException();
+        }
     }
 
     private PlacementTestAnswer findReplayCandidate(
@@ -723,7 +691,7 @@ public class PlacementTestService {
         Question next = questionRepository.findById(session.getCurrentQuestionId())
                 .orElseThrow(() -> ErrorCode.SYSTEM_ERROR.toException());
         PlacementQuestionResponse response = buildQuestionResponse(
-                session.getId(), session.getCurrentQuestionIndex(), next);
+                session, session.getCurrentQuestionIndex(), next);
         response.setSubmittedQuestionId(answer.getQuestion().getId());
         response.setPreviousAnswerCorrect(answer.getIsCorrect());
         return response;
@@ -748,7 +716,7 @@ public class PlacementTestService {
         Question next = questionRepository.findById(session.getCurrentQuestionId())
                 .orElseThrow(() -> ErrorCode.SYSTEM_ERROR.toException());
         PlacementQuestionResponse nextResponse = buildQuestionResponse(
-                session.getId(), session.getCurrentQuestionIndex(), next);
+                session, session.getCurrentQuestionIndex(), next);
         nextResponse.setSubmittedQuestionId(answer.getQuestion().getId());
         nextResponse.setPreviousAnswerCorrect(answer.getIsCorrect());
         return PlacementPronunciationAnswerResponse.builder()
@@ -777,12 +745,10 @@ public class PlacementTestService {
                 .build();
     }
 
-    private PlacementTestSession requireSessionForUpdate(Long sessionId, Long userId) {
+    private PlacementTestSession requireSessionForUpdate(Long sessionId, Long userId, TestPurpose expectedPurpose) {
         PlacementTestSession session = sessionRepository.findByIdWithStudentForUpdate(sessionId)
                 .orElseThrow(() -> ErrorCode.PLACEMENT_TEST_NOT_FOUND.toException());
-        if (!session.getStudent().getId().equals(userId)) {
-            throw ErrorCode.ACCESS_DENIED.toException();
-        }
+        requireOwnedSession(session, userId, expectedPurpose);
         return session;
     }
 
@@ -793,13 +759,13 @@ public class PlacementTestService {
         if (session.isExpired()) {
             throw ErrorCode.PLACEMENT_TEST_EXPIRED.toException();
         }
-        if (session.getCurrentQuestionIndex() >= maxPlacementQuestions) {
+        if (session.getCurrentQuestionIndex() >= maxQuestions(session.getPurpose())) {
             throw ErrorCode.PLACEMENT_TEST_ALREADY_COMPLETED.toException();
         }
     }
 
-    private void rejectAndCommitIfExpired(Long sessionId, Long userId) {
-        if (expiryService.closeIfExpired(sessionId, userId)) {
+    private void rejectAndCommitIfExpired(Long sessionId, Long userId, TestPurpose purpose) {
+        if (expiryService.closeIfExpired(sessionId, userId, purpose)) {
             throw ErrorCode.PLACEMENT_TEST_EXPIRED.toException();
         }
     }
@@ -830,11 +796,6 @@ public class PlacementTestService {
         return question;
     }
 
-    /**
-     * Cập nhật state trong memory và preselect câu tiếp theo trước khi persist answer.
-     * Hai skill liền kề trong blueprint luôn khác nhau, nên câu hiện tại chưa flush
-     * không thể bị query chọn lại cho bước kế tiếp.
-     */
     private Question advanceSessionAndAssignNext(
             PlacementTestSession session,
             Question answeredQuestion,
@@ -846,10 +807,11 @@ public class PlacementTestService {
         updateSkillCatState(session, answeredQuestion.getSkill(), isCorrect);
         session.setCurrentQuestionId(null);
 
-        if (answeredCount == maxPlacementQuestions) {
+        int questionLimit = maxQuestions(session.getPurpose());
+        if (answeredCount == questionLimit) {
             return null;
         }
-        if (answeredCount > maxPlacementQuestions) {
+        if (answeredCount > questionLimit) {
             throw ErrorCode.PLACEMENT_TEST_ALREADY_COMPLETED.toException();
         }
 
@@ -868,14 +830,15 @@ public class PlacementTestService {
                 && session.getPronunciationCefrEstimate() == null;
     }
 
-    private void ensureQuestionBankCapacity() {
+    private void ensureQuestionBankCapacity(TestPurpose purpose) {
         Map<Skill, Long> activeBySkill = new EnumMap<>(Skill.class);
         for (Object[] row : questionRepository.countPlacementReadyGroupBySkill()) {
             activeBySkill.put((Skill) row[0], ((Number) row[1]).longValue());
         }
 
-        int fullRounds = maxPlacementQuestions / SKILL_BLUEPRINT.length;
-        int remainder = maxPlacementQuestions % SKILL_BLUEPRINT.length;
+        int questionLimit = maxQuestions(purpose);
+        int fullRounds = questionLimit / SKILL_BLUEPRINT.length;
+        int remainder = questionLimit % SKILL_BLUEPRINT.length;
         for (int i = 0; i < SKILL_BLUEPRINT.length; i++) {
             Skill skill = SKILL_BLUEPRINT[i];
             long required = fullRounds + (i < remainder ? 1 : 0);
@@ -888,14 +851,15 @@ public class PlacementTestService {
         }
     }
 
-    private PlacementQuestionResponse buildQuestionResponse(Long sessionId, int answeredCount, Question q) {
+    private PlacementQuestionResponse buildQuestionResponse(PlacementTestSession session, int answeredCount, Question q) {
+        Long sessionId = session.getId();
+        int totalQuestions = maxQuestions(session.getPurpose());
         Map<String, Object> content = questionContentMapper.toLearnerContent(q, sessionId);
 
-        // Tạo nested nextQuestion Map để Mobile dễ mapping theo hợp đồng { "nextQuestion": { ... } }
         Map<String, Object> nextMap = new LinkedHashMap<>();
         nextMap.put("questionId", q.getId());
         nextMap.put("questionIndex", answeredCount + 1);
-        nextMap.put("totalQuestions", maxPlacementQuestions);
+        nextMap.put("totalQuestions", totalQuestions);
         nextMap.put("cefrLevel", q.getCefrLevel().name());
         nextMap.put("skill", q.getSkill().name());
         nextMap.put("questionType", q.getQuestionType().name());
@@ -907,7 +871,7 @@ public class PlacementTestService {
                 .sessionStatus("IN_PROGRESS")
                 .questionId(q.getId())
                 .questionIndex(answeredCount + 1)
-                .totalQuestions(maxPlacementQuestions)
+                .totalQuestions(totalQuestions)
                 .cefrLevel(q.getCefrLevel().name())
                 .skill(q.getSkill().name())
                 .questionType(q.getQuestionType().name())
@@ -917,7 +881,6 @@ public class PlacementTestService {
                 .build();
     }
 
-    // Tạo session mới — tách riêng để dễ unit test
     private PlacementQuestionResponse startNewSession(Long userId) {
         // The user row is the aggregate lock for start/skip. Recheck state after acquiring it,
         // because another request may have created a session or completed placement meanwhile.
@@ -935,21 +898,32 @@ public class PlacementTestService {
         }
 
         Optional<PlacementTestSession> concurrentlyCreated =
-                sessionRepository.findActiveByStudentIdForUpdate(userId);
+                sessionRepository.findActiveByStudentIdAndPurposeForUpdate(userId, TestPurpose.PLACEMENT);
         if (concurrentlyCreated.isPresent()) {
             return getNextQuestion(concurrentlyCreated.get().getId(), userId);
         }
 
-        ensureQuestionBankCapacity();
+        ensureQuestionBankCapacity(TestPurpose.PLACEMENT);
 
-        PlacementTestSession session = PlacementTestSession.builder()
-                .student(user)
-                .startedAt(LocalDateTime.now())
-                .lastActivityAt(LocalDateTime.now())
-                .build();
-
-        session = sessionRepository.save(session);
+        PlacementTestSession session = openSession(user, TestPurpose.PLACEMENT, null, Map.of());
         return getNextQuestion(session.getId(), userId);
+    }
+
+    public PlacementTestSession openSession(
+            com.example.english_app.entity.user.User student,
+            TestPurpose purpose,
+            Integer roadmapVersion,
+            Map<Skill, CefrLevel> startLevels) {
+        LocalDateTime now = LocalDateTime.now();
+        PlacementTestSession session = PlacementTestSession.builder()
+                .student(student)
+                .purpose(purpose)
+                .roadmapVersion(roadmapVersion)
+                .startedAt(now)
+                .lastActivityAt(now)
+                .build();
+        startLevels.forEach((skill, level) -> setSkillEstimate(session, skill, level));
+        return sessionRepository.save(session);
     }
 
     private void requireGoalSurvey(StudentOnboarding onboarding) {

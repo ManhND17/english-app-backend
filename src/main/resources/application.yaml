@@ -92,6 +92,9 @@ server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
 
+final-test:
+  max-questions: ${FINAL_TEST_MAX_QUESTIONS:25}
+
 onboarding:
   placement:
     max-questions: 20
