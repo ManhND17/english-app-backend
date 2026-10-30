@@ -31,15 +31,16 @@ public class LearnerModelConsumer implements LearningEventConsumer {
     @Override
     public boolean supports(LearningEventType eventType) {
         return eventType == LearningEventType.PLACEMENT_COMPLETED
+                || eventType == LearningEventType.FINAL_TEST_COMPLETED
                 || PRACTICE_EVENTS.contains(eventType);
     }
 
     @Override
     public void apply(LearningEvent event) {
-        if (event.getEventType() == LearningEventType.PLACEMENT_COMPLETED) {
-            learnerProfileService.applyPlacement(event);
-        } else {
-            learnerProfileService.applyPractice(event);
+        switch (event.getEventType()) {
+            case PLACEMENT_COMPLETED -> learnerProfileService.applyPlacement(event);
+            case FINAL_TEST_COMPLETED -> learnerProfileService.applyFinalTest(event);
+            default -> learnerProfileService.applyPractice(event);
         }
     }
 }

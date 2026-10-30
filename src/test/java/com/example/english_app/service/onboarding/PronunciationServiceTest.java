@@ -2,8 +2,10 @@ package com.example.english_app.service.onboarding;
 
 import com.example.english_app.dto.response.PlacementPronunciationAnswerResponse;
 import com.example.english_app.dto.response.PronunciationScoreResult;
+import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.assessment.CatSessionService;
 import com.example.english_app.service.assessment.PronunciationSubmissionPreparation;
 import com.example.english_app.service.audio.AudioAssessmentPort;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,14 +20,22 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.*;
-import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class PronunciationServiceTest {
 
     @Mock private AudioAssessmentPort audioAssessmentPort;
     @Mock private PlacementTestService placementTestService;
+    @Mock private CatSessionService catSessionService;
     @Mock private PronunciationSubmissionClaimService claimService;
 
     @InjectMocks
@@ -138,5 +148,29 @@ class PronunciationServiceTest {
         verify(placementTestService, never()).recordPronunciationAssessment(
                 anyLong(), anyLong(), anyLong(), any(), anyString(), any());
         verify(claimService).release(eq(100L), eq(submissionId), anyString());
+    }
+
+    @Test
+    void submitPronunciationForFinalTest_delegatesToCatSessionServiceWithoutCompletionCallback() {
+        PronunciationScoreResult score = PronunciationScoreResult.builder()
+                .word("world").overallScore((short) 78).status("SCORED").build();
+        PlacementPronunciationAnswerResponse expected = PlacementPronunciationAnswerResponse.builder()
+                .sessionId(500L).submittedQuestionId(25L).isTestCompleted(true).pronunciationResult(score).build();
+
+        when(catSessionService.preparePronunciationSubmission(
+                eq(7L), eq(500L), eq(25L), eq(submissionId), anyString(), eq(TestPurpose.FINAL), isNull()))
+                .thenReturn(new PronunciationSubmissionPreparation("world", null));
+        when(audioAssessmentPort.assess(any(byte[].class), eq("world"))).thenReturn(score);
+        when(catSessionService.recordPronunciationAssessment(
+                eq(7L), eq(500L), eq(25L), eq(submissionId), anyString(), eq(score), eq(TestPurpose.FINAL), isNull()))
+                .thenReturn(expected);
+
+        PlacementPronunciationAnswerResponse actual = pronunciationService.submitPronunciationWithProgression(
+                7L, 500L, 25L, submissionId, audioFile, TestPurpose.FINAL);
+
+        assertThat(actual).isSameAs(expected);
+        verifyNoInteractions(placementTestService);
+        verify(claimService).claim(eq(500L), eq(25L), eq(submissionId), anyString());
+        verify(claimService).complete(eq(500L), eq(submissionId), anyString());
     }
 }

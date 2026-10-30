@@ -68,6 +68,7 @@ class StudentActivityServiceTest {
                 event(LearningEventType.VOCAB_REVIEWED, LearnerSkill.VOCABULARY, 12L, 8, 50, null, "{}"),
                 event(LearningEventType.PRONUNCIATION_PRACTICED, LearnerSkill.PRONUNCIATION, 30L, 10, 88, null, "{}"),
                 event(LearningEventType.SPEAKING_SESSION_EVALUATED, LearnerSkill.SPEAKING, 5L, 14, 70, 300, "{}"),
+                event(LearningEventType.FINAL_TEST_COMPLETED, null, 500L, 15, null, null, "{\"overallCefr\": \"B1\"}"),
                 event(LearningEventType.ROADMAP_GENERATED, null, null, 7, null, null, "{}"),
                 event(LearningEventType.ROADMAP_WEEK_COMPLETED, null, null, 15, null, null, "{\"weekNumber\": 1}"),
                 event(LearningEventType.ASSIGNMENT_GRADED, null, 3L, 16, 90, null, "{}")));
@@ -77,7 +78,6 @@ class StudentActivityServiceTest {
                 7L, DAY.atStartOfDay(), DAY.plusDays(1).atStartOfDay())).thenReturn(List.of(
                 AssignmentSubmission.builder().submittedAt(DAY.atTime(16, 0)).assignment(Assignment.builder().id(3L)
                         .course(courseOf(1L)).title("Unit 3").moduleType(ModuleType.VOCABULARY).build()).build(),
-                // A course taught by someone else: its assignment and grade are not shown to teacher 1.
                 AssignmentSubmission.builder().submittedAt(DAY.atTime(17, 0)).assignment(Assignment.builder().id(4L)
                         .course(courseOf(9L)).title("Other class").moduleType(ModuleType.VOCABULARY).build()).build()));
         when(vocabularyRepository.findAllById(any())).thenReturn(List.of(
@@ -88,10 +88,10 @@ class StudentActivityServiceTest {
         StudentActivityResponse day = service.activities(1L, 7L, DAY);
 
         assertThat(day.getItems()).extracting(StudentActivityResponse.Item::getType).containsExactly(
-                StudentActivityService.ASSIGNMENT_SUBMITTED, "SPEAKING_SESSION_EVALUATED",
+                StudentActivityService.ASSIGNMENT_SUBMITTED, "FINAL_TEST_COMPLETED", "SPEAKING_SESSION_EVALUATED",
                 "PRONUNCIATION_PRACTICED", "VOCAB_ROUND_COMPLETED", "VOCAB_REVIEWED");
         assertThat(day.getItems()).extracting(StudentActivityResponse.Item::getTitle).containsExactly(
-                "Unit 3", "Đặt phòng khách sạn", "cat", "luggage", "ticket");
+                "Unit 3", "B1", "Đặt phòng khách sạn", "cat", "luggage", "ticket");
         assertEquals(370, day.getTotalSeconds());
         assertEquals(DAY, day.getDate());
     }

@@ -4,6 +4,7 @@ import com.example.english_app.config.AdaptiveLearnerProperties;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerSkillState;
 import com.example.english_app.entity.adaptive.LearningEvent;
+import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.LearnerEvidenceSource;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningEventType;
@@ -11,6 +12,10 @@ import com.example.english_app.entity.enums.MasteryTrend;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
+import com.example.english_app.repository.adaptive.TodayPlanRepository;
+import com.example.english_app.service.adaptive.progress.ProgressSnapshotConsumer;
+import com.example.english_app.service.adaptive.progress.ProgressSnapshotWriter;
+import com.example.english_app.service.adaptive.recommendation.TodayPlanInvalidationConsumer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +33,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -62,10 +68,9 @@ class LearnerProfileServiceTest {
 
         service.applyPractice(event(LearningEventType.PRONUNCIATION_PRACTICED, (short) 90, null));
 
-        // mastery = 50 + alpha 0.2 × reliability 0.6 × (90 − 50); recent = 50 + 0.5 × 40
         assertThat(state.getMastery()).isEqualByComparingTo("54.80");
         assertThat(state.getRecentScore()).isEqualByComparingTo("70.00");
-        assertThat(state.getConfidence()).isEqualByComparingTo("0.113"); // 1 − e^(−0.6/5)
+        assertThat(state.getConfidence()).isEqualByComparingTo("0.113");
         assertThat(state.getTrend()).isEqualTo(MasteryTrend.UP);
         assertThat(state.getSource()).isEqualTo(LearnerEvidenceSource.PRACTICE);
         assertThat(state.getEvidenceCount()).isEqualTo(1);
@@ -92,7 +97,6 @@ class LearnerProfileServiceTest {
 
         service.applyPractice(skillExercise(LearnerSkill.READING, 90, exercisePayload(6, false)));
 
-        // reliability 0.8 × 6/8 = 0.6: 50 + 0.2 × 0.6 × (90 − 50); placement stays the starting point
         assertThat(reading.getMastery()).isEqualByComparingTo("54.80");
         assertThat(reading.getSource()).isEqualTo(LearnerEvidenceSource.PRACTICE);
     }
@@ -104,7 +108,6 @@ class LearnerProfileServiceTest {
 
         service.applyPractice(skillExercise(LearnerSkill.GRAMMAR, 90, exercisePayload(6, true)));
 
-        // reliability 0.3: 50 + 0.2 × 0.3 × 40
         assertThat(grammar.getMastery()).isEqualByComparingTo("52.40");
     }
 
@@ -116,7 +119,6 @@ class LearnerProfileServiceTest {
 
         service.applyPractice(skillExercise(LearnerSkill.LISTENING, 90, payload));
 
-        // reliability 0.8 × 1 × 0.5 = 0.4: 50 + 0.2 × 0.4 × 40
         assertThat(listening.getMastery()).isEqualByComparingTo("53.20");
     }
 
@@ -128,7 +130,6 @@ class LearnerProfileServiceTest {
 
         service.applyPractice(event(LearningEventType.VOCAB_REVIEWED, null, payload));
 
-        // AGAIN = 0, reliability 0.3: 75 + 0.2 × 0.3 × (0 − 75)
         assertThat(state.getMastery()).isEqualByComparingTo("70.50");
         assertThat(state.getTrend()).isEqualTo(MasteryTrend.DOWN);
     }
@@ -145,6 +146,77 @@ class LearnerProfileServiceTest {
 
         assertThat(practiced.getMastery()).isEqualByComparingTo("82");
         assertThat(practiced.getSource()).isEqualTo(LearnerEvidenceSource.PRACTICE);
+    }
+
+    @Test
+    void finalTestOverwritesPracticedSkillUpdatesCefrSourceAndLeavesSpeakingUntouched() {
+        LearnerSkillState practicedVocab = placementState(LearnerSkill.VOCABULARY, 55);
+        practicedVocab.setSource(LearnerEvidenceSource.PRACTICE);
+        practicedVocab.setEvidenceCount(6);
+        practicedVocab.setEvidenceWeight(new BigDecimal("2.400"));
+
+        LearnerSkillState speaking = placementState(LearnerSkill.SPEAKING, 72);
+        speaking.setSource(LearnerEvidenceSource.PRACTICE);
+        speaking.setConfidence(new BigDecimal("0.600"));
+
+        when(skillRepository.findByStudentIdAndSkill(STUDENT, LearnerSkill.VOCABULARY))
+                .thenReturn(Optional.of(practicedVocab));
+        when(skillRepository.findByStudentIdOrderBySkillAsc(STUDENT))
+                .thenReturn(List.of(practicedVocab, speaking));
+
+        ObjectNode payload = new ObjectMapper().createObjectNode()
+                .put("overallCefr", "B2")
+                .put("assessmentId", 77L)
+                .put("roadmapVersion", 2);
+        ObjectNode skills = payload.putObject("skills");
+        skills.putObject("VOCABULARY").put("score", 84).put("cefr", "B2");
+        skills.putObject("SPEAKING").put("score", 20).put("cefr", "A1");
+
+        LearningEvent finalEvent = event(LearningEventType.FINAL_TEST_COMPLETED, null, payload);
+        LearnerModelConsumer consumer = new LearnerModelConsumer(service);
+        assertThat(consumer.supports(LearningEventType.FINAL_TEST_COMPLETED)).isTrue();
+        consumer.apply(finalEvent);
+
+        assertThat(profile.getCefrLevel()).isEqualTo(CefrLevel.B2);
+        assertThat(profile.getCefrSource()).isEqualTo("FINAL_TEST");
+        assertThat(profile.getProfileVersion()).isEqualTo(4L);
+
+        assertThat(practicedVocab.getCefrLevel()).isEqualTo(CefrLevel.B2);
+        assertThat(practicedVocab.getMastery()).isEqualByComparingTo("84.00");
+        assertThat(practicedVocab.getRecentScore()).isEqualByComparingTo("84.00");
+        assertThat(practicedVocab.getConfidence()).isEqualByComparingTo("0.800");
+        assertThat(practicedVocab.getSource()).isEqualTo(LearnerEvidenceSource.PRACTICE);
+        assertThat(practicedVocab.getEvidenceCount()).isEqualTo(6);
+
+        assertThat(speaking.getMastery()).isEqualByComparingTo("72");
+        verify(skillRepository, never()).findByStudentIdAndSkill(STUDENT, LearnerSkill.SPEAKING);
+    }
+
+    @Test
+    void finalTestNeverLowersConfidenceAndDownstreamConsumersSupportFinalTestCompleted() {
+        LearnerSkillState heavilyPracticed = placementState(LearnerSkill.READING, 60);
+        heavilyPracticed.setSource(LearnerEvidenceSource.PRACTICE);
+        heavilyPracticed.setEvidenceWeight(new BigDecimal("15.000"));
+        heavilyPracticed.setConfidence(new BigDecimal("0.950"));
+        stubState(heavilyPracticed);
+
+        ObjectNode payload = new ObjectMapper().createObjectNode().put("overallCefr", "B1");
+        payload.putObject("skills").putObject("READING").put("score", 70).put("cefr", "B1");
+        LearningEvent finalEvent = event(LearningEventType.FINAL_TEST_COMPLETED, null, payload);
+
+        service.applyFinalTest(finalEvent);
+
+        assertThat(heavilyPracticed.getConfidence()).isGreaterThanOrEqualTo(new BigDecimal("0.950"));
+
+        ProgressSnapshotWriter snapshotWriter = mock(ProgressSnapshotWriter.class);
+        ProgressSnapshotConsumer snapshotConsumer = new ProgressSnapshotConsumer(snapshotWriter);
+        assertThat(snapshotConsumer.supports(LearningEventType.FINAL_TEST_COMPLETED)).isTrue();
+        snapshotConsumer.apply(finalEvent);
+        verify(snapshotWriter).write(STUDENT, finalEvent.getOccurredAt().toLocalDate());
+
+        TodayPlanRepository planRepository = mock(TodayPlanRepository.class);
+        TodayPlanInvalidationConsumer planConsumer = new TodayPlanInvalidationConsumer(planRepository);
+        assertThat(planConsumer.supports(LearningEventType.FINAL_TEST_COMPLETED)).isTrue();
     }
 
     @Test

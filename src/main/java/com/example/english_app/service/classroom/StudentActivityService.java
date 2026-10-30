@@ -4,7 +4,6 @@ import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.response.adaptive.AchievedMilestoneResponse;
 import com.example.english_app.dto.response.classroom.StudentActivityResponse;
 import com.example.english_app.entity.adaptive.LearnerMilestone;
-import com.example.english_app.entity.adaptive.StudentDailyActivity;
 import com.example.english_app.entity.adaptive.LearningEvent;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
@@ -40,21 +39,13 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/**
- * A student's activities on one day, read from the learning events (flashcard, mini-game, pronunciation, speaking,
- * grading, roadmap) plus the assignment submissions, with the name of what each one was about.
- */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class StudentActivityService {
 
     static final String ASSIGNMENT_SUBMITTED = "ASSIGNMENT_SUBMITTED";
-    /** Bookkeeping events the student did not do themselves. */
-    /**
-     * Not shown as activities: generating a roadmap is not studying, grading is the teacher's action (its score is
-     * shown on the student's submission instead), and roadmap steps are listed as milestones.
-     */
+    // Roadmap generation, teacher grading, and milestone steps are surfaced via separate sections rather than study feed items.
     private static final Set<LearningEventType> HIDDEN = Set.of(
             LearningEventType.ROADMAP_GENERATED,
             LearningEventType.ASSIGNMENT_GRADED,
@@ -75,7 +66,6 @@ public class StudentActivityService {
     private final StudentDailyActivityRepository dailyActivityRepository;
     private final ObjectMapper objectMapper;
 
-    /** {@code date} null = today (Vietnam time). Same access as the progress endpoint. */
     private static boolean taughtBy(AssignmentSubmission submission, Long teacherId) {
         var course = submission.getAssignment().getCourse();
         return course != null && course.getTeacher() != null && teacherId.equals(course.getTeacher().getId());
@@ -91,7 +81,6 @@ public class StudentActivityService {
                 .findByStudentIdAndOccurredAtGreaterThanEqualAndOccurredAtLessThan(studentId, from, to).stream()
                 .filter(event -> !HIDDEN.contains(event.getEventType()))
                 .toList();
-        // Assignments and grades stay per course: a teacher sees only the submissions of courses they teach.
         boolean everyCourse = courseAccessService.seesEveryCourse(actorId);
         List<AssignmentSubmission> submissions = submissionRepository
                 .findByStudentIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThan(studentId, from, to).stream()
@@ -121,7 +110,6 @@ public class StudentActivityService {
 
         return StudentActivityResponse.builder()
                 .date(day)
-                // The study time chart's own figure (capped, estimated when unmeasured), so the two never disagree.
                 .totalSeconds(dailyActivityRepository.findByStudentIdAndActivityDate(studentId, day)
                         .map(activity -> activity.getMeasuredSeconds() + activity.getEstimatedSeconds())
                         .orElse(0))
@@ -146,7 +134,6 @@ public class StudentActivityService {
                 milestone.getAchievedAt(), payload);
     }
 
-    /** Loads the names of the words and scenarios the events point at, one query per kind. */
     private Titles titles(List<LearningEvent> events) {
         Map<Long, String> words = vocabularyRepository.findAllById(ids(events, this::vocabularyId)).stream()
                 .collect(Collectors.toMap(Vocabulary::getId, Vocabulary::getWord));
@@ -169,13 +156,12 @@ public class StudentActivityService {
                 case PRONUNCIATION_PRACTICED -> exampleWords.get(event.getEntityId());
                 case SPEAKING_SESSION_EVALUATED -> scenarios.get(event.getEntityId());
                 case SKILL_EXERCISE_COMPLETED -> text(event.getPayload(), "title");
-                case PLACEMENT_COMPLETED -> text(event.getPayload(), "overallCefr");
+                case PLACEMENT_COMPLETED, FINAL_TEST_COMPLETED -> text(event.getPayload(), "overallCefr");
                 default -> null;
             };
         }
     }
 
-    /** The word of a flashcard review (the event's entity) or of a mini-game round (in its payload). */
     private Long vocabularyId(LearningEvent event) {
         return switch (event.getEventType()) {
             case VOCAB_REVIEWED -> event.getEntityId();

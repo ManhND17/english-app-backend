@@ -111,6 +111,7 @@ adaptive:
   learner:
     alpha: ${ADAPTIVE_LEARNER_ALPHA:0.2}
     placement-confidence: ${ADAPTIVE_LEARNER_PLACEMENT_CONFIDENCE:0.3}
+    final-test-confidence: ${ADAPTIVE_LEARNER_FINAL_TEST_CONFIDENCE:0.8}
     vocabulary-review-reliability: ${ADAPTIVE_LEARNER_VOCABULARY_RELIABILITY:0.3}
     pronunciation-reliability: ${ADAPTIVE_LEARNER_PRONUNCIATION_RELIABILITY:0.6}
     speaking-reliability: ${ADAPTIVE_LEARNER_SPEAKING_RELIABILITY:1.0}

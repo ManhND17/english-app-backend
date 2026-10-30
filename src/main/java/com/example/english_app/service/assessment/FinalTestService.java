@@ -1,17 +1,23 @@
 package com.example.english_app.service.assessment;
 
+import com.example.english_app.dto.request.PlacementAnswerRequest;
+import com.example.english_app.dto.request.adaptive.LearningEventRequest;
 import com.example.english_app.dto.response.PlacementQuestionResponse;
+import com.example.english_app.dto.response.assessment.FinalTestCompleteResponse;
 import com.example.english_app.dto.response.assessment.FinalTestEligibilityResponse;
 import com.example.english_app.dto.response.assessment.FinalTestIneligibleReason;
+import com.example.english_app.dto.response.assessment.FinalTestSkipResponse;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerSkillState;
 import com.example.english_app.entity.assessment.CourseAssessment;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.LearnerSkill;
+import com.example.english_app.entity.enums.LearningEventSource;
 import com.example.english_app.entity.enums.LearningEventType;
 import com.example.english_app.entity.enums.RoadmapGenerationStatus;
 import com.example.english_app.entity.enums.Skill;
 import com.example.english_app.entity.enums.TestPurpose;
+import com.example.english_app.entity.onboarding.PlacementTestAnswer;
 import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.user.User;
@@ -23,12 +29,19 @@ import com.example.english_app.repository.assessment.CourseAssessmentRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.question.PlacementTestSessionRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -47,6 +60,9 @@ public class FinalTestService {
     private final LearnerProfileRepository learnerProfileRepository;
     private final LearnerSkillStateRepository learnerSkillStateRepository;
     private final CatSessionService catSessionService;
+    private final FinalAssessmentService finalAssessmentService;
+    private final LearningEventOutboxService learningEventOutboxService;
+    private final ObjectMapper objectMapper;
 
     @Transactional(readOnly = true)
     public FinalTestEligibilityResponse eligibility(Long userId) {
@@ -79,13 +95,7 @@ public class FinalTestService {
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
 
         StudentOnboarding onboarding = onboardingRepository.findByStudentId(userId).orElse(null);
-        FinalTestIneligibleReason reason = evaluateIneligibleReason(userId, onboarding);
-        if (reason == FinalTestIneligibleReason.ALREADY_TAKEN) {
-            throw ErrorCode.FINAL_TEST_ALREADY_TAKEN.toException();
-        }
-        if (reason != null) {
-            throw ErrorCode.FINAL_TEST_NOT_ELIGIBLE.toException(Map.of("reason", reason.name()));
-        }
+        requireEligible(userId, onboarding);
 
         int roadmapVersion = onboarding.getRoadmapGenerationVersion();
         Optional<PlacementTestSession> active = sessionRepository
@@ -108,6 +118,85 @@ public class FinalTestService {
         return catSessionService.getNextQuestion(session.getId(), userId, TestPurpose.FINAL);
     }
 
+    public PlacementQuestionResponse nextQuestion(Long sessionId, Long userId) {
+        return catSessionService.getNextQuestion(sessionId, userId, TestPurpose.FINAL);
+    }
+
+    public PlacementQuestionResponse submitAnswer(Long userId, PlacementAnswerRequest request) {
+        return catSessionService.submitAnswer(userId, request, TestPurpose.FINAL, null);
+    }
+
+    public FinalTestCompleteResponse complete(Long sessionId, Long userId) {
+        catSessionService.rejectAndCommitIfExpired(sessionId, userId, TestPurpose.FINAL);
+        PlacementTestSession session = catSessionService.requireSessionForUpdate(sessionId, userId, TestPurpose.FINAL);
+        int roadmapVersion = requireSessionRoadmapVersion(session);
+
+        if (courseAssessmentRepository.existsByStudentIdAndRoadmapVersion(userId, roadmapVersion)) {
+            throw ErrorCode.FINAL_TEST_ALREADY_TAKEN.toException();
+        }
+        if (Boolean.TRUE.equals(session.getIsCompleted()) || session.isExpired()) {
+            throw ErrorCode.PLACEMENT_TEST_EXPIRED.toException();
+        }
+
+        List<PlacementTestAnswer> answers = catSessionService.getSessionAnswers(session.getId());
+        int questionLimit = catSessionService.maxQuestions(TestPurpose.FINAL);
+        if (answers.size() != questionLimit || session.getCurrentQuestionIndex() != questionLimit) {
+            log.warn("Rejected early final test completion: sessionId={}, persistedAnswers={}, index={}, expected={}",
+                    session.getId(), answers.size(), session.getCurrentQuestionIndex(), questionLimit);
+            throw ErrorCode.PLACEMENT_TEST_INCOMPLETE.toException();
+        }
+
+        SessionScore score = catSessionService.scoreSession(session, answers);
+        session.setIsCompleted(true);
+        session.setCurrentQuestionId(null);
+        sessionRepository.save(session);
+
+        CourseAssessment assessment = savePendingAssessment(userId, roadmapVersion, session.getId(), score);
+        publishFinalTestCompleted(userId, roadmapVersion, session.getId(), assessment, score);
+
+        List<FinalTestCompleteResponse.SkillResult> skillResults = new ArrayList<>(Skill.values().length);
+        for (Skill skill : Skill.values()) {
+            skillResults.add(FinalTestCompleteResponse.SkillResult.builder()
+                    .skill(skill.name())
+                    .cefr(score.skillCefrs().get(skill).name())
+                    .score(score.score(skill))
+                    .build());
+        }
+
+        return FinalTestCompleteResponse.builder()
+                .assessmentId(assessment.getId())
+                .overallCefr(score.overall().name())
+                .skills(skillResults)
+                .build();
+    }
+
+    public FinalTestSkipResponse skip(Long userId) {
+        // Lock the user row so concurrent /start, /complete, or /skip calls serialize per student.
+        userRepository.findByIdForUpdate(userId)
+                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
+
+        StudentOnboarding onboarding = onboardingRepository.findByStudentId(userId).orElse(null);
+        requireEligible(userId, onboarding);
+
+        int roadmapVersion = onboarding.getRoadmapGenerationVersion();
+        sessionRepository.findActiveByStudentIdAndPurposeForUpdate(userId, TestPurpose.FINAL)
+                .ifPresent(active -> {
+                    active.setIsCompleted(true);
+                    active.setCurrentQuestionId(null);
+                    sessionRepository.saveAndFlush(active);
+                });
+
+        CefrLevel currentLevel = learnerProfileRepository.findById(userId)
+                .map(LearnerProfile::getCefrLevel)
+                .filter(Objects::nonNull)
+                .orElse(onboarding.getPlacementCefrLevel());
+
+        CourseAssessment assessment = saveSkippedAssessment(userId, roadmapVersion, currentLevel);
+        return FinalTestSkipResponse.builder()
+                .assessmentId(assessment.getId())
+                .build();
+    }
+
     public Map<Skill, CefrLevel> resolveStartLevels(Long userId) {
         CefrLevel fallbackLevel = learnerProfileRepository.findById(userId)
                 .map(LearnerProfile::getCefrLevel)
@@ -126,6 +215,16 @@ public class FinalTestService {
             startLevels.put(skill, stateLevels.getOrDefault(learnerSkill, fallbackLevel));
         }
         return startLevels;
+    }
+
+    private void requireEligible(Long userId, StudentOnboarding onboarding) {
+        FinalTestIneligibleReason reason = evaluateIneligibleReason(userId, onboarding);
+        if (reason == FinalTestIneligibleReason.ALREADY_TAKEN) {
+            throw ErrorCode.FINAL_TEST_ALREADY_TAKEN.toException();
+        }
+        if (reason != null) {
+            throw ErrorCode.FINAL_TEST_NOT_ELIGIBLE.toException(Map.of("reason", reason.name()));
+        }
     }
 
     private FinalTestIneligibleReason evaluateIneligibleReason(Long userId, StudentOnboarding onboarding) {
@@ -161,5 +260,72 @@ public class FinalTestService {
                 .filter(session -> Objects.equals(session.getRoadmapVersion(), roadmapVersion))
                 .map(PlacementTestSession::getId)
                 .orElse(null);
+    }
+
+    private int requireSessionRoadmapVersion(PlacementTestSession session) {
+        if (session.getRoadmapVersion() == null) {
+            throw ErrorCode.SYSTEM_ERROR.toException();
+        }
+        return session.getRoadmapVersion();
+    }
+
+    private CourseAssessment savePendingAssessment(
+            Long userId,
+            int roadmapVersion,
+            Long sessionId,
+            SessionScore score) {
+        try {
+            return finalAssessmentService.createPending(userId, roadmapVersion, sessionId, score);
+        } catch (DataIntegrityViolationException ex) {
+            throw ErrorCode.FINAL_TEST_ALREADY_TAKEN.toException();
+        }
+    }
+
+    private CourseAssessment saveSkippedAssessment(Long userId, int roadmapVersion, CefrLevel currentLevel) {
+        try {
+            return finalAssessmentService.createSkipped(userId, roadmapVersion, currentLevel);
+        } catch (DataIntegrityViolationException ex) {
+            throw ErrorCode.FINAL_TEST_ALREADY_TAKEN.toException();
+        }
+    }
+
+    private void publishFinalTestCompleted(
+            Long userId,
+            int roadmapVersion,
+            Long sessionId,
+            CourseAssessment assessment,
+            SessionScore score) {
+        ObjectNode skills = objectMapper.createObjectNode();
+        for (Skill skill : Skill.values()) {
+            ObjectNode value = objectMapper.createObjectNode().put("score", score.score(skill));
+            CefrLevel cefr = score.skillCefrs().get(skill);
+            if (cefr != null) {
+                value.put("cefr", cefr.name());
+            }
+            skills.set(skill.name(), value);
+        }
+
+        ObjectNode payload = objectMapper.createObjectNode()
+                .put("overallCefr", score.overall().name())
+                .put("skipped", false)
+                .put("assessmentId", assessment.getId())
+                .put("roadmapVersion", roadmapVersion);
+        payload.set("skills", skills);
+
+        LocalDateTime occurredAt = assessment.getCompletedAt() != null
+                ? assessment.getCompletedAt()
+                : LocalDateTime.now();
+
+        learningEventOutboxService.saveOutbox(LearningEventRequest.builder()
+                .studentId(userId)
+                .eventType(LearningEventType.FINAL_TEST_COMPLETED)
+                .source(LearningEventSource.PLACEMENT_SESSION)
+                .sourceReference("FINAL_TEST:" + roadmapVersion)
+                .entityType("PLACEMENT_SESSION")
+                .entityId(sessionId)
+                .schemaVersion((short) 1)
+                .occurredAt(occurredAt)
+                .payload(payload)
+                .build());
     }
 }

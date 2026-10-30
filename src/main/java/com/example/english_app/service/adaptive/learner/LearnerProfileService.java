@@ -9,7 +9,6 @@ import com.example.english_app.entity.adaptive.LearningEvent;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.LearnerEvidenceSource;
 import com.example.english_app.entity.enums.LearnerSkill;
-import com.example.english_app.entity.enums.LearningEventType;
 import com.example.english_app.entity.enums.MasteryTrend;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.exception.ErrorCode;
@@ -24,16 +23,17 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.util.Optional;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class LearnerProfileService {
 
     private static final String CEFR_SOURCE_PLACEMENT = "PLACEMENT";
+    private static final String CEFR_SOURCE_FINAL_TEST = "FINAL_TEST";
 
     private final LearnerProfileRepository profileRepository;
     private final LearnerSkillStateRepository skillRepository;
@@ -43,10 +43,9 @@ public class LearnerProfileService {
     @Transactional
     public LearnerProfile ensureProfile(Long studentId) {
         return findOrBootstrapProfile(studentId)
-                .orElseThrow(() -> ErrorCode.PLACEMENT_TEST_INCOMPLETE.toException());
+                .orElseThrow(ErrorCode.PLACEMENT_TEST_INCOMPLETE::toException);
     }
 
-    /** Empty when the student has no placement yet: there is no CEFR baseline to build a profile from. */
     private Optional<LearnerProfile> findOrBootstrapProfile(Long studentId) {
         return profileRepository.findById(studentId)
                 .or(() -> onboardingRepository.findByStudentId(studentId)
@@ -62,15 +61,28 @@ public class LearnerProfileService {
 
     @Transactional
     public void applyPlacement(LearningEvent event) {
+        applyAssessment(event, CEFR_SOURCE_PLACEMENT, properties.getPlacementConfidence(), false);
+    }
+
+    @Transactional
+    public void applyFinalTest(LearningEvent event) {
+        applyAssessment(event, CEFR_SOURCE_FINAL_TEST, properties.getFinalTestConfidence(), true);
+    }
+
+    private void applyAssessment(
+            LearningEvent event,
+            String cefrSource,
+            double confidence,
+            boolean overwritePracticed) {
         JsonNode payload = event.getPayload();
         if (payload == null || payload.path("overallCefr").isMissingNode()) {
-            throw new IllegalArgumentException("PLACEMENT_COMPLETED payload is missing overallCefr");
+            throw new IllegalArgumentException(event.getEventType() + " payload is missing overallCefr");
         }
 
         LearnerProfile profile = profileRepository.findById(event.getStudentId()).orElseGet(() -> newProfile(
                 event.getStudentId(), event.getOccurredAt()));
         profile.setCefrLevel(CefrLevel.valueOf(payload.path("overallCefr").asText()));
-        profile.setCefrSource(CEFR_SOURCE_PLACEMENT);
+        profile.setCefrSource(cefrSource);
         profile.setCefrAssessedAt(event.getOccurredAt());
         profile.setProfileVersion(profile.getProfileVersion() + 1);
         profile.setUpdatedAt(LocalDateTime.now());
@@ -81,11 +93,13 @@ public class LearnerProfileService {
             if (skill == LearnerSkill.SPEAKING) continue;
             JsonNode node = skills.path(skill.name());
             if (!node.isObject() || !node.path("score").canConvertToInt()) continue;
-            applyPlacementSkill(
+            applyAssessmentSkill(
                     event.getStudentId(),
                     skill,
                     node.path("score").intValue(),
                     parseCefr(node.path("cefr").asText(null)),
+                    confidence,
+                    overwritePracticed,
                     event.getOccurredAt());
         }
         recalculateOverall(profile);
@@ -161,7 +175,13 @@ public class LearnerProfileService {
                 onboarding.getPlacementPronunciationScore(), onboarding.getPlacementPronunciationCefr()));
         placement.forEach((skill, value) -> {
             if (value.score() != null) {
-                applyPlacementSkill(studentId, skill, value.score(), value.cefr(),
+                applyAssessmentSkill(
+                        studentId,
+                        skill,
+                        value.score(),
+                        value.cefr(),
+                        properties.getPlacementConfidence(),
+                        false,
                         onboarding.getPlacementCompletedAt());
             }
         });
@@ -169,22 +189,36 @@ public class LearnerProfileService {
         return profile;
     }
 
-    private void applyPlacementSkill(
+    private void applyAssessmentSkill(
             Long studentId,
             LearnerSkill skill,
             int score,
             CefrLevel cefr,
+            double confidence,
+            boolean overwritePracticed,
             LocalDateTime occurredAt) {
         LearnerSkillState state = skillRepository.findByStudentIdAndSkill(studentId, skill)
                 .orElseGet(() -> newSkillState(studentId, skill, occurredAt));
         state.setCefrLevel(cefr);
-        if (state.getSource() != LearnerEvidenceSource.PRACTICE) {
-            state.setSource(LearnerEvidenceSource.PLACEMENT);
+        if (overwritePracticed || state.getSource() != LearnerEvidenceSource.PRACTICE) {
+            // learner_skill_states.source only permits ('PLACEMENT', 'PRACTICE'); preserve PRACTICE if already set.
+            if (state.getSource() != LearnerEvidenceSource.PRACTICE) {
+                state.setSource(LearnerEvidenceSource.PLACEMENT);
+                state.setEvidenceCount(0);
+            }
+            double targetWeight = evidenceWeightForConfidence(confidence);
+            double existingWeight = state.getEvidenceWeight() == null
+                    ? 0.0
+                    : state.getEvidenceWeight().doubleValue();
+            double resolvedWeight = overwritePracticed ? Math.max(existingWeight, targetWeight) : targetWeight;
+            double resolvedConfidence = resolvedWeight > targetWeight
+                    ? 1.0 - Math.exp(-resolvedWeight / 5.0)
+                    : confidence;
+
             state.setMastery(decimal(score, 2));
             state.setRecentScore(decimal(score, 2));
-            state.setConfidence(decimal(properties.getPlacementConfidence(), 3));
-            state.setEvidenceWeight(scaled(placementEvidenceWeight(), 3));
-            state.setEvidenceCount(0);
+            state.setConfidence(decimal(resolvedConfidence, 3));
+            state.setEvidenceWeight(scaled(resolvedWeight, 3));
             state.setTrend(MasteryTrend.STABLE);
         }
         state.setUpdatedAt(LocalDateTime.now());
@@ -267,10 +301,6 @@ public class LearnerProfileService {
         };
     }
 
-    /**
-     * base × min(1, questions / 8), halved for a repeat of the same exercise within the window and halved again
-     * for a listening attempt played more often than allowed (docs/LRG/skill_practice_design.md §7).
-     */
     private double skillExerciseReliability(JsonNode payload) {
         if (payload == null || !payload.path("totalCount").canConvertToInt()) {
             throw new IllegalArgumentException("SKILL_EXERCISE_COMPLETED payload is missing totalCount");
@@ -302,13 +332,10 @@ public class LearnerProfileService {
         return event.getScore();
     }
 
-    /**
-     * Evidence weight that the confidence formula 1 − e^(−w/5) maps to the placement confidence, so the first
-     * practice after placement adds evidence instead of resetting confidence to that single observation.
-     */
-    private double placementEvidenceWeight() {
-        double confidence = Math.min(properties.getPlacementConfidence(), 0.99);
-        return -5.0 * Math.log(1.0 - confidence);
+    // Inverts confidence = 1 - exp(-w/5) so subsequent practice accumulates from this baseline without dropping confidence.
+    private double evidenceWeightForConfidence(double targetConfidence) {
+        double clamped = Math.min(Math.max(targetConfidence, 0.0), 0.99);
+        return -5.0 * Math.log(1.0 - clamped);
     }
 
     private MasteryTrend trend(double recent, double mastery) {

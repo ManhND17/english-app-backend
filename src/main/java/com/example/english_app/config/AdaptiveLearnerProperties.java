@@ -25,6 +25,10 @@ public class AdaptiveLearnerProperties {
 
     @DecimalMin("0.0")
     @DecimalMax("1.0")
+    private double finalTestConfidence = 0.8;
+
+    @DecimalMin("0.0")
+    @DecimalMax("1.0")
     private double vocabularyReviewReliability = 0.3;
 
     @DecimalMin("0.0")
@@ -35,7 +39,6 @@ public class AdaptiveLearnerProperties {
     @DecimalMax("1.0")
     private double speakingReliability = 1.0;
 
-    /** Reading, listening and grammar exercises: objective grading, but multiple choice can be guessed. */
     @DecimalMin("0.0")
     @DecimalMax("1.0")
     private double skillExerciseReliability = 0.8;

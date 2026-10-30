@@ -10,13 +10,13 @@ import org.springframework.stereotype.Component;
 import java.util.EnumSet;
 import java.util.Set;
 
-/** Keeps the snapshot of the day the event happened in line with the learner state (F6). */
 @Component
 @RequiredArgsConstructor
 public class ProgressSnapshotConsumer implements LearningEventConsumer {
 
     private static final Set<LearningEventType> SUPPORTED_EVENTS = EnumSet.of(
             LearningEventType.PLACEMENT_COMPLETED,
+            LearningEventType.FINAL_TEST_COMPLETED,
             LearningEventType.VOCAB_REVIEWED,
             LearningEventType.VOCAB_ROUND_COMPLETED,
             LearningEventType.PRONUNCIATION_PRACTICED,
@@ -40,9 +40,9 @@ public class ProgressSnapshotConsumer implements LearningEventConsumer {
         return SUPPORTED_EVENTS.contains(eventType);
     }
 
-    /** The day of the event, not of processing: an event processed after midnight still belongs to its day. */
     @Override
     public void apply(LearningEvent event) {
+        // Use occurredAt date rather than worker wall clock so events processed after midnight stay on their day.
         writer.write(event.getStudentId(), event.getOccurredAt().toLocalDate());
     }
 }
