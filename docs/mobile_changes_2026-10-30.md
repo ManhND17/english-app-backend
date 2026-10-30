@@ -47,3 +47,22 @@ Hoàn thành lộ trình ── thông báo FINAL_TEST ──► GET /final-test
 | 5104 `FINAL_REPORT_NOT_FOUND` | 404 | Không tìm thấy / không phải của học viên |
 | 4001 `INVALID_REQUEST` | 400 | `targetCefr` thấp hơn trình độ vừa đạt |
 | 4000 `VALIDATION_FAILED` | 400 | `dailyStudyMinutes` ngoài 5–120 |
+
+## 5. Refresh token gửi trong body (bắt buộc sửa, có thời gian chuyển tiếp)
+
+`POST /auth/refresh-token` và `POST /auth/logout` nhận refresh token trong **JSON body** thay cho query string (token
+trên URL bị ghi vào log của server và proxy):
+
+```http
+POST /api/v1/auth/refresh-token
+Content-Type: application/json
+
+{ "refreshToken": "<refresh-token>" }
+```
+
+`/auth/logout` gửi cùng body (kèm `Authorization: Bearer <access-token>` như trước). Response không đổi.
+
+- **Tạm thời** backend vẫn nhận `?refreshToken=` cho app bản cũ; khi có cả hai thì body được dùng. Query param sẽ bị bỏ ở
+  một bản sau, nên app cần chuyển sang body trong bản phát hành tới.
+- Thiếu token (body rỗng và không có query) → 400 `MISSING_PARAMETER` (4004).
+- Web đã chuyển sang body.

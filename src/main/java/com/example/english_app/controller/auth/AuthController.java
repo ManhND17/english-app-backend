@@ -1,5 +1,8 @@
 package com.example.english_app.controller.auth;
 
+import org.springframework.util.StringUtils;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.dto.request.RefreshTokenRequest;
 import com.example.english_app.dto.request.ChangePasswordRequest;
 import com.example.english_app.dto.request.LoginRequest;
 import com.example.english_app.dto.request.OAuth2ExchangeRequest;
@@ -95,18 +98,33 @@ public class AuthController {
                 authService.changePassword(authentication.getName(), request), "Đổi mật khẩu thành công"));
     }
 
-    @Operation(summary = "Làm mới Access Token")
+    @Operation(summary = "Làm mới Access Token",
+            description = "Body {\"refreshToken\": \"...\"}. Query ?refreshToken= còn nhận tạm cho app bản cũ, sẽ bỏ.")
     @PostMapping("/refresh-token")
-    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(@RequestParam String refreshToken) {
-        return ResponseEntity.ok(ApiResponse.success(authService.refreshToken(refreshToken)));
+    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(
+            @RequestBody(required = false) RefreshTokenRequest body,
+            @RequestParam(name = "refreshToken", required = false) String legacyParam) {
+        return ResponseEntity.ok(ApiResponse.success(authService.refreshToken(refreshTokenOf(body, legacyParam))));
     }
 
-    @Operation(summary = "Đăng xuất hệ thống")
+    @Operation(summary = "Đăng xuất hệ thống",
+            description = "Body {\"refreshToken\": \"...\"}. Query ?refreshToken= còn nhận tạm cho app bản cũ, sẽ bỏ.")
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@RequestParam String refreshToken) {
-        authService.logout(refreshToken);
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @RequestBody(required = false) RefreshTokenRequest body,
+            @RequestParam(name = "refreshToken", required = false) String legacyParam) {
+        authService.logout(refreshTokenOf(body, legacyParam));
         return ResponseEntity.ok(ApiResponse.success("Đăng xuất thành công"));
+    }
+
+    /** The body wins; the query parameter is only read for clients built before the body was accepted. */
+    private static String refreshTokenOf(RefreshTokenRequest body, String legacyParam) {
+        String token = body != null && StringUtils.hasText(body.refreshToken()) ? body.refreshToken() : legacyParam;
+        if (!StringUtils.hasText(token)) {
+            throw ErrorCode.MISSING_PARAMETER.toException();
+        }
+        return token.trim();
     }
 
 }
