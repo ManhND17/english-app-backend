@@ -200,15 +200,87 @@ Ví dụ body lỗi `5101`:
 | `route` | `target` mẫu | Lúc gửi | Màn hình Flutter cần mở |
 |---|---|---|---|
 | `FINAL_TEST` | `{ "route": "FINAL_TEST" }` | 1) Ngay khi hoàn thành 100% lộ trình<br>2) Nhắc tự động 1 lần sau 3 ngày nếu chưa làm bài | Gọi `GET /final-test/eligibility` → mở màn Giới thiệu / Làm bài kiểm tra cuối khóa (hoặc màn Báo cáo nếu đã làm) |
-| `FINAL_REPORT` *(PR B)* | `{ "route": "FINAL_REPORT", "assessmentId": 77 }` | Khi AI viết xong nhận xét chuyển báo cáo sang `READY` | Mở thẳng màn Báo cáo cuối khóa theo `assessmentId` |
+| `FINAL_REPORT` | `{ "route": "FINAL_REPORT", "assessmentId": 77 }` | Khi AI viết xong nhận xét chuyển báo cáo sang `READY` | Mở thẳng màn Báo cáo cuối khóa theo `assessmentId` |
 
 ---
 
-## 6. Báo cáo cuối khóa & Lộ trình tiếp theo *(Dev B bổ sung chi tiết khi merge PR B)*
+## 6. Báo cáo cuối khóa & Lộ trình tiếp theo (PR B)
 
-- `GET /api/v1/final-test/reports`
-- `GET /api/v1/final-test/reports/{id}`
-- `POST /api/v1/final-test/reports/{id}/next-roadmap`
+Cả 3 API cần `Authorization` của học viên (`ROLE_STUDENT`).
 
-*(Schema dự kiến theo [final_assessment_design.md](final_assessment_design.md) §4.4 và §5.2; Dev B cập nhật payload mẫu chính thức tại mục này trong PR B.)*
+| API | Việc |
+|---|---|
+| `GET /api/v1/final-test/reports` | Báo cáo của tôi, mới nhất trước |
+| `GET /api/v1/final-test/reports/{id}` | Một báo cáo. Báo cáo của người khác → 404 `FINAL_REPORT_NOT_FOUND` (5104) |
+| `POST /api/v1/final-test/reports/{id}/next-roadmap` | Tạo lộ trình tiếp theo từ báo cáo |
 
+### 6.1 Báo cáo (`GET /reports/{id}`)
+
+```json
+{
+  "id": 77,
+  "roadmapVersion": 2,
+  "status": "READY",
+  "skipped": false,
+  "placementSkipped": false,
+  "cefrBefore": "A2",
+  "cefrAfter": "B1",
+  "skills": [
+    { "skill": "READING", "inTest": true, "cefrBefore": "A2", "cefrAfter": "B2", "scoreBefore": 45, "scoreAfter": 72,
+      "levelGain": 2, "practiceScore": 70, "evidence": 6, "lowEvidence": false,
+      "detail": { "weakQuestionTypes": [{ "type": "TRUE_FALSE_NG", "wrongRate": 40 }] } },
+    { "skill": "LISTENING", "inTest": true, "cefrBefore": "A2", "cefrAfter": "A2", "scoreBefore": 40, "scoreAfter": 44,
+      "levelGain": 0, "practiceScore": 50, "evidence": 2, "lowEvidence": true, "detail": { "weakQuestionTypes": [] } },
+    { "skill": "VOCABULARY", "inTest": true, "detail": { "masteredWords": 120, "forgottenWords": ["receipt", "borrow"] } },
+    { "skill": "PRONUNCIATION", "inTest": true, "detail": { "weakPhonemes": [{ "symbol": "θ", "score": 42 }] } },
+    { "skill": "SPEAKING", "inTest": false, "cefrAfter": "A2", "scoreAfter": 48, "practiceScore": 48, "evidence": 9, "lowEvidence": false }
+  ],
+  "overview": { "weeks": 8, "studyMinutes": 1240, "activeDays": 41, "activities": 156 },
+  "strengths": ["READING", "VOCABULARY"],
+  "weaknesses": ["LISTENING", "PRONUNCIATION"],
+  "feedback": {
+    "summary": "Bạn đã học 1.240 phút trong 41 ngày và lên B1...",
+    "strengths": [{ "skill": "READING", "text": "..." }],
+    "weaknesses": [{ "skill": "LISTENING", "text": "...", "advice": "Làm thêm bài Nghe ở mục Luyện kỹ năng..." }]
+  },
+  "feedbackSource": "AI",
+  "recommendation": { "rule": "LEVEL_UP", "currentCefr": "B1", "targetCefr": "B2",
+                      "focusSkills": ["LISTENING", "PRONUNCIATION", "SPEAKING"], "dailyStudyMinutes": 20 },
+  "nextRoadmapVersion": null,
+  "completedAt": "2026-10-30T10:15:00"
+}
+```
+
+Cách hiển thị:
+
+- **`status = PENDING`**: `feedback = null`, hiện "Đang viết nhận xét…". Chờ thông báo `FINAL_REPORT` hoặc gọi lại sau vài
+  giây; backend tự viết nhận xét, không bao giờ treo quá 1 phút.
+- **`skipped = true`** (học viên bỏ qua bài kiểm tra): không có so sánh, không có điểm mạnh / yếu, chỉ hiện trình độ hiện tại
+  và gợi ý lộ trình.
+- **`placementSkipped = true`**: không có cột "Trước" (`cefrBefore`, `scoreBefore`, `levelGain` vắng mặt).
+- **`inTest = false`** (Nói): hiện dòng riêng "không có trong bài kiểm tra", không có trong `strengths` / `weaknesses`.
+- **`lowEvidence = true`**: thêm nhãn "ít dữ liệu luyện tập".
+- **`feedbackSource`**: `AI` hoặc `TEMPLATE` (nhận xét theo mẫu khi AI lỗi); nội dung cùng cấu trúc, app hiển thị như nhau.
+- Mọi trường trong `skills[]` ngoài `skill`, `inTest`, `evidence`, `lowEvidence` có thể vắng mặt.
+
+### 6.2 Tạo lộ trình tiếp theo (`POST /reports/{id}/next-roadmap`)
+
+Body tùy chọn (không gửi body = dùng đúng gợi ý trong `recommendation`):
+
+```json
+{ "targetCefr": "B2", "dailyStudyMinutes": 30, "focusSkills": ["LISTENING", "SPEAKING"] }
+```
+
+- `targetCefr`: không thấp hơn `cefrAfter` (thấp hơn → 400 `INVALID_REQUEST`).
+- `dailyStudyMinutes`: 5–120, như khảo sát mục tiêu.
+- `focusSkills`: thay danh sách kỹ năng tập trung trong khảo sát.
+
+Response giống `GET /onboarding/roadmap/status` (lộ trình mới đang được tạo, `PENDING` → `READY`; xong sẽ có thông báo
+`ROADMAP`). Lộ trình mới: bắt đầu ở `cefrAfter`, nhắm tới `targetCefr`, bài Đọc / Nghe / Ngữ pháp của kỹ năng yếu ở bậc
+của chính kỹ năng đó, không lặp bài luyện đã làm.
+
+| Mã | HTTP | Khi nào | App nên làm |
+|---|---|---|---|
+| 5103 `FINAL_REPORT_ALREADY_USED` | 409 | Báo cáo đã tạo lộ trình, hoặc lộ trình hiện tại không còn là lộ trình của báo cáo | Ẩn nút "Bắt đầu lộ trình mới", mở màn lộ trình |
+| 5101 `FINAL_TEST_NOT_ELIGIBLE` (`data.reason = ROADMAP_GENERATING`) | 409 | Đang tạo lộ trình | Hiện "Lộ trình đang được tạo" |
+| 5104 `FINAL_REPORT_NOT_FOUND` | 404 | Không phải báo cáo của mình | Quay lại |
