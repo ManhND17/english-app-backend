@@ -55,4 +55,7 @@ public interface PlacementTestSessionRepository extends JpaRepository<PlacementT
             @Param("purpose") String purpose,
             @Param("cutoff") LocalDateTime cutoff,
             @Param("now") LocalDateTime now);
+
+    /** Every placement and final test of a student, newest first: the student page's test history. */
+    java.util.List<PlacementTestSession> findByStudentIdOrderByStartedAtDesc(Long studentId);
 }

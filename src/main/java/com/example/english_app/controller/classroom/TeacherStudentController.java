@@ -7,6 +7,10 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.SessionEvaluationResponse;
 import com.example.english_app.dto.response.classroom.LearningLogEntryResponse;
+import com.example.english_app.dto.response.classroom.StudentHistoryResponses.RoadmapHistoryItem;
+import com.example.english_app.dto.response.classroom.StudentHistoryResponses.TestDetail;
+import com.example.english_app.dto.response.classroom.StudentHistoryResponses.TestHistoryItem;
+import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.classroom.StudentActivityResponse;
 import com.example.english_app.dto.response.classroom.StudentPronunciationResponse;
 import com.example.english_app.dto.response.classroom.StudentSpeakingSessionResponse;
@@ -21,6 +25,7 @@ import com.example.english_app.dto.response.classroom.TeacherStudentProgressResp
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.classroom.StudentActivityService;
+import com.example.english_app.service.classroom.StudentHistoryService;
 import com.example.english_app.service.classroom.StudentLearningService;
 import com.example.english_app.service.classroom.TeacherLearningLogService;
 import jakarta.validation.constraints.Max;
@@ -53,6 +58,7 @@ public class TeacherStudentController {
     private final SkillPracticeTeacherService skillPracticeService;
     private final FinalReportService finalReportService;
     private final TeacherLearningLogService learningLogService;
+    private final StudentHistoryService historyService;
     private final UserRepository userRepository;
 
     @Operation(summary = "Tiến bộ, streak, CEFR, lộ trình của học viên",
@@ -220,4 +226,47 @@ public class TeacherStudentController {
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException())
                 .getId();
     }
+
+    @Operation(summary = "Các lộ trình của học viên",
+            description = "Mới nhất trước: lộ trình hiện tại và các lộ trình đã thay sau bài cuối khóa, kèm tiến độ đã lưu "
+                    + "và kết quả bài cuối khóa đã đóng lộ trình đó. Quyền như API tiến bộ.")
+    @GetMapping("/{studentId}/roadmaps")
+    public ResponseEntity<ApiResponse<List<RoadmapHistoryItem>>> roadmaps(
+            @PathVariable Long studentId, Authentication authentication) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(historyService.roadmaps(actorId(authentication), studentId)));
+    }
+
+    @Operation(summary = "Một lộ trình của học viên",
+            description = "Các tuần và module như lộ trình hiện tại, với tiến độ đã lưu của phiên bản đó; không có module nào bị khóa.")
+    @GetMapping("/{studentId}/roadmaps/{version}")
+    public ResponseEntity<ApiResponse<RoadmapProgressResponse>> roadmap(
+            @PathVariable Long studentId, @PathVariable int version, Authentication authentication) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(historyService.roadmap(actorId(authentication), studentId, version)));
+    }
+
+    @Operation(summary = "Lịch sử bài kiểm tra đầu vào và cuối khóa",
+            description = "Mới nhất trước: bài đã xong, bài bỏ dở (IN_PROGRESS) và bài bỏ qua (SKIPPED, không có sessionId).")
+    @GetMapping("/{studentId}/tests")
+    public ResponseEntity<ApiResponse<List<TestHistoryItem>>> tests(
+            @PathVariable Long studentId, Authentication authentication) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(historyService.tests(actorId(authentication), studentId)));
+    }
+
+    @Operation(summary = "Chi tiết một bài kiểm tra",
+            description = "Kết quả từng kỹ năng và từng câu theo thứ tự làm: nội dung câu hỏi như học viên đã thấy, "
+                    + "đáp án đã chọn, đáp án đúng, đúng/sai, thời gian, điểm phát âm.")
+    @GetMapping("/{studentId}/tests/{sessionId}")
+    public ResponseEntity<ApiResponse<TestDetail>> test(
+            @PathVariable Long studentId, @PathVariable Long sessionId, Authentication authentication) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(ApiResponse.success(historyService.test(actorId(authentication), studentId, sessionId)));
+    }
+
 }
