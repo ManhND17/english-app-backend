@@ -172,4 +172,15 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
             + "FROM AssignmentSubmission s WHERE s.assignment.course.id IN :courseIds AND s.commentedAt IS NOT NULL "
             + "ORDER BY s.commentedAt DESC")
     List<SubmissionEvent> findRecentTeacherGraded(@Param("courseIds") Collection<Long> courseIds, Pageable pageable);
+
+    /** Submissions of some students to some courses in [from, to), newest first: the teachers' learning log. */
+    @EntityGraph(attributePaths = {"assignment", "assignment.course"})
+    @Query(value = "SELECT s FROM AssignmentSubmission s WHERE s.student.id IN :studentIds "
+            + "AND s.assignment.course.id IN :courseIds AND s.submittedAt >= :from AND s.submittedAt < :to "
+            + "ORDER BY s.submittedAt DESC, s.id DESC",
+            countQuery = "SELECT COUNT(s) FROM AssignmentSubmission s WHERE s.student.id IN :studentIds "
+                    + "AND s.assignment.course.id IN :courseIds AND s.submittedAt >= :from AND s.submittedAt < :to")
+    Page<AssignmentSubmission> findLog(@Param("studentIds") Collection<Long> studentIds,
+            @Param("courseIds") Collection<Long> courseIds,
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable pageable);
 }

@@ -79,13 +79,14 @@ public class TeacherStudentController {
 
     @Operation(summary = "Nhật ký học tập của học viên trong các lớp của giáo viên",
             description = "Ôn flashcard, mini-game, phát âm, luyện nói AI, bài luyện kỹ năng, bài kiểm tra đầu vào và cuối khóa; "
-                    + "mới nhất trước. Lọc tùy chọn: courseId, studentId, type (LearningEventType), from/to (yyyy-MM-dd, "
+                    + "bài tập đã nộp và đã chấm, mốc đạt được; mới nhất trước. Lọc tùy chọn: courseId, studentId, "
+                    + "type (tên LearningEventType, ASSIGNMENT_SUBMITTED hoặc MILESTONE), from/to (yyyy-MM-dd, "
                     + "mặc định 7 ngày gần nhất, tối đa 1 năm). Lớp hoặc học viên ngoài phạm vi trả trang rỗng. Admin xem mọi lớp.")
     @GetMapping("/learning-log")
     public ResponseEntity<ApiResponse<PageResponse<LearningLogEntryResponse>>> learningLog(
             @RequestParam(required = false) Long courseId,
             @RequestParam(required = false) Long studentId,
-            @RequestParam(required = false) LearningEventType type,
+            @RequestParam(required = false) String type,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
