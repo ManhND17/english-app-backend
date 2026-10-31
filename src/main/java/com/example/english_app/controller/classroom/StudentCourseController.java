@@ -42,4 +42,14 @@ public class StudentCourseController {
         return ResponseEntity.ok(
                 ApiResponse.success(courseStudentService.getCoursesByStudent(student.getId(), pageable)));
     }
+
+    @Operation(summary = "Xem một lớp tôi đang học",
+            description = "Cùng dữ liệu với một phần tử của danh sách; dùng khi mở lớp từ thông báo (route COURSE). "
+                    + "9001 lớp không tồn tại, 9007 không (còn) trong lớp, 9008 lớp ngừng hoạt động, 9013 gói không đủ.")
+    @GetMapping("/{courseId}")
+    public ResponseEntity<ApiResponse<CourseResponse>> getMyCourse(@PathVariable Long courseId) {
+        User student = getCurrentStudent();
+        return ResponseEntity.ok(
+                ApiResponse.success(courseStudentService.getCourseForStudent(student.getId(), courseId)));
+    }
 }

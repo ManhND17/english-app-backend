@@ -14,7 +14,7 @@ viên trên app:
 | Màn | Nội dung | API |
 |---|---|---|
 | Lớp của tôi | Các lớp đang học | `GET /student/courses` |
-| Chi tiết lớp | Thông tin lớp, giáo trình theo tuần, tài liệu, bài tập của lớp | `GET /courses/{courseId}/syllabus`, `/materials`, `GET /student/courses/{courseId}/assignments` |
+| Chi tiết lớp | Thông tin lớp, giáo trình theo tuần, tài liệu, bài tập của lớp | `GET /student/courses/{courseId}`, `GET /courses/{courseId}/syllabus`, `/materials`, `GET /student/courses/{courseId}/assignments` |
 | Bài tập của tôi | Bài tập mọi lớp, lọc theo trạng thái, sắp theo hạn nộp | `GET /student/assignments` |
 | Làm bài | Dùng màn luyện tập sẵn có (mini game, phát âm IPA, luyện nói AI, bài luyện kỹ năng) | xem mục 4 |
 | Nộp bài | Nộp kết quả vừa làm | `POST /student/courses/{courseId}/assignments/{assignmentId}/submit` |
@@ -32,6 +32,7 @@ viên trên app:
 | API | Việc | Ghi chú |
 |---|---|---|
 | `GET /student/courses?page=&size=` | Lớp đang học (`ACTIVE`) | `PageResponse<CourseResponse>` |
+| `GET /student/courses/{courseId}` | Một lớp đang học, cùng dữ liệu với một phần tử danh sách | `CourseResponse`; dùng khi mở lớp từ thông báo `COURSE`. Lỗi 9001 / 9007 / 9008 / 9013 như mục 7 |
 | `GET /courses/{courseId}/syllabus?keyword=&weekNumber=&page=&size=` | Giáo trình của lớp | Sắp theo tuần, thứ tự |
 | `GET /courses/{courseId}/syllabus/summary` | Số bài học, tuần cao nhất | Không theo bộ lọc |
 | `GET /courses/{courseId}/materials` | Tài liệu của lớp | Danh sách, không phân trang |
@@ -169,7 +170,7 @@ Hạn nộp chỉ đánh dấu nộp trễ, không khoá nút nộp.
 |---|---|---|---|
 | `ASSIGNMENT` | `courseId`, `assignmentId` | Bài tập mới; bài đổi hạn hoặc nội dung; bài sắp hết hạn; đã có điểm | Chi tiết bài tập |
 | `MATERIAL` | `courseId`, `materialId` | Lớp có tài liệu mới | Tài liệu của lớp |
-| `COURSE` | `courseId` | Được thêm vào lớp; giáo viên gửi thông báo cho lớp (loại `ANNOUNCEMENT`) | Màn lớp |
+| `COURSE` | `courseId` | Được thêm vào lớp; giáo viên gửi thông báo cho lớp (loại `ANNOUNCEMENT`) | Màn lớp: gọi `GET /student/courses/{courseId}` để có thông tin lớp |
 | `SUBSCRIPTION` | – | Tạm rời lớp vì gói hết hạn | Màn gói cước |
 
 Chi tiết push và cách parse `target`: [notifications_mobile_guide.md](notifications_mobile_guide.md).
