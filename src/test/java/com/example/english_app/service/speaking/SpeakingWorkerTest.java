@@ -24,7 +24,9 @@ class SpeakingWorkerTest {
     final TtsGenerationService tts = mock(TtsGenerationService.class);
     final CloudinaryService cloudinary = mock(CloudinaryService.class);
     final SpeakingJson json = new SpeakingJson(new ObjectMapper());
-    final SpeakingWorker worker = new SpeakingWorker(store, json, ai, new AudioMetricsService(), tts, cloudinary);
+    final SpeakingWorker worker = new SpeakingWorker(store, json, ai,
+            new SpeakingTranscriber(ai, new com.example.english_app.config.AzureSpeechConfig("", "japaneast", 10, 60), new com.fasterxml.jackson.databind.ObjectMapper()),
+            new AudioMetricsService(), tts, cloudinary);
 
     SpeakingStore.Job job(String kind) {
         when(store.session(1L)).thenReturn(SpeakingSession.builder().scenarioSnapshotJson("{\"cefr\":\"A2\"}").build());
