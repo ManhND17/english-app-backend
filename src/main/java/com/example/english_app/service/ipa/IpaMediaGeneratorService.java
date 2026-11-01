@@ -3,29 +3,94 @@ package com.example.english_app.service.ipa;
 import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.ipa.IpaMinimalPair;
 import com.example.english_app.entity.ipa.IpaPhoneme;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.ipa.IpaMinimalPairRepository;
 import com.example.english_app.repository.ipa.IpaPhonemeRepository;
 import com.example.english_app.service.audio.AzureTtsService;
+import com.example.english_app.service.integration.CloudinaryService;
+import com.example.english_app.service.speaking.AudioMetricsService;
 import com.example.english_app.service.storage.AzureBlobStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class IpaMediaGeneratorService {
 
+    private static final int MIN_MP3_BYTES = 512;
+    private static final int MAX_WORD_LENGTH = 150;
+    private static final Pattern ALLOWED_TEXT_PATTERN = Pattern.compile("[\\p{L}0-9 '\\-.,!?]+");
+
     private final IpaPhonemeRepository phonemeRepository;
     private final IpaExampleWordRepository exampleWordRepository;
     private final IpaMinimalPairRepository minimalPairRepository;
     private final AzureTtsService ttsService;
     private final AzureBlobStorageService blobStorageService;
+    private final CloudinaryService cloudinaryService;
+
+    public record GeneratedWordAudio(
+            String word,
+            String accent,
+            String gender,
+            String voiceName,
+            String audioUrl
+    ) {}
+
+    public GeneratedWordAudio generateWordAudio(String rawWord, String rawAccent, String rawGender) {
+        if (rawWord == null || rawWord.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Vui lòng nhập từ vựng cần sinh audio");
+        }
+        String word = rawWord.trim();
+        if (word.length() > MAX_WORD_LENGTH || !ALLOWED_TEXT_PATTERN.matcher(word).matches()) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Từ vựng không hợp lệ (chỉ gồm chữ cái, số, dấu câu cơ bản và tối đa 150 ký tự)");
+        }
+
+        String accent = (rawAccent == null || rawAccent.isBlank())
+                ? "US"
+                : rawAccent.trim().toUpperCase(Locale.ROOT);
+        if (!"US".equals(accent) && !"UK".equals(accent)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Giọng vùng miền phải là US hoặc UK");
+        }
+
+        String gender = (rawGender == null || rawGender.isBlank())
+                ? "FEMALE"
+                : rawGender.trim().toUpperCase(Locale.ROOT);
+        if (!"MALE".equals(gender) && !"FEMALE".equals(gender)) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Giới tính giọng đọc phải là MALE hoặc FEMALE");
+        }
+
+        String voiceName = resolveVoiceName(accent, gender);
+        byte[] audioBytes = ttsService.synthesizeWord(word, voiceName);
+        if (audioBytes == null || audioBytes.length < MIN_MP3_BYTES
+                || !"audio/mpeg".equals(AudioMetricsService.detectMime(audioBytes))) {
+            throw new AppException(ErrorCode.AUDIO_PROCESSING_FAILED);
+        }
+
+        String slug = sanitize(word.toLowerCase(Locale.ROOT)) + "_" + accent.toLowerCase(Locale.ROOT) + "_" + gender.toLowerCase(Locale.ROOT);
+        String audioUrl = blobStorageService.isConfigured()
+                ? blobStorageService.uploadAudio("audio/words/" + slug + ".mp3", audioBytes, "audio/mpeg")
+                : cloudinaryService.uploadFile(audioBytes, "video", "audio/words/" + slug);
+
+        return new GeneratedWordAudio(word, accent, gender, voiceName, audioUrl);
+    }
+
+    private static String resolveVoiceName(String accent, String gender) {
+        if ("UK".equals(accent)) {
+            return "MALE".equals(gender) ? AzureTtsService.VOICE_MALE_UK : AzureTtsService.VOICE_FEMALE_UK;
+        }
+        return "MALE".equals(gender) ? AzureTtsService.VOICE_MALE_US : AzureTtsService.VOICE_JENNY_US;
+    }
 
     @CacheEvict(value = {"ipa_phonemes_v2", "ipa_phoneme_detail_v2"}, allEntries = true)
     public Map<String, Object> generateAllIpaAudio(boolean overwriteAll) {
@@ -68,7 +133,6 @@ public class IpaMediaGeneratorService {
             }
         }
 
-        // 2. Xử lý từ ví dụ (Example Words)
         List<IpaExampleWord> words = exampleWordRepository.findAll();
         for (IpaExampleWord word : words) {
             if (overwriteAll || isPlaceholder(word.getAudioUrl())) {
@@ -85,7 +149,6 @@ public class IpaMediaGeneratorService {
             }
         }
 
-        // 3. Xử lý cặp âm dễ nhầm lẫn (Minimal Pairs)
         List<IpaMinimalPair> pairs = minimalPairRepository.findAll();
         for (IpaMinimalPair pair : pairs) {
             boolean needAudio1 = overwriteAll || isPlaceholder(pair.getAudio1Url());
@@ -139,4 +202,3 @@ public class IpaMediaGeneratorService {
         return input.replaceAll("[^a-zA-Z0-9_-]", "_");
     }
 }
-
