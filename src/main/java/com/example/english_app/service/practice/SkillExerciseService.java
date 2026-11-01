@@ -76,15 +76,20 @@ public class SkillExerciseService {
     private final LearningActivityEvents learningActivityEvents;
     private final AssignmentRepository assignmentRepository;
 
+    /** A search term trimmed, or null when blank (no title filter). */
+    static String keyword(String keyword) {
+        return keyword == null || keyword.isBlank() ? null : keyword.trim();
+    }
+
     /**
-     * Published exercises with the student's best score on each. With a skill, those at the student's current
-     * level in that skill come first.
+     * Published exercises with the student's best score on each, optionally those whose title contains
+     * {@code keyword}. With a skill, those at the student's current level in that skill come first.
      */
     public PageResponse<SkillExerciseSummaryResponse> list(Long studentId, PracticeSkill skill, CefrLevel cefr,
-            Short topicId, Short grammarPointId, int page, int size) {
+            Short topicId, Short grammarPointId, String keyword, int page, int size) {
         CefrLevel preferred = skill == null ? null : currentCefr(studentId, skill);
         Page<SkillExercise> exercises = exerciseRepository.findPublished(skill, cefr, topicId, grammarPointId,
-                preferred, PageRequest.of(page, size));
+                keyword(keyword), preferred, PageRequest.of(page, size));
         List<Long> ids = exercises.getContent().stream().map(SkillExercise::getId).toList();
         Map<Long, ExerciseStats> stats = ids.isEmpty() ? Map.of()
                 : attemptRepository.statsByExercise(studentId, ids).stream()

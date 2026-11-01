@@ -122,4 +122,65 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
 
     // Học sinh xem lịch sử làm bài của mình trong khoá học
     Page<AssignmentSubmission> findAllByStudentId(Long studentId, Pageable pageable);
+
+    // ---- Teacher dashboard (TeacherDashboardService); all over the courses of one teacher ----
+
+    @Query("SELECT s.submittedAt FROM AssignmentSubmission s "
+            + "WHERE s.assignment.course.id IN :courseIds AND s.submittedAt >= :from")
+    List<LocalDateTime> findSubmittedTimes(@Param("courseIds") Collection<Long> courseIds, @Param("from") LocalDateTime from);
+
+    @Query("SELECT s.gradedAt FROM AssignmentSubmission s "
+            + "WHERE s.assignment.course.id IN :courseIds AND s.gradedAt >= :from")
+    List<LocalDateTime> findGradedTimes(@Param("courseIds") Collection<Long> courseIds, @Param("from") LocalDateTime from);
+
+    /** One graded score: who, in which course, for which kind of assignment, when. */
+    record GradedScore(Long studentId, Long courseId, com.example.english_app.entity.enums.ModuleType moduleType,
+            java.math.BigDecimal score, LocalDateTime gradedAt) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$GradedScore("
+            + "s.student.id, s.assignment.course.id, s.assignment.moduleType, s.score, s.gradedAt) "
+            + "FROM AssignmentSubmission s WHERE s.assignment.course.id IN :courseIds "
+            + "AND s.status = com.example.english_app.entity.enums.AssignmentSubmissionStatus.GRADED "
+            + "AND s.score IS NOT NULL AND s.gradedAt >= :from")
+    List<GradedScore> findGradedScores(@Param("courseIds") Collection<Long> courseIds, @Param("from") LocalDateTime from);
+
+    /** A submission made after its deadline. */
+    record LateSubmission(Long studentId, Long courseId) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$LateSubmission("
+            + "s.student.id, s.assignment.course.id) FROM AssignmentSubmission s "
+            + "WHERE s.assignment.course.id IN :courseIds AND s.assignment.deadlineAt IS NOT NULL "
+            + "AND s.submittedAt > s.assignment.deadlineAt AND s.submittedAt >= :from")
+    List<LateSubmission> findLateSubmissions(@Param("courseIds") Collection<Long> courseIds, @Param("from") LocalDateTime from);
+
+    /** A submission event for the activity feed. */
+    record SubmissionEvent(String studentName, Long courseId, String courseName, String assignmentTitle,
+            LocalDateTime occurredAt) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$SubmissionEvent("
+            + "s.student.fullName, s.assignment.course.id, s.assignment.course.name, s.assignment.title, s.submittedAt) "
+            + "FROM AssignmentSubmission s WHERE s.assignment.course.id IN :courseIds AND s.submittedAt IS NOT NULL "
+            + "ORDER BY s.submittedAt DESC")
+    List<SubmissionEvent> findRecentSubmitted(@Param("courseIds") Collection<Long> courseIds, Pageable pageable);
+
+    /** Gradings by the teacher (auto-graded answers are already in the feed as submissions). */
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$SubmissionEvent("
+            + "s.student.fullName, s.assignment.course.id, s.assignment.course.name, s.assignment.title, s.commentedAt) "
+            + "FROM AssignmentSubmission s WHERE s.assignment.course.id IN :courseIds AND s.commentedAt IS NOT NULL "
+            + "ORDER BY s.commentedAt DESC")
+    List<SubmissionEvent> findRecentTeacherGraded(@Param("courseIds") Collection<Long> courseIds, Pageable pageable);
+
+    /** Submissions of some students to some courses in [from, to), newest first: the teachers' learning log. */
+    @EntityGraph(attributePaths = {"assignment", "assignment.course"})
+    @Query(value = "SELECT s FROM AssignmentSubmission s WHERE s.student.id IN :studentIds "
+            + "AND s.assignment.course.id IN :courseIds AND s.submittedAt >= :from AND s.submittedAt < :to "
+            + "ORDER BY s.submittedAt DESC, s.id DESC",
+            countQuery = "SELECT COUNT(s) FROM AssignmentSubmission s WHERE s.student.id IN :studentIds "
+                    + "AND s.assignment.course.id IN :courseIds AND s.submittedAt >= :from AND s.submittedAt < :to")
+    Page<AssignmentSubmission> findLog(@Param("studentIds") Collection<Long> studentIds,
+            @Param("courseIds") Collection<Long> courseIds,
+            @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable pageable);
 }

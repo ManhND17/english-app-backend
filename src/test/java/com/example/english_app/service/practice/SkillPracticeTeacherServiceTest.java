@@ -13,13 +13,17 @@ import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.data.domain.Page;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -68,5 +72,18 @@ class SkillPracticeTeacherServiceTest {
         assertThatThrownBy(() -> service.attempt(2L, 7L, 501L))
                 .extracting("errorCode").isEqualTo(ErrorCode.ATTEMPT_NOT_FOUND);
         verifyNoInteractions(skillExerciseService);
+    }
+
+    @Test
+    void catalogSearchesTheTitleWithATrimmedKeywordAndIgnoresABlankOne() {
+        when(exerciseRepository.findPublished(any(), any(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
+
+        service.catalog(PracticeSkill.READING, null, null, null, "  farm  ", 0, 20);
+        service.catalog(PracticeSkill.LISTENING, null, null, null, "   ", 0, 20);
+
+        verify(exerciseRepository).findPublished(org.mockito.ArgumentMatchers.eq(PracticeSkill.READING), isNull(), isNull(),
+                isNull(), org.mockito.ArgumentMatchers.eq("farm"), isNull(), any());
+        verify(exerciseRepository).findPublished(org.mockito.ArgumentMatchers.eq(PracticeSkill.LISTENING), isNull(), isNull(),
+                isNull(), isNull(), isNull(), any());
     }
 }

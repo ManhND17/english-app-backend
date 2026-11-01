@@ -38,6 +38,13 @@ public class TtsGenerationService {
     @Value("${elevenlabs.default-voice-id:pNInz6obpgDQGcFmaJgB}")
     private String defaultVoiceId;
 
+    /**
+     * Model of the speaking partner's voice. The replies are two or three sentences, so the most natural model costs
+     * little extra time; eleven_flash_v2_5 or eleven_turbo_v2_5 can be set if latency matters more.
+     */
+    @Value("${elevenlabs.speaking-model-id:eleven_multilingual_v2}")
+    private String speakingModelId = "eleven_multilingual_v2";
+
     @Value("${elevenlabs.api-url}")
     private String apiUrl;
 
@@ -92,7 +99,7 @@ public class TtsGenerationService {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(
                         objectMapper.writeValueAsString(Map.of(
-                            "text", text, "model_id", "eleven_multilingual_v2",
+                            "text", text, "model_id", speakingModelId,
                             "voice_settings", Map.of("stability", 0.5, "similarity_boost", 0.75)))))
                     .build();
             var response = audioHttpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());

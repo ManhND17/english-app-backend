@@ -126,6 +126,7 @@ public class AssignmentSubmissionService {
                 .orElseThrow(() -> ErrorCode.INVALID_REQUEST.toException());
         submission.setScore(BigDecimal.valueOf(score));
         submission.setStatus(AssignmentSubmissionStatus.GRADED);
+        submission.setGradedAt(LocalDateTime.now());
         submission.setGradingRevision(submission.getGradingRevision() + 1);
         AssignmentSubmission graded = submissionRepository.save(submission);
         learningActivityEvents.assignmentGraded(graded);
@@ -159,6 +160,7 @@ public class AssignmentSubmissionService {
         submission.setTeacherAudioCommentUrl(request.getTeacherAudioCommentUrl());
         submission.setStatus(request.getStatus());
         submission.setCommentedAt(LocalDateTime.now());
+        submission.setGradedAt(submission.getCommentedAt());
 
         AssignmentSubmission savedSubmission = submissionRepository.save(submission);
         learningActivityEvents.assignmentGraded(savedSubmission);

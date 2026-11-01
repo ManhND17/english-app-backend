@@ -75,4 +75,17 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
 
         Long getActivities();
     }
+
+    /** Daily rows of several students in [from, to]. */
+    java.util.List<StudentDailyActivity> findByStudentIdInAndActivityDateBetween(
+            java.util.Collection<Long> studentIds, LocalDate from, LocalDate to);
+
+    /** The last day each student did anything. */
+    record LastActiveDay(Long studentId, LocalDate day) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.adaptive.StudentDailyActivityRepository$LastActiveDay("
+            + "s.studentId, MAX(s.activityDate)) FROM StudentDailyActivity s "
+            + "WHERE s.studentId IN :studentIds AND s.activityCount > 0 GROUP BY s.studentId")
+    java.util.List<LastActiveDay> findLastActiveDays(@Param("studentIds") java.util.Collection<Long> studentIds);
 }

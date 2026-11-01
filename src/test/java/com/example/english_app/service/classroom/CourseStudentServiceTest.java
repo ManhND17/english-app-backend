@@ -2,6 +2,7 @@ package com.example.english_app.service.classroom;
 
 import com.example.english_app.dto.request.classroom.CourseStudentRequest;
 import com.example.english_app.dto.request.classroom.UpdateCourseStudentStatusRequest;
+import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentResponse;
 import com.example.english_app.dto.response.classroom.CourseStudentSummaryResponse;
 import com.example.english_app.entity.classroom.Course;
@@ -293,5 +294,35 @@ class CourseStudentServiceTest {
         CourseStudentRequest request = new CourseStudentRequest();
         request.setStudentId(studentId);
         return request;
+    }
+
+    @Test
+    void aStudentSeesACourseTheyAreActiveIn() {
+        Course course = Course.builder().id(5L).name("IELTS 5.0").isActive(true).build();
+        CourseResponse response = CourseResponse.builder().id(5L).name("IELTS 5.0").build();
+        when(courseRepository.findById(5L)).thenReturn(java.util.Optional.of(course));
+        when(classroomMapper.toCourseResponse(course)).thenReturn(response);
+
+        assertSame(response, service.getCourseForStudent(7L, 5L));
+        verify(courseAccessService).requireActiveStudent(7L, course);
+    }
+
+    @Test
+    void aCourseTheStudentIsNotInIsRefused() {
+        Course course = Course.builder().id(5L).isActive(true).build();
+        when(courseRepository.findById(5L)).thenReturn(java.util.Optional.of(course));
+        org.mockito.Mockito.doThrow(ErrorCode.STUDENT_NOT_IN_COURSE.toException())
+                .when(courseAccessService).requireActiveStudent(7L, course);
+
+        assertThrows(AppException.class, () -> service.getCourseForStudent(7L, 5L));
+        verify(classroomMapper, org.mockito.Mockito.never()).toCourseResponse(any());
+    }
+
+    @Test
+    void anUnknownCourseIsNotFound() {
+        when(courseRepository.findById(5L)).thenReturn(java.util.Optional.empty());
+
+        AppException error = assertThrows(AppException.class, () -> service.getCourseForStudent(7L, 5L));
+        assertEquals(ErrorCode.COURSE_NOT_FOUND, error.getErrorCode());
     }
 }

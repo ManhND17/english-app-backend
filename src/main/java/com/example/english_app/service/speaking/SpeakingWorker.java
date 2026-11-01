@@ -29,6 +29,7 @@ public class SpeakingWorker {
     private final SpeakingStore store;
     private final SpeakingJson json;
     private final SpeakingAiClient ai;
+    private final SpeakingTranscriber transcriber;
     private final AudioMetricsService metrics;
     private final TtsGenerationService tts;
     private final CloudinaryService cloudinary;
@@ -106,7 +107,7 @@ public class SpeakingWorker {
                 Double duration = null;
 
                 if (turn.getAudioData() != null) {
-                    SpeakingAiClient.Transcription result = ai.transcribe(turn.getAudioData(), turn.getAudioContentType());
+                    SpeakingAiClient.Transcription result = transcriber.transcribe(turn.getAudioData(), turn.getAudioContentType());
                     transcript = result.text();
                     duration = result.durationSeconds();
                 }

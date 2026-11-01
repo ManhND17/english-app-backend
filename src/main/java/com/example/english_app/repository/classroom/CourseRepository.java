@@ -33,4 +33,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     boolean existsByTeacherId(Long teacherId);
 
     List<Course> findAllByIsActiveTrue();
+
+    /** Every course a teacher runs, for the teacher dashboard. */
+    List<Course> findByTeacherIdOrderByIdAsc(Long teacherId);
 }

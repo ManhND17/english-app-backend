@@ -14,6 +14,9 @@ Contract chuyên biệt:
 - Custom speaking scenarios: [module_3/custom_scenario_mobile_guide.md](module_3/custom_scenario_mobile_guide.md)
 - Luyện Đọc · Nghe · Ngữ pháp: [LRG/skill_practice_mobile_guide.md](LRG/skill_practice_mobile_guide.md)
 - Thông báo và push: [notifications_mobile_guide.md](notifications_mobile_guide.md)
+- Lớp học (lớp, giáo trình, tài liệu, bài tập, nộp bài): [classroom_mobile_guide.md](classroom_mobile_guide.md)
+- Kiểm tra cuối khóa, báo cáo và lộ trình tiếp theo: [final_assessment/final_assessment_mobile_guide.md](final_assessment/final_assessment_mobile_guide.md)
+- Lịch sử lộ trình và bài kiểm tra (xem lại từng câu): [student_history_mobile_guide.md](student_history_mobile_guide.md)
 
 ## 1. Quy ước chung
 

@@ -242,6 +242,17 @@ public class CourseStudentService {
         return PageResponse.of(userPage, content);
     }
 
+    /**
+     * One course of the student, as in their course list: for screens opened straight from a notification or a link.
+     * Only a course they are ACTIVE in, that is open and that their plan covers (CourseAccessService.requireActiveStudent).
+     */
+    public CourseResponse getCourseForStudent(Long studentId, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        courseAccessService.requireActiveStudent(studentId, course);
+        return classroomMapper.toCourseResponse(course);
+    }
+
     public PageResponse<CourseResponse> getCoursesByStudent(Long studentId, Pageable pageable) {
         Page<CourseStudent> coursePage = courseStudentRepository.findAllByStudentIdAndStatus(
                 studentId, ClassStudentStatus.ACTIVE, pageable);

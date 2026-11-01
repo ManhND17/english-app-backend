@@ -113,4 +113,36 @@ class SpeakingAiClientTest {
         assertThatThrownBy(() -> SpeakingAiClient.validateCorrections(invalid, "I went yesterday."))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void geminiTranscriptionAsksForMinimalThinkingAndFallsBackWhenTheModelRejectsIt() throws Exception {
+        var bodies = new ArrayList<String>();
+        server.createContext("/models/", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            bodies.add(body);
+            byte[] bytes = body.contains("thinkingConfig")
+                    ? "{\"error\":{\"code\":400}}".getBytes(StandardCharsets.UTF_8)
+                    : "{\"candidates\":[{\"finishReason\":\"STOP\",\"content\":{\"parts\":[{\"text\":\"{\\\"text\\\":\\\"hello there\\\"}\"}]}}]}"
+                            .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(body.contains("thinkingConfig") ? 400 : 200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        ReflectionTestUtils.setField(client, "provider", "gemini");
+        ReflectionTestUtils.setField(client, "geminiApiKey", "test-only");
+        ReflectionTestUtils.setField(client, "geminiApiUrl",
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/models/test:generateContent");
+
+        var first = client.transcribe(new byte[]{1, 2, 3}, "audio/wav");
+        var second = client.transcribe(new byte[]{1, 2, 3}, "audio/wav");
+
+        assertThat(first.text()).isEqualTo("hello there");
+        assertThat(second.text()).isEqualTo("hello there");
+        assertThat(bodies.get(0)).contains("\"thinkingLevel\":\"minimal\"");
+        assertThat(bodies.get(1)).doesNotContain("thinkingConfig");
+        // Once rejected, the setting is no longer sent.
+        assertThat(bodies).hasSize(3);
+        assertThat(bodies.get(2)).doesNotContain("thinkingConfig");
+    }
 }

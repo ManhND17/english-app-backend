@@ -68,6 +68,10 @@ public class AssignmentSubmission {
     @Column(name = "commented_at")
     private LocalDateTime commentedAt;
 
+    /** When the current grade was given: on submit for auto-graded skill exercises, else when the teacher graded. */
+    @Column(name = "graded_at")
+    private LocalDateTime gradedAt;
+
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
