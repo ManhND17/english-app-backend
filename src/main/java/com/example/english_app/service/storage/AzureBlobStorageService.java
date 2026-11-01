@@ -9,6 +9,7 @@ import com.azure.storage.blob.models.PublicAccessType;
 import com.example.english_app.config.AzureBlobStorageConfig;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.storage.StoredFileRepository.StoredFile;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -16,11 +17,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayInputStream;
 import java.util.UUID;
-import com.example.english_app.repository.storage.StoredFileRepository.StoredFile;
 
-/**
- * Service quản lý upload và lưu trữ file tĩnh (Audio/Media) trên Azure Blob Storage.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -33,7 +30,7 @@ public class AzureBlobStorageService {
 
     @PostConstruct
     void init() {
-        if (blobConfig.connectionString() != null && !blobConfig.connectionString().isBlank()) {
+        if (isConfigured()) {
             try {
                 this.blobServiceClient = new BlobServiceClientBuilder()
                         .connectionString(blobConfig.connectionString())
@@ -43,7 +40,6 @@ public class AzureBlobStorageService {
                 this.containerClient = blobServiceClient.getBlobContainerClient(containerName);
 
                 if (!this.containerClient.exists()) {
-                    // Tạo container và cấp quyền đọc Public cho Anonymous Blobs
                     this.containerClient.createWithResponse(null, PublicAccessType.BLOB, null, null);
                     log.info("Created Azure Blob container: {}", containerName);
                 } else {
@@ -57,14 +53,10 @@ public class AzureBlobStorageService {
         }
     }
 
-    /**
-     * Upload mảng byte âm thanh lên Azure Blob Storage và trả về Public URL.
-     *
-     * @param blobPath    Tên đường dẫn trên blob (VD: "audio/phonemes/i_male.mp3")
-     * @param audioBytes  Nội dung file
-     * @param contentType Content-Type (VD: "audio/mpeg")
-     * @return Public URL truy cập file từ Frontend/CDN
-     */
+    public boolean isConfigured() {
+        return blobConfig.connectionString() != null && !blobConfig.connectionString().isBlank();
+    }
+
     public String uploadAudio(String blobPath, byte[] audioBytes, String contentType) {
         ensureInitialized();
         if (blobPath == null || blobPath.isBlank()) throw new IllegalArgumentException("Blob path is required");
@@ -103,7 +95,7 @@ public class AzureBlobStorageService {
 
     private void ensureInitialized() {
         if (containerClient == null) {
-            if (blobConfig.connectionString() == null || blobConfig.connectionString().isBlank()) {
+            if (!isConfigured()) {
                 throw new IllegalStateException("Azure Blob Storage connection string is missing. Please set AZURE_STORAGE_CONNECTION_STRING in your environment.");
             }
             init();

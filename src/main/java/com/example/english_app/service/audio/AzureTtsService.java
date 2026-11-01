@@ -14,9 +14,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
-/**
- * Service gọi Azure Text-to-Speech (TTS) REST API để sinh giọng đọc chuẩn bản ngữ từ văn bản hoặc ký hiệu IPA.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -24,6 +21,9 @@ public class AzureTtsService {
 
     public static final String VOICE_MALE_US = "en-US-GuyNeural";
     public static final String VOICE_FEMALE_US = "en-US-AriaNeural";
+    public static final String VOICE_JENNY_US = "en-US-JennyNeural";
+    public static final String VOICE_MALE_UK = "en-GB-RyanNeural";
+    public static final String VOICE_FEMALE_UK = "en-GB-SoniaNeural";
 
     private final AzureSpeechConfig azureSpeechConfig;
     private HttpClient httpClient;
@@ -35,21 +35,17 @@ public class AzureTtsService {
                 .build();
     }
 
-    /**
-     * Chuyển đổi một từ hoặc câu tiếng Anh thành file âm thanh MP3.
-     *
-     * @param text      Từ vựng hoặc câu cần đọc
-     * @param voiceName Tên giọng đọc (VD: VOICE_MALE_US hoặc VOICE_FEMALE_US)
-     * @return Mảng byte chứa định dạng MP3
-     */
     public byte[] synthesizeWord(String text, String voiceName) {
+        String resolvedVoice = (voiceName != null && !voiceName.isBlank()) ? voiceName : VOICE_MALE_US;
+        String locale = resolvedVoice.startsWith("en-GB") ? "en-GB" : "en-US";
         String ssml = String.format(
-                "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>" +
+                "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='%s'>" +
                 "  <voice name='%s'>" +
                 "    <prosody rate='-5%%'>%s</prosody>" +
                 "  </voice>" +
                 "</speak>",
-                voiceName != null ? voiceName : VOICE_MALE_US,
+                locale,
+                resolvedVoice,
                 escapeXml(text)
         );
 
@@ -66,15 +62,7 @@ public class AzureTtsService {
         return callTtsApiWithRetry(ssml, timeout);
     }
 
-    /**
-     * Chuyển đổi âm vị IPA thành âm thanh MP3 chuẩn xác bằng thẻ SSML phoneme.
-     *
-     * @param ipaSymbol Ký hiệu IPA (VD: "iː", "ʃ", "æ")
-     * @param voiceName Tên giọng đọc (VD: VOICE_MALE_US hoặc VOICE_FEMALE_US)
-     * @return Mảng byte MP3
-     */
     public byte[] synthesizePhoneme(String ipaSymbol, String voiceName) {
-        // Dùng thẻ SSML phoneme với bảng mã alphabet="ipa"
         String cleanIpa = ipaSymbol.replace("/", "").trim();
         String ssml = String.format(
                 "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>" +
