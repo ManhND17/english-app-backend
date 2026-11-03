@@ -10,9 +10,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.net.URI;
@@ -20,55 +18,33 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
-/**
- * Implementation của {@link AudioAssessmentPort} sử dụng
- * Azure Cognitive Services Pronunciation Assessment REST API.
- *
- * <p><b>Flow:</b>
- * <ol>
- *   <li>Validate magic bytes (WAV / WebM / OGG) → throw nếu format không hợp lệ.
- *   <li>Xác định Content-Type dựa vào format đã phát hiện.
- *   <li>Xây dựng Pronunciation-Assessment header (base64 JSON).
- *   <li>Gọi Azure REST API với timeout cứng = {@code azure.speech.timeout-seconds}.
- *   <li>Parse kết quả → tính overallScore → phân loại màu.
- *   <li>Nếu timeout hoặc lỗi Azure → trả về {@code UNAVAILABLE} (không throw).
- * </ol>
- *
- * <p><b>Thread-safety:</b> {@code HttpClient} là thread-safe, có thể tái sử dụng.
- */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class AzureAudioAnalysisService implements AudioAssessmentPort {
 
-    // ─── Magic bytes ──────────────────────────────────────────────────────────
-
-    private static final byte[] WAV_MAGIC  = {0x52, 0x49, 0x46, 0x46};        // "RIFF"
+    private static final byte[] WAV_MAGIC  = {0x52, 0x49, 0x46, 0x46};
     private static final byte[] WEBM_MAGIC = {0x1A, 0x45, (byte) 0xDF, (byte) 0xA3};
-    private static final byte[] OGG_MAGIC  = {0x4F, 0x67, 0x67, 0x53};        // "OggS"
-
-    // ─── Azure API constants ──────────────────────────────────────────────────
+    private static final byte[] OGG_MAGIC  = {0x4F, 0x67, 0x67, 0x53};
 
     private static final String SUBSCRIPTION_KEY_HEADER   = "Ocp-Apim-Subscription-Key";
     private static final String PRONUNCIATION_ASSESS_HEADER = "Pronunciation-Assessment";
     private static final String STT_PATH =
             "/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed";
 
-    // ─── Score thresholds ─────────────────────────────────────────────────────
-
     private static final int COLOR_GREEN_THRESHOLD  = 80;
     private static final int COLOR_YELLOW_THRESHOLD = 60;
 
-    // Trọng số cho overallScore: pronunciation = 50%, accuracy = 30%, completeness = 20%
     private static final double WEIGHT_PRON         = 0.50;
     private static final double WEIGHT_ACCURACY     = 0.30;
     private static final double WEIGHT_COMPLETENESS = 0.20;
-
-    // ─── Dependencies ─────────────────────────────────────────────────────────
 
     private final AzureSpeechConfig azureSpeechConfig;
     private final ObjectMapper objectMapper;
@@ -82,15 +58,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
                 .build();
     }
 
-    // ─── Public API (AudioAssessmentPort) ────────────────────────────────────
-
-    /**
-     * {@inheritDoc}
-     *
-     * <p>Luôn trả về kết quả — không bao giờ throw exception ra ngoài.
-     * Mọi lỗi (timeout, Azure error, parse error) đều được catch và trả về
-     * {@code status = "UNAVAILABLE"}.
-     */
     @Override
     public PronunciationScoreResult assess(byte[] audioBytes, String referenceText) {
         validateNotEmpty(audioBytes, referenceText);
@@ -109,8 +76,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         }
     }
 
-    // ─── Validation ───────────────────────────────────────────────────────────
-
     private void validateNotEmpty(byte[] audioBytes, String referenceText) {
         if (audioBytes == null || audioBytes.length < 4) {
             throw new AppException(ErrorCode.AUDIO_EMPTY_OR_CORRUPT);
@@ -123,14 +88,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         }
     }
 
-    // ─── Format detection (magic bytes) ───────────────────────────────────────
-
-    /**
-     * Nhận diện format audio từ 4 byte đầu tiên (magic bytes).
-     * Bảo vệ khỏi tấn công file giả mạo extension.
-     *
-     * @throws AppException UNSUPPORTED_AUDIO_FORMAT nếu format không được hỗ trợ.
-     */
     private AudioFormat detectFormat(byte[] audioBytes) {
         byte[] header = Arrays.copyOf(audioBytes, 4);
 
@@ -150,16 +107,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         throw new AppException(ErrorCode.UNSUPPORTED_AUDIO_FORMAT);
     }
 
-    // ─── Azure API call ───────────────────────────────────────────────────────
-
-    /**
-     * Gọi Azure Pronunciation Assessment REST API.
-     *
-     * <p>API docs:
-     * https://learn.microsoft.com/azure/ai-services/speech-service/rest-speech-to-text
-     *
-     * @throws Exception nếu HTTP call thất bại hoặc timeout — được xử lý bởi caller.
-     */
     private String callAzureApi(byte[] audioBytes, String referenceText, AudioFormat format)
             throws Exception {
 
@@ -187,17 +134,13 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         return response.body();
     }
 
-    /**
-     * Xây dựng giá trị của header {@code Pronunciation-Assessment}.
-     *
-     * <p>Cấu trúc: JSON config → UTF-8 bytes → Base64 encode.
-     */
     private String buildPronunciationAssessHeader(String referenceText) {
         try {
             Map<String, Object> config = Map.of(
                     "ReferenceText",  referenceText,
                     "GradingSystem",  "HundredMark",
                     "Granularity",    "Phoneme",
+                    "PhonemeAlphabet", "IPA",
                     "EnableMiscue",   false
             );
             String json = objectMapper.writeValueAsString(config);
@@ -207,27 +150,7 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         }
     }
 
-    // ─── Response parsing ─────────────────────────────────────────────────────
-
-    /**
-     * Parse JSON response của Azure Pronunciation Assessment.
-     *
-     * <p>Response structure:
-     * <pre>
-     * {
-     *   "RecognitionStatus": "Success",
-     *   "NBest": [{
-     *     "PronunciationAssessment": {
-     *       "AccuracyScore":     95.0,
-     *       "FluencyScore":      90.0,
-     *       "CompletenessScore": 100.0,
-     *       "PronScore":         92.0
-     *     }
-     *   }]
-     * }
-     * </pre>
-     */
-    private PronunciationScoreResult parseResponse(String responseBody, String word) {
+    PronunciationScoreResult parseResponse(String responseBody, String word) {
         try {
             JsonNode root = objectMapper.readTree(responseBody);
 
@@ -261,7 +184,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
                 completenessScore = (short) Math.round(nBest.path("CompletenessScore").asDouble(100.0));
             }
 
-            // Fallback từ mảng Words nếu accuracyScore vẫn là 0
             if (accuracyScore == 0 && nBest.has("Words") && nBest.path("Words").size() > 0) {
                 JsonNode firstWordNode = nBest.path("Words").get(0).path("PronunciationAssessment");
                 if (!firstWordNode.isMissingNode()) {
@@ -272,7 +194,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
                 }
             }
 
-            // Fallback từ Confidence nếu Azure không trả accuracy score
             if (accuracyScore == 0 && nBest.has("Confidence")) {
                 double conf = nBest.path("Confidence").asDouble(0);
                 if (conf > 0) {
@@ -280,6 +201,52 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
                     pronScore = accuracyScore;
                     fluencyScore = accuracyScore;
                     completenessScore = 100;
+                }
+            }
+
+            List<PronunciationScoreResult.PhonemeDetailResult> phonemes = new ArrayList<>();
+            List<PronunciationScoreResult.SyllableDetailResult> syllables = new ArrayList<>();
+
+            JsonNode wordsNode = nBest.path("Words");
+            if (wordsNode.isArray() && !wordsNode.isEmpty()) {
+                JsonNode targetWordNode = null;
+                if (wordsNode.size() == 1) {
+                    targetWordNode = wordsNode.get(0);
+                } else {
+                    for (JsonNode candidate : wordsNode) {
+                        if (word != null && word.equalsIgnoreCase(candidate.path("Word").asText(""))) {
+                            targetWordNode = candidate;
+                            break;
+                        }
+                    }
+                    if (targetWordNode == null) {
+                        targetWordNode = wordsNode.get(0);
+                    }
+                }
+
+                JsonNode syllablesNode = targetWordNode.path("Syllables");
+                if (syllablesNode.isArray()) {
+                    for (JsonNode sNode : syllablesNode) {
+                        String syllable = sNode.path("Syllable").asText(null);
+                        JsonNode sAssess = sNode.path("PronunciationAssessment");
+                        Short sScore = sAssess.has("AccuracyScore") ? (short) Math.round(sAssess.path("AccuracyScore").asDouble(0)) : null;
+                        if (syllable != null && !syllable.isBlank()) {
+                            syllables.add(new PronunciationScoreResult.SyllableDetailResult(syllable, sScore));
+                        }
+                    }
+                }
+
+                JsonNode phonemesNode = targetWordNode.path("Phonemes");
+                if (phonemesNode.isArray()) {
+                    for (JsonNode pNode : phonemesNode) {
+                        String phoneme = pNode.path("Phoneme").asText(null);
+                        JsonNode pAssess = pNode.path("PronunciationAssessment");
+                        Short pScore = pAssess.has("AccuracyScore") ? (short) Math.round(pAssess.path("AccuracyScore").asDouble(0)) : null;
+                        String pErrorType = pAssess.has("ErrorType") ? pAssess.path("ErrorType").asText(null) : null;
+                        if (phoneme != null && !phoneme.isBlank()) {
+                            phonemes.add(new PronunciationScoreResult.PhonemeDetailResult(phoneme, pScore, pErrorType));
+                        }
+                    }
                 }
             }
 
@@ -298,6 +265,8 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
                     .scoreColor(scoreColor)
                     .scoreLevel(scoreLevel)
                     .status("SCORED")
+                    .phonemes(phonemes)
+                    .syllables(syllables)
                     .build();
 
         } catch (Exception e) {
@@ -306,12 +275,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         }
     }
 
-    // ─── Score helpers ────────────────────────────────────────────────────────
-
-    /**
-     * Tính điểm tổng hợp theo trọng số:
-     * 50% PronScore + 30% AccuracyScore + 20% CompletenessScore
-     */
     private short calculateOverallScore(short pronScore, short accuracyScore, short completenessScore) {
         double overall = (pronScore * WEIGHT_PRON)
                        + (accuracyScore * WEIGHT_ACCURACY)
@@ -319,10 +282,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         return (short) Math.round(overall);
     }
 
-    /**
-     * Phân loại màu hiển thị dựa trên điểm tổng hợp.
-     * GREEN ≥ 80, YELLOW 60-79, RED < 60.
-     */
     private String classifyColor(short score) {
         if (score >= COLOR_GREEN_THRESHOLD)  return "GREEN";
         if (score >= COLOR_YELLOW_THRESHOLD) return "YELLOW";
@@ -335,7 +294,6 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
         return "NEEDS_PRACTICE";
     }
 
-    /** Kết quả fallback khi Azure không khả dụng hoặc timeout. */
     private PronunciationScoreResult buildUnavailableResult(String word) {
         return PronunciationScoreResult.builder()
                 .word(word)
@@ -346,12 +304,11 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
                 .scoreColor("NONE")
                 .scoreLevel("NONE")
                 .status("UNAVAILABLE")
+                .phonemes(Collections.emptyList())
+                .syllables(Collections.emptyList())
                 .build();
     }
 
-    // ─── Inner enum ───────────────────────────────────────────────────────────
-
-    /** Các format audio được hỗ trợ, map với Content-Type tương ứng cho Azure. */
     private enum AudioFormat {
         WAV  ("audio/wav; codecs=audio/pcm; samplerate=16000"),
         WEBM ("audio/webm; codecs=opus"),

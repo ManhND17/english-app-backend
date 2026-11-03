@@ -205,7 +205,7 @@ sequenceDiagram
   - **Response (200 OK):**
     ```json
     {
-      "code": 1000,
+      "success": true,
       "message": "Thành công",
       "data": {
         "practiceId": 1205,
@@ -216,6 +216,20 @@ sequenceDiagram
         "fluencyScore": 82,
         "completenessScore": 100,
         "stressCorrect": true,
+        "syllables": [
+          {
+            "syllable": "ʃiː",
+            "accuracyScore": 88,
+            "scoreLevel": "EXCELLENT",
+            "color": "GREEN"
+          },
+          {
+            "syllable": "p",
+            "accuracyScore": 55,
+            "scoreLevel": "NEEDS_PRACTICE",
+            "color": "RED"
+          }
+        ],
         "phonemes": [
           {
             "phoneme": "ʃ",

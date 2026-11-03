@@ -324,6 +324,62 @@ class IpaPronunciationServiceImplTest {
                 .isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class)).isTrue();
     }
 
+    @Test
+    void assess_azureReturnsPhonemesAndSyllables_mapsToDetailedResponse() {
+        IpaExampleWord helloWord = IpaExampleWord.builder()
+                .id(20L)
+                .word("hello")
+                .ipaTranscription("həˈloʊ")
+                .build();
+        given(exampleWordRepository.findById(20L)).willReturn(Optional.of(helloWord));
+        given(audioAssessmentPort.assess(any(), eq("hello"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("hello")
+                        .overallScore((short) 92)
+                        .accuracyScore((short) 90)
+                        .fluencyScore((short) 85)
+                        .completenessScore((short) 100)
+                        .scoreColor("GREEN")
+                        .scoreLevel("EXCELLENT")
+                        .status("SCORED")
+                        .phonemes(List.of(
+                                new PronunciationScoreResult.PhonemeDetailResult("h", (short) 98, null),
+                                new PronunciationScoreResult.PhonemeDetailResult("ə", (short) 90, null),
+                                new PronunciationScoreResult.PhonemeDetailResult("l", (short) 85, null),
+                                new PronunciationScoreResult.PhonemeDetailResult("oʊ", (short) 55, "Mispronunciation")
+                        ))
+                        .syllables(List.of(
+                                new PronunciationScoreResult.SyllableDetailResult("hə", (short) 95),
+                                new PronunciationScoreResult.SyllableDetailResult("loʊ", (short) 88)
+                        ))
+                        .build()
+        );
+
+        PronunciationResultResponse result = pronunciationService.assess(1L, 20L, audioFile);
+
+        assertThat(result.overallScore()).isEqualTo((short) 92);
+        assertThat(result.scoreLevel()).isEqualTo("EXCELLENT");
+        assertThat(result.stressCorrect()).isTrue();
+
+        assertThat(result.syllables()).hasSize(2);
+        assertThat(result.syllables().get(0).syllable()).isEqualTo("hə");
+        assertThat(result.syllables().get(0).accuracyScore()).isEqualTo((short) 95);
+        assertThat(result.syllables().get(0).color()).isEqualTo("GREEN");
+        assertThat(result.syllables().get(1).syllable()).isEqualTo("loʊ");
+        assertThat(result.syllables().get(1).accuracyScore()).isEqualTo((short) 88);
+
+        assertThat(result.phonemes()).hasSize(4);
+        assertThat(result.phonemes().get(0).phoneme()).isEqualTo("h");
+        assertThat(result.phonemes().get(0).accuracyScore()).isEqualTo((short) 98);
+        assertThat(result.phonemes().get(0).color()).isEqualTo("GREEN");
+        assertThat(result.phonemes().get(3).phoneme()).isEqualTo("oʊ");
+        assertThat(result.phonemes().get(3).accuracyScore()).isEqualTo((short) 55);
+        assertThat(result.phonemes().get(3).color()).isEqualTo("RED");
+        assertThat(result.phonemes().get(3).errorType()).isEqualTo("Mispronunciation");
+
+        verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
+    }
+
     private static WordMaxScoreProjection wordScore(Long refId, Short maxScore) {
         return new WordMaxScoreProjection() {
             @Override

@@ -2,11 +2,6 @@ package com.example.english_app.dto.response.ipa;
 
 import java.io.Serializable;
 
-/**
- * Kết quả đánh giá của một âm vị (phoneme) trong từ được luyện tập.
- * Hỗ trợ các trường mới theo đề xuất Section 4.7 & 4.8 FE report:
- * expectedPhoneme, recognizedPhoneme, errorType, correctionHint, scoreLevel.
- */
 public record PhonemeScoreDto(
         String phoneme,
         String expectedPhoneme,
@@ -21,14 +16,47 @@ public record PhonemeScoreDto(
 
     public PhonemeScoreDto(String phoneme, Short accuracyScore, String color) {
         this(
-            phoneme,
-            phoneme,
-            phoneme,
-            accuracyScore,
-            accuracyScore != null && accuracyScore < 60 ? "SUBSTITUTION" : "NONE",
-            accuracyScore != null && accuracyScore < 60 ? "Chú ý phát âm rõ và đúng khẩu hình của âm này" : null,
-            accuracyScore != null && accuracyScore >= 80 ? "EXCELLENT" : (accuracyScore != null && accuracyScore >= 60 ? "GOOD" : "NEEDS_PRACTICE"),
-            color
+                phoneme,
+                phoneme,
+                phoneme,
+                accuracyScore,
+                accuracyScore != null && accuracyScore < 60 ? "SUBSTITUTION" : "NONE",
+                accuracyScore != null && accuracyScore < 60 ? "Chú ý phát âm rõ và đúng khẩu hình của âm này" : null,
+                classifyScoreLevel(accuracyScore),
+                color
         );
+    }
+
+    public PhonemeScoreDto(String phoneme, Short accuracyScore, String errorType, String color) {
+        this(
+                phoneme,
+                phoneme,
+                phoneme,
+                accuracyScore,
+                normalizeErrorType(errorType, accuracyScore),
+                accuracyScore != null && accuracyScore < 60 ? "Chú ý phát âm rõ và đúng khẩu hình của âm này" : null,
+                classifyScoreLevel(accuracyScore),
+                color
+        );
+    }
+
+    private static String normalizeErrorType(String errorType, Short accuracyScore) {
+        if (errorType != null && !errorType.isBlank() && !"None".equalsIgnoreCase(errorType)) {
+            return errorType;
+        }
+        return accuracyScore != null && accuracyScore < 60 ? "SUBSTITUTION" : "NONE";
+    }
+
+    private static String classifyScoreLevel(Short score) {
+        if (score == null) {
+            return "NONE";
+        }
+        if (score >= 80) {
+            return "EXCELLENT";
+        }
+        if (score >= 60) {
+            return "GOOD";
+        }
+        return "NEEDS_PRACTICE";
     }
 }

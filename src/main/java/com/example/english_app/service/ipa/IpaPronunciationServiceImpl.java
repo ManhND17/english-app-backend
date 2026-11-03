@@ -3,6 +3,7 @@ package com.example.english_app.service.ipa;
 import com.example.english_app.dto.response.PronunciationScoreResult;
 import com.example.english_app.dto.response.ipa.PhonemeScoreDto;
 import com.example.english_app.dto.response.ipa.PronunciationResultResponse;
+import com.example.english_app.dto.response.ipa.SyllableScoreDto;
 import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.ipa.PronunciationPracticeLog;
 import com.example.english_app.exception.AppException;
@@ -63,13 +64,35 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
             throw new AppException(ErrorCode.PRONUNCIATION_UNAVAILABLE);
         }
 
-        Boolean stressCorrect = calculateStressCorrect(exampleWord.getWord(), azureResult.getOverallScore());
         String scoreColor = azureResult.getScoreColor() != null ? azureResult.getScoreColor() : "GRAY";
-        List<PhonemeScoreDto> phonemes = List.of(new PhonemeScoreDto(
-                exampleWord.getIpaTranscription(),
-                azureResult.getAccuracyScore(),
-                scoreColor
-        ));
+
+        List<PhonemeScoreDto> phonemes;
+        if (azureResult.getPhonemes() != null && !azureResult.getPhonemes().isEmpty()) {
+            phonemes = azureResult.getPhonemes().stream()
+                    .map(p -> new PhonemeScoreDto(
+                            p.phoneme(),
+                            p.accuracyScore(),
+                            p.errorType(),
+                            classifyColor(p.accuracyScore())
+                    ))
+                    .toList();
+        } else {
+            phonemes = List.of(new PhonemeScoreDto(
+                    exampleWord.getIpaTranscription(),
+                    azureResult.getAccuracyScore(),
+                    scoreColor
+            ));
+        }
+
+        List<SyllableScoreDto> syllables = (azureResult.getSyllables() != null && !azureResult.getSyllables().isEmpty())
+                ? azureResult.getSyllables().stream()
+                        .map(s -> new SyllableScoreDto(s.syllable(), s.accuracyScore()))
+                        .toList()
+                : List.of();
+
+        int syllableCount = !syllables.isEmpty() ? syllables.size() : countSyllables(exampleWord.getWord());
+        Boolean stressCorrect = calculateStressCorrect(syllableCount, azureResult.getOverallScore());
+
         String phonemeJson = serializeToJson(phonemes);
 
         Short phonemeId = exampleWord.getPhoneme() != null ? exampleWord.getPhoneme().getId() : null;
@@ -95,7 +118,8 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
                 azureResult.getFluencyScore(),
                 azureResult.getCompletenessScore(),
                 stressCorrect,
-                phonemes
+                phonemes,
+                syllables
         );
     }
 
@@ -128,9 +152,7 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
         }
     }
 
-    // Azure FullText granularity omits syllable stress; overallScore >= 70 proxies stress accuracy on multi-syllable words.
-    private Boolean calculateStressCorrect(String word, Short overallScore) {
-        int syllableCount = countSyllables(word);
+    private Boolean calculateStressCorrect(int syllableCount, Short overallScore) {
         if (syllableCount <= 1) {
             return null;
         }
@@ -141,6 +163,13 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
         return (int) word.toLowerCase().chars()
                 .filter(c -> "aeiou".indexOf(c) >= 0)
                 .count();
+    }
+
+    private String classifyColor(Short score) {
+        if (score == null) return "GRAY";
+        if (score >= 80) return "GREEN";
+        if (score >= 60) return "YELLOW";
+        return "RED";
     }
 
     private String serializeToJson(Object obj) {
