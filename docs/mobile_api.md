@@ -2,6 +2,8 @@
 
 Tài liệu này tổng hợp các contract mobile đã thay đổi. Các đợt thay đổi gần đây:
 
+- Đợt 03/11/2026 (Chi tiết âm tiết syllables & âm vị chuẩn IPA khi chấm phát âm): [mobile_changes_2026-11-03.md](mobile_changes_2026-11-03.md)
+- Đợt 30/10/2026 (Báo cáo cuối khóa & tạo lộ trình tiếp theo): [mobile_changes_2026-10-30.md](mobile_changes_2026-10-30.md)
 - Đợt 29/10/2026 (TTS token, avatar upload, rate-limit IPA, chuẩn hóa streak): [mobile_changes_2026-10-29.md](mobile_changes_2026-10-29.md)
 - Đợt 28/10/2026 (Đăng ký xác minh OTP): [mobile_changes_2026-10-28.md](mobile_changes_2026-10-28.md)
 - Đợt 27/10/2026 (Quên mật khẩu OTP): [mobile_changes_2026-10-27.md](mobile_changes_2026-10-27.md)
@@ -29,6 +31,7 @@ Contract chuyên biệt:
 
 | API | Thay đổi chính |
 |---|---|
+| `POST /ipa/phonemes/practice` | Bổ sung `syllables` chi tiết từng âm tiết, chuẩn hóa `phonemes` ký hiệu IPA |
 | `GET /learner/study-time` | Phút học hôm nay và biểu đồ 1-30 ngày |
 | `GET /learner/progress/summary` | Tóm tắt tiến bộ và mốc sắp đạt gần nhất |
 | `GET /learner/progress/history` | Dữ liệu biểu đồ tiến bộ 7/30/90 ngày |
