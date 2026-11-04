@@ -24,6 +24,9 @@ spring:
     encoding: UTF-8
     out-of-order: true
 
+  cache:
+    type: redis
+
   servlet:
     multipart:
       max-file-size: 10MB

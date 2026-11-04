@@ -4,6 +4,7 @@ import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ActivityType;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskReason;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskStudent;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CourseSummary;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreBucket;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
@@ -13,6 +14,8 @@ import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.classroom.TeachingMaterial;
+import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
+import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.user.User;
@@ -30,6 +33,9 @@ import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
+import com.example.english_app.mapper.ClassroomMapper;
+import com.example.english_app.repository.classroom.AssignmentSubmissionRepository.SubmissionStatusCount;
+import com.example.english_app.repository.classroom.CourseStudentRepository.CourseStudentCount;
 import com.example.english_app.service.subscription.PlanAccessService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -63,8 +69,9 @@ class TeacherDashboardServiceTest {
     private final StudentVocabularyProgressRepository vocabulary = mock(StudentVocabularyProgressRepository.class);
     private final PronunciationPracticeLogRepository pronunciation = mock(PronunciationPracticeLogRepository.class);
     private final PlanAccessService plans = mock(PlanAccessService.class);
+    private final ClassroomMapper classroomMapper = new ClassroomMapper();
     private final TeacherDashboardService service = new TeacherDashboardService(courses, enrollments, assignments,
-            submissions, dailyActivity, materials, assessments, vocabulary, pronunciation, plans);
+            submissions, dailyActivity, materials, assessments, vocabulary, pronunciation, plans, classroomMapper);
 
     private Course course;
 
@@ -230,6 +237,57 @@ class TeacherDashboardServiceTest {
         assertThat(distribution.to()).isEqualTo(day.minusDays(3));
         assertThat(distribution.submissions()).isEqualTo(2);
         assertThat(distribution.average()).isEqualTo(65);
+    }
+
+    @Test
+    void courseSummariesAggregatesDataCorrectly() {
+        when(courses.findByTeacherIdOrderByIdAsc(TEACHER)).thenReturn(List.of(course));
+
+        when(enrollments.countByCourseIdInGroupByStatus(List.of(1L))).thenReturn(List.of(
+                new CourseStudentCount(1L, ClassStudentStatus.ACTIVE, 10L),
+                new CourseStudentCount(1L, ClassStudentStatus.INACTIVE, 2L)
+        ));
+
+        Assignment assignment = Assignment.builder()
+                .id(100L)
+                .course(course)
+                .title("Unit 1 Homework")
+                .moduleType(ModuleType.READING)
+                .build();
+        when(assignments.findByCourseIdInOrderByIdDesc(List.of(1L))).thenReturn(List.of(assignment));
+
+        SubmissionStatusCount submittedCount = mock(SubmissionStatusCount.class);
+        when(submittedCount.getAssignmentId()).thenReturn(100L);
+        when(submittedCount.getStatus()).thenReturn(AssignmentSubmissionStatus.SUBMITTED);
+        when(submittedCount.getTotal()).thenReturn(5L);
+        when(submittedCount.getLate()).thenReturn(1L);
+
+        SubmissionStatusCount gradedCount = mock(SubmissionStatusCount.class);
+        when(gradedCount.getAssignmentId()).thenReturn(100L);
+        when(gradedCount.getStatus()).thenReturn(AssignmentSubmissionStatus.GRADED);
+        when(gradedCount.getTotal()).thenReturn(3L);
+        when(gradedCount.getLate()).thenReturn(0L);
+
+        when(submissions.countByAssignmentIdsAndStatus(List.of(100L), ClassStudentStatus.ACTIVE))
+                .thenReturn(List.of(submittedCount, gradedCount));
+
+        List<CourseSummary> summaries = service.courseSummaries(TEACHER);
+
+        assertThat(summaries).hasSize(1);
+        CourseSummary summary = summaries.get(0);
+        assertThat(summary.course().getName()).isEqualTo("IELTS 5.0");
+        assertThat(summary.totalStudents()).isEqualTo(12L);
+        assertThat(summary.activeStudents()).isEqualTo(10L);
+        assertThat(summary.pendingGrading()).isEqualTo(5L);
+        assertThat(summary.assignments()).hasSize(1);
+
+        var assignmentSummary = summary.assignments().get(0);
+        assertThat(assignmentSummary.getTitle()).isEqualTo("Unit 1 Homework");
+        assertThat(assignmentSummary.getSubmissionStats().getActiveStudents()).isEqualTo(10L);
+        assertThat(assignmentSummary.getSubmissionStats().getSubmittedCount()).isEqualTo(8L);
+        assertThat(assignmentSummary.getSubmissionStats().getGradedCount()).isEqualTo(3L);
+        assertThat(assignmentSummary.getSubmissionStats().getLateCount()).isEqualTo(1L);
+        assertThat(assignmentSummary.getSubmissionStats().getNotSubmittedCount()).isEqualTo(2L);
     }
 
     private CourseStudent enrollment(long studentId, String name, LocalDateTime joinedAt) {
