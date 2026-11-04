@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -63,7 +62,6 @@ public class AssignmentService {
     private final AnnouncementService announcementService;
 
     @Transactional
-    @CacheEvict(value = "teacher_dashboard_course_summaries", key = "#teacherId")
     public AssignmentResponse createAssignment(Long teacherId, Long courseId, AssignmentRequest request) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
@@ -260,7 +258,6 @@ public class AssignmentService {
     }
 
     @Transactional
-    @CacheEvict(value = "teacher_dashboard_course_summaries", key = "#teacherId")
     public AssignmentResponse updateAssignment(Long teacherId, Long courseId, Long assignmentId, AssignmentRequest request) {
         Assignment assignment = assignmentRepository.findByIdForUpdate(assignmentId)
                 .orElseThrow(() -> ErrorCode.ASSIGNMENT_NOT_FOUND.toException());
@@ -313,7 +310,6 @@ public class AssignmentService {
             java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     @Transactional
-    @CacheEvict(value = "teacher_dashboard_course_summaries", key = "#teacherId")
     public void deleteAssignment(Long teacherId, Long courseId, Long assignmentId) {
         Assignment assignment = assignmentRepository.findByIdForUpdate(assignmentId)
                 .orElseThrow(() -> ErrorCode.ASSIGNMENT_NOT_FOUND.toException());

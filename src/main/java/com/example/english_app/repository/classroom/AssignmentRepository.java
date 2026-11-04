@@ -142,8 +142,4 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     /** Assignments of several courses whose deadline falls in [from, to]. */
     List<Assignment> findByCourseIdInAndDeadlineAtBetween(java.util.Collection<Long> courseIds,
             java.time.LocalDateTime from, java.time.LocalDateTime to);
-
-    /** All assignments of several courses, newest first. */
-    @Query("SELECT a FROM Assignment a JOIN FETCH a.course WHERE a.course.id IN :courseIds ORDER BY a.id DESC")
-    List<Assignment> findByCourseIdInOrderByIdDesc(@Param("courseIds") java.util.Collection<Long> courseIds);
 }

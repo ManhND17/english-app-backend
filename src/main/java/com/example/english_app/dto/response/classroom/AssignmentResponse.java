@@ -1,17 +1,13 @@
 package com.example.english_app.dto.response.classroom;
 
 import com.example.english_app.entity.enums.ModuleType;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.NoArgsConstructor;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
 @Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
 public class AssignmentResponse {
     private Long id;
     private Long courseId;

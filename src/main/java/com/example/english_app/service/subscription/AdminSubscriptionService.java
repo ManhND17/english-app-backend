@@ -21,8 +21,6 @@ import com.example.english_app.repository.subscription.UserSubscriptionRepositor
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -78,7 +76,6 @@ public class AdminSubscriptionService {
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "admin_subscription_summary", key = "'summary'", sync = true)
     public AdminSubscriptionSummaryResponse summary() {
         LocalDateTime now = now();
         Map<PlanName, Long> byPlan = new EnumMap<>(PlanName.class);
@@ -100,7 +97,6 @@ public class AdminSubscriptionService {
      * ends, so granting extends it instead of overlapping.
      */
     @Transactional
-    @CacheEvict(value = "admin_subscription_summary", allEntries = true)
     public AdminSubscriptionResponse grant(GrantSubscriptionRequest request) {
         if (request.plan() == PlanName.BASIC) {
             throw new AppException(ErrorCode.INVALID_REQUEST, "Gói Basic là gói miễn phí mặc định, không cần cấp");
@@ -137,7 +133,6 @@ public class AdminSubscriptionService {
      * cancels it on Google Play (which then reaches us as a store notification).
      */
     @Transactional
-    @CacheEvict(value = "admin_subscription_summary", allEntries = true)
     public AdminSubscriptionResponse cancel(Long id) {
         UserSubscription subscription = subscriptionRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.SUBSCRIPTION_NOT_FOUND));

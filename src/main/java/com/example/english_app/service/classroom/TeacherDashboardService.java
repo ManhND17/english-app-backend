@@ -1,13 +1,10 @@
 package com.example.english_app.service.classroom;
 
-import com.example.english_app.dto.response.classroom.AssignmentResponse;
-import com.example.english_app.dto.response.classroom.AssignmentSubmissionStatsResponse;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ActivityDay;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ActivityType;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskReason;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskStudent;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CommonMistakes;
-import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CourseSummary;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.FinalResult;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.PhonemeWeakness;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
@@ -19,8 +16,6 @@ import com.example.english_app.entity.adaptive.StudentDailyActivity;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
-import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
-import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
@@ -34,12 +29,8 @@ import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
-import com.example.english_app.mapper.ClassroomMapper;
-import com.example.english_app.repository.classroom.CourseStudentRepository.CourseStudentCount;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -93,88 +84,7 @@ public class TeacherDashboardService {
     private final StudentVocabularyProgressRepository vocabularyProgressRepository;
     private final PronunciationPracticeLogRepository pronunciationRepository;
     private final PlanAccessService planAccessService;
-    private final ClassroomMapper classroomMapper;
 
-    @Cacheable(value = "teacher_dashboard_course_summaries", key = "#teacherId", sync = true)
-    public List<CourseSummary> courseSummaries(Long teacherId) {
-        List<Course> courses = courseRepository.findByTeacherIdOrderByIdAsc(teacherId);
-        if (courses.isEmpty()) {
-            return List.of();
-        }
-
-        List<Long> courseIds = courses.stream().map(Course::getId).toList();
-
-        Map<Long, Long> totalStudentsByCourse = new HashMap<>();
-        Map<Long, Long> activeStudentsByCourse = new HashMap<>();
-        for (CourseStudentCount count : courseStudentRepository.countByCourseIdInGroupByStatus(courseIds)) {
-            totalStudentsByCourse.merge(count.courseId(), count.total(), Long::sum);
-            if (count.status() == ClassStudentStatus.ACTIVE) {
-                activeStudentsByCourse.merge(count.courseId(), count.total(), Long::sum);
-            }
-        }
-
-        List<Assignment> assignments = assignmentRepository.findByCourseIdInOrderByIdDesc(courseIds);
-        Map<Long, List<Assignment>> assignmentsByCourse = assignments.stream()
-                .collect(Collectors.groupingBy(a -> a.getCourse().getId()));
-
-        List<Long> assignmentIds = assignments.stream().map(Assignment::getId).toList();
-        Map<Long, Map<AssignmentSubmissionStatus, Long>> submissionStatusByAssignment = new HashMap<>();
-        Map<Long, Long> lateByAssignment = new HashMap<>();
-        if (!assignmentIds.isEmpty()) {
-            for (AssignmentSubmissionRepository.SubmissionStatusCount row
-                    : submissionRepository.countByAssignmentIdsAndStatus(assignmentIds, ClassStudentStatus.ACTIVE)) {
-                submissionStatusByAssignment
-                        .computeIfAbsent(row.getAssignmentId(), id -> new EnumMap<>(AssignmentSubmissionStatus.class))
-                        .put(row.getStatus(), row.getTotal());
-                lateByAssignment.merge(row.getAssignmentId(), row.getLate() != null ? row.getLate() : 0L, Long::sum);
-            }
-        }
-
-        List<CourseSummary> summaries = new ArrayList<>(courses.size());
-        for (Course course : courses) {
-            long totalStudents = totalStudentsByCourse.getOrDefault(course.getId(), 0L);
-            long activeStudents = activeStudentsByCourse.getOrDefault(course.getId(), 0L);
-            List<Assignment> courseAssignments = assignmentsByCourse.getOrDefault(course.getId(), List.of());
-
-            long coursePendingGrading = 0L;
-            List<AssignmentResponse> assignmentResponses = new ArrayList<>(courseAssignments.size());
-
-            for (Assignment assignment : courseAssignments) {
-                Map<AssignmentSubmissionStatus, Long> statuses =
-                        submissionStatusByAssignment.getOrDefault(assignment.getId(), Map.of());
-                long submitted = statuses.getOrDefault(AssignmentSubmissionStatus.SUBMITTED, 0L);
-                long lateUngraded = statuses.getOrDefault(AssignmentSubmissionStatus.LATE, 0L);
-                long graded = statuses.getOrDefault(AssignmentSubmissionStatus.GRADED, 0L);
-                long submittedTotal = submitted + lateUngraded + graded;
-                long lateCount = lateByAssignment.getOrDefault(assignment.getId(), 0L);
-
-                long pending = Math.max(0L, submittedTotal - graded);
-                coursePendingGrading += pending;
-
-                AssignmentResponse response = classroomMapper.toAssignmentResponse(assignment);
-                response.setSubmissionStats(AssignmentSubmissionStatsResponse.builder()
-                        .activeStudents(activeStudents)
-                        .submittedCount(submittedTotal)
-                        .lateCount(lateCount)
-                        .gradedCount(graded)
-                        .notSubmittedCount(Math.max(0L, activeStudents - submittedTotal))
-                        .build());
-                assignmentResponses.add(response);
-            }
-
-            summaries.add(new CourseSummary(
-                    classroomMapper.toCourseResponse(course),
-                    totalStudents,
-                    activeStudents,
-                    assignmentResponses,
-                    coursePendingGrading
-            ));
-        }
-
-        return summaries;
-    }
-
-    @Cacheable(value = "teacher_dashboard_activity", key = "#teacherId + '-' + #days + '-' + T(java.time.LocalDate).now()", sync = true)
     public List<ActivityDay> submissionActivity(Long teacherId, int days) {
         return submissionActivity(teacherId, days, LocalDate.now());
     }
@@ -208,7 +118,6 @@ public class TeacherDashboardService {
                 .toList();
     }
 
-    @Cacheable(value = "teacher_dashboard_skill", key = "#teacherId", sync = true)
     public List<SkillSummary> skillSummary(Long teacherId) {
         return skillSummary(teacherId, LocalDateTime.now());
     }
@@ -240,7 +149,6 @@ public class TeacherDashboardService {
     /** Longest range of the score distribution, in days. */
     static final int MAX_RANGE_DAYS = 366;
 
-    @Cacheable(value = "teacher_dashboard_score", key = "#teacherId + '-' + (#courseId == null ? 'ALL' : #courseId) + '-' + (#from == null ? 'DEF' : #from) + '-' + (#to == null ? 'DEF' : #to) + '-' + T(java.time.LocalDate).now()", sync = true)
     public ScoreDistribution scoreDistribution(Long teacherId, Long courseId, LocalDate from, LocalDate to) {
         return scoreDistribution(teacherId, courseId, from, to, LocalDate.now());
     }
@@ -306,7 +214,6 @@ public class TeacherDashboardService {
         return (int) Math.round(value);
     }
 
-    @Cacheable(value = "teacher_dashboard_at_risk", key = "#teacherId + '-' + #limit", sync = true)
     public List<AtRiskStudent> atRiskStudents(Long teacherId, int limit) {
         return atRiskStudents(teacherId, limit, LocalDateTime.now());
     }
@@ -399,7 +306,6 @@ public class TeacherDashboardService {
     }
 
     /** Submissions, the teacher's gradings, joins and uploads, newest first. */
-    @Cacheable(value = "teacher_dashboard_recent", key = "#teacherId + '-' + #limit", sync = true)
     public List<RecentActivity> recentActivity(Long teacherId, int limit) {
         List<Long> courseIds = courseIds(teacherId);
         if (courseIds.isEmpty()) return List.of();
@@ -425,7 +331,6 @@ public class TeacherDashboardService {
     }
 
     /** The latest final assessments of the teacher's active students. */
-    @Cacheable(value = "teacher_dashboard_assessments", key = "#teacherId + '-' + #limit", sync = true)
     public List<FinalResult> recentFinalAssessments(Long teacherId, int limit) {
         List<Long> courseIds = courseIds(teacherId);
         if (courseIds.isEmpty()) return List.of();
@@ -445,7 +350,6 @@ public class TeacherDashboardService {
                 .toList();
     }
 
-    @Cacheable(value = "teacher_dashboard_mistakes", key = "#teacherId", sync = true)
     public CommonMistakes commonMistakes(Long teacherId) {
         return commonMistakes(teacherId, LocalDateTime.now());
     }
@@ -509,20 +413,6 @@ public class TeacherDashboardService {
 
     private static long nonNull(Long value) {
         return value == null ? 0 : value;
-    }
-
-    @CacheEvict(value = {
-            "teacher_dashboard_course_summaries",
-            "teacher_dashboard_activity",
-            "teacher_dashboard_skill",
-            "teacher_dashboard_score",
-            "teacher_dashboard_at_risk",
-            "teacher_dashboard_recent",
-            "teacher_dashboard_assessments",
-            "teacher_dashboard_mistakes"
-    }, allEntries = true)
-    public void evictTeacherDashboardCache() {
-        // Evicts all cached teacher dashboard data across teachers
     }
 
     private static String key(Long a, Long b) {

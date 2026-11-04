@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -135,7 +134,6 @@ public class AssignmentSubmissionService {
     }
 
     @Transactional
-    @CacheEvict(value = "teacher_dashboard_course_summaries", key = "#teacherId")
     public AssignmentSubmissionResponse gradeSubmission(Long teacherId, Long courseId, Long assignmentId,
             Long submissionId, GradeSubmissionRequest request) {
         assignmentRepository.findByIdForUpdate(assignmentId)

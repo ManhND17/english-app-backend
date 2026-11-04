@@ -17,8 +17,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -61,7 +59,6 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "admin_question_stats", allEntries = true)
     public AdminQuestionResponse createQuestion(AdminQuestionRequest request) {
         validateSkillAndType(request.getSkill(), request.getQuestionType());
         NormalizedContent normalized = normalizeAndValidateContent(
@@ -89,7 +86,6 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "admin_question_stats", allEntries = true)
     public AdminQuestionResponse updateQuestion(Long id, AdminQuestionRequest request) {
         validateSkillAndType(request.getSkill(), request.getQuestionType());
         NormalizedContent normalized = normalizeAndValidateContent(
@@ -124,7 +120,6 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "admin_question_stats", allEntries = true)
     public void deleteQuestion(Long id) {
         Question question = findOrThrow(id);
         if (placementTestAnswerRepository.existsByQuestionId(id)) {
@@ -141,7 +136,6 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
-    @CacheEvict(value = "admin_question_stats", allEntries = true)
     public AdminQuestionResponse toggleActive(Long id, boolean active) {
         Question q = findOrThrow(id);
         validateListeningActivation(q.getQuestionType(), active, q.getPlacementAudioUrl());
@@ -154,7 +148,6 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional(readOnly = true)
-    @Cacheable(value = "admin_question_stats", key = "'stats'", sync = true)
     public QuestionBankStatsResponse getStats() {
         long totalActive = questionRepository.countByIsActiveTrue();
         long totalInactive = questionRepository.countByIsActiveFalse();
