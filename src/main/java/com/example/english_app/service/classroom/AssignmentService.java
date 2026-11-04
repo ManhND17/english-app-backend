@@ -213,6 +213,20 @@ public class AssignmentService {
                 .build();
     }
 
+    /**
+     * Assignments of several courses with their submission stats, counted in one query; {@code activeStudents} holds
+     * the active enrollments of each course id (a course missing from it has none).
+     */
+    public List<AssignmentResponse> withSubmissionStats(List<Assignment> assignments, Map<Long, Long> activeStudents) {
+        Map<Long, SubmissionCounts> counts = countSubmissions(assignments);
+        return assignments.stream().map(assignment -> {
+            AssignmentResponse response = classroomMapper.toAssignmentResponse(assignment);
+            response.setSubmissionStats(buildStats(activeStudents.getOrDefault(assignment.getCourse().getId(), 0L),
+                    counts.getOrDefault(assignment.getId(), SubmissionCounts.NONE)));
+            return response;
+        }).toList();
+    }
+
     /** Submissions of one assignment by status, and how many came in after the deadline. */
     private record SubmissionCounts(Map<AssignmentSubmissionStatus, Long> byStatus, long late) {
         static final SubmissionCounts NONE = new SubmissionCounts(Map.of(), 0);

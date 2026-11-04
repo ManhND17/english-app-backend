@@ -74,4 +74,17 @@ public final class TeacherDashboardResponses {
     /** What the teacher's students get wrong most: words (all time) and sounds (last 30 days). */
     public record CommonMistakes(List<WordMistake> words, List<PhonemeWeakness> phonemes) {
     }
+
+    /** One course the teacher runs: enrollments (all and active), its assignments with stats, ungraded submissions. */
+    public record CourseSummary(CourseResponse course, long totalStudents, long activeStudents,
+            List<AssignmentResponse> assignments, long pendingGrading) {
+    }
+
+    /**
+     * Everything the teacher overview shows when it opens. Each section is read on its own: one that fails is empty
+     * and named in {@code failedSections} (courses, activity, skills, atRisk, recentActivity), the others still come.
+     */
+    public record Overview(List<CourseSummary> courses, List<ActivityDay> activity, List<SkillSummary> skills,
+            List<AtRiskStudent> atRisk, List<RecentActivity> recentActivity, List<String> failedSections) {
+    }
 }

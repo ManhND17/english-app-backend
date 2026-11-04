@@ -34,6 +34,7 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     List<Course> findAllByIsActiveTrue();
 
-    /** Every course a teacher runs, for the teacher dashboard. */
-    List<Course> findByTeacherIdOrderByIdAsc(Long teacherId);
+    /** Every course a teacher runs, with the teacher, for the teacher dashboard. */
+    @Query("SELECT c FROM Course c JOIN FETCH c.teacher WHERE c.teacher.id = :teacherId ORDER BY c.id ASC")
+    List<Course> findByTeacherIdOrderByIdAsc(@Param("teacherId") Long teacherId);
 }

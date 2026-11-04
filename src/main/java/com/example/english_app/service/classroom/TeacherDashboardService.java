@@ -85,24 +85,49 @@ public class TeacherDashboardService {
     private final PronunciationPracticeLogRepository pronunciationRepository;
     private final PlanAccessService planAccessService;
 
+    /**
+     * The teacher's courses (with the teacher) and the active enrollments in them (with student and course): what
+     * most panels start from, read once when the overview loads them all.
+     */
+    public record Scope(List<Course> courses, List<Long> courseIds, List<CourseStudent> activeEnrollments) {
+        Set<Long> activeStudentIds() {
+            return activeEnrollments.stream().map(cs -> cs.getStudent().getId()).collect(Collectors.toSet());
+        }
+    }
+
+    public Scope scope(Long teacherId) {
+        List<Course> courses = courseRepository.findByTeacherIdOrderByIdAsc(teacherId);
+        List<Long> courseIds = courses.stream().map(Course::getId).toList();
+        return new Scope(courses, courseIds,
+                courseIds.isEmpty() ? List.of() : courseStudentRepository.findActiveInCourses(courseIds));
+    }
+
     public List<ActivityDay> submissionActivity(Long teacherId, int days) {
         return submissionActivity(teacherId, days, LocalDate.now());
     }
 
-    /** One row per day, oldest first, today last; days without anything are zeros. */
+    public List<ActivityDay> submissionActivity(Scope scope, int days) {
+        return submissionActivity(scope, days, LocalDate.now());
+    }
+
     List<ActivityDay> submissionActivity(Long teacherId, int days, LocalDate today) {
+        return submissionActivity(scope(teacherId), days, today);
+    }
+
+    /** One row per day, oldest first, today last; days without anything are zeros. */
+    List<ActivityDay> submissionActivity(Scope scope, int days, LocalDate today) {
         int span = Math.max(1, Math.min(days, MAX_DAYS));
         LocalDate first = today.minusDays(span - 1L);
         Map<LocalDate, long[]> byDay = new LinkedHashMap<>();
         for (int i = 0; i < span; i++) {
             byDay.put(first.plusDays(i), new long[4]);
         }
-        List<Long> courseIds = courseIds(teacherId);
+        List<Long> courseIds = scope.courseIds();
         if (!courseIds.isEmpty()) {
             LocalDateTime from = first.atStartOfDay();
             submissionRepository.findSubmittedTimes(courseIds, from).forEach(at -> count(byDay, at, 0));
             submissionRepository.findGradedTimes(courseIds, from).forEach(at -> count(byDay, at, 1));
-            Set<Long> students = activeStudentIds(courseIds);
+            Set<Long> students = scope.activeStudentIds();
             if (!students.isEmpty()) {
                 for (StudentDailyActivity day : dailyActivityRepository.findByStudentIdInAndActivityDateBetween(students, first, today)) {
                     long[] row = byDay.get(day.getActivityDate());
@@ -122,11 +147,18 @@ public class TeacherDashboardService {
         return skillSummary(teacherId, LocalDateTime.now());
     }
 
-    /** Every kind of assignment, in ModuleType order; averages are rounded, null without gradings. */
+    public List<SkillSummary> skillSummary(Scope scope) {
+        return skillSummary(scope.courseIds(), LocalDateTime.now());
+    }
+
     List<SkillSummary> skillSummary(Long teacherId, LocalDateTime now) {
+        return skillSummary(courseIds(teacherId), now);
+    }
+
+    /** Every kind of assignment, in ModuleType order; averages are rounded, null without gradings. */
+    private List<SkillSummary> skillSummary(List<Long> courseIds, LocalDateTime now) {
         LocalDateTime currentFrom = now.minusDays(WINDOW_DAYS);
         Map<ModuleType, double[]> totals = new EnumMap<>(ModuleType.class);
-        List<Long> courseIds = courseIds(teacherId);
         if (!courseIds.isEmpty()) {
             for (GradedScore graded : submissionRepository.findGradedScores(courseIds, now.minusDays(2L * WINDOW_DAYS))) {
                 double[] sums = totals.computeIfAbsent(graded.moduleType(), type -> new double[4]);
@@ -218,13 +250,21 @@ public class TeacherDashboardService {
         return atRiskStudents(teacherId, limit, LocalDateTime.now());
     }
 
+    public List<AtRiskStudent> atRiskStudents(Scope scope, int limit) {
+        return atRiskStudents(scope, limit, LocalDateTime.now());
+    }
+
+    List<AtRiskStudent> atRiskStudents(Long teacherId, int limit, LocalDateTime now) {
+        return atRiskStudents(scope(teacherId), limit, now);
+    }
+
     /**
      * Each flagged student once, with their worst reason (AtRiskReason order) and the course it is about;
      * worst reasons first, then the larger value (more idle days, more late work, lower score).
      */
-    List<AtRiskStudent> atRiskStudents(Long teacherId, int limit, LocalDateTime now) {
-        List<Long> courseIds = courseIds(teacherId);
-        List<CourseStudent> enrollments = courseIds.isEmpty() ? List.of() : courseStudentRepository.findActiveInCourses(courseIds);
+    private List<AtRiskStudent> atRiskStudents(Scope scope, int limit, LocalDateTime now) {
+        List<Long> courseIds = scope.courseIds();
+        List<CourseStudent> enrollments = scope.activeEnrollments();
         if (enrollments.isEmpty()) return List.of();
 
         Set<Long> studentIds = enrollments.stream().map(cs -> cs.getStudent().getId()).collect(Collectors.toSet());
@@ -307,7 +347,14 @@ public class TeacherDashboardService {
 
     /** Submissions, the teacher's gradings, joins and uploads, newest first. */
     public List<RecentActivity> recentActivity(Long teacherId, int limit) {
-        List<Long> courseIds = courseIds(teacherId);
+        return recentActivity(courseIds(teacherId), limit);
+    }
+
+    public List<RecentActivity> recentActivity(Scope scope, int limit) {
+        return recentActivity(scope.courseIds(), limit);
+    }
+
+    private List<RecentActivity> recentActivity(List<Long> courseIds, int limit) {
         if (courseIds.isEmpty()) return List.of();
         int size = clamp(limit);
         Pageable top = PageRequest.of(0, size);

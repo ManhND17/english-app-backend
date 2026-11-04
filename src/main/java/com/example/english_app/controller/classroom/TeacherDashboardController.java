@@ -5,11 +5,13 @@ import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskStudent;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CommonMistakes;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.FinalResult;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.Overview;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.SkillSummary;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.service.classroom.TeacherDashboardService;
+import com.example.english_app.service.classroom.TeacherOverviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +37,21 @@ import java.util.List;
 public class TeacherDashboardController {
 
     private final TeacherDashboardService dashboardService;
+    private final TeacherOverviewService overviewService;
+
+    @Operation(summary = "Toàn bộ số liệu khi mở trang tổng quan: lớp học (kèm bài tập và thống kê nộp), nộp bài theo "
+            + "ngày, năng lực theo kỹ năng, học viên cần chú ý, hoạt động gần đây",
+            description = "Phần nào lỗi trả danh sách rỗng và có tên trong failedSections; các phần khác vẫn trả về. "
+                    + "Phân bố điểm có bộ lọc riêng nên vẫn gọi /score-distribution.")
+    @GetMapping("/overview")
+    public ResponseEntity<ApiResponse<Overview>> overview(
+            Authentication authentication,
+            @RequestParam(defaultValue = "14") int days,
+            @RequestParam(defaultValue = "5") int atRiskLimit,
+            @RequestParam(defaultValue = "8") int feedLimit) {
+        return ResponseEntity.ok(ApiResponse.success(
+                overviewService.overview(userId(authentication), days, atRiskLimit, feedLimit)));
+    }
 
     @Operation(summary = "Bài nộp, bài được chấm, số học viên có học và số phút học theo ngày (tối đa 60 ngày)")
     @GetMapping("/submission-activity")

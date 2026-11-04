@@ -101,4 +101,12 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
     @Query("SELECT cs FROM CourseStudent cs JOIN FETCH cs.student JOIN FETCH cs.course " +
             "WHERE cs.course.id IN :courseIds ORDER BY cs.joinedAt DESC")
     List<CourseStudent> findRecentJoins(@Param("courseIds") java.util.Collection<Long> courseIds, Pageable pageable);
+
+    /** Enrollments of one course, whatever their status. */
+    record CourseCount(Long courseId, long total) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.CourseStudentRepository$CourseCount("
+            + "cs.course.id, COUNT(cs)) FROM CourseStudent cs WHERE cs.course.id IN :courseIds GROUP BY cs.course.id")
+    List<CourseCount> countByCourseIds(@Param("courseIds") Collection<Long> courseIds);
 }
