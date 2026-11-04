@@ -229,8 +229,8 @@ public class TeachingMaterialService {
     private String determineResourceType(String contentType) {
         if (contentType != null && contentType.startsWith("video/"))
             return "video";
-        // PDFs are stored as raw files: Cloudinary blocks public delivery of PDFs stored as images by default.
-        // The app previews them through /view, which sets the PDF content type itself.
+        // PDFs are stored as raw files. Their public delivery can still be blocked by the account's PDF restriction;
+        // /view and /download then fetch them through the signed link and set the PDF content type themselves.
         if ("application/pdf".equals(contentType))
             return "raw";
         // Cloudinary's video resource type also supports audio playback/delivery.
@@ -307,11 +307,13 @@ public class TeachingMaterialService {
         return status == 401 || status == 403 || status == 404;
     }
 
-    /** Raw files are never blocked and keep their extension in the public id, so only image/video need signing. */
+    /**
+     * Any stored Cloudinary file of a known type can be fetched through the signed link: the account's PDF delivery
+     * restriction answers 401 "deny or ACL failure" for PDFs stored as raw files too, not only as images.
+     */
     private static boolean signedDownloadPossible(TeachingMaterial material) {
-        return material.getCloudinaryPublicId() != null && extension(material.getFileType()) != null
-                && ("image".equals(material.getCloudinaryResourceType())
-                        || "video".equals(material.getCloudinaryResourceType()));
+        return material.getCloudinaryPublicId() != null && material.getCloudinaryResourceType() != null
+                && extension(material.getFileType()) != null;
     }
 
     private static String extension(FileType type) {

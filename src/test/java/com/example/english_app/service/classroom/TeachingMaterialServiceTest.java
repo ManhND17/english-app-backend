@@ -125,7 +125,39 @@ class TeachingMaterialServiceTest {
     }
 
     @Test
-    void rawFileIsNotRetriedWithASignedLink() throws Exception {
+    void rawPdfBlockedByCloudinaryIsFetchedThroughTheSignedDownloadLink() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/public", exchange -> {
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        });
+        server.createContext("/signed", exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/pdf");
+            exchange.sendResponseHeaders(200, PDF_BYTES.length);
+            exchange.getResponseBody().write(PDF_BYTES);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String base = "http://127.0.0.1:" + server.getAddress().getPort();
+            Course course = Course.builder().id(10L).build();
+            TeachingMaterial material = TeachingMaterial.builder().id(6L).course(course).title("Notes")
+                    .fileType(FileType.PDF).fileUrl(base + "/public")
+                    .cloudinaryPublicId("materials_x.pdf").cloudinaryResourceType("raw").build();
+            when(teachingMaterialRepository.findById(6L)).thenReturn(Optional.of(material));
+            when(cloudinaryService.signedDownloadUrl("materials_x.pdf", "raw", "pdf")).thenReturn(base + "/signed");
+
+            var content = service.getMaterialContent(5L, 10L, 6L);
+
+            assertArrayEquals(PDF_BYTES, content.bytes());
+            assertEquals("application/pdf", content.contentType());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void aFileWithoutACloudinaryIdIsNotRetriedWithASignedLink() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/gone", exchange -> {
             exchange.sendResponseHeaders(404, -1);
@@ -134,12 +166,12 @@ class TeachingMaterialServiceTest {
         server.start();
         try {
             Course course = Course.builder().id(10L).build();
-            TeachingMaterial material = TeachingMaterial.builder().id(6L).course(course).title("Notes")
+            TeachingMaterial material = TeachingMaterial.builder().id(7L).course(course).title("Notes")
                     .fileType(FileType.DOCX).fileUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/gone")
-                    .cloudinaryPublicId("materials_x.docx").cloudinaryResourceType("raw").build();
-            when(teachingMaterialRepository.findById(6L)).thenReturn(Optional.of(material));
+                    .build();
+            when(teachingMaterialRepository.findById(7L)).thenReturn(Optional.of(material));
 
-            AppException error = assertThrows(AppException.class, () -> service.getMaterialContent(5L, 10L, 6L));
+            AppException error = assertThrows(AppException.class, () -> service.getMaterialContent(5L, 10L, 7L));
 
             assertEquals(ErrorCode.MATERIAL_CONTENT_UNAVAILABLE, error.getErrorCode());
             verify(cloudinaryService, never()).signedDownloadUrl(any(), any(), any());
