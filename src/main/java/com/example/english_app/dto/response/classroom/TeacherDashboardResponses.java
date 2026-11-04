@@ -74,4 +74,12 @@ public final class TeacherDashboardResponses {
     /** What the teacher's students get wrong most: words (all time) and sounds (last 30 days). */
     public record CommonMistakes(List<WordMistake> words, List<PhonemeWeakness> phonemes) {
     }
+
+    public record CourseSummary(
+            CourseResponse course,
+            long totalStudents,
+            long activeStudents,
+            List<AssignmentResponse> assignments,
+            long pendingGrading) {
+    }
 }

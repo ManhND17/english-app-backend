@@ -4,6 +4,7 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ActivityDay;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskStudent;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CommonMistakes;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CourseSummary;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.FinalResult;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
@@ -35,6 +36,12 @@ import java.util.List;
 public class TeacherDashboardController {
 
     private final TeacherDashboardService dashboardService;
+
+    @Operation(summary = "Tổng quan các khóa học của giáo viên: số học viên, bài tập và bài chờ chấm")
+    @GetMapping("/course-summaries")
+    public ResponseEntity<ApiResponse<List<CourseSummary>>> courseSummaries(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success(dashboardService.courseSummaries(userId(authentication))));
+    }
 
     @Operation(summary = "Bài nộp, bài được chấm, số học viên có học và số phút học theo ngày (tối đa 60 ngày)")
     @GetMapping("/submission-activity")
