@@ -15,6 +15,11 @@ import java.time.LocalDateTime;
 public class SpeakingReportSummaryResponse {
 
     private Long sessionId;
+    /**
+     * COMPLETED: graded, scores filled; EVALUATING: ended, grading still running (scores null, open the report again
+     * later); EVALUATION_FAILED: grading failed (scores null, POST /speaking-session/{id}/retry grades it again).
+     */
+    private String status;
     private Integer scenarioId;
     private String scenarioTitleVi;
     private String scenarioTitleEn;

@@ -29,9 +29,9 @@ public interface SpeakingSessionRepository extends JpaRepository<SpeakingSession
     @EntityGraph(attributePaths = "scenario")
     Page<SpeakingSession> findByStudentIdOrderByStartedAtDescIdDesc(Long studentId, Pageable pageable);
 
+    /** Sessions of the student in the given statuses (the learner's speaking history). */
     @EntityGraph(attributePaths = "scenario")
-    Page<SpeakingSession> findByStudentIdAndStatusAndEvaluationJsonIsNotNull(
-            Long studentId, String status, Pageable pageable);
+    Page<SpeakingSession> findByStudentIdAndStatusIn(Long studentId, Collection<String> statuses, Pageable pageable);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM SpeakingSession s WHERE s.id = :id")

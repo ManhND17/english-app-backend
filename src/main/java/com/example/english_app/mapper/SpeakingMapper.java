@@ -84,6 +84,7 @@ public class SpeakingMapper {
         SpeakingScenario scenario = entity.getScenario();
         return SpeakingReportSummaryResponse.builder()
                 .sessionId(entity.getId())
+                .status(entity.getStatus())
                 .scenarioId(scenario != null ? scenario.getId() : null)
                 .scenarioTitleVi(scenario != null ? scenario.getTitleVi() : null)
                 .scenarioTitleEn(scenario != null ? scenario.getTitleEn() : null)

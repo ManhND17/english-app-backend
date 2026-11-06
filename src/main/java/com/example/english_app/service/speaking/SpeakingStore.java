@@ -124,10 +124,15 @@ public class SpeakingStore {
                 List.of("ONGOING", "EVALUATING", "EVALUATION_FAILED"));
     }
 
+    /**
+     * Ended sessions the learner spoke in: graded (COMPLETED), still being graded (EVALUATING) or whose grading
+     * failed (EVALUATION_FAILED). Ongoing sessions and sessions left before speaking (CANCELLED) are not history.
+     */
     public Page<SpeakingSession> reports(Long userId, Pageable pageable) {
-        return sessions.findByStudentIdAndStatusAndEvaluationJsonIsNotNull(
-                userId, "COMPLETED", pageable);
+        return sessions.findByStudentIdAndStatusIn(userId, HISTORY_STATUSES, pageable);
     }
+
+    static final List<String> HISTORY_STATUSES = List.of("COMPLETED", "EVALUATING", "EVALUATION_FAILED");
 
     /**
      * @param customTurnLimit learner turns allowed in a session of a learner-created scenario (from the user's plan);

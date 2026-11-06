@@ -120,8 +120,10 @@ public class SpeakingSessionController {
         return ResponseEntity.ok(ApiResponse.success(sessions.report(id)));
     }
 
-    @Operation(summary = "Lấy lịch sử báo cáo các phiên luyện nói đã hoàn thành",
-            description = "Chỉ trả các phiên đã tạo báo cáo. Phiên kết thúc trước khi người học nói sẽ không xuất hiện trong danh sách này.")
+    @Operation(summary = "Lấy lịch sử các phiên luyện nói đã kết thúc, kèm trạng thái chấm",
+            description = "Mỗi phiên có status: COMPLETED (đã chấm, có điểm), EVALUATING (đã kết thúc, đang chấm, chưa có điểm), "
+                    + "EVALUATION_FAILED (chấm lỗi, gọi POST /{id}/retry để chấm lại). Phiên đang diễn ra và phiên kết thúc "
+                    + "trước khi người học nói không xuất hiện trong danh sách này.")
     @GetMapping("/reports")
     public ResponseEntity<ApiResponse<PageResponse<SpeakingReportSummaryResponse>>> reports(
             @PageableDefault(size = 20, sort = "endedAt", direction = Sort.Direction.DESC) Pageable pageable) {
