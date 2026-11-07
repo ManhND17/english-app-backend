@@ -65,7 +65,7 @@ public class SyllabusController {
 
     @Operation(summary = "Tạo mới giáo trình")
     @PostMapping
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<SyllabusItemResponse>> createSyllabusItem(
             @PathVariable Long courseId,
             @Valid @RequestBody SyllabusItemRequest request) {
@@ -75,7 +75,7 @@ public class SyllabusController {
 
     @Operation(summary = "Cập nhật giáo trình")
     @PutMapping("/{itemId}")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<SyllabusItemResponse>> updateSyllabusItem(
             @PathVariable Long courseId,
             @PathVariable Long itemId,
@@ -86,7 +86,7 @@ public class SyllabusController {
 
     @Operation(summary = "Xóa giáo trình")
     @DeleteMapping("/{itemId}")
-    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteSyllabusItem(
             @PathVariable Long courseId,
             @PathVariable Long itemId) {

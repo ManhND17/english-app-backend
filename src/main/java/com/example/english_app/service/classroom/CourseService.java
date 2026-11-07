@@ -40,6 +40,12 @@ public class CourseService {
         return classroomMapper.toCourseResponse(course);
     }
 
+    /** One course for the admin's course page; the controller already requires the ADMIN role. */
+    public CourseResponse getCourseForAdmin(Long id) {
+        return classroomMapper.toCourseResponse(courseRepository.findById(id)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException()));
+    }
+
     @Transactional
     public CourseResponse createCourse(CourseRequest request) {
         User teacher = userRepository.findById(request.getTeacherId())

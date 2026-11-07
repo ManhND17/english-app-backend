@@ -30,6 +30,19 @@ public class CourseAccessService {
         return actor;
     }
 
+    /**
+     * Running a course is the admin's job: its roadmap (syllabus), materials and enrollment. The course's teacher
+     * only reads them and teaches (assignments, grading).
+     */
+    public User requireAdmin(Long actorId) {
+        User actor = userRepository.findById(actorId)
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+        if (actor.getRole() != Role.ADMIN) {
+            throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+        }
+        return actor;
+    }
+
     /** Assignments and grading belong to the course's own teacher only; admins are intentionally excluded. */
     public User requireCourseTeacher(Long actorId, Course course) {
         User actor = userRepository.findById(actorId)

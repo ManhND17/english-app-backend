@@ -42,6 +42,12 @@ public class AdminCourseController {
                 ApiResponse.success(courseService.getCoursesByTeacher(teacherId, pageable)));
     }
 
+    @Operation(summary = "Chi tiết một khóa học")
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<CourseResponse>> getCourse(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.getCourseForAdmin(id)));
+    }
+
     @Operation(summary = "Tạo mới khóa học")
     @PostMapping
     public ResponseEntity<ApiResponse<CourseResponse>> createCourse(@Valid @RequestBody CourseRequest request) {

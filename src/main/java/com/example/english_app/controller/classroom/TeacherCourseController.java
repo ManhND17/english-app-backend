@@ -121,6 +121,7 @@ public class TeacherCourseController {
     }
 
     @Operation(summary = "Cập nhật trạng thái học viên trong khóa học (ACTIVE / INACTIVE)")
+    @PreAuthorize("hasRole('ADMIN')")
     @PatchMapping("/{courseId}/students/{studentId}/status")
     public ResponseEntity<ApiResponse<CourseStudentResponse>> updateStudentStatus(
             @PathVariable Long courseId,
@@ -131,6 +132,7 @@ public class TeacherCourseController {
     }
 
     @Operation(summary = "Xóa học viên khỏi khóa học")
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{courseId}/students/{studentId}")
     public ResponseEntity<ApiResponse<Void>> removeStudentFromCourse(
             @PathVariable Long courseId,

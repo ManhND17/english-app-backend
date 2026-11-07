@@ -204,7 +204,7 @@ class CourseStudentServiceTest {
         service.updateStudentStatus(1L, 10L, 7L, UpdateCourseStudentStatusRequest.builder()
                 .status(ClassStudentStatus.INACTIVE).build());
 
-        verify(courseAccessService).requireTeacherOrAdmin(1L, course);
+        verify(courseAccessService).requireAdmin(1L);
         assertEquals(ClassStudentStatus.INACTIVE, enrollment.getStatus());
     }
 
@@ -219,7 +219,7 @@ class CourseStudentServiceTest {
 
         PageResponse<UserResponse> result = service.findStudentCandidates(1L, 10L, "   ", pageable);
 
-        verify(courseAccessService).requireTeacherOrAdmin(1L, course);
+        verify(courseAccessService).requireAdmin(1L);
         assertEquals(1, result.getContent().size());
         assertEquals(7L, result.getContent().get(0).getId());
     }

@@ -85,7 +85,7 @@ class TeachingMaterialServiceTest {
 
         service.replaceMaterialFile(3L, 5L, 10L, file, "  New slides ");
 
-        verify(courseAccessService).requireTeacherOrAdmin(5L, course);
+        verify(courseAccessService).requireAdmin(5L);
         assertEquals("https://cdn.test/new.pdf", material.getFileUrl());
         assertEquals("materials/new", material.getCloudinaryPublicId());
         assertEquals("New slides", material.getTitle());

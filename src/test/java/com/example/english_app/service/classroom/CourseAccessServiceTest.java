@@ -52,6 +52,23 @@ class CourseAccessServiceTest {
     }
 
     @Test
+    void runningACourseRejectsEvenItsOwnTeacher() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(User.builder().id(1L).role(Role.TEACHER).build()));
+
+        AppException error = assertThrows(AppException.class, () -> accessService.requireAdmin(1L));
+
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, error.getErrorCode());
+    }
+
+    @Test
+    void runningACourseAllowsAdmin() {
+        User admin = User.builder().id(2L).role(Role.ADMIN).build();
+        when(userRepository.findById(2L)).thenReturn(Optional.of(admin));
+
+        assertSame(admin, accessService.requireAdmin(2L));
+    }
+
+    @Test
     void courseTeacherCheckRejectsAdmin() {
         Course course = Course.builder().id(10L)
                 .teacher(User.builder().id(1L).role(Role.TEACHER).build()).build();

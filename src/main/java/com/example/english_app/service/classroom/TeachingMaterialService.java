@@ -97,7 +97,7 @@ public class TeachingMaterialService {
         if (courseId != null) {
             course = courseRepository.findById(courseId)
                     .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-            courseAccessService.requireTeacherOrAdmin(teacherId, course);
+            courseAccessService.requireAdmin(teacherId);
         }
 
         String contentType = validatedContentType(file);
@@ -156,7 +156,7 @@ public class TeachingMaterialService {
         if (material.getCourse() == null || !material.getCourse().getId().equals(courseId)) {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
-        courseAccessService.requireTeacherOrAdmin(teacherId, material.getCourse());
+        courseAccessService.requireAdmin(teacherId);
         // Lessons of the syllabus pointing at it (foreign key without ON DELETE) keep existing, without the material.
         syllabusItemRepository.detachMaterial(material.getId());
         teachingMaterialRepository.delete(material);
@@ -172,7 +172,7 @@ public class TeachingMaterialService {
         if (material.getCourse() == null || !material.getCourse().getId().equals(courseId)) {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
-        courseAccessService.requireTeacherOrAdmin(teacherId, material.getCourse());
+        courseAccessService.requireAdmin(teacherId);
 
         if (title != null) {
             validateTitle(title);
@@ -194,7 +194,7 @@ public class TeachingMaterialService {
         if (material.getCourse() == null || !material.getCourse().getId().equals(courseId)) {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
-        courseAccessService.requireTeacherOrAdmin(teacherId, material.getCourse());
+        courseAccessService.requireAdmin(teacherId);
 
         String contentType = validatedContentType(file);
         if (title != null && !title.isBlank()) {

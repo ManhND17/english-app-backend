@@ -40,7 +40,7 @@ public class SyllabusService {
     public SyllabusItemResponse createSyllabusItem(Long actorId, Long courseId, SyllabusItemRequest request) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        courseAccessService.requireAdmin(actorId);
 
         TeachingMaterial material = null;
 
@@ -107,7 +107,7 @@ public class SyllabusService {
         if (!item.getCourse().getId().equals(courseId)) {
             throw ErrorCode.SYLLABUS_NOT_FOUND.toException();
         }
-        courseAccessService.requireTeacherOrAdmin(actorId, item.getCourse());
+        courseAccessService.requireAdmin(actorId);
         syllabusItemRepository.delete(item);
     }
 
@@ -121,7 +121,7 @@ public class SyllabusService {
         if (!item.getCourse().getId().equals(courseId)) {
             throw ErrorCode.SYLLABUS_NOT_FOUND.toException();
         }
-        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        courseAccessService.requireAdmin(actorId);
 
         TeachingMaterial material = null;
         if (request.getMaterialId() != null) {

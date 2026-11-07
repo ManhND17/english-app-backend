@@ -63,7 +63,7 @@ public class CourseStudentService {
     public CourseStudentResponse addStudentToCourse(Long actorId, Long courseId, CourseStudentRequest request) {
         Course course = courseRepository.findByIdForUpdate(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        courseAccessService.requireAdmin(actorId);
         if (!Boolean.TRUE.equals(course.getIsActive())) {
             throw ErrorCode.COURSE_ACCESS_DENIED.toException();
         }
@@ -95,7 +95,7 @@ public class CourseStudentService {
     public void removeStudentFromCourse(Long actorId, Long courseId, Long studentId) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        courseAccessService.requireAdmin(actorId);
         CourseStudent courseStudent = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
                 .orElseThrow(() -> ErrorCode.STUDENT_NOT_IN_COURSE.toException());
         courseStudentRepository.delete(courseStudent);
@@ -107,7 +107,7 @@ public class CourseStudentService {
             UpdateCourseStudentStatusRequest request) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        courseAccessService.requireAdmin(actorId);
         CourseStudent courseStudent = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
                 .orElseThrow(() -> ErrorCode.STUDENT_NOT_IN_COURSE.toException());
         if (request.getStatus() == ClassStudentStatus.ACTIVE && courseStudent.getStatus() != ClassStudentStatus.ACTIVE) {
@@ -225,7 +225,7 @@ public class CourseStudentService {
     public PageResponse<UserResponse> findStudentCandidates(Long actorId, Long courseId, String keyword, Pageable pageable) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-        courseAccessService.requireTeacherOrAdmin(actorId, course);
+        courseAccessService.requireAdmin(actorId);
         String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
         Page<User> userPage = userRepository.searchEnrollmentCandidates(normalizedKeyword, Role.STUDENT,
                 course.getRequiredPlan() == PlanName.BASIC, PlanAccessService.plansCovering(course.getRequiredPlan()),

@@ -4,25 +4,25 @@
 
 ---
 
-## 1. Luồng Quản lý Tài liệu & Syllabus (Teacher Flow)
-Giáo viên quản lý tài liệu học tập và lộ trình học (Syllabus) của lớp học.
+## 1. Luồng Quản lý Tài liệu & Syllabus (Admin Flow)
+**Admin** tạo lộ trình (Syllabus) và tài liệu của lớp, và quản lý học viên (thêm, đổi trạng thái, xóa). Giáo viên phụ trách và học viên chỉ xem. Giáo viên gọi API ghi sẽ nhận `403`. Xem [course_management_plan.md](course_management_plan.md).
 
 ```mermaid
 sequenceDiagram
-    actor Teacher
-    participant App as Web/App (Teacher Dashboard)
+    actor Admin
+    participant App as Web (Admin · Khóa học)
     participant BE as Backend (TeachingMaterial & Syllabus)
     participant Cloud as Cloud Storage (S3/Cloudinary)
     participant DB as Database
 
     %% Quản lý Syllabus
-    Teacher->>App: Tạo/Sửa Syllabus (Khung chương trình)
+    Admin->>App: Tạo/Sửa Syllabus (Khung chương trình)
     App->>BE: POST/PUT /api/v1/courses/{courseId}/syllabus
     BE->>DB: Lưu Syllabus Item
     BE-->>App: Thành công
 
     %% Tải lên tài liệu
-    Teacher->>App: Upload Tài liệu (PDF, MP4, Slide)
+    Admin->>App: Upload Tài liệu (PDF, MP4, Slide)
     App->>BE: POST /api/v1/courses/{courseId}/materials (Multipart)
     BE->>Cloud: Upload File lên Cloud
     Cloud-->>BE: Trả về File URL
@@ -31,6 +31,8 @@ sequenceDiagram
 ```
 
 ### 📦 Đặc tả API tương ứng
+
+Đọc (`GET`): admin, giáo viên phụ trách, học viên `ACTIVE` của lớp. Ghi (`POST`/`PUT`/`DELETE`): chỉ `ADMIN`.
 
 #### 1.1 Quản lý Syllabus (SyllabusController)
 - **`GET /api/v1/courses/{courseId}/syllabus`**: Lấy lộ trình.
@@ -47,6 +49,10 @@ sequenceDiagram
   - **Response:** `200 OK` (Trả về metadata của file kèm URL).
 - **`PUT /api/v1/courses/{courseId}/materials/{materialId}`**: Đổi tên tài liệu.
 - **`DELETE /api/v1/courses/{courseId}/materials/{materialId}`**: Xóa file (Đồng thời xóa trên cloud).
+
+#### 1.3 Khóa học và học viên (AdminCourseController, TeacherCourseController)
+- **`GET /api/v1/admin/courses/{id}`** (`ADMIN`): Chi tiết một khóa học cho trang quản lý của admin.
+- **`POST /api/v1/teacher/courses/{courseId}/students`**, **`PATCH .../students/{studentId}/status`**, **`DELETE .../students/{studentId}`**: chỉ `ADMIN`. Giáo viên phụ trách chỉ xem danh sách và hồ sơ học viên.
 
 ---
 
