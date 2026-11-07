@@ -15,6 +15,7 @@ import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
 import com.example.english_app.repository.speaking.SpeakingTurnRepository;
 import com.example.english_app.repository.speaking.SpeakingTurnSummary;
+import com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository;
 import com.example.english_app.repository.speaking.SpeakingJobRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.speaking.SpeakingRewardRepository;
@@ -53,6 +54,7 @@ public class SpeakingStore {
     private final SpeakingJson json;
     private final org.springframework.context.ApplicationEventPublisher publisher;
     private final LearningActivityEvents learningActivityEvents;
+    private final SpeakingTurnAudioSegmentRepository segments;
 
     static final short CUSTOM_SCENARIO_XP = 10;
 
@@ -88,6 +90,11 @@ public class SpeakingStore {
         if (!"ONGOING".equals(s.getStatus())) {
             throw ErrorCode.SPEAKING_CONFLICT.toException();
         }
+    }
+
+    /** The learner has left the conversation (ended, being or already graded, or cancelled). */
+    private static boolean ended(SpeakingSession s) {
+        return s.getStatus() != null && !"ONGOING".equals(s.getStatus());
     }
 
     public List<SpeakingTurn> history(Long id) {
@@ -278,6 +285,7 @@ public class SpeakingStore {
         }
 
         List<SpeakingTurn> history = spoken(historyWithoutAudio(id));
+        skipUnstartedReplies(history);
         if (history.stream().noneMatch(t -> t.getSpeaker() == SpeakerRole.STUDENT)) {
             // A session the learner leaves before speaking is still terminal, but it must not
             // schedule evaluation, award XP, or appear in the report history.
@@ -290,6 +298,25 @@ public class SpeakingStore {
         s.setEndedAt(LocalDateTime.now());
         enqueue(id, null, "SESSION_EVALUATION");
         return s;
+    }
+
+    /**
+     * The learner left: a partner reply no worker has started is never heard, so its job is cancelled and the turn
+     * set aside (SKIPPED) instead of spending an AI call and TTS on it, and without the report waiting for it. A reply
+     * already running finishes normally (its job cannot be cancelled).
+     */
+    private void skipUnstartedReplies(List<SpeakingTurn> history) {
+        for (SpeakingTurn reply : history) {
+            if (reply.getSpeaker() != SpeakerRole.AI || "COMPLETED".equals(reply.getStatus())
+                    || reply.isResponseTextReady() || reply.getId() == null) {
+                continue;
+            }
+            if (jobs.cancelPending(reply.getId(), "RESPONSE") > 0) {
+                SpeakingTurn turn = turn(reply.getId());
+                turn.setStatus(SKIPPED);
+                turn.setEvaluationStatus("NOT_APPLICABLE");
+            }
+        }
     }
 
     public void retry(Long id, Long userId) {
@@ -421,10 +448,6 @@ public class SpeakingStore {
         done(j);
     }
 
-    private static boolean ended(SpeakingSession s) {
-        return s.getStatus() != null && !"ONGOING".equals(s.getStatus());
-    }
-
     public boolean textReady(Job j, String text) {
         if (!current(j)) {
             return false;
@@ -442,6 +465,52 @@ public class SpeakingStore {
         jobs.blockReport(j.id());
         finishAttempt(j, "FAILED", "TURN_PROCESSING_FAILED", "A required turn failed", true);
         sessions.lockById(j.sessionId()).orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException).setStatus("EVALUATION_FAILED");
+    }
+
+    /** A new reading of the reply starts: sentences a failed attempt left behind are dropped. */
+    public void clearSegments(Job j) {
+        if (current(j)) {
+            segments.deleteByTurnId(j.turnId());
+        }
+    }
+
+    /** Stores one read sentence of the reply; false when the job lost its lease (stop reading). */
+    public boolean segmentReady(Job j, int index, byte[] audio) {
+        if (!current(j)) {
+            return false;
+        }
+        segments.upsert(j.turnId(), index, audio);
+        return true;
+    }
+
+    /** The reply's sentences joined in order: one MP3 for the turn, as when it is read in one go. */
+    @Transactional(readOnly = true)
+    public byte[] joinedSegments(Long turnId) {
+        var out = new java.io.ByteArrayOutputStream();
+        for (byte[] part : segments.findAudioInOrder(turnId)) {
+            out.writeBytes(part);
+        }
+        return out.toByteArray();
+    }
+
+    /** How many sentences of each turn of the session are ready (turn id → count). */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> segmentCounts(Long sessionId) {
+        Map<Long, Integer> counts = new LinkedHashMap<>();
+        for (var ref : segments.findRefsBySessionId(sessionId)) {
+            counts.merge(ref.getTurnId(), 1, Integer::sum);
+        }
+        return counts;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isAiTurnOf(Long sessionId, Long turnId) {
+        return turns.existsByIdAndSession_IdAndSpeaker(turnId, sessionId, SpeakerRole.AI);
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] segmentAudio(Long turnId, int index) {
+        return segments.findAudio(turnId, index).orElseThrow(ErrorCode.SPEAKING_AUDIO_MISSING::toException);
     }
 
     public void responseDone(Job j, String text, byte[] audio) {

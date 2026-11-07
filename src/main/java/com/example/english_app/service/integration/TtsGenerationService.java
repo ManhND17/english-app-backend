@@ -85,6 +85,14 @@ public class TtsGenerationService {
     }
 
     public byte[] generateAudioStream(String text, String customVoiceId) {
+        return generateAudioStream(text, customVoiceId, null);
+    }
+
+    /**
+     * {@code previousText}: what the same voice just read (the reply's earlier sentences), so a reply read sentence by
+     * sentence keeps a continuous intonation (ElevenLabs request stitching). Null for a whole reply.
+     */
+    public byte[] generateAudioStream(String text, String customVoiceId, String previousText) {
         if (text == null || text.trim().isEmpty()) {
             return new byte[0];
         }
@@ -93,14 +101,18 @@ public class TtsGenerationService {
         String url = apiUrl + "/" + voiceId + "?optimize_streaming_latency=2&output_format=mp3_44100_128";
 
         try {
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("text", text);
+            body.put("model_id", speakingModelId);
+            body.put("voice_settings", Map.of("stability", 0.5, "similarity_boost", 0.75));
+            if (previousText != null && !previousText.isBlank()) {
+                body.put("previous_text", previousText);
+            }
             var request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(60))
                     .header("xi-api-key", apiKey)
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(
-                        objectMapper.writeValueAsString(Map.of(
-                            "text", text, "model_id", speakingModelId,
-                            "voice_settings", Map.of("stability", 0.5, "similarity_boost", 0.75)))))
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                     .build();
             var response = audioHttpClient.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() < 200 || response.statusCode() >= 300 || response.body().length == 0)

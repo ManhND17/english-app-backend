@@ -1,5 +1,6 @@
 package com.example.english_app.repository.speaking;
 
+import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.entity.speaking.SpeakingTurn;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -29,6 +30,8 @@ public interface SpeakingTurnRepository extends JpaRepository<SpeakingTurn, Long
     List<SpeakingTurnSummary> findSummariesBySessionId(@Param("sessionId") Long sessionId);
 
     Optional<SpeakingTurn> findBySessionIdAndRequestKey(Long sessionId, String requestKey);
+
+    boolean existsByIdAndSession_IdAndSpeaker(Long id, Long sessionId, SpeakerRole speaker);
 
     /**
      * Writes only audio_url. The upload finishes after the worker may already have transcribed the turn, so saving

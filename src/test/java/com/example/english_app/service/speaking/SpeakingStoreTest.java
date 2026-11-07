@@ -31,7 +31,8 @@ class SpeakingStoreTest {
     final org.springframework.context.ApplicationEventPublisher publisher = mock(org.springframework.context.ApplicationEventPublisher.class);
     final LearningActivityEvents learningActivityEvents = mock(LearningActivityEvents.class);
     final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats,
-            new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents);
+            new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents,
+            mock(com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository.class));
     SpeakingSession session;
 
     @BeforeEach void setup() {
@@ -297,6 +298,31 @@ class SpeakingStoreTest {
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
         verify(learningActivityEvents, never()).speakingSessionEvaluated(any());
         verify(jobs).complete(11L);
+    }
+
+    @Test void endSkipsTheReplyNoWorkerHasStarted() {
+        var reply = summary(SpeakerRole.AI, "PENDING");
+        var replyTurn = SpeakingTurn.builder().id(reply.id()).speaker(SpeakerRole.AI).status("PENDING").build();
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(summary(SpeakerRole.STUDENT, "COMPLETED"), reply));
+        when(jobs.cancelPending(reply.id(), "RESPONSE")).thenReturn(1);
+        when(turns.findById(reply.id())).thenReturn(Optional.of(replyTurn));
+
+        store.end(1L, 7L);
+
+        assertThat(replyTurn.getStatus()).isEqualTo(SpeakingStore.SKIPPED);
+        assertThat(session.getStatus()).isEqualTo("EVALUATING");
+        verify(jobs).enqueue(1L, null, "SESSION_EVALUATION");
+    }
+
+    @Test void endLeavesAReplyAlreadyRunningToFinish() {
+        var reply = summary(SpeakerRole.AI, "PENDING");
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(summary(SpeakerRole.STUDENT, "COMPLETED"), reply));
+        when(jobs.cancelPending(reply.id(), "RESPONSE")).thenReturn(0);
+
+        store.end(1L, 7L);
+
+        verify(turns, never()).findById(reply.id());
+        assertThat(session.getStatus()).isEqualTo("EVALUATING");
     }
 
     private static int nextId = 100;

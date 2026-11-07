@@ -56,6 +56,7 @@ public class SpeakingTranscriber {
         boolean azureOn = AZURE.equalsIgnoreCase(provider) && configured();
         String contentType = azureOn ? azureContentType(audio) : null;
         if (azureOn && contentType == null) {
+            // Gemini is 1-2.5 s slower; this shows which app builds still record in a format Azure cannot read.
             log.info("Azure speech-to-text cannot read this recording (declared {}, {} bytes); using Gemini",
                     mime, audio == null ? 0 : audio.length);
         }
