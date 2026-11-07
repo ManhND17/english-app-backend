@@ -470,17 +470,27 @@ class Module0And1FlowTest {
                     .stressCorrect(true)
                     .practicedAt(LocalDateTime.now())
                     .build();
+            IpaExampleWord exampleWord = IpaExampleWord.builder()
+                    .id(10L)
+                    .word("she")
+                    .ipaTranscription("/ʃiː/")
+                    .meaningVi("cô ấy")
+                    .build();
 
-            Object[] rawRow = new Object[]{logEntry, "she", "/ʃiː/"};
+            given(ipaPhonemeRepository.existsById((short) 1)).willReturn(true);
+            Object[] rawRow = new Object[]{logEntry, exampleWord};
             List<Object[]> rawList = Collections.singletonList(rawRow);
-            doReturn(rawList).when(practiceLogRepository).findHistoryByStudentAndPhonemeRaw(eq(1L), eq((short) 1), any());
+            doReturn(new org.springframework.data.domain.PageImpl<>(rawList))
+                    .when(practiceLogRepository)
+                    .findHistoryPageByStudentAndPhoneme(eq(1L), eq((short) 1), isNull(), any());
 
-            List<IpaPracticeHistoryResponse> history = ipaService.getPracticeHistory(1L, (short) 1);
+            var historyPage = ipaService.getPracticeHistory(1L, (short) 1, null, 0, 20);
 
-            assertThat(history).hasSize(1);
-            assertThat(history.get(0).getWord()).isEqualTo("she");
-            assertThat(history.get(0).getOverallScore()).isEqualTo((short) 85);
-            assertThat(history.get(0).getScoreColor()).isEqualTo("GREEN");
+            assertThat(historyPage.getContent()).hasSize(1);
+            assertThat(historyPage.getContent().get(0).getWord()).isEqualTo("she");
+            assertThat(historyPage.getContent().get(0).getOverallScore()).isEqualTo((short) 85);
+            assertThat(historyPage.getContent().get(0).getScoreColor()).isEqualTo("GREEN");
+            assertThat(historyPage.getContent().get(0).getScoreLevel()).isEqualTo("EXCELLENT");
         }
 
         @Test

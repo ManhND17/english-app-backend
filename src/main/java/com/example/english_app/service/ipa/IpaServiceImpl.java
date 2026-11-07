@@ -1,10 +1,11 @@
 package com.example.english_app.service.ipa;
 
+import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.ipa.*;
-import com.example.english_app.dto.response.ipa.IpaPhonemeBookmarkResponse;
 import com.example.english_app.entity.enums.IpaMasteryStatus;
 import com.example.english_app.entity.enums.PhonemeType;
 import com.example.english_app.entity.enums.PronunciationRuleCategory;
+import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.ipa.IpaMinimalPair;
 import com.example.english_app.entity.ipa.IpaPhoneme;
 import com.example.english_app.entity.ipa.IpaPronunciationRule;
@@ -21,10 +22,12 @@ import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository
 import com.example.english_app.repository.ipa.StudentPhonemeBookmarkRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +39,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class IpaServiceImpl implements IpaService {
+
+    private static final int MAX_HISTORY_PAGE_SIZE = 50;
 
     private final IpaPhonemeRepository ipaPhonemeRepository;
     private final StudentPhonemeBookmarkRepository bookmarkRepository;
@@ -77,11 +82,11 @@ public class IpaServiceImpl implements IpaService {
 
     @Override
     @Transactional
-    public com.example.english_app.dto.response.ipa.IpaBookmarkResponse toggleBookmark(Long userId, Short phonemeId) {
+    public IpaBookmarkResponse toggleBookmark(Long userId, Short phonemeId) {
         var id = new StudentPhonemeBookmarkId(userId, phonemeId);
         if (bookmarkRepository.existsById(id)) {
             bookmarkRepository.deleteById(id);
-            return new com.example.english_app.dto.response.ipa.IpaBookmarkResponse(phonemeId, false);
+            return new IpaBookmarkResponse(phonemeId, false);
         } else {
             var bookmark = StudentPhonemeBookmark.builder()
                     .id(id)
@@ -89,7 +94,7 @@ public class IpaServiceImpl implements IpaService {
                     .phoneme(ipaPhonemeRepository.getReferenceById(phonemeId))
                     .build();
             bookmarkRepository.save(bookmark);
-            return new com.example.english_app.dto.response.ipa.IpaBookmarkResponse(phonemeId, true);
+            return new IpaBookmarkResponse(phonemeId, true);
         }
     }
 
@@ -165,30 +170,115 @@ public class IpaServiceImpl implements IpaService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<IpaPracticeHistoryResponse> getPracticeHistory(Long userId, Short phonemeId) {
-        List<Object[]> rawList = practiceLogRepository.findHistoryByStudentAndPhonemeRaw(
-                userId, phonemeId, PageRequest.of(0, 10));
+    public PageResponse<IpaPracticeHistoryResponse> getPracticeHistory(
+            Long userId,
+            Short phonemeId,
+            Long exampleWordId,
+            int page,
+            int size
+    ) {
+        if (!ipaPhonemeRepository.existsById(phonemeId)) {
+            throw new AppException(ErrorCode.PHONEME_NOT_FOUND);
+        }
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(size, 1), MAX_HISTORY_PAGE_SIZE);
 
-        return rawList.stream().map(row -> {
+        Page<Object[]> rawPage = practiceLogRepository.findHistoryPageByStudentAndPhoneme(
+                userId, phonemeId, exampleWordId, PageRequest.of(safePage, safeSize));
+
+        List<IpaPracticeHistoryResponse> items = rawPage.getContent().stream().map(row -> {
             PronunciationPracticeLog logEntry = (PronunciationPracticeLog) row[0];
-            String word = (String) row[1];
-            String ipa = (String) row[2];
-
-            String color = logEntry.getOverallScore() >= 80 ? "GREEN" :
-                    (logEntry.getOverallScore() >= 60 ? "YELLOW" : "RED");
+            IpaExampleWord word = (IpaExampleWord) row[1];
+            Short overall = logEntry.getOverallScore();
 
             return IpaPracticeHistoryResponse.builder()
                     .id(logEntry.getId())
-                    .word(word)
-                    .ipaTranscription(ipa)
-                    .overallScore(logEntry.getOverallScore())
+                    .exampleWordId(word.getId())
+                    .phonemeId(phonemeId)
+                    .word(word.getWord())
+                    .ipaTranscription(word.getIpaTranscription())
+                    .meaningVi(word.getMeaningVi())
+                    .overallScore(overall)
+                    .scoreLevel(PhonemeScoreDto.classifyScoreLevel(overall))
+                    .scoreColor(PhonemeScoreDto.classifyColor(overall))
                     .fluencyScore(logEntry.getFluencyScore())
                     .completenessScore(logEntry.getCompletenessScore())
                     .stressCorrect(logEntry.getStressCorrect())
-                    .scoreColor(color)
                     .practicedAt(logEntry.getPracticedAt())
                     .build();
         }).toList();
+
+        return PageResponse.of(rawPage, items);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public IpaPracticeHistoryDetailResponse getPracticeHistoryDetail(Long userId, Long practiceId) {
+        List<Object[]> rows = practiceLogRepository.findDetailByIdAndStudentId(practiceId, userId);
+        if (rows == null || rows.isEmpty()) {
+            throw new AppException(ErrorCode.PRACTICE_LOG_NOT_FOUND);
+        }
+
+        Object[] row = rows.get(0);
+        PronunciationPracticeLog logEntry = (PronunciationPracticeLog) row[0];
+        IpaExampleWord word = (IpaExampleWord) row[1];
+        IpaPhoneme phoneme = (IpaPhoneme) row[2];
+
+        IpaPracticeDetailPayload detail = parsePracticeDetailJson(logEntry.getPhonemeDetailJson());
+        Short overall = logEntry.getOverallScore();
+
+        return IpaPracticeHistoryDetailResponse.builder()
+                .practiceId(logEntry.getId())
+                .exampleWordId(word.getId())
+                .phonemeId(phoneme.getId())
+                .phonemeSymbol(phoneme.getSymbol())
+                .word(word.getWord())
+                .ipaTranscription(word.getIpaTranscription())
+                .meaningVi(word.getMeaningVi())
+                .wordAudioUrl(normalizeAudioUrl(word.getAudioUrl()))
+                .ttsUrl(IpaExampleWordResponse.buildTtsUrl(word.getWord(), "MALE"))
+                .overallScore(overall)
+                .scoreLevel(PhonemeScoreDto.classifyScoreLevel(overall))
+                .scoreColor(PhonemeScoreDto.classifyColor(overall))
+                .fluencyScore(logEntry.getFluencyScore())
+                .completenessScore(logEntry.getCompletenessScore())
+                .stressCorrect(logEntry.getStressCorrect())
+                .practicedAt(logEntry.getPracticedAt())
+                .phonemes(detail.phonemes())
+                .syllables(detail.syllables())
+                .build();
+    }
+
+    private IpaPracticeDetailPayload parsePracticeDetailJson(String json) {
+        if (json == null || json.isBlank()) {
+            return new IpaPracticeDetailPayload(null, List.of(), List.of());
+        }
+        try {
+            JsonNode root = objectMapper.readTree(json);
+            // Older practice logs stored a bare JSON array of phonemes before syllables were persisted.
+            if (root.isArray()) {
+                List<PhonemeScoreDto> legacyPhonemes = objectMapper.convertValue(
+                        root, new TypeReference<List<PhonemeScoreDto>>() {});
+                return new IpaPracticeDetailPayload(null, legacyPhonemes, List.of());
+            }
+            if (root.isObject()) {
+                return objectMapper.treeToValue(root, IpaPracticeDetailPayload.class);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to parse phoneme_detail_json: {}", e.getMessage());
+        }
+        return new IpaPracticeDetailPayload(null, List.of(), List.of());
+    }
+
+    private static String normalizeAudioUrl(String audioUrl) {
+        if (audioUrl == null || audioUrl.isBlank()) {
+            return null;
+        }
+        String trimmed = audioUrl.trim();
+        if (trimmed.toLowerCase(Locale.ROOT).contains("example.com")) {
+            return null;
+        }
+        return trimmed;
     }
 
     @Override
@@ -289,4 +379,3 @@ public class IpaServiceImpl implements IpaService {
                 .toList();
     }
 }
-
