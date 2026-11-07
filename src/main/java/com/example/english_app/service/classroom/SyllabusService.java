@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.entity.user.User;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -40,7 +41,7 @@ public class SyllabusService {
     public SyllabusItemResponse createSyllabusItem(Long actorId, Long courseId, SyllabusItemRequest request) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-        courseAccessService.requireAdmin(actorId);
+        User author = courseAccessService.requireTeacherOrAdmin(actorId, course);
 
         TeachingMaterial material = null;
 
@@ -60,6 +61,7 @@ public class SyllabusService {
                 .description(request.getDescription())
                 .scheduledDate(request.getScheduledDate())
                 .sortOrder(request.getSortOrder())
+                .createdBy(author)
                 .build();
 
         if (request.getTopicIds() != null && !request.getTopicIds().isEmpty()) {
@@ -107,7 +109,7 @@ public class SyllabusService {
         if (!item.getCourse().getId().equals(courseId)) {
             throw ErrorCode.SYLLABUS_NOT_FOUND.toException();
         }
-        courseAccessService.requireAdmin(actorId);
+        courseAccessService.requireOwnerOrAdmin(actorId, item.getCourse(), ownerOf(item));
         syllabusItemRepository.delete(item);
     }
 
@@ -121,7 +123,7 @@ public class SyllabusService {
         if (!item.getCourse().getId().equals(courseId)) {
             throw ErrorCode.SYLLABUS_NOT_FOUND.toException();
         }
-        courseAccessService.requireAdmin(actorId);
+        courseAccessService.requireOwnerOrAdmin(actorId, course, ownerOf(item));
 
         TeachingMaterial material = null;
         if (request.getMaterialId() != null) {
@@ -152,4 +154,8 @@ public class SyllabusService {
         return classroomMapper.toSyllabusItemResponse(syllabusItemRepository.save(item));
     }
 
+
+    private static Long ownerOf(SyllabusItem item) {
+        return item.getCreatedBy() != null ? item.getCreatedBy().getId() : null;
+    }
 }

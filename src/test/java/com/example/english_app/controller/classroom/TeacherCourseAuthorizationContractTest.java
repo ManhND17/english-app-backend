@@ -12,7 +12,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Only admins run a course (enrollment, roadmap, materials); its teacher reads them and teaches. */
+/** Only admins manage enrollment; the course's teacher may add roadmap lessons and materials (ownership is checked in the services). */
 class TeacherCourseAuthorizationContractTest {
 
     @Test
@@ -35,15 +35,15 @@ class TeacherCourseAuthorizationContractTest {
     }
 
     @Test
-    void roadmapAndMaterialsAreWrittenByAdminsOnly() {
+    void teachersAndAdminsMayWriteRoadmapAndMaterials() {
         for (String write : List.of("createSyllabusItem", "updateSyllabusItem", "deleteSyllabusItem")) {
-            assertThat(preAuthorize(SyllabusController.class, write)).as(write).isEqualTo("hasRole('ADMIN')");
+            assertThat(preAuthorize(SyllabusController.class, write)).as(write).isEqualTo("hasAnyRole('TEACHER', 'ADMIN')");
         }
         for (Method method : TeachingMaterialController.class.getDeclaredMethods()) {
             boolean write = method.isAnnotationPresent(PostMapping.class) || method.isAnnotationPresent(PutMapping.class)
                     || method.isAnnotationPresent(DeleteMapping.class);
             if (write) {
-                assertThat(method.getAnnotation(PreAuthorize.class).value()).as(method.getName()).isEqualTo("hasRole('ADMIN')");
+                assertThat(method.getAnnotation(PreAuthorize.class).value()).as(method.getName()).isEqualTo("hasAnyRole('TEACHER', 'ADMIN')");
             }
         }
     }

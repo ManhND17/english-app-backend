@@ -43,6 +43,18 @@ public class CourseAccessService {
         return actor;
     }
 
+    /**
+     * Changing a roadmap lesson or a material: an admin changes anything; the course's teacher changes only what they
+     * added themselves, never what the admin (or a former teacher) added. {@code ownerId} null = added by an admin.
+     */
+    public User requireOwnerOrAdmin(Long actorId, Course course, Long ownerId) {
+        User actor = requireTeacherOrAdmin(actorId, course);
+        if (actor.getRole() != Role.ADMIN && (ownerId == null || !ownerId.equals(actorId))) {
+            throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+        }
+        return actor;
+    }
+
     /** Assignments and grading belong to the course's own teacher only; admins are intentionally excluded. */
     public User requireCourseTeacher(Long actorId, Course course) {
         User actor = userRepository.findById(actorId)

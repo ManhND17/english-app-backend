@@ -130,6 +130,7 @@ public class ClassroomMapper {
                 .sortOrder(entity.getSortOrder())
                 .topics(entity.getTopics() != null ? entity.getTopics().stream().map(this::toTopicResponse).collect(Collectors.toList()) : null)
                 .updatedAt(entity.getUpdatedAt())
+                .createdById(entity.getCreatedBy() != null ? entity.getCreatedBy().getId() : null)
                 .build();
     }
 

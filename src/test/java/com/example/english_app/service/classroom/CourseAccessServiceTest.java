@@ -69,6 +69,32 @@ class CourseAccessServiceTest {
     }
 
     @Test
+    void teacherChangesOnlyWhatTheyAdded() {
+        Course course = Course.builder().id(10L)
+                .teacher(User.builder().id(1L).role(Role.TEACHER).build()).build();
+        User teacher = User.builder().id(1L).role(Role.TEACHER).build();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(teacher));
+
+        assertSame(teacher, accessService.requireOwnerOrAdmin(1L, course, 1L));
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, assertThrows(AppException.class,
+                () -> accessService.requireOwnerOrAdmin(1L, course, 9L)).getErrorCode());
+        // Added before authors were recorded, i.e. by the admin.
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, assertThrows(AppException.class,
+                () -> accessService.requireOwnerOrAdmin(1L, course, null)).getErrorCode());
+    }
+
+    @Test
+    void adminChangesAnything() {
+        Course course = Course.builder().id(10L)
+                .teacher(User.builder().id(1L).role(Role.TEACHER).build()).build();
+        User admin = User.builder().id(2L).role(Role.ADMIN).build();
+        when(userRepository.findById(2L)).thenReturn(Optional.of(admin));
+
+        assertSame(admin, accessService.requireOwnerOrAdmin(2L, course, 1L));
+        assertSame(admin, accessService.requireOwnerOrAdmin(2L, course, null));
+    }
+
+    @Test
     void courseTeacherCheckRejectsAdmin() {
         Course course = Course.builder().id(10L)
                 .teacher(User.builder().id(1L).role(Role.TEACHER).build()).build();

@@ -21,4 +21,6 @@ public class SyllabusItemResponse {
     private Short sortOrder;
     private List<TopicResponse> topics;
     private LocalDateTime updatedAt;
+    /** Who added the lesson (null = added by an admin before this was recorded). A teacher may change only their own. */
+    private Long createdById;
 }

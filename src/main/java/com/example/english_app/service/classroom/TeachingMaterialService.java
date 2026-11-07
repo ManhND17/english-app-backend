@@ -97,7 +97,7 @@ public class TeachingMaterialService {
         if (courseId != null) {
             course = courseRepository.findById(courseId)
                     .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-            courseAccessService.requireAdmin(teacherId);
+            courseAccessService.requireTeacherOrAdmin(teacherId, course);
         }
 
         String contentType = validatedContentType(file);
@@ -156,7 +156,7 @@ public class TeachingMaterialService {
         if (material.getCourse() == null || !material.getCourse().getId().equals(courseId)) {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
-        courseAccessService.requireAdmin(teacherId);
+        courseAccessService.requireOwnerOrAdmin(teacherId, material.getCourse(), uploaderOf(material));
         // Lessons of the syllabus pointing at it (foreign key without ON DELETE) keep existing, without the material.
         syllabusItemRepository.detachMaterial(material.getId());
         teachingMaterialRepository.delete(material);
@@ -172,7 +172,7 @@ public class TeachingMaterialService {
         if (material.getCourse() == null || !material.getCourse().getId().equals(courseId)) {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
-        courseAccessService.requireAdmin(teacherId);
+        courseAccessService.requireOwnerOrAdmin(teacherId, material.getCourse(), uploaderOf(material));
 
         if (title != null) {
             validateTitle(title);
@@ -194,7 +194,7 @@ public class TeachingMaterialService {
         if (material.getCourse() == null || !material.getCourse().getId().equals(courseId)) {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
-        courseAccessService.requireAdmin(teacherId);
+        courseAccessService.requireOwnerOrAdmin(teacherId, material.getCourse(), uploaderOf(material));
 
         String contentType = validatedContentType(file);
         if (title != null && !title.isBlank()) {
@@ -409,5 +409,10 @@ public class TeachingMaterialService {
         if (title == null || title.trim().isEmpty() || title.trim().length() > 300) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
+    }
+
+    /** Who uploaded the material: the course's teacher may change only their own uploads. */
+    private static Long uploaderOf(TeachingMaterial material) {
+        return material.getTeacher() != null ? material.getTeacher().getId() : null;
     }
 }

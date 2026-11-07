@@ -72,7 +72,7 @@ public class TeachingMaterialController {
 
     @Operation(summary = "Upload tài liệu giảng dạy cho lớp học")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<ApiResponse<TeachingMaterialResponse>> uploadeMaterial(
             @PathVariable Long courseId,
             @RequestPart("file") MultipartFile file,
@@ -86,7 +86,7 @@ public class TeachingMaterialController {
 
     @Operation(summary = "Xóa tài liệu")
     @DeleteMapping("/{materialId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<ApiResponse<Void>> deleteMaterial(
             @PathVariable Long courseId,
             @PathVariable Long materialId) {
@@ -97,7 +97,7 @@ public class TeachingMaterialController {
 
     @Operation(summary = "Cập nhật tài liệu")
     @PutMapping("/{materialId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<ApiResponse<TeachingMaterialResponse>> updateMaterial(
             @PathVariable Long courseId,
             @PathVariable Long materialId,
@@ -110,7 +110,7 @@ public class TeachingMaterialController {
 
     @Operation(summary = "Thay file tài liệu (có thể đổi tên cùng lúc)")
     @PutMapping(value = "/{materialId}/file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<ApiResponse<TeachingMaterialResponse>> replaceMaterialFile(
             @PathVariable Long courseId,
             @PathVariable Long materialId,
