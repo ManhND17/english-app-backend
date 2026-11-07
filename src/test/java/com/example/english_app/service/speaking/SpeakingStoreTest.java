@@ -203,6 +203,14 @@ class SpeakingStoreTest {
         verify(jobs).finishAttempt(eq(11L), eq("lease-token"), eq("FAILED"), eq("SPEAKING_AUDIO_NO_SPEECH"), anyString(), eq(false));
     }
 
+    @Test void lateUploadOnlyWritesTheAudioLinkSoTheTranscriptStays() {
+        store.attachAudioUrl(1L, 7L, 3L, "https://cdn.test/student.wav");
+
+        verify(turns).attachAudioUrl(1L, 3L, "https://cdn.test/student.wav");
+        verify(turns, never()).findById(anyLong());
+        verify(turns, never()).save(any());
+    }
+
     @Test void turnAcceptedBeforeEndIsGradedWithoutAReply() {
         session.setStatus("EVALUATING");
         var job = new SpeakingStore.Job(12L, 1L, 3L, "INPUT", 1, "lease-token");

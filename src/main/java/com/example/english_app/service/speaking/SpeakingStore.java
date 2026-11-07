@@ -188,13 +188,10 @@ public class SpeakingStore {
     }
 
     public void attachAudioUrl(Long id, Long userId, Long turnId, String audioUrl) {
-        SpeakingSession session = lockOwned(id, userId);
-        SpeakingTurn turn = turns.findById(turnId)
-                .filter(t -> t.getSession().getId().equals(session.getId()))
-                .orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException);
-        if (turn.getAudioUrl() == null || turn.getAudioUrl().isBlank()) {
-            turn.setAudioUrl(audioUrl);
-        }
+        lockOwned(id, userId);
+        // Never load and save the turn here: the request still holds the copy from submit(), and the worker may
+        // have completed the turn meanwhile.
+        turns.attachAudioUrl(id, turnId, audioUrl);
     }
 
     public SpeakingTurn submit(Long id, Long userId, String key, String hash, byte[] audio, String mime, String text) {

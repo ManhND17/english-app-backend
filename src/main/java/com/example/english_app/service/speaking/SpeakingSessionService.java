@@ -81,7 +81,6 @@ public class SpeakingSessionService {
                     String audioUrl = cloudinary.uploadFile(data, "video",
                             "speaking/session-" + id + "/student-" + requestKey);
                     store.attachAudioUrl(id, userId, turn.getId(), audioUrl);
-                    turn.setAudioUrl(audioUrl);
                 } catch (RuntimeException uploadFailure) {
                     // The DB copy remains the canonical fallback; worker can process it without Cloudinary.
                     log.warn("Speaking input audio upload failed sessionId={} turnId={} error={}",
