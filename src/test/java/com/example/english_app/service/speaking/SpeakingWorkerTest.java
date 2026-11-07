@@ -96,6 +96,36 @@ class SpeakingWorkerTest {
         verifyNoInteractions(ai);
     }
 
+    @Test void reportDoesNotWaitForThePartnersVoice() throws Exception {
+        var job = job("SESSION_EVALUATION");
+        when(store.historyWithoutAudio(1L)).thenReturn(List.of(
+                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("COMPLETED")
+                        .evaluationStatus("COMPLETED").audioMetricsJson("{\"wordCount\":4}").build(),
+                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("PENDING").responseTextReady(true)
+                        .transcriptText("Great!").evaluationStatus("NOT_APPLICABLE").build()));
+        when(ai.evaluateGoals(any(), anyList())).thenReturn(json.read("{\"task_completion_score\":80}"));
+
+        worker.process(job);
+
+        verify(ai).evaluateGoals(any(), anyList());
+        verify(store, never()).defer(any());
+    }
+
+    @Test void partnerVoiceFailureAfterItsTextDoesNotBlockTheReport() throws Exception {
+        var job = job("SESSION_EVALUATION");
+        when(store.historyWithoutAudio(1L)).thenReturn(List.of(
+                SpeakingTurn.builder().speaker(SpeakerRole.STUDENT).status("COMPLETED")
+                        .evaluationStatus("COMPLETED").audioMetricsJson("{\"wordCount\":4}").build(),
+                SpeakingTurn.builder().speaker(SpeakerRole.AI).status("FAILED").responseTextReady(true)
+                        .transcriptText("Great!").evaluationStatus("NOT_APPLICABLE").build()));
+        when(ai.evaluateGoals(any(), anyList())).thenReturn(json.read("{\"task_completion_score\":80}"));
+
+        worker.process(job);
+
+        verify(store, never()).reportBlocked(any());
+        verify(store).reportDone(eq(job), any(), isNull(), isNull());
+    }
+
     @Test void missingDurationNeverProducesFluency100OrIntonationGrade() throws Exception {
         var job = job("SESSION_EVALUATION");
         when(store.historyWithoutAudio(1L)).thenReturn(List.of(SpeakingTurn.builder().speaker(SpeakerRole.STUDENT)

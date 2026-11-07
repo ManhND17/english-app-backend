@@ -29,17 +29,27 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
             """, nativeQuery = true)
     long countFailed(@Param("sessionId") Long sessionId, @Param("turnId") Long turnId);
 
+    /**
+     * Next job to run. The learner waits for RESPONSE and INPUT, so they go before gradings and reports. A report is
+     * ready once every learner turn is graded and every partner line has its final text: it does not wait for the
+     * partner's voice (an AI turn with response_text_ready counts as done, and its later TTS failure does not block).
+     * Must match SpeakingWorker's SESSION_EVALUATION checks.
+     */
     @Query(value = """
             select j.* from speaking_jobs j
             where ((j.status='PENDING' and j.available_at <= CURRENT_TIMESTAMP)
                 or (j.status='RUNNING' and j.lease_expires_at <= CURRENT_TIMESTAMP))
             and (j.kind <> 'SESSION_EVALUATION'
                 or exists (select 1 from speaking_turns t where t.session_id=j.session_id
-                    and (t.status='FAILED' or t.evaluation_status='FAILED'))
+                    and ((t.status='FAILED' and not (t.speaker='AI' and t.response_text_ready))
+                        or t.evaluation_status='FAILED'))
                 or not exists (select 1 from speaking_turns t where t.session_id=j.session_id
                     and t.status <> 'SKIPPED'
-                    and (t.status <> 'COMPLETED' or (t.speaker='STUDENT' and t.evaluation_status <> 'COMPLETED'))))
-            order by j.available_at, j.id limit 1 for update of j skip locked
+                    and ((t.status <> 'COMPLETED' and not (t.speaker='AI' and t.response_text_ready))
+                        or (t.speaker='STUDENT' and t.evaluation_status <> 'COMPLETED'))))
+            order by case j.kind when 'RESPONSE' then 0 when 'INPUT' then 1 when 'TURN_EVALUATION' then 2 else 3 end,
+                j.available_at, j.id
+            limit 1 for update of j skip locked
             """, nativeQuery = true)
     Optional<SpeakingJob> findEligibleForUpdate();
 

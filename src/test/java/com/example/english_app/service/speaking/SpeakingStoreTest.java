@@ -203,6 +203,21 @@ class SpeakingStoreTest {
         verify(jobs).finishAttempt(eq(11L), eq("lease-token"), eq("FAILED"), eq("SPEAKING_AUDIO_NO_SPEECH"), anyString(), eq(false));
     }
 
+    @Test void turnAcceptedBeforeEndIsGradedWithoutAReply() {
+        session.setStatus("EVALUATING");
+        var job = new SpeakingStore.Job(12L, 1L, 3L, "INPUT", 1, "lease-token");
+        var turn = SpeakingTurn.builder().id(3L).turnIndex(4).speaker(SpeakerRole.STUDENT).status("PENDING").build();
+        when(jobs.findCurrentForUpdate(12L, "lease-token")).thenReturn(Optional.of(12L));
+        when(turns.findById(3L)).thenReturn(Optional.of(turn));
+
+        store.inputDone(job, "See you", "{\"wordCount\":2}");
+
+        assertThat(turn.getStatus()).isEqualTo("COMPLETED");
+        verify(jobs).enqueue(1L, 3L, "TURN_EVALUATION");
+        verify(jobs, never()).enqueue(anyLong(), anyLong(), eq("RESPONSE"));
+        verify(turns, never()).saveAndFlush(any());
+    }
+
     @Test void skippedTurnDoesNotBlockTheNextTurnNorCountTowardsTheLimit() {
         session.setStatus("ONGOING");
         session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":1}");

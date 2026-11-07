@@ -166,13 +166,15 @@ public class SpeakingWorker {
                         .filter(t -> t.getSpeaker() == SpeakerRole.STUDENT)
                         .toList();
 
-                if (history.stream().anyMatch(t -> "FAILED".equals(t.getStatus()))
+                // The report needs the partner's words, not its voice: an AI line with final text counts as done.
+                // Must match SpeakingJobRepository.findEligibleForUpdate.
+                if (history.stream().anyMatch(t -> "FAILED".equals(t.getStatus()) && !hasFinalAiText(t))
                         || studentTurns.stream().anyMatch(t -> "FAILED".equals(t.getEvaluationStatus()))) {
                     store.reportBlocked(job);
                     return;
                 }
 
-                if (history.stream().anyMatch(t -> !"COMPLETED".equals(t.getStatus()))
+                if (history.stream().anyMatch(t -> !"COMPLETED".equals(t.getStatus()) && !hasFinalAiText(t))
                         || studentTurns.stream().anyMatch(t -> !"COMPLETED".equals(t.getEvaluationStatus()))) {
                     store.defer(job);
                     return;
@@ -229,6 +231,10 @@ public class SpeakingWorker {
             }
             default -> throw new IllegalStateException("Unknown speaking job kind: " + job.kind());
         }
+    }
+
+    private static boolean hasFinalAiText(SpeakingTurn turn) {
+        return turn.getSpeaker() == SpeakerRole.AI && turn.isResponseTextReady();
     }
 
     @PreDestroy

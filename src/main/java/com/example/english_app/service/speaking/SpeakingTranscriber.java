@@ -53,7 +53,12 @@ public class SpeakingTranscriber {
     }
 
     public SpeakingAiClient.Transcription transcribe(byte[] audio, String mime) throws Exception {
-        String contentType = AZURE.equalsIgnoreCase(provider) && configured() ? azureContentType(audio) : null;
+        boolean azureOn = AZURE.equalsIgnoreCase(provider) && configured();
+        String contentType = azureOn ? azureContentType(audio) : null;
+        if (azureOn && contentType == null) {
+            log.info("Azure speech-to-text cannot read this recording (declared {}, {} bytes); using Gemini",
+                    mime, audio == null ? 0 : audio.length);
+        }
         if (contentType != null) {
             try {
                 return azureTranscribe(audio, contentType);

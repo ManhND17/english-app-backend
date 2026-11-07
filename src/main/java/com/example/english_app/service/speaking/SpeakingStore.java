@@ -409,17 +409,23 @@ public class SpeakingStore {
                 metricNode.has("durationSeconds") ? "MEASURED" : "INSUFFICIENT_DATA"));
         t.setStatus("COMPLETED");
 
-        SpeakingTurn reply = turns.saveAndFlush(SpeakingTurn.builder()
-                .session(s)
-                .turnIndex(t.getTurnIndex() + 1)
-                .speaker(SpeakerRole.AI)
-                .transcriptText("")
-                .evaluationStatus("NOT_APPLICABLE")
-                .build());
-
-        enqueue(j.sessionId(), reply.getId(), "RESPONSE");
+        // A turn accepted just before the learner ended the session is still graded, but nobody will hear a reply.
+        if (!ended(s)) {
+            SpeakingTurn reply = turns.saveAndFlush(SpeakingTurn.builder()
+                    .session(s)
+                    .turnIndex(t.getTurnIndex() + 1)
+                    .speaker(SpeakerRole.AI)
+                    .transcriptText("")
+                    .evaluationStatus("NOT_APPLICABLE")
+                    .build());
+            enqueue(j.sessionId(), reply.getId(), "RESPONSE");
+        }
         enqueue(j.sessionId(), t.getId(), "TURN_EVALUATION");
         done(j);
+    }
+
+    private static boolean ended(SpeakingSession s) {
+        return s.getStatus() != null && !"ONGOING".equals(s.getStatus());
     }
 
     public boolean textReady(Job j, String text) {
