@@ -56,6 +56,8 @@ public class AiStreamingService {
                 Map<Long, String> sent = new HashMap<>();
                 Set<Long> textFinalSent = new HashSet<>();
                 Map<Long, String> audioSent = new HashMap<>();
+                Map<Long, Integer> segmentsSent = new HashMap<>();
+                boolean doneSent = false;
                 String sessionSignature = null;
                 long nextHeartbeat = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
                 long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(115);
@@ -81,26 +83,52 @@ public class AiStreamingService {
                                 && textFinalSent.add(turn.getId())) {
                             emitter.send(SseEmitter.event().name("text-final").data(turn));
                         }
+                        // Sentences read so far, each once and in order, so the app can start playing the reply early.
+                        int segments = snapshot.audioSegments().getOrDefault(turn.getId(), 0);
+                        for (int index = segmentsSent.getOrDefault(turn.getId(), 0); index < segments; index++) {
+                            emitter.send(SseEmitter.event().name("audio-segment").data(Map.of(
+                                    "turnId", turn.getId(), "segmentIndex", index,
+                                    "audioUrl", segmentUrl(id, turn.getId(), index))));
+                            segmentsSent.put(turn.getId(), index + 1);
+                        }
                         if ("COMPLETED".equals(turn.getStatus()) && turn.getAudioUrl() != null
                                 && turn.getSpeaker() == SpeakerRole.AI
                                 && !turn.getAudioUrl().equals(audioSent.put(turn.getId(), turn.getAudioUrl()))) {
+                            // segmentCount: how many audio-segment events make up this reply (0 = read in one go).
                             emitter.send(SseEmitter.event().name("audio").data(
-                                    Map.of("turnId", turn.getId(), "audioUrl", turn.getAudioUrl())));
+                                    Map.of("turnId", turn.getId(), "audioUrl", turn.getAudioUrl(), "segmentCount", segments)));
                         }
                     }
 
                     var failedTurn = report.getTurns().stream().filter(t -> "FAILED".equals(t.getStatus()))
                             .findFirst().orElse(null);
                     var last = report.getTurns().isEmpty() ? null : report.getTurns().getLast();
+                    // After /end the stream stays open while the report is made, so the app sees the session event
+                    // with COMPLETED (or EVALUATION_FAILED) without polling /report. A finished session closes it.
+                    boolean grading = "EVALUATING".equals(report.getStatus());
+                    boolean finished = "COMPLETED".equals(report.getStatus())
+                            || "EVALUATION_FAILED".equals(report.getStatus()) || "CANCELLED".equals(report.getStatus());
 
-                    if (failedTurn != null || (last != null && last.getSpeaker() == SpeakerRole.AI && "COMPLETED".equals(last.getStatus()))) {
-                        if (failedTurn != null) {
-                            emitter.send(SseEmitter.event().name("error").data(Map.of(
-                                    "sessionId", id, "turnId", failedTurn.getId(),
-                                    "errorCode", failedTurn.getErrorCode() == null ? "PROCESSING_FAILED" : failedTurn.getErrorCode())));
-                        } else {
-                            emitter.send(SseEmitter.event().name("done").data(Map.of("sessionId", id, "turnId", last.getId())));
-                        }
+                    if (failedTurn != null && !grading) {
+                        emitter.send(SseEmitter.event().name("error").data(Map.of(
+                                "sessionId", id, "turnId", failedTurn.getId(),
+                                "errorCode", failedTurn.getErrorCode() == null ? "PROCESSING_FAILED" : failedTurn.getErrorCode())));
+                        break;
+                    }
+                    // A silent or unreadable recording gets no reply; without this the app waited for one until timeout.
+                    if (last != null && last.getSpeaker() == SpeakerRole.STUDENT
+                            && SpeakingStore.SKIPPED.equals(last.getStatus())
+                            && !grading) {
+                        emitter.send(SseEmitter.event().name("error").data(Map.of(
+                                "sessionId", id, "turnId", last.getId(),
+                                "errorCode", last.getErrorCode() == null ? "SPEAKING_AUDIO_NO_SPEECH" : last.getErrorCode())));
+                        break;
+                    }
+                    if (!doneSent && last != null && last.getSpeaker() == SpeakerRole.AI && "COMPLETED".equals(last.getStatus())) {
+                        emitter.send(SseEmitter.event().name("done").data(Map.of("sessionId", id, "turnId", last.getId())));
+                        doneSent = true;
+                    }
+                    if (finished || (doneSent && !grading)) {
                         break;
                     }
 
@@ -123,6 +151,10 @@ public class AiStreamingService {
         });
 
         return emitter;
+    }
+
+    private static String segmentUrl(Long sessionId, Long turnId, int index) {
+        return "/api/v1/speaking-session/" + sessionId + "/turns/" + turnId + "/audio/segments/" + index;
     }
 
     @PreDestroy

@@ -53,6 +53,14 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
             """, nativeQuery = true)
     Optional<SpeakingJob> findEligibleForUpdate();
 
+    /** Closes a job no worker has taken yet (the session ended before the partner's reply started). */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            update speaking_jobs set status='CANCELLED', finished_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP,
+            lease_expires_at=null where turn_id=:turnId and kind=:kind and status='PENDING' and attempts=0
+            """, nativeQuery = true)
+    int cancelPending(@Param("turnId") Long turnId, @Param("kind") String kind);
+
     @Modifying(flushAutomatically = true)
     @Query(value = """
             update speaking_job_attempts set status='TIMED_OUT', finished_at=CURRENT_TIMESTAMP,

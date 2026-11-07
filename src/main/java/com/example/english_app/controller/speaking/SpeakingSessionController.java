@@ -161,6 +161,20 @@ public class SpeakingSessionController {
                 .body(turn.getAudioData());
     }
 
+    @GetMapping("/{id}/turns/{turnId}/audio/segments/{index}")
+    @Operation(summary = "Lấy audio một câu trong câu trả lời của AI",
+            description = "Chỉ có khi speaking.segmented-audio bật: SSE `audio-segment` báo từng câu đã đọc xong (index từ 0). "
+                    + "Raw MP3 audio/mpeg, Cache-Control: no-store, Bearer/owner. 404/8108 câu chưa có; 404/8103 sai phiên/lượt.")
+    public ResponseEntity<byte[]> audioSegment(
+            @PathVariable Long id,
+            @PathVariable Long turnId,
+            @PathVariable int index) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .contentType(MediaType.parseMediaType("audio/mpeg"))
+                .body(sessions.audioSegment(id, turnId, index));
+    }
+
     @PostMapping("/{id}/turns/{turnId}/retry")
     @RateLimitedAi
     public ResponseEntity<ApiResponse<String>> retryTurn(@PathVariable Long id, @PathVariable Long turnId) {

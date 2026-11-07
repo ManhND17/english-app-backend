@@ -3,8 +3,8 @@ package com.example.english_app.service.speaking;
 import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.entity.speaking.SpeakingTurn;
 import com.example.english_app.service.integration.TtsGenerationService;
-import com.example.english_app.service.integration.CloudinaryService;
 import com.example.english_app.service.audio.AzureTtsService;
+import com.example.english_app.service.integration.CloudinaryService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.annotation.PreDestroy;
@@ -17,10 +17,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 @Component
 @RequiredArgsConstructor
@@ -33,8 +37,8 @@ public class SpeakingWorker {
     private final SpeakingTranscriber transcriber;
     private final AudioMetricsService metrics;
     private final TtsGenerationService tts;
-    private final CloudinaryService cloudinary;
     private final AzureTtsService azureTts;
+    private final CloudinaryService cloudinary;
 
     private static final String ELEVENLABS = "elevenlabs";
 
@@ -47,6 +51,17 @@ public class SpeakingWorker {
 
     @Value("${speaking.worker.pool-size:4}")
     private int poolSize;
+
+    /** Read the reply aloud sentence by sentence while it is written (needs an app that plays audio-segment). */
+    @Value("${speaking.segmented-audio:false}")
+    private boolean segmentedAudio;
+
+    /**
+     * Upload the partner's voice to Cloudinary, so audioUrl is a public link (what current app builds play). Off, the
+     * reply is ready about 2 s sooner and audioUrl is the BE path /turns/{turnId}/audio, which needs the Bearer token.
+     */
+    @Value("${speaking.ai-audio-upload:true}")
+    private boolean aiAudioUpload = true;
 
     private ExecutorService workers;
     private final AtomicInteger active = new AtomicInteger();
@@ -130,11 +145,13 @@ public class SpeakingWorker {
                 // Persisted text is reusable if a previous attempt only failed in TTS.
                 String text = turn.getTranscriptText();
 
+                if (segmentedAudio && !turn.isResponseTextReady()) {
+                    replySentenceBySentence(job, scenario, turn);
+                    return;
+                }
+
                 if (!turn.isResponseTextReady()) {
-                    List<SpeakingTurn> history = SpeakingStore.spoken(store.historyWithoutAudio(job.sessionId()))
-                            .stream()
-                            .filter(t -> t.getTurnIndex() < turn.getTurnIndex())
-                            .toList();
+                    List<SpeakingTurn> history = previousTurns(job, turn);
 
                     text = ai.reply(scenario, history, partial -> {
                         if (!store.progress(job, partial)) {
@@ -148,16 +165,11 @@ public class SpeakingWorker {
                 if (audio == null || audio.length == 0) {
                     throw new IllegalStateException("Empty TTS audio");
                 }
-                String audioUrl = null;
-                try {
-                    audioUrl = cloudinary.uploadFile(audio, "video",
-                            "speaking/session-" + job.sessionId() + "/turn-" + turn.getId());
-                } catch (RuntimeException uploadFailure) {
-                    // Keep the DB copy usable when Cloudinary is temporarily unavailable.
-                    log.warn("Speaking audio upload failed sessionId={} turnId={} error={}",
-                            job.sessionId(), turn.getId(), uploadFailure.getClass().getSimpleName());
+                if (segmentedAudio) {
+                    // A failed sentence-by-sentence attempt may have left sentences behind; this reply is read in one go.
+                    store.clearSegments(job);
                 }
-                store.responseDone(job, text, audio, audioUrl);
+                store.responseDone(job, text, audio, uploadIfEnabled(job, turn.getId(), audio));
             }
             case "TURN_EVALUATION" -> {
                 SpeakingTurn turn = store.turn(job.turnId());
@@ -245,10 +257,97 @@ public class SpeakingWorker {
     }
 
     private byte[] speak(String text) {
+        return speak(text, null);
+    }
+
+    /** {@code previousText} keeps ElevenLabs' intonation continuous across sentences; Azure reads each on its own. */
+    private byte[] speak(String text, String previousText) {
         if (ELEVENLABS.equalsIgnoreCase(ttsProvider)) {
-            return tts.generateAudioStream(text, null);
+            return tts.generateAudioStream(text, null, previousText);
         }
         return azureTts.synthesizeSentence(text, azureVoice);
+    }
+
+    private List<SpeakingTurn> previousTurns(SpeakingStore.Job job, SpeakingTurn turn) {
+        return SpeakingStore.spoken(store.historyWithoutAudio(job.sessionId())).stream()
+                .filter(t -> t.getTurnIndex() < turn.getTurnIndex())
+                .toList();
+    }
+
+    /**
+     * speaking.segmented-audio: every sentence of the reply is read aloud as soon as the model has written it, while
+     * the model writes the next one, and stored as a segment the app can play right away (SSE {@code audio-segment}).
+     * Sentences are read one after another on a single thread, so they stay in order and each gets the previous ones
+     * as context. When all are read, they are joined into the turn's usual single MP3. A failed sentence fails the job;
+     * the retry finds the text ready and reads the whole reply in one go (the ordinary path).
+     */
+    private void replySentenceBySentence(SpeakingStore.Job job, JsonNode scenario, SpeakingTurn turn) throws Exception {
+        List<SpeakingTurn> history = previousTurns(job, turn);
+        store.clearSegments(job);
+
+        ReplySentences sentences = new ReplySentences();
+        List<Future<?>> reading = new CopyOnWriteArrayList<>();
+        StringBuilder alreadyRead = new StringBuilder();
+        int[] nextIndex = {0};
+        ExecutorService reader = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
+        Consumer<String> readAloud = sentence -> {
+            String speakable = SpeakingAiClient.spokenText(sentence);
+            if (speakable.isBlank()) return;
+            reading.add(reader.submit(() -> {
+                byte[] audio = speak(speakable, alreadyRead.isEmpty() ? null : alreadyRead.toString());
+                if (audio == null || audio.length == 0) {
+                    throw new IllegalStateException("Empty TTS audio");
+                }
+                if (!store.segmentReady(job, nextIndex[0]++, audio)) {
+                    throw new IllegalStateException("Lease lost");
+                }
+                alreadyRead.append(alreadyRead.isEmpty() ? "" : " ").append(speakable);
+                return null;
+            }));
+        };
+
+        String text;
+        try {
+            text = ai.reply(scenario, history, partial -> {
+                if (!store.progress(job, partial)) {
+                    throw new IllegalStateException("Lease lost");
+                }
+                sentences.completed(partial).forEach(readAloud);
+            });
+            if (!store.textReady(job, text)) return;
+            readAloud.accept(sentences.rest(text));
+            for (Future<?> sentence : reading) {
+                try {
+                    sentence.get();
+                } catch (ExecutionException failure) {
+                    // Keep the provider's error code (e.g. SPEAKING_TTS_UNAVAILABLE) for the job's failure handling.
+                    throw failure.getCause() instanceof Exception cause ? cause : failure;
+                }
+            }
+        } finally {
+            reader.shutdownNow();
+        }
+
+        byte[] audio = store.joinedSegments(turn.getId());
+        if (audio.length == 0) {
+            throw new IllegalStateException("Empty TTS audio");
+        }
+        store.responseDone(job, text, audio, uploadIfEnabled(job, turn.getId(), audio));
+    }
+
+    /** Cloudinary link of the reply when speaking.ai-audio-upload is on; null serves the DB copy instead. */
+    private String uploadIfEnabled(SpeakingStore.Job job, Long turnId, byte[] audio) {
+        if (!aiAudioUpload) {
+            return null;
+        }
+        try {
+            return cloudinary.uploadFile(audio, "video", "speaking/session-" + job.sessionId() + "/turn-" + turnId);
+        } catch (RuntimeException uploadFailure) {
+            // Keep the DB copy usable when Cloudinary is temporarily unavailable.
+            log.warn("Speaking audio upload failed sessionId={} turnId={} error={}",
+                    job.sessionId(), turnId, uploadFailure.getClass().getSimpleName());
+            return null;
+        }
     }
 
     private static boolean hasFinalAiText(SpeakingTurn turn) {
