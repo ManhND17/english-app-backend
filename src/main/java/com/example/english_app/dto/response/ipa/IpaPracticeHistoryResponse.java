@@ -16,12 +16,16 @@ public class IpaPracticeHistoryResponse implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private Long id;
+    private Long exampleWordId;
+    private Short phonemeId;
     private String word;
     private String ipaTranscription;
+    private String meaningVi;
     private Short overallScore;
+    private String scoreLevel;
+    private String scoreColor;
     private Short fluencyScore;
     private Short completenessScore;
     private Boolean stressCorrect;
-    private String scoreColor;
     private LocalDateTime practicedAt;
 }

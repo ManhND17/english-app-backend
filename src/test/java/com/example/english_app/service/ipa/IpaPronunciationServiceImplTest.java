@@ -380,6 +380,71 @@ class IpaPronunciationServiceImplTest {
         verify(practiceLogRepository).save(any(PronunciationPracticeLog.class));
     }
 
+    @Test
+    void assess_targetPhonemeMispronounced_capsOverallScoreBelowExcellent() {
+        com.example.english_app.entity.ipa.IpaPhoneme targetZh = com.example.english_app.entity.ipa.IpaPhoneme.builder()
+                .id((short) 36)
+                .symbol("ʒ")
+                .pronunciationTipVi("Chu môi như âm /ʃ/ nhưng rung dây thanh quản.")
+                .build();
+        IpaExampleWord measureWord = IpaExampleWord.builder()
+                .id(30L)
+                .word("measure")
+                .ipaTranscription("/ˈmeʒər/")
+                .phoneme(targetZh)
+                .build();
+        given(exampleWordRepository.findById(30L)).willReturn(Optional.of(measureWord));
+        given(audioAssessmentPort.assess(any(), eq("measure"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("measure")
+                        .overallScore((short) 84)
+                        .accuracyScore((short) 84)
+                        .fluencyScore((short) 85)
+                        .completenessScore((short) 100)
+                        .scoreColor("GREEN")
+                        .scoreLevel("EXCELLENT")
+                        .status("SCORED")
+                        .phonemes(List.of(
+                                new PronunciationScoreResult.PhonemeDetailResult("m", "m", (short) 95, null),
+                                new PronunciationScoreResult.PhonemeDetailResult("ɛ", "ɛ", (short) 92, null),
+                                new PronunciationScoreResult.PhonemeDetailResult("ʒ", "z", (short) 40, null),
+                                new PronunciationScoreResult.PhonemeDetailResult("ɚ", "ɚ", (short) 90, null)
+                        ))
+                        .syllables(List.of(
+                                new PronunciationScoreResult.SyllableDetailResult("mɛ", (short) 93),
+                                new PronunciationScoreResult.SyllableDetailResult("ʒɚ", (short) 65)
+                        ))
+                        .build()
+        );
+
+        PronunciationResultResponse result = pronunciationService.assess(1L, 30L, audioFile);
+
+        assertThat(result.overallScore()).isLessThanOrEqualTo((short) 65);
+        assertThat(result.scoreLevel()).isNotEqualTo("EXCELLENT");
+        assertThat(result.phonemes().get(2).recognizedPhoneme()).isEqualTo("z");
+        assertThat(result.phonemes().get(2).errorType()).isEqualTo("SUBSTITUTION");
+        assertThat(result.phonemes().get(2).correctionHint()).contains("Nghe giống âm /z/");
+    }
+
+    @Test
+    void assess_noSpeechFailure_throwsSpeakingAudioNoSpeech() {
+        given(exampleWordRepository.findById(10L)).willReturn(Optional.of(mockExampleWord));
+        given(audioAssessmentPort.assess(any(), eq("ship"))).willReturn(
+                PronunciationScoreResult.builder()
+                        .word("ship")
+                        .status("UNAVAILABLE")
+                        .failureReason(com.example.english_app.service.audio.AzureAudioAnalysisService.FAILURE_NO_SPEECH)
+                        .scoreColor("NONE")
+                        .build()
+        );
+
+        assertThatThrownBy(() -> pronunciationService.assess(1L, 10L, audioFile))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.SPEAKING_AUDIO_NO_SPEECH));
+
+        verify(practiceLogRepository, never()).save(any());
+    }
+
     private static WordMaxScoreProjection wordScore(Long refId, Short maxScore) {
         return new WordMaxScoreProjection() {
             @Override

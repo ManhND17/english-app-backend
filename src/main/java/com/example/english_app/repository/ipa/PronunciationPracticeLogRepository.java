@@ -72,6 +72,41 @@ public interface PronunciationPracticeLogRepository extends JpaRepository<Pronun
            "ORDER BY l.practicedAt DESC")
     List<Object[]> findHistoryByStudentAndPhonemeRaw(@Param("studentId") Long studentId, @Param("phonemeId") Short phonemeId, Pageable pageable);
 
+    @Query(value = """
+            SELECT l, w FROM PronunciationPracticeLog l
+            JOIN IpaExampleWord w ON l.refId = w.id
+            WHERE l.student.id = :studentId
+              AND w.phoneme.id = :phonemeId
+              AND l.practiceType = com.example.english_app.entity.enums.PracticeType.IPA_PHONEME
+              AND (:exampleWordId IS NULL OR w.id = :exampleWordId)
+            ORDER BY l.practicedAt DESC, l.id DESC
+            """,
+           countQuery = """
+            SELECT COUNT(l) FROM PronunciationPracticeLog l
+            JOIN IpaExampleWord w ON l.refId = w.id
+            WHERE l.student.id = :studentId
+              AND w.phoneme.id = :phonemeId
+              AND l.practiceType = com.example.english_app.entity.enums.PracticeType.IPA_PHONEME
+              AND (:exampleWordId IS NULL OR w.id = :exampleWordId)
+            """)
+    Page<Object[]> findHistoryPageByStudentAndPhoneme(
+            @Param("studentId") Long studentId,
+            @Param("phonemeId") Short phonemeId,
+            @Param("exampleWordId") Long exampleWordId,
+            Pageable pageable);
+
+    @Query("""
+            SELECT l, w, p FROM PronunciationPracticeLog l
+            JOIN IpaExampleWord w ON l.refId = w.id
+            JOIN w.phoneme p
+            WHERE l.id = :practiceId
+              AND l.student.id = :studentId
+              AND l.practiceType = com.example.english_app.entity.enums.PracticeType.IPA_PHONEME
+            """)
+    List<Object[]> findDetailByIdAndStudentId(
+            @Param("practiceId") Long practiceId,
+            @Param("studentId") Long studentId);
+
     @Query("SELECT COUNT(DISTINCT w.phoneme.id) " +
            "FROM PronunciationPracticeLog l " +
            "JOIN IpaExampleWord w ON l.refId = w.id " +
