@@ -1,11 +1,16 @@
 package com.example.english_app.service.ipa;
 
+import com.example.english_app.dto.response.PageResponse;
+import com.example.english_app.dto.response.ipa.IpaBookmarkResponse;
 import com.example.english_app.dto.response.ipa.IpaPhonemeDetailResponse;
 import com.example.english_app.dto.response.ipa.IpaPhonemeResponse;
+import com.example.english_app.dto.response.ipa.IpaPracticeHistoryDetailResponse;
+import com.example.english_app.dto.response.ipa.IpaPracticeHistoryResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.PhonemeType;
 import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.ipa.IpaPhoneme;
+import com.example.english_app.entity.ipa.PronunciationPracticeLog;
 import com.example.english_app.entity.ipa.StudentPhonemeBookmarkId;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
@@ -22,19 +27,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
+import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
-import static org.assertj.core.api.Assertions.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
-/**
- * Unit tests cho IpaServiceImpl — Phase 1: IPA Sound Library.
- */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("IpaServiceImpl Unit Tests")
 class IpaServiceImplTest {
@@ -45,8 +54,8 @@ class IpaServiceImplTest {
     @Mock private PronunciationPracticeLogRepository practiceLogRepository;
     @Mock private IpaMinimalPairRepository minimalPairRepository;
     @Mock private IpaPronunciationRuleRepository ruleRepository;
-    @Mock private ObjectMapper objectMapper;
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private IpaPhonemeDetailCache phonemeDetailCache;
     private IpaServiceImpl ipaService;
 
@@ -143,7 +152,7 @@ class IpaServiceImplTest {
         given(userRepository.getReferenceById(1L)).willReturn(null);
         given(phonemeRepository.getReferenceById((short) 1)).willReturn(mockPhoneme);
 
-        com.example.english_app.dto.response.ipa.IpaBookmarkResponse result = ipaService.toggleBookmark(1L, (short) 1);
+        IpaBookmarkResponse result = ipaService.toggleBookmark(1L, (short) 1);
 
         assertThat(result.isBookmarked()).isTrue();
         assertThat(result.getPhonemeId()).isEqualTo((short) 1);
@@ -155,7 +164,7 @@ class IpaServiceImplTest {
     void toggleBookmark_exists_removesAndReturnsFalse() {
         given(bookmarkRepository.existsById(any(StudentPhonemeBookmarkId.class))).willReturn(true);
 
-        com.example.english_app.dto.response.ipa.IpaBookmarkResponse result = ipaService.toggleBookmark(1L, (short) 1);
+        IpaBookmarkResponse result = ipaService.toggleBookmark(1L, (short) 1);
 
         assertThat(result.isBookmarked()).isFalse();
         assertThat(result.getPhonemeId()).isEqualTo((short) 1);
@@ -179,5 +188,147 @@ class IpaServiceImplTest {
         var cacheable = method.getAnnotation(org.springframework.cache.annotation.Cacheable.class);
         assertThat(cacheable).isNotNull();
         assertThat(cacheable.value()).contains("ipa_phoneme_detail_v2");
+    }
+
+    @Test
+    void getPracticeHistory_returnsPagedSummaryAndClampsMaxSize() {
+        given(phonemeRepository.existsById((short) 10)).willReturn(true);
+        PronunciationPracticeLog logEntry = PronunciationPracticeLog.builder()
+                .id(52L)
+                .overallScore((short) 75)
+                .fluencyScore((short) 78)
+                .completenessScore((short) 100)
+                .stressCorrect(null)
+                .practicedAt(LocalDateTime.of(2026, 11, 7, 11, 0))
+                .build();
+        IpaExampleWord word = IpaExampleWord.builder()
+                .id(20L)
+                .word("ball")
+                .ipaTranscription("/bɔːl/")
+                .meaningVi("quả bóng")
+                .build();
+
+        List<Object[]> rows = Collections.singletonList(new Object[]{logEntry, word});
+        doReturn(new PageImpl<>(rows, PageRequest.of(0, 50), 1))
+                .when(practiceLogRepository)
+                .findHistoryPageByStudentAndPhoneme(eq(1L), eq((short) 10), eq(20L), eq(PageRequest.of(0, 50)));
+
+        PageResponse<IpaPracticeHistoryResponse> page =
+                ipaService.getPracticeHistory(1L, (short) 10, 20L, 0, 200);
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent()).hasSize(1);
+        IpaPracticeHistoryResponse item = page.getContent().get(0);
+        assertThat(item.getId()).isEqualTo(52L);
+        assertThat(item.getExampleWordId()).isEqualTo(20L);
+        assertThat(item.getPhonemeId()).isEqualTo((short) 10);
+        assertThat(item.getWord()).isEqualTo("ball");
+        assertThat(item.getMeaningVi()).isEqualTo("quả bóng");
+        assertThat(item.getScoreLevel()).isEqualTo("GOOD");
+        assertThat(item.getScoreColor()).isEqualTo("YELLOW");
+    }
+
+    @Test
+    void getPracticeHistoryDetail_parsesStructuredJsonWithPhonemesAndSyllables() {
+        String detailJson = """
+                {
+                  "accuracyScore": 75,
+                  "phonemes": [
+                    {
+                      "phoneme": "b",
+                      "expectedPhoneme": "b",
+                      "recognizedPhoneme": "b",
+                      "accuracyScore": 92,
+                      "errorType": "NONE",
+                      "correctionHint": null,
+                      "scoreLevel": "EXCELLENT",
+                      "color": "GREEN"
+                    },
+                    {
+                      "phoneme": "ɔ",
+                      "expectedPhoneme": "ɔ",
+                      "recognizedPhoneme": "ɑ",
+                      "accuracyScore": 55,
+                      "errorType": "SUBSTITUTION",
+                      "correctionHint": "Nghe giống âm /ɑ/",
+                      "scoreLevel": "NEEDS_PRACTICE",
+                      "color": "RED"
+                    }
+                  ],
+                  "syllables": [
+                    {
+                      "syllable": "bɔl",
+                      "accuracyScore": 75,
+                      "scoreLevel": "GOOD",
+                      "color": "YELLOW"
+                    }
+                  ]
+                }
+                """;
+        PronunciationPracticeLog logEntry = PronunciationPracticeLog.builder()
+                .id(52L)
+                .overallScore((short) 75)
+                .fluencyScore((short) 78)
+                .completenessScore((short) 100)
+                .phonemeDetailJson(detailJson)
+                .practicedAt(LocalDateTime.of(2026, 11, 7, 11, 5))
+                .build();
+        IpaPhoneme phoneme = IpaPhoneme.builder().id((short) 10).symbol("ɔː").build();
+        IpaExampleWord word = IpaExampleWord.builder()
+                .id(20L)
+                .word("ball")
+                .ipaTranscription("/bɔːl/")
+                .meaningVi("quả bóng")
+                .audioUrl("https://cdn.example.com/words/ball.mp3")
+                .phoneme(phoneme)
+                .build();
+
+        doReturn(Collections.singletonList(new Object[]{logEntry, word, phoneme}))
+                .when(practiceLogRepository)
+                .findDetailByIdAndStudentId(52L, 1L);
+
+        IpaPracticeHistoryDetailResponse detail = ipaService.getPracticeHistoryDetail(1L, 52L);
+
+        assertThat(detail.getPracticeId()).isEqualTo(52L);
+        assertThat(detail.getPhonemeSymbol()).isEqualTo("ɔː");
+        assertThat(detail.getWordAudioUrl()).isNull();
+        assertThat(detail.getTtsUrl()).contains("text=ball");
+        assertThat(detail.getPhonemes()).hasSize(2);
+        assertThat(detail.getPhonemes().get(1).recognizedPhoneme()).isEqualTo("ɑ");
+        assertThat(detail.getSyllables()).hasSize(1);
+        assertThat(detail.getSyllables().get(0).syllable()).isEqualTo("bɔl");
+    }
+
+    @Test
+    void getPracticeHistoryDetail_supportsLegacyArrayJsonAndRejectsMissingLog() {
+        String legacyArrayJson = "[{\"phoneme\":\"ʃ\",\"accuracyScore\":88,\"color\":\"GREEN\"}]";
+        PronunciationPracticeLog logEntry = PronunciationPracticeLog.builder()
+                .id(12L)
+                .overallScore((short) 88)
+                .phonemeDetailJson(legacyArrayJson)
+                .practicedAt(LocalDateTime.of(2026, 10, 1, 9, 0))
+                .build();
+        IpaExampleWord word = IpaExampleWord.builder()
+                .id(1L)
+                .word("she")
+                .ipaTranscription("/ʃiː/")
+                .audioUrl("https://blob.real-cdn.net/words/she.mp3")
+                .phoneme(mockPhoneme)
+                .build();
+
+        doReturn(Collections.singletonList(new Object[]{logEntry, word, mockPhoneme}))
+                .when(practiceLogRepository)
+                .findDetailByIdAndStudentId(12L, 1L);
+
+        IpaPracticeHistoryDetailResponse legacyDetail = ipaService.getPracticeHistoryDetail(1L, 12L);
+        assertThat(legacyDetail.getPhonemes()).hasSize(1);
+        assertThat(legacyDetail.getPhonemes().get(0).scoreLevel()).isEqualTo("EXCELLENT");
+        assertThat(legacyDetail.getSyllables()).isEmpty();
+        assertThat(legacyDetail.getWordAudioUrl()).isEqualTo("https://blob.real-cdn.net/words/she.mp3");
+
+        doReturn(Collections.emptyList()).when(practiceLogRepository).findDetailByIdAndStudentId(999L, 1L);
+        assertThatThrownBy(() -> ipaService.getPracticeHistoryDetail(1L, 999L))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.PRACTICE_LOG_NOT_FOUND));
     }
 }

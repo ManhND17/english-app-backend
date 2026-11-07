@@ -2,6 +2,7 @@ package com.example.english_app.controller.ipa;
 
 import com.example.english_app.annotation.RateLimitedAi;
 import com.example.english_app.dto.response.ApiResponse;
+import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.ipa.*;
 import com.example.english_app.entity.enums.PhonemeType;
 import com.example.english_app.entity.enums.PronunciationRuleCategory;
@@ -98,13 +99,27 @@ public class IpaController {
         return ResponseEntity.ok(ApiResponse.success(data));
     }
 
-    @Operation(summary = "Lấy lịch sử luyện tập phát âm gần nhất của 1 âm IPA")
+    @Operation(summary = "Lấy danh sách lịch sử luyện tập phát âm của 1 âm IPA (phân trang)")
     @GetMapping("/{id}/history")
-    public ResponseEntity<ApiResponse<List<IpaPracticeHistoryResponse>>> getPracticeHistory(
+    public ResponseEntity<ApiResponse<PageResponse<IpaPracticeHistoryResponse>>> getPracticeHistory(
             @PathVariable Short id,
+            @RequestParam(required = false) Long exampleWordId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
         Long userId = extractUserId(authentication);
-        return ResponseEntity.ok(ApiResponse.success(ipaService.getPracticeHistory(userId, id)));
+        return ResponseEntity.ok(ApiResponse.success(
+                ipaService.getPracticeHistory(userId, id, exampleWordId, page, size)));
+    }
+
+    @Operation(summary = "Lấy chi tiết kết quả chấm phát âm của 1 lần luyện tập IPA")
+    @GetMapping("/history/{practiceId}")
+    public ResponseEntity<ApiResponse<IpaPracticeHistoryDetailResponse>> getPracticeHistoryDetail(
+            @PathVariable Long practiceId,
+            Authentication authentication) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(
+                ipaService.getPracticeHistoryDetail(userId, practiceId)));
     }
 
     @Operation(summary = "Lưu / Bỏ lưu âm IPA (Bookmark toggle) — trả về typed response")

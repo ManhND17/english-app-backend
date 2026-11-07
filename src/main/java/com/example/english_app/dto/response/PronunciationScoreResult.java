@@ -23,6 +23,7 @@ public class PronunciationScoreResult {
     private String scoreColor;
     private String scoreLevel;
     private String status;
+    private String failureReason;
 
     @Builder.Default
     private List<PhonemeDetailResult> phonemes = Collections.emptyList();
@@ -32,10 +33,15 @@ public class PronunciationScoreResult {
 
     public record PhonemeDetailResult(
             String phoneme,
+            String recognizedPhoneme,
             Short accuracyScore,
             String errorType
     ) implements Serializable {
         private static final long serialVersionUID = 1L;
+
+        public PhonemeDetailResult(String phoneme, Short accuracyScore, String errorType) {
+            this(phoneme, phoneme, accuracyScore, errorType);
+        }
     }
 
     public record SyllableDetailResult(

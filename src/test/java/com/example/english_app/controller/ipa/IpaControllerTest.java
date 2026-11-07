@@ -153,6 +153,48 @@ class IpaControllerTest {
         verify(ipaPronunciationService).assess(42L, 10L, audio);
     }
 
+    @Test
+    void getPracticeHistory_delegatesWithPaginationAndFilterParams() {
+        Authentication auth = jwtAuth(42L);
+        var pageData = com.example.english_app.dto.response.PageResponse.<com.example.english_app.dto.response.ipa.IpaPracticeHistoryResponse>builder()
+                .currentPage(0)
+                .pageSize(20)
+                .totalPages(1)
+                .totalElements(1)
+                .content(List.of(com.example.english_app.dto.response.ipa.IpaPracticeHistoryResponse.builder()
+                        .id(52L)
+                        .word("ball")
+                        .overallScore((short) 75)
+                        .build()))
+                .build();
+        when(ipaService.getPracticeHistory(42L, (short) 10, 20L, 0, 20)).thenReturn(pageData);
+
+        var response = controller.getPracticeHistory((short) 10, 20L, 0, 20, auth);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getData().getTotalElements()).isEqualTo(1);
+        verify(ipaService).getPracticeHistory(42L, (short) 10, 20L, 0, 20);
+    }
+
+    @Test
+    void getPracticeHistoryDetail_delegatesToServiceWithAuthenticatedUser() {
+        Authentication auth = jwtAuth(42L);
+        var detail = com.example.english_app.dto.response.ipa.IpaPracticeHistoryDetailResponse.builder()
+                .practiceId(52L)
+                .word("ball")
+                .overallScore((short) 75)
+                .build();
+        when(ipaService.getPracticeHistoryDetail(42L, 52L)).thenReturn(detail);
+
+        var response = controller.getPracticeHistoryDetail(52L, auth);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getData().getPracticeId()).isEqualTo(52L);
+        verify(ipaService).getPracticeHistoryDetail(42L, 52L);
+    }
+
     private static Authentication jwtAuth(Long userId) {
         Authentication auth = mock(Authentication.class);
         Jwt jwt = mock(Jwt.class);

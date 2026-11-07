@@ -166,6 +166,7 @@ public enum ErrorCode {
     EXAMPLE_WORD_NOT_FOUND(9102, "Không tìm thấy từ ví dụ với id đã cho", HttpStatus.NOT_FOUND),
     PRONUNCIATION_RULE_NOT_FOUND(9103, "Không tìm thấy quy tắc phát âm", HttpStatus.NOT_FOUND),
     MINIMAL_PAIR_NOT_FOUND(9104, "Không tìm thấy cặp âm đối lập", HttpStatus.NOT_FOUND),
+    PRACTICE_LOG_NOT_FOUND(9105, "Không tìm thấy lịch sử luyện phát âm", HttpStatus.NOT_FOUND),
 
     // Skill practice: Reading, Listening, Grammar
     EXERCISE_NOT_FOUND(9201, "Bài luyện kỹ năng không tồn tại", HttpStatus.NOT_FOUND),

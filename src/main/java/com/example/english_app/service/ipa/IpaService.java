@@ -1,10 +1,13 @@
 package com.example.english_app.service.ipa;
 
+import com.example.english_app.dto.response.PageResponse;
+import com.example.english_app.dto.response.ipa.IpaBookmarkResponse;
 import com.example.english_app.dto.response.ipa.IpaMasterySummaryResponse;
 import com.example.english_app.dto.response.ipa.IpaMinimalPairResponse;
 import com.example.english_app.dto.response.ipa.IpaPhonemeBookmarkResponse;
 import com.example.english_app.dto.response.ipa.IpaPhonemeDetailResponse;
 import com.example.english_app.dto.response.ipa.IpaPhonemeResponse;
+import com.example.english_app.dto.response.ipa.IpaPracticeHistoryDetailResponse;
 import com.example.english_app.dto.response.ipa.IpaPracticeHistoryResponse;
 import com.example.english_app.dto.response.ipa.PronunciationRuleDetailResponse;
 import com.example.english_app.dto.response.ipa.PronunciationRuleResponse;
@@ -17,13 +20,13 @@ public interface IpaService {
     List<IpaPhonemeResponse> getAllPhonemes(PhonemeType type, Boolean isCommonError);
     IpaPhonemeDetailResponse getPhonemeDetail(Short id);
     IpaPhonemeDetailResponse getPhonemeDetail(Long userId, Short id);
-    com.example.english_app.dto.response.ipa.IpaBookmarkResponse toggleBookmark(Long userId, Short phonemeId);
+    IpaBookmarkResponse toggleBookmark(Long userId, Short phonemeId);
     IpaMasterySummaryResponse getPhonemeMastery(Long userId);
-    List<IpaPracticeHistoryResponse> getPracticeHistory(Long userId, Short phonemeId);
+    PageResponse<IpaPracticeHistoryResponse> getPracticeHistory(
+            Long userId, Short phonemeId, Long exampleWordId, int page, int size);
+    IpaPracticeHistoryDetailResponse getPracticeHistoryDetail(Long userId, Long practiceId);
     List<IpaMinimalPairResponse> getMinimalPairs();
     List<PronunciationRuleResponse> getPronunciationRules(PronunciationRuleCategory category);
     PronunciationRuleDetailResponse getPronunciationRuleDetail(Long id);
-
-    /** Lấy danh sách âm học viên đã bookmark (sắp xếp mới nhất trước). */
     List<IpaPhonemeBookmarkResponse> getBookmarkedPhonemes(Long userId);
 }
