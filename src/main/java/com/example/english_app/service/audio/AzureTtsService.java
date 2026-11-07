@@ -52,6 +52,17 @@ public class AzureTtsService {
         return callTtsApi(ssml);
     }
 
+    /** A spoken sentence at natural speed, as MP3 (the speaking partner's reply). */
+    public byte[] synthesizeSentence(String text, String voiceName) {
+        String resolvedVoice = (voiceName != null && !voiceName.isBlank()) ? voiceName : VOICE_FEMALE_US;
+        String locale = resolvedVoice.substring(0, Math.min(5, resolvedVoice.length()));
+        String ssml = String.format(
+                "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='%s'>"
+                        + "<voice name='%s'>%s</voice></speak>",
+                locale, resolvedVoice, escapeXml(text));
+        return callTtsApi(ssml);
+    }
+
     /** Synthesizes trusted SSML built by an internal service, including multi-voice listening scripts. */
     public byte[] synthesizeSsml(String ssml) {
         if (ssml == null || ssml.isBlank() || ssml.length() > 30_000

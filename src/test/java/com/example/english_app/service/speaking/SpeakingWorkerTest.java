@@ -4,6 +4,7 @@ import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.entity.speaking.*;
 import com.example.english_app.service.integration.TtsGenerationService;
 import com.example.english_app.service.integration.CloudinaryService;
+import com.example.english_app.service.audio.AzureTtsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -23,10 +24,11 @@ class SpeakingWorkerTest {
     final SpeakingAiClient ai = mock(SpeakingAiClient.class);
     final TtsGenerationService tts = mock(TtsGenerationService.class);
     final CloudinaryService cloudinary = mock(CloudinaryService.class);
+    final AzureTtsService azureTts = mock(AzureTtsService.class);
     final SpeakingJson json = new SpeakingJson(new ObjectMapper());
     final SpeakingWorker worker = new SpeakingWorker(store, json, ai,
             new SpeakingTranscriber(ai, new com.example.english_app.config.AzureSpeechConfig("", "japaneast", 10, 60), new com.fasterxml.jackson.databind.ObjectMapper()),
-            new AudioMetricsService(), tts, cloudinary);
+            new AudioMetricsService(), tts, cloudinary, azureTts);
 
     SpeakingStore.Job job(String kind) {
         when(store.session(1L)).thenReturn(SpeakingSession.builder().scenarioSnapshotJson("{\"cefr\":\"A2\"}").build());
@@ -37,11 +39,21 @@ class SpeakingWorkerTest {
     @Test void ttsRetryReusesDurableTextWithoutLlm() throws Exception {
         var job = job("RESPONSE");
         when(store.turn(2L)).thenReturn(SpeakingTurn.builder().transcriptText("Hello").responseTextReady(true).build());
-        when(tts.generateAudioStream("Hello", null)).thenReturn(new byte[]{1});
+        when(azureTts.synthesizeSentence("Hello", "en-US-AvaMultilingualNeural")).thenReturn(new byte[]{1});
         when(cloudinary.uploadFile(any(), eq("video"), anyString())).thenReturn("https://cdn.test/audio.mp3");
         worker.process(job);
-        verifyNoInteractions(ai);
+        verifyNoInteractions(ai, tts);
         verify(store).responseDone(eq(job), eq("Hello"), aryEq(new byte[]{1}), eq("https://cdn.test/audio.mp3"));
+    }
+
+    @Test void elevenLabsVoiceCanStillBeChosen() throws Exception {
+        ReflectionTestUtils.setField(worker, "ttsProvider", "elevenlabs");
+        var job = job("RESPONSE");
+        when(store.turn(2L)).thenReturn(SpeakingTurn.builder().transcriptText("Hello").responseTextReady(true).build());
+        when(tts.generateAudioStream("Hello", null)).thenReturn(new byte[]{2});
+        worker.process(job);
+        verifyNoInteractions(azureTts);
+        verify(store).responseDone(eq(job), eq("Hello"), aryEq(new byte[]{2}), isNull());
     }
 
     @Test void lostLeaseDoesNotStartTts() throws Exception {
@@ -50,7 +62,7 @@ class SpeakingWorkerTest {
         when(ai.reply(any(), anyList(), any())).thenReturn("Hello");
         when(store.textReady(job, "Hello")).thenReturn(false);
         worker.process(job);
-        verifyNoInteractions(tts);
+        verifyNoInteractions(tts, azureTts);
         verify(store, never()).responseDone(any(), anyString(), any());
     }
 
@@ -60,7 +72,7 @@ class SpeakingWorkerTest {
         when(ai.reply(any(), anyList(), any())).thenThrow(new java.io.IOException("unavailable"));
         assertThatThrownBy(() -> worker.process(job)).isInstanceOf(java.io.IOException.class);
         verify(store, never()).responseDone(any(), anyString(), any());
-        verifyNoInteractions(tts);
+        verifyNoInteractions(tts, azureTts);
     }
 
     @Test void turnEvaluationGetsTheLineTheLearnerAnswered() throws Exception {

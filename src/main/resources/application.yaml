@@ -246,6 +246,9 @@ speaking:
   provider: ${SPEAKING_PROVIDER:gemini}
   # Speech to text of a turn: azure (falls back to Gemini for recordings Azure cannot read) or gemini.
   stt-provider: ${SPEAKING_STT_PROVIDER:azure}
+  # Voice of the speaking partner: azure (Azure Speech) or elevenlabs.
+  tts-provider: ${SPEAKING_TTS_PROVIDER:azure}
+  azure-voice: ${SPEAKING_AZURE_VOICE:en-US-AvaMultilingualNeural}
   worker:
     pool-size: ${SPEAKING_WORKER_POOL_SIZE:4}
     # Quét dự phòng; job mới được đánh thức ngay sau commit.
@@ -254,7 +257,7 @@ speaking:
     # Thinking level of transcription and the partner's reply (the steps the learner waits for); blank = model default.
     fast-thinking-level: ${SPEAKING_GEMINI_FAST_THINKING_LEVEL:minimal}
   openai:
-    api-key: ${OPENAI_API_KEY:}
+    api-key: ${SPEAKING_OPENAI_API_KEY:${OPENAI_API_KEY:}}
     base-url: ${SPEAKING_OPENAI_BASE_URL:https://api.openai.com/v1}
     model: ${SPEAKING_OPENAI_MODEL:gpt-4}
 

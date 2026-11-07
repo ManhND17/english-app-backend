@@ -4,6 +4,7 @@ import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.entity.speaking.SpeakingTurn;
 import com.example.english_app.service.integration.TtsGenerationService;
 import com.example.english_app.service.integration.CloudinaryService;
+import com.example.english_app.service.audio.AzureTtsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.annotation.PreDestroy;
@@ -33,6 +34,16 @@ public class SpeakingWorker {
     private final AudioMetricsService metrics;
     private final TtsGenerationService tts;
     private final CloudinaryService cloudinary;
+    private final AzureTtsService azureTts;
+
+    private static final String ELEVENLABS = "elevenlabs";
+
+    /** Voice of the partner: azure (Azure Speech) or elevenlabs. */
+    @Value("${speaking.tts-provider:azure}")
+    private String ttsProvider = "azure";
+
+    @Value("${speaking.azure-voice:en-US-AvaMultilingualNeural}")
+    private String azureVoice = "en-US-AvaMultilingualNeural";
 
     @Value("${speaking.worker.pool-size:4}")
     private int poolSize;
@@ -133,7 +144,7 @@ public class SpeakingWorker {
                     if (!store.textReady(job, text)) return;
                 }
 
-                byte[] audio = tts.generateAudioStream(text, null);
+                byte[] audio = speak(text);
                 if (audio == null || audio.length == 0) {
                     throw new IllegalStateException("Empty TTS audio");
                 }
@@ -231,6 +242,13 @@ public class SpeakingWorker {
             }
             default -> throw new IllegalStateException("Unknown speaking job kind: " + job.kind());
         }
+    }
+
+    private byte[] speak(String text) {
+        if (ELEVENLABS.equalsIgnoreCase(ttsProvider)) {
+            return tts.generateAudioStream(text, null);
+        }
+        return azureTts.synthesizeSentence(text, azureVoice);
     }
 
     private static boolean hasFinalAiText(SpeakingTurn turn) {
