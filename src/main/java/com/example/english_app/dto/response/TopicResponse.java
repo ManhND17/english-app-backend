@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.example.english_app.entity.enums.ContentScope;
 
 @Data
 @NoArgsConstructor
@@ -15,6 +16,7 @@ public class TopicResponse {
     private String nameVi;
     private String iconUrl;
     private Boolean isActive;
+    private ContentScope contentScope;
     private Long vocabularyCount;
     private Long masteredCount;
 }

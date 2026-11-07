@@ -6,6 +6,7 @@ import com.example.english_app.entity.enums.CefrLevel;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+import com.example.english_app.entity.enums.ContentScope;
 
 @Data
 public class SpeakingScenarioRequest {
@@ -40,4 +41,6 @@ public class SpeakingScenarioRequest {
     private Short topicId;
     
     private Boolean isActive;
+    /** SYSTEM = shared library (default), COURSE = course library. Not sent = unchanged on update. */
+    private ContentScope contentScope;
 }

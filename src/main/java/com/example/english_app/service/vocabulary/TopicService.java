@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.entity.enums.ContentScope;
 
 @Service
 @RequiredArgsConstructor
@@ -108,6 +109,7 @@ public class TopicService {
         topic.setNameVi(request.getNameVi());
         topic.setIconUrl(request.getIconUrl());
         topic.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
+        topic.setContentScope(request.getContentScope() != null ? request.getContentScope() : ContentScope.SYSTEM);
 
         return toResponse(topicRepository.save(topic), 0L, null);
     }
@@ -130,6 +132,9 @@ public class TopicService {
         // Not sent = unchanged (a deactivated topic stays hidden); on/off also has activate / deactivate.
         if (request.getIsActive() != null) {
             topic.setIsActive(request.getIsActive());
+        }
+        if (request.getContentScope() != null) {
+            topic.setContentScope(request.getContentScope());
         }
 
         long vCount = vocabularyRepository.countVocabulariesByTopicId(topicId, false);
@@ -197,6 +202,7 @@ public class TopicService {
                 .nameVi(topic.getNameVi())
                 .iconUrl(topic.getIconUrl())
                 .isActive(topic.getIsActive())
+                .contentScope(topic.getContentScope())
                 .vocabularyCount(vocabularyCount)
                 .masteredCount(masteredCount)
                 .build();

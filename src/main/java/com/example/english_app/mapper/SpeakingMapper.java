@@ -19,6 +19,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import com.example.english_app.entity.enums.ContentScope;
 
 @Slf4j
 @Component
@@ -45,6 +46,7 @@ public class SpeakingMapper {
                 .cefrLevel(entity.getCefrLevel())
                 .topicId(entity.getTopic() != null ? entity.getTopic().getId() : null)
                 .isActive(entity.getIsActive())
+                .contentScope(entity.getContentScope())
                 .build();
     }
 

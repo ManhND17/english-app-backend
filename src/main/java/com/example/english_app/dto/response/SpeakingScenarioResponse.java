@@ -3,6 +3,7 @@ package com.example.english_app.dto.response;
 import com.example.english_app.entity.enums.CefrLevel;
 import lombok.Builder;
 import lombok.Data;
+import com.example.english_app.entity.enums.ContentScope;
 
 @Data
 @Builder
@@ -19,4 +20,5 @@ public class SpeakingScenarioResponse {
     private CefrLevel cefrLevel;
     private Short topicId;
     private Boolean isActive;
+    private ContentScope contentScope;
 }

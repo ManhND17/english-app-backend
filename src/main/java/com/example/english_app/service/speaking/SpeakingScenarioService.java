@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.Locale;
 import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.entity.enums.ContentScope;
 
 @Service
 @RequiredArgsConstructor
@@ -90,6 +91,7 @@ public class SpeakingScenarioService {
                 .cefrLevel(request.getCefrLevel())
                 .topic(topic)
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
+                .contentScope(request.getContentScope() != null ? request.getContentScope() : ContentScope.SYSTEM)
                 .build();
 
         scenario = speakingScenarioRepository.save(scenario);
@@ -124,6 +126,9 @@ public class SpeakingScenarioService {
         scenario.setTopic(topic);
         if (request.getIsActive() != null) {
             scenario.setIsActive(request.getIsActive());
+        }
+        if (request.getContentScope() != null) {
+            scenario.setContentScope(request.getContentScope());
         }
 
         scenario = speakingScenarioRepository.save(scenario);

@@ -6,6 +6,7 @@ import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
 
 import java.time.LocalDateTime;
+import com.example.english_app.entity.enums.ContentScope;
 
 public record AdminSkillExerciseSummaryResponse(
         Long id,
@@ -26,5 +27,6 @@ public record AdminSkillExerciseSummaryResponse(
         LocalDateTime publishedAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
-        Long lockVersion) {
+        Long lockVersion,
+        ContentScope contentScope) {
 }

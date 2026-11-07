@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.util.List;
+import com.example.english_app.entity.enums.ContentScope;
 
 public record SkillExerciseUpsertRequest(
         @NotNull(message = "Kỹ năng không được để trống")
@@ -45,5 +46,15 @@ public record SkillExerciseUpsertRequest(
         Long lockVersion,
 
         @NotNull(message = "Danh sách câu hỏi không được để trống")
-        List<@NotNull(message = "Câu hỏi không được để trống") @Valid SkillExerciseItemRequest> items) {
+        List<@NotNull(message = "Câu hỏi không được để trống") @Valid SkillExerciseItemRequest> items,
+
+        /** SYSTEM = shared library (default), COURSE = course library. Not sent = unchanged on update. */
+        ContentScope contentScope) {
+
+    public SkillExerciseUpsertRequest(PracticeSkill skill, CefrLevel cefrLevel, Short topicId, Short grammarPointId,
+            String title, String passage, String transcript, String audioUrl, Short audioDurationSeconds,
+            Short estimatedMinutes, Long lockVersion, List<SkillExerciseItemRequest> items) {
+        this(skill, cefrLevel, topicId, grammarPointId, title, passage, transcript, audioUrl, audioDurationSeconds,
+                estimatedMinutes, lockVersion, items, null);
+    }
 }

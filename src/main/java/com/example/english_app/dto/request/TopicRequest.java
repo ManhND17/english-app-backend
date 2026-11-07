@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import com.example.english_app.entity.enums.ContentScope;
 
 @Data
 @NoArgsConstructor
@@ -21,4 +22,10 @@ public class TopicRequest {
 
     private String iconUrl;
     private Boolean isActive;
+    /** SYSTEM = shared library (default), COURSE = course library. Not sent = unchanged on update. */
+    private ContentScope contentScope;
+
+    public TopicRequest(String nameEn, String nameVi, String iconUrl, Boolean isActive) {
+        this(nameEn, nameVi, iconUrl, isActive, null);
+    }
 }

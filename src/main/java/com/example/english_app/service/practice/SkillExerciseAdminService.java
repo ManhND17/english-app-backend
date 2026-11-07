@@ -226,6 +226,7 @@ public class SkillExerciseAdminService {
         }
 
         SkillExercise successor = SkillExercise.builder()
+                .contentScope(current.getContentScope())
                 .status(ExerciseStatus.DRAFT)
                 .version((short) (current.getVersion() + 1))
                 .previousVersion(current)
@@ -263,6 +264,9 @@ public class SkillExerciseAdminService {
         }
         exercise.setSkill(request.skill());
         exercise.setCefrLevel(request.cefrLevel());
+        if (request.contentScope() != null) {
+            exercise.setContentScope(request.contentScope());
+        }
         exercise.setTitle(trimToNull(request.title()));
         exercise.setEstimatedMinutes(request.estimatedMinutes());
 
@@ -377,7 +381,8 @@ public class SkillExerciseAdminService {
                 exercise.getPublishedAt(),
                 exercise.getCreatedAt(),
                 exercise.getUpdatedAt(),
-                exercise.getLockVersion());
+                exercise.getLockVersion(),
+                exercise.getContentScope());
     }
 
     private AdminSkillExerciseResponse toResponse(
@@ -416,7 +421,8 @@ public class SkillExerciseAdminService {
                 exercise.getUpdatedAt(),
                 exercise.getLockVersion(),
                 sortedItems.stream().map(this::toItemResponse).toList(),
-                publishValidation);
+                publishValidation,
+                exercise.getContentScope());
     }
 
     private AdminSkillExerciseItemResponse toItemResponse(SkillExerciseItem item) {
