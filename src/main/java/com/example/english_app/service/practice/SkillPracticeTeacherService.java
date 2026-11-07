@@ -46,7 +46,7 @@ public class SkillPracticeTeacherService {
             Short grammarPointId, String keyword, int page, int size) {
         return SkillExerciseService.page(exerciseRepository
                 .findPublished(skill, cefr, topicId, grammarPointId, SkillExerciseService.keyword(keyword), null,
-                        PageRequest.of(page, size))
+                        false, PageRequest.of(page, size))
                 .map(exercise -> SkillExerciseSummaryResponse.of(exercise).build()));
     }
 

@@ -44,6 +44,7 @@ import com.example.english_app.service.notification.AnnouncementService;
 import java.util.Objects;
 import com.example.english_app.entity.enums.PlanName;
 import java.util.Set;
+import java.time.format.DateTimeFormatter;
 
 @Service
 @RequiredArgsConstructor
@@ -150,7 +151,7 @@ public class AssignmentService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         courseAccessService.requireActiveStudent(studentId, course);
-        Page<Assignment> pageResult = assignmentRepository.findAllByCourseIdWithKeyword(courseId, keyword, pageable);
+        Page<Assignment> pageResult = assignmentRepository.findOpenByCourseIdWithKeyword(courseId, keyword, pageable);
         return toStudentPage(studentId, pageResult, false);
     }
 
@@ -320,8 +321,8 @@ public class AssignmentService {
         return classroomMapper.toAssignmentResponse(saved);
     }
 
-    private static final java.time.format.DateTimeFormatter DEADLINE =
-            java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final DateTimeFormatter DEADLINE =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
     @Transactional
     public void deleteAssignment(Long teacherId, Long courseId, Long assignmentId) {

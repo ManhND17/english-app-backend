@@ -41,6 +41,12 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import com.example.english_app.entity.ipa.IpaPhoneme;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.service.audio.AzureAudioAnalysisService;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import org.mockito.Mockito;
+import org.springframework.transaction.annotation.Transactional;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -76,7 +82,7 @@ class IpaPronunciationServiceImplTest {
                 exampleWordRepository,
                 objectMapper,
                 store
-        );
+        , new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
         pronunciationService.resetBurstCounters();
         pronunciationService.setMaxAttemptsPerMinute(20);
         mockExampleWord = IpaExampleWord.builder()
@@ -317,11 +323,11 @@ class IpaPronunciationServiceImplTest {
     @Test
     void assessMethodIsNotTransactionalWhileStoreRecordMethodIs() throws NoSuchMethodException {
         assertThat(IpaPronunciationServiceImpl.class.getMethod("assess", Long.class, Long.class, MultipartFile.class)
-                .isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class)).isFalse();
+                .isAnnotationPresent(Transactional.class)).isFalse();
 
         assertThat(IpaPronunciationStore.class.getMethod("recordAssessmentResult",
                 Long.class, Long.class, Short.class, Short.class, Short.class, Short.class, Boolean.class, String.class)
-                .isAnnotationPresent(org.springframework.transaction.annotation.Transactional.class)).isTrue();
+                .isAnnotationPresent(Transactional.class)).isTrue();
     }
 
     @Test
@@ -382,7 +388,7 @@ class IpaPronunciationServiceImplTest {
 
     @Test
     void assess_targetPhonemeMispronounced_capsOverallScoreBelowExcellent() {
-        com.example.english_app.entity.ipa.IpaPhoneme targetZh = com.example.english_app.entity.ipa.IpaPhoneme.builder()
+        IpaPhoneme targetZh = IpaPhoneme.builder()
                 .id((short) 36)
                 .symbol("ʒ")
                 .pronunciationTipVi("Chu môi như âm /ʃ/ nhưng rung dây thanh quản.")
@@ -433,7 +439,7 @@ class IpaPronunciationServiceImplTest {
                 PronunciationScoreResult.builder()
                         .word("ship")
                         .status("UNAVAILABLE")
-                        .failureReason(com.example.english_app.service.audio.AzureAudioAnalysisService.FAILURE_NO_SPEECH)
+                        .failureReason(AzureAudioAnalysisService.FAILURE_NO_SPEECH)
                         .scoreColor("NONE")
                         .build()
         );

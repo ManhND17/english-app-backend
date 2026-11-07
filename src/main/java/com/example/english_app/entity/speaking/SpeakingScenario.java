@@ -1,6 +1,7 @@
 package com.example.english_app.entity.speaking;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.ContentScope;
 import com.example.english_app.entity.vocabulary.Topic;
 import jakarta.persistence.*;
 import lombok.*;
@@ -60,6 +61,11 @@ public class SpeakingScenario {
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "content_scope", nullable = false, length = 20)
+    @Builder.Default
+    private ContentScope contentScope = ContentScope.SYSTEM;
 
     /** Learner who created this private scenario; {@code null} for system scenarios. */
     @Column(name = "owner_id")

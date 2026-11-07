@@ -38,6 +38,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import org.mockito.Mockito;
 
 /** Daily mission: new words come from the current syllabus week of EACH course. */
 class GameficationServiceTest {
@@ -52,7 +55,7 @@ class GameficationServiceTest {
     private final GameficationService service = new GameficationService(studentStatRepository,
             progressRepository, vocabularyRepository, userRepository, courseStudentRepository, syllabusItemRepository,
             mock(IdempotencyKeyRepository.class), mock(VocabularyService.class), mock(LearningActivityEvents.class),
-            studentDailyActivityRepository);
+            studentDailyActivityRepository, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
 
     private final LocalDate today = LocalDate.now(AppTimeZone.ZONE);
 

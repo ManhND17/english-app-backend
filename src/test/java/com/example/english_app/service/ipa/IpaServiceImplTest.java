@@ -43,6 +43,11 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.ipa.IpaExampleWordRepository;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import org.mockito.Mockito;
+import org.springframework.cache.annotation.Cacheable;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("IpaServiceImpl Unit Tests")
@@ -73,7 +78,7 @@ class IpaServiceImplTest {
                 ruleRepository,
                 objectMapper,
                 phonemeDetailCache
-        );
+        , new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), Mockito.mock(IpaExampleWordRepository.class));
         mockPhoneme = IpaPhoneme.builder()
                 .id((short) 1)
                 .symbol("ʃ")
@@ -185,7 +190,7 @@ class IpaServiceImplTest {
     @Test
     void phonemeDetailCacheHasCacheableAnnotation() throws NoSuchMethodException {
         var method = IpaPhonemeDetailCache.class.getMethod("getPhonemeDetail", Short.class);
-        var cacheable = method.getAnnotation(org.springframework.cache.annotation.Cacheable.class);
+        var cacheable = method.getAnnotation(Cacheable.class);
         assertThat(cacheable).isNotNull();
         assertThat(cacheable.value()).contains("ipa_phoneme_detail_v2");
     }

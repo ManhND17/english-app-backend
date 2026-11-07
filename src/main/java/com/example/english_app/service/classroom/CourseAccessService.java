@@ -3,6 +3,7 @@ package com.example.english_app.service.classroom;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
@@ -10,6 +11,8 @@ import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 /** Centralizes authorization rules that depend on persisted course relationships. */
@@ -124,5 +127,57 @@ public class CourseAccessService {
             return;
         }
         throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+    }
+
+    /**
+     * Teacher of this course, an admin, or an academic head with authority COURSE_PLAN_ANY.
+     */
+    public User requireWeekPlanner(Long actorId, Course course) {
+        User actor = userRepository.findById(actorId)
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+        if (actor.getRole() == Role.ADMIN) {
+            return actor;
+        }
+        if (actor.getRole() == Role.TEACHER && course.getTeacher().getId().equals(actorId)) {
+            return actor;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getAuthorities().stream().anyMatch(a -> "COURSE_PLAN_ANY".equals(a.getAuthority()))) {
+            return actor;
+        }
+        throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+    }
+
+    /**
+     * Changing a week or an activity of a course plan: an admin, or someone with COURSE_PLAN_ANY, changes anything;
+     * the course's teacher changes only what they added ({@code ownerId} null = added by an admin).
+     */
+    public User requirePlanOwner(Long actorId, Course course, Long ownerId) {
+        User actor = requireWeekPlanner(actorId, course);
+        if (actor.getRole() == Role.ADMIN || hasAuthority("COURSE_PLAN_ANY")) {
+            return actor;
+        }
+        if (ownerId == null || !ownerId.equals(actorId)) {
+            throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+        }
+        return actor;
+    }
+
+    private static boolean hasAuthority(String authority) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> authority.equals(a.getAuthority()));
+    }
+
+    /**
+     * Read-only view for former active students after course ENDED, without requiring an active subscription.
+     */
+    public void requireAlumniViewer(Long studentId, Course course) {
+        if (course.getStatus() != CourseStatus.ENDED) {
+            requireActiveStudent(studentId, course);
+            return;
+        }
+        courseStudentRepository.findByCourseIdAndStudentId(course.getId(), studentId)
+                .filter(cs -> cs.getStatus() == ClassStudentStatus.ACTIVE)
+                .orElseThrow(() -> ErrorCode.COURSE_ACCESS_DENIED.toException());
     }
 }

@@ -8,6 +8,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import com.example.english_app.dto.request.classroom.CourseRequest;
+import com.example.english_app.dto.request.classroom.CourseStatusUpdateRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
@@ -60,6 +61,14 @@ public class AdminCourseController {
             @PathVariable Long id,
             @Valid @RequestBody CourseRequest request) {
         return ResponseEntity.ok(ApiResponse.success(courseService.updateCourse(id, request)));
+    }
+
+    @Operation(summary = "Đổi trạng thái khóa học (DRAFT, ENROLLING, IN_PROGRESS, ENDED)")
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<ApiResponse<CourseResponse>> updateStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody CourseStatusUpdateRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.updateStatus(id, request.getStatus())));
     }
 
     @Operation(summary = "Kích hoạt khóa học")

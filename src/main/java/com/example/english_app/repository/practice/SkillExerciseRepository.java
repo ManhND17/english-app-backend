@@ -57,6 +57,7 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
     @Query("select e from SkillExercise e left join e.topic t left join e.grammarPoint g " +
            "where e.skill = :skill and e.cefrLevel = :cefr " +
            "and e.status = com.example.english_app.entity.enums.ExerciseStatus.PUBLISHED " +
+           "and e.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
            "and not exists (select 1 from SkillExerciseAttempt a where a.exercise = e and a.student.id = :studentId " +
            "    and a.status = com.example.english_app.entity.enums.ExerciseAttemptStatus.SUBMITTED " +
            "    and a.submittedAt >= :since) " +
@@ -74,7 +75,8 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
             "and (:cefr is null or e.cefrLevel = :cefr) " +
             "and (:topicId is null or t.id = :topicId) " +
             "and (:grammarPointId is null or g.id = :grammarPointId) " +
-            "and (:keyword is null or lower(e.title) like lower(concat('%', cast(:keyword as string), '%'))) ";
+            "and (:keyword is null or lower(e.title) like lower(concat('%', cast(:keyword as string), '%'))) " +
+            "and (:systemOnly = false or e.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM) ";
 
     /**
      * Published exercises matching the optional filters; those of {@code preferredCefr} (the student's level in
@@ -87,10 +89,11 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
            countQuery = "select count(e) " + PUBLISHED_FILTERED)
     Page<SkillExercise> findPublished(@Param("skill") PracticeSkill skill, @Param("cefr") CefrLevel cefr,
             @Param("topicId") Short topicId, @Param("grammarPointId") Short grammarPointId,
-            @Param("keyword") String keyword, @Param("preferredCefr") CefrLevel preferredCefr, Pageable pageable);
+            @Param("keyword") String keyword, @Param("preferredCefr") CefrLevel preferredCefr,
+            @Param("systemOnly") boolean systemOnly, Pageable pageable);
 
     @Query("SELECT e.id FROM SkillExercise e WHERE e.skill = :skill " +
-           "AND e.cefrLevel = :cefr " +
+           "AND e.cefrLevel = :cefr AND e.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
            "AND e.status = com.example.english_app.entity.enums.ExerciseStatus.PUBLISHED " +
            "AND (:topicId IS NULL OR e.topic.id = :topicId) " +
            "AND (:requireAudio = false OR (e.audioUrl IS NOT NULL AND e.audioUrl != '')) " +
@@ -105,7 +108,7 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
             Pageable pageable);
 
     @Query("SELECT e.id FROM SkillExercise e WHERE e.skill = com.example.english_app.entity.enums.PracticeSkill.GRAMMAR " +
-           "AND e.cefrLevel = :cefr " +
+           "AND e.cefrLevel = :cefr AND e.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
            "AND e.status = com.example.english_app.entity.enums.ExerciseStatus.PUBLISHED " +
            "AND e.grammarPoint.id = :grammarPointId " +
            "AND e.id NOT IN :excludeIds " +

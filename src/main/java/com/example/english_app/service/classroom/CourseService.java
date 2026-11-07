@@ -10,6 +10,7 @@ import com.example.english_app.dto.request.classroom.CourseRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -60,7 +61,11 @@ public class CourseService {
                 .teacher(teacher)
                 .description(request.getDescription())
                 .cefrTarget(request.getCefrTarget())
-                .requiredPlan(request.getRequiredPlan() != null ? request.getRequiredPlan() : PlanName.BASIC)
+                .requiredPlan(request.getRequiredPlan() != null ? request.getRequiredPlan() : PlanName.PREMIUM)
+                .maxStudents(request.getMaxStudents() != null ? request.getMaxStudents() : 30)
+                .status(request.getStatus() != null ? request.getStatus() : CourseStatus.DRAFT)
+                .enrollmentOpenAt(request.getEnrollmentOpenAt())
+                .enrollmentCloseAt(request.getEnrollmentCloseAt())
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
@@ -82,6 +87,14 @@ public class CourseService {
             course.setCefrTarget(request.getCefrTarget());
         if (request.getRequiredPlan() != null)
             course.setRequiredPlan(request.getRequiredPlan());
+        if (request.getMaxStudents() != null)
+            course.setMaxStudents(request.getMaxStudents());
+        if (request.getStatus() != null)
+            course.setStatus(request.getStatus());
+        if (request.getEnrollmentOpenAt() != null)
+            course.setEnrollmentOpenAt(request.getEnrollmentOpenAt());
+        if (request.getEnrollmentCloseAt() != null)
+            course.setEnrollmentCloseAt(request.getEnrollmentCloseAt());
         if (request.getIsActive() != null) {
             if (!request.getIsActive() && Boolean.TRUE.equals(course.getIsActive())) {
                 requireNoActiveStudents(id);
@@ -110,6 +123,14 @@ public class CourseService {
         if (courseStudentRepository.existsByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE)) {
             throw ErrorCode.COURSE_HAS_STUDENTS.toException();
         }
+    }
+
+    @Transactional
+    public CourseResponse updateStatus(Long id, CourseStatus status) {
+        Course course = courseRepository.findById(id)
+                .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        course.setStatus(status);
+        return classroomMapper.toCourseResponse(courseRepository.save(course));
     }
 
     @Transactional

@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.jpa.repository.Modifying;
 
 public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
     boolean existsByWord(String word);
@@ -46,7 +47,8 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
         "(:createdById IS NULL OR v.createdBy.id = :createdById) AND " + 
         "(:status IS NULL OR v.status = :status) AND " +
         "(:cefrLevel IS NULL OR v.cefrLevel = :cefrLevel) AND " +
-        "(:activeTopicOnly = false OR v.topic.isActive = true) AND " +
+        // Learners (activeTopicOnly) see words of active topics of the shared library only.
+        "(:activeTopicOnly = false OR (v.topic.isActive = true AND v.topic.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM)) AND " +
         "(:wordSearch IS NULL OR LOWER(v.word) LIKE LOWER(CONCAT('%', CAST(:wordSearch AS string), '%')))")
     Page<Vocabulary> filterVocabularies(
             @Param("topicId") Short topicId,
@@ -91,7 +93,7 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
     List<Vocabulary> findByIdInAndStatusOrderById(Collection<Long> ids, VocabularyStatus status);
 
     /** Words written by a deleted account stay in the library, without an author. */
-    @org.springframework.data.jpa.repository.Modifying
+    @Modifying
     @Query("update Vocabulary v set v.createdBy = null where v.createdBy.id = :userId")
     int clearCreatedBy(@Param("userId") Long userId);
 }

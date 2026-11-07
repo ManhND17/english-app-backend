@@ -40,6 +40,8 @@ import java.util.stream.Collectors;
 import static com.example.english_app.constant.MinigameConstants.HISTORY_RECENT_ROUNDS;
 import static com.example.english_app.constant.MinigameConstants.HISTORY_WRONG_WORDS;
 import com.example.english_app.service.subscription.PlanAccessService;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 /**
  * A student's progress in a topic: the word list with each word's status, the counts, and the topic history.
@@ -66,6 +68,7 @@ public class TopicProgressService {
     private final AssignmentRepository assignmentRepository;
     private final MinigameQuestions minigameQuestions;
     private final PlanAccessService planAccessService;
+    private final CourseContentAccess courseContentAccess;
 
     /** Free play: the topic's words in play with the student's status of each, and its open assignments. */
     public WordListResponse topicWords(Short topicId) {
@@ -212,7 +215,12 @@ public class TopicProgressService {
     }
 
     private Topic activeTopic(Short topicId) {
-        return topicRepository.findByIdAndIsActiveTrue(topicId).orElseThrow(() -> ErrorCode.TOPIC_NOT_FOUND.toException());
+        Long studentId = courseContentAccess.currentStudentId();
+        return topicRepository.findByIdAndIsActiveTrue(topicId)
+                // A course-library topic only through an open assignment of the student's course.
+                .filter(t -> studentId == null || courseContentAccess.usable(studentId, t.getContentScope(),
+                        ModuleType.VOCABULARY, topicId.longValue()))
+                .orElseThrow(() -> ErrorCode.TOPIC_NOT_FOUND.toException());
     }
 
     private User currentUser() {

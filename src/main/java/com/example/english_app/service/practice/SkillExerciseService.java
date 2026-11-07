@@ -53,6 +53,7 @@ import java.util.stream.Collectors;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import static com.example.english_app.repository.practice.SkillExerciseAttemptRepository.ExerciseStats;
+import com.example.english_app.entity.enums.ContentScope;
 
 /**
  * Reading, listening and grammar exercises for students (docs/LRG/skill_practice_design.md §4): browse the
@@ -89,7 +90,7 @@ public class SkillExerciseService {
             Short topicId, Short grammarPointId, String keyword, int page, int size) {
         CefrLevel preferred = skill == null ? null : currentCefr(studentId, skill);
         Page<SkillExercise> exercises = exerciseRepository.findPublished(skill, cefr, topicId, grammarPointId,
-                keyword(keyword), preferred, PageRequest.of(page, size));
+                keyword(keyword), preferred, true, PageRequest.of(page, size));
         List<Long> ids = exercises.getContent().stream().map(SkillExercise::getId).toList();
         Map<Long, ExerciseStats> stats = ids.isEmpty() ? Map.of()
                 : attemptRepository.statsByExercise(studentId, ids).stream()
@@ -233,9 +234,13 @@ public class SkillExerciseService {
      * to a student it is assigned to, who must do the exact version the teacher picked. Drafts never are.
      */
     private boolean available(SkillExercise exercise, Long studentId) {
+        boolean assigned = assignmentRepository.isSkillExerciseAssigned(studentId, exercise.getId());
+        // The course library is done only through an (open) assignment of the student's course.
+        if (exercise.getContentScope() == ContentScope.COURSE && !assigned) {
+            return false;
+        }
         return exercise.getStatus() == ExerciseStatus.PUBLISHED
-                || exercise.getStatus() == ExerciseStatus.ARCHIVED
-                        && assignmentRepository.isSkillExerciseAssigned(studentId, exercise.getId());
+                || exercise.getStatus() == ExerciseStatus.ARCHIVED && assigned;
     }
 
     /** The student's level in the skill from placement, else the overall level of the profile. */

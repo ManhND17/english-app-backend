@@ -24,6 +24,14 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import static org.assertj.core.api.Assertions.*;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.speaking.SpeakingSessionRepository;
+import com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import jakarta.persistence.EntityManagerFactory;
+import org.mockito.Mockito;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Opt-in: runs only against the disposable localhost test cluster, never application credentials. */
 @EnabledIfEnvironmentVariable(named="SPEAKING_TEST_JDBC_URL",matches="jdbc:postgresql://127\\.0\\.0\\.1:55439/postgres")
@@ -36,8 +44,8 @@ class SpeakingStorePostgresTest {
     JdbcTemplate jdbc;
     Integer scenarioId;
     @Configuration @EnableTransactionManagement
-    @EnableJpaRepositories(basePackageClasses={com.example.english_app.repository.speaking.SpeakingSessionRepository.class,
-            com.example.english_app.repository.user.UserRepository.class, StudentStatRepository.class})
+    @EnableJpaRepositories(basePackageClasses={SpeakingSessionRepository.class,
+            UserRepository.class, StudentStatRepository.class})
     static class Config {
         @Bean DataSource dataSource() { return source; }
         @Bean LocalContainerEntityManagerFactoryBean entityManagerFactory(DataSource ds) {
@@ -48,17 +56,17 @@ class SpeakingStorePostgresTest {
             factory.setJpaPropertyMap(Map.of("hibernate.hbm2ddl.auto","none","hibernate.show_sql","false"));
             return factory;
         }
-        @Bean PlatformTransactionManager transactionManager(jakarta.persistence.EntityManagerFactory emf) { return new JpaTransactionManager(emf); }
+        @Bean PlatformTransactionManager transactionManager(EntityManagerFactory emf) { return new JpaTransactionManager(emf); }
         @Bean JdbcTemplate jdbcTemplate(DataSource ds) { return new JdbcTemplate(ds); }
         @Bean SpeakingJson speakingJson() { return new SpeakingJson(new ObjectMapper()); }
         @Bean SpeakingStore store(SpeakingSessionRepository sessions, SpeakingScenarioRepository scenarios,
                                   SpeakingStartRequestRepository startRequests, SpeakingTurnRepository turns,
                                   UserRepository users, SpeakingJobRepository jobs,
                                   SpeakingRewardRepository rewards, StudentStatRepository stats, SpeakingJson json,
-                                  org.springframework.context.ApplicationEventPublisher publisher,
-                                  com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository segments) {
+                                  ApplicationEventPublisher publisher,
+                                  SpeakingTurnAudioSegmentRepository segments) {
             return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,stats,json, publisher,
-                    org.mockito.Mockito.mock(LearningActivityEvents.class), segments);
+                    Mockito.mock(LearningActivityEvents.class), segments, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
         }
     }
     @BeforeAll void initialize() throws Exception {
@@ -101,12 +109,12 @@ class SpeakingStorePostgresTest {
     }
     @Test void rejectsCrossAccountAndInactiveScenario() {
         var s=readySession();
-        assertThatThrownBy(()->store.owned(s.getId(),2L)).isInstanceOf(com.example.english_app.exception.AppException.class);
-        assertThatThrownBy(()->store.submit(s.getId(),2L,"request01","a",null,null,"hello")).isInstanceOf(com.example.english_app.exception.AppException.class);
-        assertThatThrownBy(()->store.hint(s.getId(),2L,"hintkey01")).isInstanceOf(com.example.english_app.exception.AppException.class);
-        assertThatThrownBy(()->store.end(s.getId(),2L)).isInstanceOf(com.example.english_app.exception.AppException.class);
+        assertThatThrownBy(()->store.owned(s.getId(),2L)).isInstanceOf(AppException.class);
+        assertThatThrownBy(()->store.submit(s.getId(),2L,"request01","a",null,null,"hello")).isInstanceOf(AppException.class);
+        assertThatThrownBy(()->store.hint(s.getId(),2L,"hintkey01")).isInstanceOf(AppException.class);
+        assertThatThrownBy(()->store.end(s.getId(),2L)).isInstanceOf(AppException.class);
         jdbc.update("update speaking_scenarios set is_active=false where id=?",scenarioId);
-        try { assertThatThrownBy(()->store.start(1L,scenarioId,"startkey2",10)).isInstanceOf(com.example.english_app.exception.AppException.class); }
+        try { assertThatThrownBy(()->store.start(1L,scenarioId,"startkey2",10)).isInstanceOf(AppException.class); }
         finally { jdbc.update("update speaking_scenarios set is_active=true where id=?",scenarioId); }
     }
     @Test void concurrentDuplicateInputCreatesOneTurnAndOneJob() throws Exception {
@@ -119,7 +127,7 @@ class SpeakingStorePostgresTest {
         }
         assertThat(jdbc.queryForObject("select count(*) from speaking_turns where speaker='STUDENT'",Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from speaking_jobs where kind='INPUT'",Integer.class)).isEqualTo(1);
-        assertThatThrownBy(()->store.submit(s.getId(),1L,"request01","changed",null,null,"different")).isInstanceOf(com.example.english_app.exception.AppException.class);
+        assertThatThrownBy(()->store.submit(s.getId(),1L,"request01","changed",null,null,"different")).isInstanceOf(AppException.class);
     }
     @Test void hintsAndCompletionAwardOnlyOnce() throws Exception {
         var s=readySession();
@@ -137,7 +145,7 @@ class SpeakingStorePostgresTest {
         assertThat(jdbc.queryForObject("select total_xp from student_stats where student_id=1",Integer.class)).isEqualTo(28);
         assertThat(store.end(s.getId(),1L).getStatus()).isEqualTo("COMPLETED");
         assertThat(store.history(s.getId()).stream().filter(t->t.getId().equals(input.getId())).findFirst().orElseThrow().getGrammarErrorsJson()).isEqualTo("[]");
-        assertThatThrownBy(()->store.submit(s.getId(),1L,"request02","new",null,null,"hello again")).isInstanceOf(com.example.english_app.exception.AppException.class);
+        assertThatThrownBy(()->store.submit(s.getId(),1L,"request02","new",null,null,"hello again")).isInstanceOf(AppException.class);
     }
     @Test void staleWorkerCannotOverwriteReclaimedJob() {
         var s=store.start(1L,scenarioId,"startkey3",10);

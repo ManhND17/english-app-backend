@@ -36,6 +36,14 @@ public enum ErrorCode {
     CANNOT_DEMOTE_LAST_ADMIN(2009, "Không thể hạ quyền quản trị viên duy nhất đang hoạt động", HttpStatus.CONFLICT),
     CANNOT_DEACTIVATE_LAST_ADMIN(2010, "Không thể khóa quản trị viên duy nhất đang hoạt động", HttpStatus.CONFLICT),
 
+    // Permissions & Content Review
+    PERMISSION_DENIED(2101, "Bạn không có quyền thực hiện hành động này", HttpStatus.FORBIDDEN),
+    PERMISSION_UNKNOWN(2102, "Mã quyền không tồn tại trong danh mục", HttpStatus.BAD_REQUEST),
+    PERMISSION_TARGET_INVALID(2103, "Chỉ được gán quyền chi tiết cho tài khoản giáo viên", HttpStatus.CONFLICT),
+    CONTENT_NOT_REVIEWABLE(2104, "Học liệu không ở trạng thái chờ kiểm duyệt", HttpStatus.CONFLICT),
+    CONTENT_SCOPE_LOCKED(2105, "Không thể thay đổi kho học liệu của nội dung đã được sử dụng", HttpStatus.CONFLICT),
+    CONTENT_REVIEW_REASON_REQUIRED(2107, "Vui lòng nhập lý do từ chối kiểm duyệt học liệu", HttpStatus.BAD_REQUEST),
+
     // Google OAuth
     GOOGLE_LOGIN_RESTRICTED(3001, "Tài khoản này chỉ được đăng nhập bằng Google", HttpStatus.BAD_REQUEST),
     GOOGLE_PASSWORD_RESET_NOT_ALLOWED(3002, "Tài khoản Google không thể đặt lại mật khẩu", HttpStatus.BAD_REQUEST),
@@ -184,6 +192,28 @@ public enum ErrorCode {
     // Announcements
     ANNOUNCEMENT_AUDIENCE_NOT_ALLOWED(9301, "Bạn không được gửi thông báo tới nhóm người nhận này", HttpStatus.FORBIDDEN),
     ANNOUNCEMENT_NO_RECIPIENTS(9302, "Không có người nhận phù hợp", HttpStatus.BAD_REQUEST),
+
+    // Weekly Course Management (Module 4)
+    WEEK_ACTIVITY_INVALID(9401, "Học liệu sai loại hoặc không dùng được cho hoạt động này", HttpStatus.BAD_REQUEST),
+    WEEK_ACTIVITY_LOCKED(9402, "Không thể thay đổi hoặc xóa học liệu của hoạt động đã có bài nộp", HttpStatus.CONFLICT),
+    COURSE_WEEK_NOT_FOUND(9403, "Không tìm thấy tuần học", HttpStatus.NOT_FOUND),
+    COURSE_WEEK_EXISTS(9404, "Số tuần này đã tồn tại trong khóa học", HttpStatus.CONFLICT),
+    COURSE_WEEK_HAS_SUBMISSIONS(9405, "Không thể xóa tuần học đã có học viên nộp bài", HttpStatus.CONFLICT),
+    REVIEW_NOT_ALLOWED(9406, "Chức năng nhận xét chỉ áp dụng cho lớp Pro Max hoặc kỳ học chưa kết thúc", HttpStatus.CONFLICT),
+    COURSE_PLAN_REQUIRED(9407, "Gói tài khoản hiện tại không đủ điều kiện tham gia lớp học này", HttpStatus.CONFLICT),
+    LIVE_SESSION_NOT_ALLOWED(9408, "Buổi học trực tuyến chỉ được áp dụng cho lớp học Pro Max", HttpStatus.CONFLICT),
+    COURSE_FULL(9409, "Lớp học đã đủ sĩ số tối đa", HttpStatus.CONFLICT),
+    COURSE_CLOSED(9410, "Khóa học đã kết thúc hoặc không còn cho phép thao tác này", HttpStatus.CONFLICT),
+    ENROLLMENT_REQUEST_EXISTS(9411, "Bạn đã có một yêu cầu tham gia lớp học đang chờ xét duyệt", HttpStatus.CONFLICT),
+    EXTENSION_INVALID(9412, "Thời gian gia hạn không hợp lệ hoặc vượt quá số ngày cho phép", HttpStatus.BAD_REQUEST),
+
+    // Teacher - Student Chat (Pro Max)
+    CHAT_NOT_ALLOWED(9451, "Bạn không đủ điều kiện để nhắn tin với giáo viên này", HttpStatus.FORBIDDEN),
+    CONVERSATION_NOT_FOUND(9452, "Cuộc trò chuyện không tồn tại", HttpStatus.NOT_FOUND),
+    CONVERSATION_READ_ONLY(9453, "Cuộc trò chuyện đã chuyển sang chế độ chỉ đọc do khóa học đã kết thúc", HttpStatus.FORBIDDEN),
+    CHAT_MESSAGE_TOO_LONG(9454, "Nội dung tin nhắn vượt quá độ dài cho phép", HttpStatus.BAD_REQUEST),
+    CHAT_ATTACHMENT_INVALID(9455, "File đính kèm không hợp lệ", HttpStatus.BAD_REQUEST),
+    CHAT_RATE_LIMIT(9456, "Bạn đang gửi tin nhắn quá nhanh, vui lòng thử lại sau giây lát", HttpStatus.TOO_MANY_REQUESTS),
 
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);

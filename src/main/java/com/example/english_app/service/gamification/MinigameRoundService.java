@@ -39,6 +39,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static com.example.english_app.constant.MinigameConstants.*;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 /**
  * Word rounds: the backend builds four questions when a round starts, grades each answer (XP and streak right away)
@@ -58,6 +60,7 @@ public class MinigameRoundService {
     private final MinigameQuestions minigameQuestions;
     private final TopicProgressService topicProgressService;
     private final LearningActivityEvents learningActivityEvents;
+    private final CourseContentAccess courseContentAccess;
 
     /** Starts a round of the word, or returns the student's open round of it so it can be continued. */
     @Transactional
@@ -70,6 +73,9 @@ public class MinigameRoundService {
             return inPlay(open.get(), questionRepository.findByRoundIdOrderByPosition(open.get().getId()));
         }
         Vocabulary word = vocabularyRepository.findById(request.getVocabularyId())
+                .filter(w -> w.getTopic() != null && courseContentAccess.usable(student.getId(),
+                        w.getTopic().getContentScope(), ModuleType.VOCABULARY,
+                        w.getTopic().getId().longValue()))
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
         List<MinigameRoundQuestion> questions = minigameQuestions.generate(word);
         MinigameRound round = roundRepository.save(MinigameRound.builder()

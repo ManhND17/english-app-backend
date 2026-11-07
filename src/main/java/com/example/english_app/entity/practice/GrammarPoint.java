@@ -1,6 +1,7 @@
 package com.example.english_app.entity.practice;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.ContentScope;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -43,4 +44,9 @@ public class GrammarPoint {
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "content_scope", nullable = false, length = 20)
+    @Builder.Default
+    private ContentScope contentScope = ContentScope.SYSTEM;
 }

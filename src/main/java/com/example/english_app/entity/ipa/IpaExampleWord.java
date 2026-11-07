@@ -1,5 +1,6 @@
 package com.example.english_app.entity.ipa;
 
+import com.example.english_app.entity.enums.ContentScope;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -36,4 +37,9 @@ public class IpaExampleWord {
     /** URL ảnh minh họa nghĩa của từ (Unsplash hoặc Azure Blob). */
     @Column(name = "image_url", length = 500)
     private String imageUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "content_scope", nullable = false, length = 20)
+    @Builder.Default
+    private ContentScope contentScope = ContentScope.SYSTEM;
 }

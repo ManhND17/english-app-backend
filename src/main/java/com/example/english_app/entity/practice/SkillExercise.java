@@ -1,6 +1,7 @@
 package com.example.english_app.entity.practice;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.ContentScope;
 import com.example.english_app.entity.enums.ExerciseOrigin;
 import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
@@ -74,6 +75,11 @@ public class SkillExercise {
     @Column(nullable = false, length = 10)
     @Builder.Default
     private ExerciseStatus status = ExerciseStatus.DRAFT;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "content_scope", nullable = false, length = 20)
+    @Builder.Default
+    private ContentScope contentScope = ContentScope.SYSTEM;
 
     @Column(nullable = false)
     @Builder.Default

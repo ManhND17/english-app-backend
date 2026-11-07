@@ -81,6 +81,9 @@ public class VocabularyAssignmentService {
     public WordListResponse studentProgress(Long studentId, Long courseId, Long assignmentId) {
         Assignment assignment = vocabularyAssignment(courseId, assignmentId);
         courseAccessService.requireActiveStudent(studentId, assignment.getCourse());
+        if (!assignment.isOpenAt(LocalDateTime.now())) {
+            throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
+        }
         Topic topic = topic(assignment);
         List<Vocabulary> words = topicProgressService.assignmentWords(assignment);
         WordListResponse list = topicProgressService.wordList(studentId, topic, words, assignment.getContentUpdatedAt());

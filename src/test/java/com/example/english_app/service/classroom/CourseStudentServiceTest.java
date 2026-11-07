@@ -42,6 +42,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
+import com.example.english_app.entity.gamification.StudentStat;
+import com.example.english_app.service.notification.NotificationOutboxService;
+import org.mockito.Mockito;
 
 @ExtendWith(MockitoExtension.class)
 class CourseStudentServiceTest {
@@ -55,7 +58,7 @@ class CourseStudentServiceTest {
     @Mock private PlanAccessService planAccessService;
     @Mock private AssignmentRepository assignmentRepository;
     @Mock private AssignmentSubmissionRepository submissionRepository;
-    @Mock private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
+    @Mock private NotificationOutboxService notificationOutboxService;
     @InjectMocks private CourseStudentService service;
 
     @Test
@@ -67,7 +70,7 @@ class CourseStudentServiceTest {
         when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(enrollment));
         when(studentStatRepository.findByStudentIdIn(List.of(7L))).thenReturn(List.of(
-                com.example.english_app.entity.gamification.StudentStat.builder().studentId(7L).totalXp(500).build()
+                StudentStat.builder().studentId(7L).totalXp(500).build()
         ));
         StudentDailyActivityRepository.StudentStudyMinutesProjection projection = mock(StudentDailyActivityRepository.StudentStudyMinutesProjection.class);
         when(projection.getStudentId()).thenReturn(7L);
@@ -209,12 +212,13 @@ class CourseStudentServiceTest {
     }
 
     @Test
-    void blankCandidateKeywordListsAllStudentsNotYetEnrolled() {
-        Course course = Course.builder().id(10L).build();
+    void blankCandidateKeywordListsPaidStudentsNotYetEnrolled() {
+        // Basic accounts cannot join any class: a Premium class lists Premium and Pro Max learners only.
+        Course course = Course.builder().id(10L).requiredPlan(PlanName.PREMIUM).build();
         Pageable pageable = PageRequest.of(0, 20);
         when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(userRepository.searchEnrollmentCandidates(eq(null), eq(Role.STUDENT), eq(true),
-                eq(List.of(PlanName.BASIC, PlanName.PREMIUM, PlanName.PRO_MAX)), any(LocalDateTime.class), eq(10L), eq(pageable)))
+        when(userRepository.searchEnrollmentCandidates(eq(null), eq(Role.STUDENT), eq(false),
+                eq(List.of(PlanName.PREMIUM, PlanName.PRO_MAX)), any(LocalDateTime.class), eq(10L), eq(pageable)))
                 .thenReturn(new PageImpl<>(List.of(User.builder().id(7L).fullName("An").email("an@test.vn").build()), pageable, 1));
 
         PageResponse<UserResponse> result = service.findStudentCandidates(1L, 10L, "   ", pageable);
@@ -300,7 +304,7 @@ class CourseStudentServiceTest {
     void aStudentSeesACourseTheyAreActiveIn() {
         Course course = Course.builder().id(5L).name("IELTS 5.0").isActive(true).build();
         CourseResponse response = CourseResponse.builder().id(5L).name("IELTS 5.0").build();
-        when(courseRepository.findById(5L)).thenReturn(java.util.Optional.of(course));
+        when(courseRepository.findById(5L)).thenReturn(Optional.of(course));
         when(classroomMapper.toCourseResponse(course)).thenReturn(response);
 
         assertSame(response, service.getCourseForStudent(7L, 5L));
@@ -310,17 +314,17 @@ class CourseStudentServiceTest {
     @Test
     void aCourseTheStudentIsNotInIsRefused() {
         Course course = Course.builder().id(5L).isActive(true).build();
-        when(courseRepository.findById(5L)).thenReturn(java.util.Optional.of(course));
-        org.mockito.Mockito.doThrow(ErrorCode.STUDENT_NOT_IN_COURSE.toException())
+        when(courseRepository.findById(5L)).thenReturn(Optional.of(course));
+        Mockito.doThrow(ErrorCode.STUDENT_NOT_IN_COURSE.toException())
                 .when(courseAccessService).requireActiveStudent(7L, course);
 
         assertThrows(AppException.class, () -> service.getCourseForStudent(7L, 5L));
-        verify(classroomMapper, org.mockito.Mockito.never()).toCourseResponse(any());
+        verify(classroomMapper, Mockito.never()).toCourseResponse(any());
     }
 
     @Test
     void anUnknownCourseIsNotFound() {
-        when(courseRepository.findById(5L)).thenReturn(java.util.Optional.empty());
+        when(courseRepository.findById(5L)).thenReturn(Optional.empty());
 
         AppException error = assertThrows(AppException.class, () -> service.getCourseForStudent(7L, 5L));
         assertEquals(ErrorCode.COURSE_NOT_FOUND, error.getErrorCode());

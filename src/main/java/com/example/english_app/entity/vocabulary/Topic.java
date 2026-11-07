@@ -1,6 +1,7 @@
 package com.example.english_app.entity.vocabulary;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.ContentScope;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -36,4 +37,9 @@ public class Topic {
 
     @Column(name = "category", length = 50)
     private String category;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "content_scope", nullable = false, length = 20)
+    @Builder.Default
+    private ContentScope contentScope = ContentScope.SYSTEM;
 }

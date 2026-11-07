@@ -34,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 import java.util.stream.Collectors;
+import com.example.english_app.repository.ipa.IpaExampleWordRepository;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 @Slf4j
 @Service
@@ -50,6 +52,8 @@ public class IpaServiceImpl implements IpaService {
     private final IpaPronunciationRuleRepository ruleRepository;
     private final ObjectMapper objectMapper;
     private final IpaPhonemeDetailCache phonemeDetailCache;
+    private final CourseContentAccess courseContentAccess;
+    private final IpaExampleWordRepository ipaExampleWordRepository;
 
     @Override
     @Cacheable(
@@ -66,13 +70,19 @@ public class IpaServiceImpl implements IpaService {
 
     @Override
     public IpaPhonemeDetailResponse getPhonemeDetail(Short id) {
-        return phonemeDetailCache.getPhonemeDetail(id);
+        return forViewer(phonemeDetailCache.getPhonemeDetail(id), id);
+    }
+
+    /** The cached detail is shared by every viewer; learners and guests do not see course-library example words. */
+    private IpaPhonemeDetailResponse forViewer(IpaPhonemeDetailResponse detail, Short phonemeId) {
+        if (courseContentAccess.currentUserManagesContent()) return detail;
+        return detail.withoutWords(ipaExampleWordRepository.findCourseWordIds(phonemeId));
     }
 
     @Override
     @Transactional(readOnly = true)
     public IpaPhonemeDetailResponse getPhonemeDetail(Long userId, Short id) {
-        IpaPhonemeDetailResponse base = phonemeDetailCache.getPhonemeDetail(id);
+        IpaPhonemeDetailResponse base = forViewer(phonemeDetailCache.getPhonemeDetail(id), id);
         if (userId == null) {
             return base;
         }

@@ -13,10 +13,13 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import com.example.english_app.entity.enums.PlanName;
+import java.time.LocalDate;
+import org.springframework.data.jpa.repository.Modifying;
 
 @Repository
 public interface CourseRepository extends JpaRepository<Course, Long> {
-    boolean existsByRequiredPlan(com.example.english_app.entity.enums.PlanName requiredPlan);
+    boolean existsByRequiredPlan(PlanName requiredPlan);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Course c where c.id = :id")
@@ -33,6 +36,31 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     boolean existsByTeacherId(Long teacherId);
 
     List<Course> findAllByIsActiveTrue();
+
+    /**
+     * Moves courses forward along DRAFT → ENROLLING → IN_PROGRESS → ENDED by their dates, never backward (a status
+     * the admin set by hand stays unless a later date says it should move on).
+     */
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Course c SET c.status = com.example.english_app.entity.enums.CourseStatus.ENDED "
+            + "WHERE c.status <> com.example.english_app.entity.enums.CourseStatus.ENDED "
+            + "AND c.endDate IS NOT NULL AND c.endDate < :today")
+    int endFinishedCourses(@Param("today") LocalDate today);
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Course c SET c.status = com.example.english_app.entity.enums.CourseStatus.IN_PROGRESS "
+            + "WHERE c.status IN (com.example.english_app.entity.enums.CourseStatus.DRAFT, "
+            + "com.example.english_app.entity.enums.CourseStatus.ENROLLING) "
+            + "AND c.startDate IS NOT NULL AND c.startDate <= :today "
+            + "AND (c.endDate IS NULL OR c.endDate >= :today)")
+    int startCourses(@Param("today") LocalDate today);
+
+    @Modifying(clearAutomatically = true)
+    @Query("UPDATE Course c SET c.status = com.example.english_app.entity.enums.CourseStatus.ENROLLING "
+            + "WHERE c.status = com.example.english_app.entity.enums.CourseStatus.DRAFT "
+            + "AND c.enrollmentOpenAt IS NOT NULL AND c.enrollmentOpenAt <= :today "
+            + "AND (c.startDate IS NULL OR c.startDate > :today)")
+    int openEnrollment(@Param("today") LocalDate today);
 
     /** Every course a teacher runs, with the teacher, for the teacher dashboard. */
     @Query("SELECT c FROM Course c JOIN FETCH c.teacher WHERE c.teacher.id = :teacherId ORDER BY c.id ASC")

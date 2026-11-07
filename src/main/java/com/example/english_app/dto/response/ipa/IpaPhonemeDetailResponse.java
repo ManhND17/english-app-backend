@@ -5,6 +5,9 @@ import com.example.english_app.entity.enums.PhonemeType;
 
 import java.io.Serializable;
 import java.util.List;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 public record IpaPhonemeDetailResponse(
         Short id,
@@ -64,8 +67,17 @@ public record IpaPhonemeDetailResponse(
 
     private static String buildTtsUrl(String symbolOrWord, String voice) {
         return "/api/v1/ipa/phonemes/tts/stream?text=" +
-               java.net.URLEncoder.encode(symbolOrWord != null ? symbolOrWord : "", java.nio.charset.StandardCharsets.UTF_8) +
+               URLEncoder.encode(symbolOrWord != null ? symbolOrWord : "", StandardCharsets.UTF_8) +
                "&type=PHONEME&voice=" + voice;
+    }
+
+    /** The same detail without the given example words (course-library words hidden from learners). */
+    public IpaPhonemeDetailResponse withoutWords(Set<Long> hiddenWordIds) {
+        if (hiddenWordIds.isEmpty() || exampleWords == null) return this;
+        return new IpaPhonemeDetailResponse(id, symbol, phonemeType, nameVi,
+                audioMaleUrl, audioFemaleUrl, audioMaleTtsUrl, audioFemaleTtsUrl,
+                videoMouthUrl, isCommonVnError, pronunciationTipVi, cefrIntroLevel,
+                exampleWords.stream().filter(w -> !hiddenWordIds.contains(w.getId())).toList(), isBookmarked);
     }
 
     public IpaPhonemeDetailResponse withBookmark(Boolean bookmarked) {

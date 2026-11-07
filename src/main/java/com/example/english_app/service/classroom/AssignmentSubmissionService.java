@@ -62,6 +62,10 @@ public class AssignmentSubmissionService {
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
         courseAccessService.requireActiveStudent(student.getId(), assignment.getCourse());
+        if (!assignment.isOpenAt(LocalDateTime.now())) {
+            // Not open yet: to the student it does not exist.
+            throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
+        }
         // A vocabulary assignment is submitted as a whole word list; the others submit one learning result.
         boolean wordList = assignment.getModuleType() == ModuleType.VOCABULARY;
         Long resultRefId = request == null ? null : request.getResultRefId();

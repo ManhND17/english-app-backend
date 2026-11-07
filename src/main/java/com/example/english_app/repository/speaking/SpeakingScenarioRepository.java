@@ -24,6 +24,7 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
            "AND s.topic.id = :topicId " +
            "AND s.isActive = true " +
            "AND s.ownerId IS NULL " +
+           "AND s.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
            "ORDER BY s.id")
     List<Integer> findActiveIdsForRoadmap(
             @Param("cefrLevel") CefrLevel cefrLevel,
@@ -44,7 +45,9 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
            "(:id IS NULL OR s.id = :id) AND " +
            "(:cefrLevel IS NULL OR s.cefrLevel = :cefrLevel) AND " +
            "(:topicId IS NULL OR s.topic.id = :topicId) AND " +
-           "(:activeTopicOnly = FALSE OR s.topic IS NULL OR s.topic.isActive = TRUE) AND " +
+           // Learners (activeTopicOnly) see shared-library scenarios of active topics only.
+           "(:activeTopicOnly = FALSE OR ((s.topic IS NULL OR s.topic.isActive = TRUE) " +
+           "AND (s.ownerId IS NOT NULL OR s.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM))) AND " +
            "(:isActive IS NULL OR s.isActive = :isActive) AND " +
            "(:title IS NULL OR LOWER(s.titleVi) LIKE LOWER(CONCAT('%', CAST(:title AS string), '%')) " +
            "OR LOWER(s.titleEn) LIKE LOWER(CONCAT('%', CAST(:title AS string), '%')))")

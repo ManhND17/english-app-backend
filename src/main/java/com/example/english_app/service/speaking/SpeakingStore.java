@@ -34,6 +34,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import java.io.ByteArrayOutputStream;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * Short database transactions only; all provider calls run outside these methods.
@@ -52,9 +56,10 @@ public class SpeakingStore {
     private final SpeakingRewardRepository rewards;
     private final StudentStatRepository stats;
     private final SpeakingJson json;
-    private final org.springframework.context.ApplicationEventPublisher publisher;
+    private final ApplicationEventPublisher publisher;
     private final LearningActivityEvents learningActivityEvents;
     private final SpeakingTurnAudioSegmentRepository segments;
+    private final CourseContentAccess courseContentAccess;
 
     static final short CUSTOM_SCENARIO_XP = 10;
 
@@ -161,6 +166,9 @@ public class SpeakingStore {
                 .filter(s -> Boolean.TRUE.equals(s.getIsActive()))
                 .filter(s -> s.getTopic() == null || Boolean.TRUE.equals(s.getTopic().getIsActive()))
                 .filter(s -> s.usableBy(userId))
+                // A course-library scenario is practised only through an open assignment of the learner's course.
+                .filter(s -> courseContentAccess.usable(userId, s.getContentScope(),
+                        ModuleType.SPEAKING, s.getId().longValue()))
                 .orElseThrow(ErrorCode.SCENARIO_NOT_FOUND::toException);
 
         Map<String, Object> snapshot = new LinkedHashMap<>();
@@ -486,7 +494,7 @@ public class SpeakingStore {
     /** The reply's sentences joined in order: one MP3 for the turn, as when it is read in one go. */
     @Transactional(readOnly = true)
     public byte[] joinedSegments(Long turnId) {
-        var out = new java.io.ByteArrayOutputStream();
+        var out = new ByteArrayOutputStream();
         for (byte[] part : segments.findAudioInOrder(turnId)) {
             out.writeBytes(part);
         }

@@ -19,6 +19,15 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import org.mockito.Mockito;
+import org.springframework.context.ApplicationEventPublisher;
 
 class SpeakingStoreTest {
     final SpeakingSessionRepository sessions = mock(SpeakingSessionRepository.class);
@@ -28,11 +37,11 @@ class SpeakingStoreTest {
     final SpeakingJobRepository jobs = mock(SpeakingJobRepository.class);
     final SpeakingRewardRepository rewards = mock(SpeakingRewardRepository.class);
     final StudentStatRepository stats = mock(StudentStatRepository.class);
-    final org.springframework.context.ApplicationEventPublisher publisher = mock(org.springframework.context.ApplicationEventPublisher.class);
+    final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     final LearningActivityEvents learningActivityEvents = mock(LearningActivityEvents.class);
     final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats,
             new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents,
-            mock(com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository.class));
+            mock(SpeakingTurnAudioSegmentRepository.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
     SpeakingSession session;
 
     @BeforeEach void setup() {
@@ -44,7 +53,7 @@ class SpeakingStoreTest {
 
     @Test void retryWakesTheWorkerInsteadOfWaitingForTheScheduledPoll() {
         session.setStatus("ONGOING");
-        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(java.util.List.of());
+        when(turns.findBySessionIdOrderByTurnIndexAscIdAsc(1L)).thenReturn(List.of());
 
         store.retry(1L, 7L, null);
 
@@ -83,7 +92,7 @@ class SpeakingStoreTest {
 
     @Test void deletedOwnScenarioCannotStart() {
         when(scenarios.findById(1)).thenReturn(Optional.of(SpeakingScenario.builder().id(1).isActive(true)
-                .ownerId(7L).deletedAt(java.time.LocalDateTime.now()).build()));
+                .ownerId(7L).deletedAt(LocalDateTime.now()).build()));
         assertThatThrownBy(() -> store.start(7L, 1, "startkey1", 10))
                 .extracting("errorCode").isEqualTo(ErrorCode.SCENARIO_NOT_FOUND);
     }
@@ -91,7 +100,7 @@ class SpeakingStoreTest {
     @Test void ownScenarioSnapshotCarriesTheTurnLimit() {
         when(scenarios.findById(1)).thenReturn(Optional.of(SpeakingScenario.builder().id(1).isActive(true)
                 .ownerId(7L).aiSystemPrompt("").contextDescription("A cafe").aiRoleName("Barista")
-                .goalDescription("Order a drink").cefrLevel(com.example.english_app.entity.enums.CefrLevel.A2)
+                .goalDescription("Order a drink").cefrLevel(CefrLevel.A2)
                 .hintPhrasesJson("[]").build()));
         when(sessions.saveAndFlush(any())).thenAnswer(call -> {
             SpeakingSession s = call.getArgument(0);
@@ -287,7 +296,7 @@ class SpeakingStoreTest {
         when(rewards.insertOnce(1L, 7L, (short) 30)).thenReturn(1);
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
         verify(stats).addXp(7L, 30);
-        verify(stats).recordActivityDay(7L, java.time.LocalDate.now(com.example.english_app.config.AppTimeZone.ZONE));
+        verify(stats).recordActivityDay(7L, LocalDate.now(AppTimeZone.ZONE));
         verify(learningActivityEvents).speakingSessionEvaluated(session);
     }
 

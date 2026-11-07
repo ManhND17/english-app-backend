@@ -29,6 +29,8 @@ import org.springframework.stereotype.Service;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +42,7 @@ public class VocabularyService {
     private final StudentVocabularyProgressRepository progressRepository;
     private final ObjectMapper objectMapper;
     private final MinigameQuestions minigameQuestions;
+    private final CourseContentAccess courseContentAccess;
 
     public VocabularyResponse getById(Long id) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
@@ -47,7 +50,10 @@ public class VocabularyService {
         Long studentId = resolveCurrentStudentId();
         if (studentId != null && (vocabulary.getStatus() != VocabularyStatus.PUBLISHED
                 || vocabulary.getTopic() == null
-                || !Boolean.TRUE.equals(vocabulary.getTopic().getIsActive()))) {
+                || !Boolean.TRUE.equals(vocabulary.getTopic().getIsActive())
+                || !courseContentAccess.usable(studentId, vocabulary.getTopic().getContentScope(),
+                        ModuleType.VOCABULARY,
+                        vocabulary.getTopic().getId().longValue()))) {
             throw ErrorCode.VOCABULARY_NOT_FOUND.toException();
         }
         return toResponse(vocabulary, studentId);

@@ -58,6 +58,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import lombok.RequiredArgsConstructor;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import java.util.Arrays;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -75,6 +80,7 @@ public class GameficationService {
     private final VocabularyService vocabularyService;
     private final LearningActivityEvents learningActivityEvents;
     private final StudentDailyActivityRepository studentDailyActivityRepository;
+    private final CourseContentAccess courseContentAccess;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -105,6 +111,9 @@ public class GameficationService {
 
         // Load vocabulary
         Vocabulary vocab = vocabularyRepository.findById(request.getVocabularyId())
+                .filter(v -> v.getTopic() != null && courseContentAccess.usable(user.getId(),
+                        v.getTopic().getContentScope(), ModuleType.VOCABULARY,
+                        v.getTopic().getId().longValue()))
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
 
         // Load hoặc tạo progress
@@ -373,7 +382,7 @@ public class GameficationService {
                 .findByUserIdAndOperationTypeAndAttemptId(userId, operationType, attemptId)
                 .orElseThrow(() -> new IllegalStateException("Idempotency key disappeared after conflict"));
         if (!requestHash.equals(existing.getRequestHash())) {
-            throw new com.example.english_app.exception.AppException(
+            throw new AppException(
                     ErrorCode.DUPLICATE_ATTEMPT_CONFLICT,
                     "attemptId đã được dùng cho payload khác");
         }
@@ -391,9 +400,9 @@ public class GameficationService {
     }
 
     private String hashRequest(String operationType, Object... values) {
-        String payload = operationType + "|" + java.util.Arrays.stream(values)
+        String payload = operationType + "|" + Arrays.stream(values)
                 .map(String::valueOf)
-                .collect(java.util.stream.Collectors.joining("|"));
+                .collect(Collectors.joining("|"));
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(payload.getBytes(StandardCharsets.UTF_8));

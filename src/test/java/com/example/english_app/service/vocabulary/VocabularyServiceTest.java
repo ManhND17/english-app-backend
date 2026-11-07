@@ -30,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import org.mockito.Mockito;
 
 /** The playable flag the admin sees for each word. */
 class VocabularyServiceTest {
@@ -39,7 +42,7 @@ class VocabularyServiceTest {
     private final UserRepository userRepository = mock(UserRepository.class);
     private final VocabularyService service = new VocabularyService(vocabularyRepository, mock(TopicRepository.class),
             userRepository, mock(StudentVocabularyProgressRepository.class), objectMapper,
-            new MinigameQuestions(vocabularyRepository, objectMapper));
+            new MinigameQuestions(vocabularyRepository, objectMapper), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
 
     @AfterEach
     void signOut() {

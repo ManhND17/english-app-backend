@@ -71,6 +71,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.ipa.IpaExampleWordRepository;
+import com.example.english_app.repository.ipa.IpaPronunciationRuleRepository;
+import com.example.english_app.service.assessment.CatScoreCalculator;
+import com.example.english_app.service.assessment.CatSessionService;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.ipa.IpaPhonemeDetailCache;
+import com.example.english_app.service.ipa.IpaPronunciationStore;
+import org.mockito.Mockito;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("Module 0 & Module 1 Full Flow Verification Tests")
@@ -101,9 +112,9 @@ class Module0And1FlowTest {
     @Mock private StudentPhonemeBookmarkRepository bookmarkRepository;
     @Mock private PronunciationPracticeLogRepository practiceLogRepository;
     @Mock private IpaMinimalPairRepository minimalPairRepository;
-    @Mock private com.example.english_app.repository.ipa.IpaPronunciationRuleRepository ruleRepository;
+    @Mock private IpaPronunciationRuleRepository ruleRepository;
     @Mock private AudioAssessmentPort audioAssessmentPort;
-    @Mock private com.example.english_app.repository.ipa.IpaExampleWordRepository exampleWordRepository;
+    @Mock private IpaExampleWordRepository exampleWordRepository;
     @Mock private ApplicationEventPublisher eventPublisher;
 
     private IpaServiceImpl ipaService;
@@ -119,16 +130,16 @@ class Module0And1FlowTest {
                 .fullName("Nguyễn Văn Học")
                 .build();
 
-        com.example.english_app.service.assessment.CatSessionService catSessionService =
-                new com.example.english_app.service.assessment.CatSessionService(
+        CatSessionService catSessionService =
+                new CatSessionService(
                         sessionRepository,
                         answerRepository,
                         questionRepository,
                         questionContentMapper,
                         expiryService,
-                        new com.example.english_app.service.assessment.CatScoreCalculator(resultFactory));
-        org.springframework.test.util.ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
-        org.springframework.test.util.ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
+                        new CatScoreCalculator(resultFactory));
+        ReflectionTestUtils.setField(catSessionService, "maxPlacementQuestions", 20);
+        ReflectionTestUtils.setField(catSessionService, "finalTestMaxQuestions", 25);
         placementTestService = new PlacementTestService(
                 sessionRepository,
                 onboardingRepository,
@@ -147,21 +158,21 @@ class Module0And1FlowTest {
                 minimalPairRepository,
                 ruleRepository,
                 objectMapper,
-                new com.example.english_app.service.ipa.IpaPhonemeDetailCache(ipaPhonemeRepository)
-        );
+                new IpaPhonemeDetailCache(ipaPhonemeRepository)
+        , new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), Mockito.mock(IpaExampleWordRepository.class));
 
         ipaPronunciationService = new IpaPronunciationServiceImpl(
                 audioAssessmentPort,
                 exampleWordRepository,
                 objectMapper,
-                new com.example.english_app.service.ipa.IpaPronunciationStore(
+                new IpaPronunciationStore(
                         practiceLogRepository,
                         userRepository,
                         studentStatRepository,
                         eventPublisher,
                         learningActivityEvents
                 )
-        );
+        , new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
     }
 
     // =========================================================================
@@ -480,7 +491,7 @@ class Module0And1FlowTest {
             given(ipaPhonemeRepository.existsById((short) 1)).willReturn(true);
             Object[] rawRow = new Object[]{logEntry, exampleWord};
             List<Object[]> rawList = Collections.singletonList(rawRow);
-            doReturn(new org.springframework.data.domain.PageImpl<>(rawList))
+            doReturn(new PageImpl<>(rawList))
                     .when(practiceLogRepository)
                     .findHistoryPageByStudentAndPhoneme(eq(1L), eq((short) 1), isNull(), any());
 

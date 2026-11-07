@@ -1,6 +1,7 @@
 package com.example.english_app.dto.response.classroom;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.PlanName;
 import lombok.Builder;
 import lombok.Data;
@@ -18,6 +19,10 @@ public class CourseResponse {
     private CefrLevel cefrTarget;
     /** Lowest plan a student needs to join; higher plans may join too. */
     private PlanName requiredPlan;
+    private Short maxStudents;
+    private CourseStatus status;
+    private LocalDate enrollmentOpenAt;
+    private LocalDate enrollmentCloseAt;
     private LocalDate startDate;
     private LocalDate endDate;
     private Boolean isActive;

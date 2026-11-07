@@ -52,6 +52,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import org.mockito.Mockito;
 
 class MinigameRoundServiceTest {
 
@@ -66,7 +69,7 @@ class MinigameRoundServiceTest {
     private final LearningActivityEvents events = mock(LearningActivityEvents.class);
     private final MinigameRoundService service = new MinigameRoundService(roundRepository, questionRepository,
             vocabularyRepository, userRepository, statRepository, progressRepository, generator, topicProgressService,
-            events);
+            events, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
 
     private final User student = User.builder().id(7L).email("student@example.com").build();
     private final Topic topic = Topic.builder().id((short) 3).build();

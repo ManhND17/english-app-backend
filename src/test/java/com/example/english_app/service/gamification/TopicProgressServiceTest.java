@@ -41,6 +41,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.subscription.PlanAccessService;
+import org.mockito.Mockito;
 
 class TopicProgressServiceTest {
 
@@ -56,7 +59,7 @@ class TopicProgressServiceTest {
     private final MinigameQuestions minigameQuestions = mock(MinigameQuestions.class);
     private final TopicProgressService service = new TopicProgressService(topicRepository, vocabularyRepository,
             roundRepository, questionRepository, progressRepository, userRepository, assignmentRepository,
-            minigameQuestions, mock(com.example.english_app.service.subscription.PlanAccessService.class));
+            minigameQuestions, mock(PlanAccessService.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
 
     private final Topic topic = Topic.builder().id((short) 4).nameEn("Travel").nameVi("Du lịch").build();
     private final Vocabulary luggage = word(1L, "luggage");

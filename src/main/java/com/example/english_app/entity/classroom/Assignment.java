@@ -21,6 +21,12 @@ import org.hibernate.annotations.UpdateTimestamp;
 @Builder
 public class Assignment {
 
+    /** Whether students may see and do it now: a weekly plan opens each day's assignment on its day. */
+    public boolean isOpenAt(LocalDateTime now) {
+        return availableFrom == null || !availableFrom.isAfter(now);
+    }
+
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -48,6 +54,14 @@ public class Assignment {
 
     @Column(name = "deadline_at")
     private LocalDateTime deadlineAt;
+
+    /** Available to students from this timestamp; null means available immediately. */
+    @Column(name = "available_from")
+    private LocalDateTime availableFrom;
+
+    /** Linked course week activity for automated assignments; null for manual assignments. */
+    @Column(name = "week_activity_id", unique = true)
+    private Long weekActivityId;
 
     /** VOCABULARY only: the words fixed when the assignment was given; null for other module types. */
     @JdbcTypeCode(SqlTypes.JSON)

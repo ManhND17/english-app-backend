@@ -49,6 +49,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import com.example.english_app.service.subscription.PlanAccessService;
+import org.mockito.Mockito;
 
 class VocabularyAssignmentServiceTest {
 
@@ -66,7 +68,7 @@ class VocabularyAssignmentServiceTest {
     private final TopicProgressService topicProgressService = new TopicProgressService(topicRepository,
             vocabularyRepository, roundRepository, questionRepository, mock(StudentVocabularyProgressRepository.class),
             mock(UserRepository.class), assignmentRepository, minigameQuestions,
-            mock(com.example.english_app.service.subscription.PlanAccessService.class));
+            mock(PlanAccessService.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
     private final VocabularyAssignmentService service = new VocabularyAssignmentService(assignmentRepository,
             submissionRepository, courseStudentRepository, topicRepository, vocabularyRepository, roundRepository,
             questionRepository, topicProgressService, minigameQuestions, courseAccessService,

@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.Locale;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 @Service
 @RequiredArgsConstructor
@@ -36,6 +37,7 @@ public class SpeakingScenarioService {
     private final TopicRepository topicRepository;
     private final SpeakingMapper speakingMapper;
     private final SpeakingJson json;
+    private final CourseContentAccess courseContentAccess;
 
     @Transactional(readOnly = true)
     public PageResponse<SpeakingScenarioResponse> filterScenarios(Boolean custom, Integer id, String title, Short topicId,
@@ -56,7 +58,9 @@ public class SpeakingScenarioService {
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
         if (!SpeakingAccess.managesScenarios()
                 && (!Boolean.TRUE.equals(scenario.getIsActive())
-                        || (scenario.getTopic() != null && !Boolean.TRUE.equals(scenario.getTopic().getIsActive()))))
+                        || (scenario.getTopic() != null && !Boolean.TRUE.equals(scenario.getTopic().getIsActive()))
+                        || !courseContentAccess.usable(courseContentAccess.currentStudentId(), scenario.getContentScope(),
+                                ModuleType.SPEAKING, scenario.getId().longValue())))
             throw ErrorCode.SCENARIO_NOT_FOUND.toException();
         return visibleResponse(scenario);
     }

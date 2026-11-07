@@ -23,16 +23,20 @@ public interface TopicRepository extends JpaRepository<Topic, Short> {
 
     boolean existsByNameVi(String nameVi);
 
+    /** {@code systemOnly}: learners see the shared library only, never the course library (content_scope). */
     @Query("SELECT t FROM Topic t WHERE " +
         "(:isActive IS NULL OR t.isActive = :isActive) AND " +
+        "(:systemOnly = false OR t.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM) AND " +
         "(:nameSearch IS NULL OR LOWER(t.nameEn) LIKE LOWER(CONCAT('%', CAST(:nameSearch AS string), '%')) " +
         "OR LOWER(t.nameVi) LIKE LOWER(CONCAT('%', CAST(:nameSearch AS string), '%')))")
     Page<Topic> filterTopics(
             @Param("nameSearch") String nameSearch,
             @Param("isActive") Boolean isActive,
+            @Param("systemOnly") boolean systemOnly,
             Pageable pageable);
 
-    @Query("SELECT t FROM Topic t WHERE t.isActive = true " +
+    /** Personal roadmaps use the shared library only. */
+    @Query("SELECT t FROM Topic t WHERE t.isActive = true AND t.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
            "AND (:cefrLevel IS NULL OR t.cefrLevel = :cefrLevel OR t.cefrLevel IS NULL) " +
            "AND (:categories IS NULL OR t.category IN :categories) " +
            "ORDER BY CASE WHEN :cefrLevel IS NOT NULL AND t.cefrLevel = :cefrLevel THEN 0 ELSE 1 END, t.id ASC")

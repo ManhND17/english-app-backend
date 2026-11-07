@@ -22,6 +22,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 @Service
 @RequiredArgsConstructor
@@ -31,10 +33,11 @@ public class TopicService {
     private final VocabularyRepository vocabularyRepository;
     private final StudentVocabularyProgressRepository progressRepository;
     private final UserRepository userRepository;
+    private final CourseContentAccess courseContentAccess;
 
     public PageResponse<TopicResponse> filterTopics(String nameSearch, Boolean isActive, Pageable pageable) {
         if (isCurrentStudent()) isActive = Boolean.TRUE;
-        Page<Topic> topics = topicRepository.filterTopics(nameSearch, isActive, pageable);
+        Page<Topic> topics = topicRepository.filterTopics(nameSearch, isActive, isCurrentStudent(), pageable);
         List<Topic> topicList = topics.getContent();
 
         if (topicList.isEmpty()) {
@@ -83,6 +86,11 @@ public class TopicService {
 
         boolean student = isCurrentStudent();
         Long studentId = student ? resolveCurrentStudentId() : null;
+        // A course-library topic is shown to a learner only through an assignment of their course.
+        if (student && !courseContentAccess.usable(studentId, topic.getContentScope(),
+                ModuleType.VOCABULARY, id.longValue())) {
+            throw ErrorCode.TOPIC_NOT_FOUND.toException();
+        }
 
         long vCount = vocabularyRepository.countVocabulariesByTopicId(id, student);
         Long mCount = studentId != null ? progressRepository.countMasteredByStudentIdAndTopicId(studentId, id) : null;

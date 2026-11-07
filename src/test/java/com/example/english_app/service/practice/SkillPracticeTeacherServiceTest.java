@@ -26,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import org.mockito.ArgumentMatchers;
 
 class SkillPracticeTeacherServiceTest {
 
@@ -76,14 +77,14 @@ class SkillPracticeTeacherServiceTest {
 
     @Test
     void catalogSearchesTheTitleWithATrimmedKeywordAndIgnoresABlankOne() {
-        when(exerciseRepository.findPublished(any(), any(), any(), any(), any(), any(), any())).thenReturn(Page.empty());
+        when(exerciseRepository.findPublished(any(), any(), any(), any(), any(), any(), ArgumentMatchers.anyBoolean(), any())).thenReturn(Page.empty());
 
         service.catalog(PracticeSkill.READING, null, null, null, "  farm  ", 0, 20);
         service.catalog(PracticeSkill.LISTENING, null, null, null, "   ", 0, 20);
 
-        verify(exerciseRepository).findPublished(org.mockito.ArgumentMatchers.eq(PracticeSkill.READING), isNull(), isNull(),
-                isNull(), org.mockito.ArgumentMatchers.eq("farm"), isNull(), any());
-        verify(exerciseRepository).findPublished(org.mockito.ArgumentMatchers.eq(PracticeSkill.LISTENING), isNull(), isNull(),
-                isNull(), isNull(), isNull(), any());
+        verify(exerciseRepository).findPublished(ArgumentMatchers.eq(PracticeSkill.READING), isNull(), isNull(),
+                isNull(), ArgumentMatchers.eq("farm"), isNull(), ArgumentMatchers.eq(false), any());
+        verify(exerciseRepository).findPublished(ArgumentMatchers.eq(PracticeSkill.LISTENING), isNull(), isNull(),
+                isNull(), isNull(), isNull(), ArgumentMatchers.eq(false), any());
     }
 }

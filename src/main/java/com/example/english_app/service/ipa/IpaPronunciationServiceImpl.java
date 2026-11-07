@@ -29,6 +29,8 @@ import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 @Service
 @RequiredArgsConstructor
@@ -49,6 +51,7 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
     private final IpaExampleWordRepository exampleWordRepository;
     private final ObjectMapper objectMapper;
     private final IpaPronunciationStore pronunciationStore;
+    private final CourseContentAccess courseContentAccess;
 
     @Value("${ipa.practice.max-attempts-per-minute:20}")
     private int maxAttemptsPerMinute = 20;
@@ -64,6 +67,8 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
         enforceBurstLimit(studentId);
 
         IpaExampleWord exampleWord = exampleWordRepository.findById(exampleWordId)
+                .filter(word -> courseContentAccess.usable(studentId, word.getContentScope(),
+                        ModuleType.PRONUNCIATION, word.getId()))
                 .orElseThrow(() -> new AppException(ErrorCode.EXAMPLE_WORD_NOT_FOUND));
 
         byte[] audioBytes = readBytes(audio);
