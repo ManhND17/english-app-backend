@@ -48,6 +48,8 @@ public class CourseWeekActivityRequest {
 
     private String liveRecordingUrl;
 
+    private String rescheduleReason;
+
     @Builder.Default
     private Short sortOrder = 0;
 }

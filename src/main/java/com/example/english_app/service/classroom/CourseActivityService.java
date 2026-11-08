@@ -5,24 +5,33 @@ import com.example.english_app.dto.request.classroom.MoveCourseWeekActivityReque
 import com.example.english_app.dto.response.classroom.CourseWeekActivityResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
+import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.CourseActivityType;
+import com.example.english_app.entity.enums.CourseLiveStatus;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.CourseWeekStatus;
+import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
 import com.example.english_app.repository.classroom.CourseWeekRepository;
+import com.example.english_app.service.notification.NotificationOutboxService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -51,6 +60,8 @@ public class CourseActivityService {
     private final TeachingMaterialRepository teachingMaterialRepository;
     private final GrammarPointRepository grammarPointRepository;
     private final VocabularyRepository vocabularyRepository;
+    private final CourseStudentRepository courseStudentRepository;
+    private final NotificationOutboxService notificationOutboxService;
 
     @Transactional
     public CourseWeekActivityResponse addActivity(Long courseId, Long weekId, CourseWeekActivityRequest request, Long actorId) {
@@ -63,6 +74,14 @@ public class CourseActivityService {
         CourseWeek week = findWeekOrThrow(weekId, courseId);
 
         validateActivity(course, request);
+
+        LocalDateTime exactStartsAt = null;
+        LocalDateTime exactEndsAt = null;
+        if (request.getActivityType() == CourseActivityType.LIVE_SESSION) {
+            exactStartsAt = calculateExactStartsAt(week, request.getDayOfWeek(), request.getLiveStartsAt());
+            exactEndsAt = calculateExactEndsAt(exactStartsAt, request.getLiveDurationMinutes());
+            checkLiveSessionConflicts(course, null, exactStartsAt, exactEndsAt);
+        }
 
         CourseWeekActivity activity = CourseWeekActivity.builder()
                 .week(week)
@@ -78,6 +97,9 @@ public class CourseActivityService {
                 .liveDurationMinutes(request.getLiveDurationMinutes())
                 .liveMeetingUrl(request.getLiveMeetingUrl())
                 .liveRecordingUrl(request.getLiveRecordingUrl())
+                .exactStartsAt(exactStartsAt)
+                .exactEndsAt(exactEndsAt)
+                .liveStatus(request.getActivityType() == CourseActivityType.LIVE_SESSION ? CourseLiveStatus.SCHEDULED : null)
                 .sortOrder(request.getSortOrder() != null ? request.getSortOrder() : 0)
                 .createdBy(actor)
                 .build();
@@ -109,6 +131,25 @@ public class CourseActivityService {
         }
 
         validateActivity(course, request);
+
+        if (request.getActivityType() == CourseActivityType.LIVE_SESSION) {
+            LocalDateTime startsAt = calculateExactStartsAt(activity.getWeek(), request.getDayOfWeek(), request.getLiveStartsAt());
+            LocalDateTime endsAt = calculateExactEndsAt(startsAt, request.getLiveDurationMinutes());
+            checkLiveSessionConflicts(course, activity.getId(), startsAt, endsAt);
+
+            boolean timeChanged = !Objects.equals(activity.getExactStartsAt(), startsAt)
+                    || !Objects.equals(activity.getExactEndsAt(), endsAt);
+            if (timeChanged) {
+                if (request.getRescheduleReason() != null && !request.getRescheduleReason().isBlank()) {
+                    activity.setRescheduleReason(request.getRescheduleReason().trim());
+                }
+                if (activity.getWeek().getStatus() == CourseWeekStatus.PUBLISHED) {
+                    notifyStudentsOfReschedule(course, activity, startsAt, request.getRescheduleReason());
+                }
+            }
+            activity.setExactStartsAt(startsAt);
+            activity.setExactEndsAt(endsAt);
+        }
 
         activity.setDayOfWeek(request.getDayOfWeek());
         activity.setActivityType(request.getActivityType());
@@ -167,6 +208,14 @@ public class CourseActivityService {
                 && assignmentSubmissionRepository.existsByAssignmentId(assignment.getId())) {
             throw new AppException(ErrorCode.WEEK_ACTIVITY_LOCKED,
                     "Không thể chuyển sang ngày hoặc tuần khác vì hoạt động này đã có học viên nộp bài");
+        }
+
+        if (activity.getActivityType() == CourseActivityType.LIVE_SESSION) {
+            LocalDateTime startsAt = calculateExactStartsAt(targetWeek, request.getDayOfWeek(), activity.getLiveStartsAt());
+            LocalDateTime endsAt = calculateExactEndsAt(startsAt, activity.getLiveDurationMinutes());
+            checkLiveSessionConflicts(course, activity.getId(), startsAt, endsAt);
+            activity.setExactStartsAt(startsAt);
+            activity.setExactEndsAt(endsAt);
         }
 
         List<CourseWeekActivity> targetDayActivities = new ArrayList<>(
@@ -312,6 +361,81 @@ public class CourseActivityService {
 
     private static Long ownerOf(CourseWeekActivity activity) {
         return activity.getCreatedBy() != null ? activity.getCreatedBy().getId() : null;
+    }
+
+    public void checkLiveSessionConflicts(Course course, Long activityId, LocalDateTime startsAt, LocalDateTime endsAt) {
+        if (startsAt == null || endsAt == null) return;
+
+        // 1. Check in same course
+        List<CourseWeekActivity> classConflicts = courseWeekActivityRepository.findConflictingLiveSessionsInCourse(
+                course.getId(), startsAt, endsAt, activityId);
+        if (!classConflicts.isEmpty()) {
+            CourseWeekActivity conflict = classConflicts.get(0);
+            DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+            String timeRange = conflict.getExactStartsAt() != null && conflict.getExactEndsAt() != null
+                    ? String.format("%s - %s", conflict.getExactStartsAt().format(dtf), conflict.getExactEndsAt().format(dtf))
+                    : "";
+            throw new AppException(ErrorCode.CLASS_SCHEDULE_CONFLICT,
+                    String.format("Lớp học đã có buổi học trực tuyến '%s' (%s) trùng khung giờ này",
+                            conflict.getTitle(), timeRange));
+        }
+
+        // 2. Check teacher schedule in other active courses
+        if (course.getTeacher() != null) {
+            List<CourseWeekActivity> teacherConflicts = courseWeekActivityRepository.findConflictingLiveSessionsForTeacher(
+                    course.getTeacher().getId(), course.getId(), startsAt, endsAt, activityId);
+            if (!teacherConflicts.isEmpty()) {
+                CourseWeekActivity conflict = teacherConflicts.get(0);
+                DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+                String timeRange = conflict.getExactStartsAt() != null && conflict.getExactEndsAt() != null
+                        ? String.format("%s - %s", conflict.getExactStartsAt().format(dtf), conflict.getExactEndsAt().format(dtf))
+                        : "";
+                String courseName = conflict.getWeek() != null && conflict.getWeek().getCourse() != null
+                        ? conflict.getWeek().getCourse().getName()
+                        : "lớp khác";
+                throw new AppException(ErrorCode.TEACHER_SCHEDULE_CONFLICT,
+                        String.format("Giáo viên đã có lịch dạy buổi '%s' (Lớp %s: %s) trùng khung giờ này",
+                                conflict.getTitle(), courseName, timeRange));
+            }
+        }
+    }
+
+    public LocalDateTime calculateExactStartsAt(CourseWeek week, Short dayOfWeek, LocalTime liveStartsAt) {
+        if (week == null || week.getStartDate() == null || dayOfWeek == null || liveStartsAt == null) {
+            return null;
+        }
+        return week.getStartDate().plusDays(dayOfWeek - 1).atTime(liveStartsAt);
+    }
+
+    public LocalDateTime calculateExactEndsAt(LocalDateTime exactStartsAt, Short durationMinutes) {
+        if (exactStartsAt == null || durationMinutes == null || durationMinutes <= 0) {
+            return null;
+        }
+        return exactStartsAt.plusMinutes(durationMinutes);
+    }
+
+    private void notifyStudentsOfReschedule(Course course, CourseWeekActivity act, LocalDateTime newStartsAt, String reason) {
+        if (courseStudentRepository == null || notificationOutboxService == null) return;
+        List<CourseStudent> activeStudents = courseStudentRepository
+                .findByCourseIdAndStatus(course.getId(), ClassStudentStatus.ACTIVE);
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy");
+        String timeStr = newStartsAt != null ? newStartsAt.format(dtf) : "";
+        String title = "Lịch học trực tuyến đã thay đổi";
+        String body = String.format("Buổi học '%s' lớp %s đã được dời sang %s.%s",
+                act.getTitle(), course.getName(), timeStr,
+                reason != null && !reason.isBlank() ? " Lý do: " + reason.trim() : "");
+
+        for (CourseStudent cs : activeStudents) {
+            String idempotencyKey = "live-reschedule:" + act.getId() + ":" + cs.getStudent().getId() + ":" + System.currentTimeMillis();
+            notificationOutboxService.enqueue(
+                    cs.getStudent().getId(),
+                    NotificationType.SYSTEM,
+                    title,
+                    body,
+                    idempotencyKey,
+                    NotificationOutboxService.target("COURSE", course.getId().toString())
+            );
+        }
     }
 
     private Course findCourseOrThrow(Long courseId) {

@@ -12,6 +12,8 @@ import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.CourseStatus;
+import com.example.english_app.entity.enums.CourseLiveStatus;
+import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.CourseWeekStatus;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -29,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -229,6 +232,14 @@ public class CourseWeekService {
                     assignment.setDeadlineAt(newStartDate.plusDays(6).atTime(23, 59, 59));
                     assignmentRepository.save(assignment);
                 }
+                if (activity.getActivityType() == CourseActivityType.LIVE_SESSION && activity.getLiveStartsAt() != null) {
+                    LocalDate sessionDate = newStartDate.plusDays(activity.getDayOfWeek() - 1);
+                    LocalDateTime startsAt = sessionDate.atTime(activity.getLiveStartsAt());
+                    activity.setExactStartsAt(startsAt);
+                    int duration = activity.getLiveDurationMinutes() != null ? activity.getLiveDurationMinutes() : 60;
+                    activity.setExactEndsAt(startsAt.plusMinutes(duration));
+                    courseWeekActivityRepository.save(activity);
+                }
             }
         }
         courseWeekRepository.saveAllAndFlush(movedWeeks);
@@ -308,6 +319,20 @@ public class CourseWeekService {
 
     public CourseWeekActivityResponse mapActivityToResponse(CourseWeekActivity activity, boolean maskLiveUrl) {
         String meetingUrl = maskLiveUrl ? null : activity.getLiveMeetingUrl();
+        CourseLiveStatus computedLiveStatus = activity.getLiveStatus();
+        if (activity.getActivityType() == CourseActivityType.LIVE_SESSION) {
+            if (activity.getLiveStatus() != CourseLiveStatus.CANCELLED && activity.getExactStartsAt() != null && activity.getExactEndsAt() != null) {
+                LocalDateTime now = LocalDateTime.now();
+                if (now.isBefore(activity.getExactStartsAt().minusMinutes(15))) {
+                    computedLiveStatus = CourseLiveStatus.SCHEDULED;
+                } else if (!now.isAfter(activity.getExactEndsAt())) {
+                    computedLiveStatus = CourseLiveStatus.LIVE_NOW;
+                } else {
+                    computedLiveStatus = CourseLiveStatus.COMPLETED;
+                }
+            }
+        }
+
         return CourseWeekActivityResponse.builder()
                 .id(activity.getId())
                 .weekId(activity.getWeek().getId())
@@ -323,6 +348,10 @@ public class CourseWeekService {
                 .liveDurationMinutes(activity.getLiveDurationMinutes())
                 .liveMeetingUrl(meetingUrl)
                 .liveRecordingUrl(activity.getLiveRecordingUrl())
+                .exactStartsAt(activity.getExactStartsAt())
+                .exactEndsAt(activity.getExactEndsAt())
+                .liveStatus(computedLiveStatus)
+                .rescheduleReason(activity.getRescheduleReason())
                 .sortOrder(activity.getSortOrder())
                 .assignmentId(activity.getAssignment() != null ? activity.getAssignment().getId() : null)
                 .createdBy(activity.getCreatedBy() != null ? activity.getCreatedBy().getId() : null)

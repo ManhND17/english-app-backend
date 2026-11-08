@@ -2,8 +2,11 @@ package com.example.english_app.repository.classroom;
 
 import com.example.english_app.entity.classroom.CourseWeekActivity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,5 +22,41 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
     Optional<CourseWeekActivity> findByAssignmentId(Long assignmentId);
 
     long countByWeekId(Long weekId);
+
+    @Query("""
+        SELECT a FROM CourseWeekActivity a
+        WHERE a.week.course.id = :courseId
+          AND a.activityType = com.example.english_app.entity.enums.CourseActivityType.LIVE_SESSION
+          AND (:excludeId IS NULL OR a.id <> :excludeId)
+          AND a.exactStartsAt IS NOT NULL
+          AND a.exactEndsAt IS NOT NULL
+          AND a.exactStartsAt < :endsAt
+          AND a.exactEndsAt > :startsAt
+    """)
+    List<CourseWeekActivity> findConflictingLiveSessionsInCourse(
+            @Param("courseId") Long courseId,
+            @Param("startsAt") LocalDateTime startsAt,
+            @Param("endsAt") LocalDateTime endsAt,
+            @Param("excludeId") Long excludeId);
+
+    @Query("""
+        SELECT a FROM CourseWeekActivity a
+        WHERE a.week.course.teacher.id = :teacherId
+          AND a.week.course.id <> :courseId
+          AND a.week.course.isActive = true
+          AND a.week.course.status <> com.example.english_app.entity.enums.CourseStatus.ENDED
+          AND a.activityType = com.example.english_app.entity.enums.CourseActivityType.LIVE_SESSION
+          AND (:excludeId IS NULL OR a.id <> :excludeId)
+          AND a.exactStartsAt IS NOT NULL
+          AND a.exactEndsAt IS NOT NULL
+          AND a.exactStartsAt < :endsAt
+          AND a.exactEndsAt > :startsAt
+    """)
+    List<CourseWeekActivity> findConflictingLiveSessionsForTeacher(
+            @Param("teacherId") Long teacherId,
+            @Param("courseId") Long courseId,
+            @Param("startsAt") LocalDateTime startsAt,
+            @Param("endsAt") LocalDateTime endsAt,
+            @Param("excludeId") Long excludeId);
 }
 

@@ -213,6 +213,11 @@ public enum ErrorCode {
     COURSE_REVIEW_NOT_FOUND(9417, "Không tìm thấy bản nhận xét định kỳ", HttpStatus.NOT_FOUND),
     REVIEW_ALREADY_PUBLISHED(9418, "Bản nhận xét này đã được xuất bản", HttpStatus.CONFLICT),
     REVIEW_RATING_INVALID(9419, "Điểm đánh giá phải từ 1 đến 5", HttpStatus.BAD_REQUEST),
+    TEACHER_SCHEDULE_CONFLICT(9420, "Giáo viên đã có lịch dạy lớp khác trùng khung giờ này", HttpStatus.CONFLICT),
+    CLASS_SCHEDULE_CONFLICT(9421, "Lớp học đã có buổi học trực tuyến khác trùng khung giờ này", HttpStatus.CONFLICT),
+    LIVE_SESSION_ENDED(9422, "Buổi học trực tuyến đã kết thúc", HttpStatus.BAD_REQUEST),
+    LIVE_SESSION_NOT_STARTED(9423, "Chưa đến thời gian mở phòng học trực tuyến (mở trước 15 phút)", HttpStatus.BAD_REQUEST),
+    LIVE_SESSION_NOT_FOUND(9424, "Không tìm thấy buổi học trực tuyến", HttpStatus.NOT_FOUND),
 
     // Teacher - Student Chat (Pro Max)
     CHAT_NOT_ALLOWED(9451, "Bạn không đủ điều kiện để nhắn tin với giáo viên này", HttpStatus.FORBIDDEN),

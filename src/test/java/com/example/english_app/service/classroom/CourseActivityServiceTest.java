@@ -16,11 +16,13 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
 import com.example.english_app.repository.classroom.CourseWeekRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.practice.GrammarPointRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
+import com.example.english_app.service.notification.NotificationOutboxService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,6 +52,8 @@ class CourseActivityServiceTest {
     @Mock private TeachingMaterialRepository teachingMaterialRepository;
     @Mock private GrammarPointRepository grammarPointRepository;
     @Mock private VocabularyRepository vocabularyRepository;
+    @Mock private CourseStudentRepository courseStudentRepository;
+    @Mock private NotificationOutboxService notificationOutboxService;
 
     @InjectMocks private CourseActivityService courseActivityService;
 

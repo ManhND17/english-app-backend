@@ -1,6 +1,7 @@
 package com.example.english_app.dto.response.classroom;
 
 import com.example.english_app.entity.enums.CourseActivityType;
+import com.example.english_app.entity.enums.CourseLiveStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -29,6 +30,12 @@ public class CourseWeekActivityResponse {
     private Short liveDurationMinutes;
     private String liveMeetingUrl;
     private String liveRecordingUrl;
+    private LocalDateTime exactStartsAt;
+    private LocalDateTime exactEndsAt;
+    private CourseLiveStatus liveStatus;
+    private String rescheduleReason;
+    private Long attendanceCount;
+    private Boolean userAttended;
     private Short sortOrder;
     private Long assignmentId;
     private Long createdBy;

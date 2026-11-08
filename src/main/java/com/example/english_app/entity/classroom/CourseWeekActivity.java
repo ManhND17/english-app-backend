@@ -1,6 +1,7 @@
 package com.example.english_app.entity.classroom;
 
 import com.example.english_app.entity.enums.CourseActivityType;
+import com.example.english_app.entity.enums.CourseLiveStatus;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -68,6 +69,20 @@ public class CourseWeekActivity {
 
     @Column(name = "live_recording_url", length = 500)
     private String liveRecordingUrl;
+
+    @Column(name = "exact_starts_at")
+    private LocalDateTime exactStartsAt;
+
+    @Column(name = "exact_ends_at")
+    private LocalDateTime exactEndsAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "live_status", length = 20)
+    @Builder.Default
+    private CourseLiveStatus liveStatus = CourseLiveStatus.SCHEDULED;
+
+    @Column(name = "reschedule_reason", columnDefinition = "TEXT")
+    private String rescheduleReason;
 
     @Column(name = "sort_order", nullable = false)
     @Builder.Default
