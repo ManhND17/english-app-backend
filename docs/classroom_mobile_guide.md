@@ -1,5 +1,7 @@
 # Tích hợp Lớp học cho mobile (học viên)
 
+> **Cập nhật mới nhất (07/11 - 08/11/2026):** Toàn bộ tài liệu chi tiết các thay đổi mới nhất (Bảng xếp hạng, Đánh giá định kỳ Pro Max, Buổi học trực tuyến, Hàng đợi danh sách chờ `WAITLISTED`, Hạn nộp thông minh `customDeadlineAt`, và Cựu học viên) xem tại: **[mobile_changes_2026-11-07_to_11-08_classroom_full.md](mobile_changes_2026-11-07_to_11-08_classroom_full.md)**.
+>
 > Quy ước chung như [mobile_api.md](mobile_api.md): base path `/api/v1`, `Authorization: Bearer <access-token>`, xử lý lỗi
 > theo `code`, `message` chỉ để hiển thị. Mọi API dưới đây cần tài khoản `STUDENT`.
 > Tài liệu liên quan: [notifications_mobile_guide.md](notifications_mobile_guide.md) (thông báo, `target`),
