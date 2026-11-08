@@ -58,6 +58,7 @@ class StoreSubscriptionSyncTest {
     private UserRepository userRepository;
 
     @org.mockito.Mock private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
+    @org.mockito.Mock private com.example.english_app.service.classroom.EnrollmentLifecycleService enrollmentLifecycleService;
     @InjectMocks
     private StoreSubscriptionSync sync;
 
@@ -94,6 +95,8 @@ class StoreSubscriptionSyncTest {
         assertThat(entitlement.getEndDate()).isAfter(LocalDateTime.now().plusDays(29));
         org.mockito.Mockito.verify(notificationOutboxService).enqueue(org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.eq("Gói của bạn đã được kích hoạt"), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any());
+        org.mockito.Mockito.verify(enrollmentLifecycleService).notifyAdminsPlanActivated(
+                org.mockito.ArgumentMatchers.eq(user), org.mockito.ArgumentMatchers.eq(PlanName.PRO_MAX), org.mockito.ArgumentMatchers.anyString());
     }
 
     @Test
@@ -133,6 +136,7 @@ class StoreSubscriptionSyncTest {
         assertThat(saved.getState()).isEqualTo(StoreSubscriptionState.REVOKED);
         assertThat(saved.getUserSubscription().getStatus()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(saved.getUserSubscription().getEndDate()).isBeforeOrEqualTo(LocalDateTime.now());
+        org.mockito.Mockito.verify(enrollmentLifecycleService).cancelIneligiblePendingForStudent(1L);
     }
 
     @Test

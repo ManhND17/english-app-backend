@@ -5,6 +5,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 
+import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.config.ClassroomProperties;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.dto.request.classroom.CourseRequest;
 import com.example.english_app.dto.response.PageResponse;
@@ -14,6 +16,7 @@ import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.exception.AppException;
 import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.exception.ErrorCode;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +25,8 @@ import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.user.UserRepository;
 
 import lombok.RequiredArgsConstructor;
+
+import java.time.LocalDate;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +37,8 @@ public class CourseService {
     private final CourseStudentRepository courseStudentRepository;
     private final ClassroomMapper classroomMapper;
     private final CourseAccessService courseAccessService;
+    private final ClassroomProperties classroomProperties;
+    private final EnrollmentLifecycleService enrollmentLifecycleService;
 
     /** One course for its teacher or an admin (course detail/edit pages). */
     public CourseResponse getCourse(Long actorId, Long id) {
@@ -49,6 +56,9 @@ public class CourseService {
 
     @Transactional
     public CourseResponse createCourse(CourseRequest request) {
+        if (request.getRequiredPlan() == PlanName.BASIC) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Loại lớp chỉ nhận PREMIUM hoặc PRO_MAX");
+        }
         User teacher = userRepository.findById(request.getTeacherId())
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
 
@@ -62,7 +72,9 @@ public class CourseService {
                 .description(request.getDescription())
                 .cefrTarget(request.getCefrTarget())
                 .requiredPlan(request.getRequiredPlan() != null ? request.getRequiredPlan() : PlanName.PREMIUM)
-                .maxStudents(request.getMaxStudents() != null ? request.getMaxStudents() : 30)
+                .maxStudents(request.getMaxStudents() != null
+                        ? request.getMaxStudents()
+                        : (short) classroomProperties.getDefaultMaxStudents())
                 .status(request.getStatus() != null ? request.getStatus() : CourseStatus.DRAFT)
                 .enrollmentOpenAt(request.getEnrollmentOpenAt())
                 .enrollmentCloseAt(request.getEnrollmentCloseAt())
@@ -78,6 +90,9 @@ public class CourseService {
     public CourseResponse updateCourse(Long id, CourseRequest request) {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        if (request.getRequiredPlan() == PlanName.BASIC) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Loại lớp chỉ nhận PREMIUM hoặc PRO_MAX");
+        }
 
         if (request.getName() != null)
             course.setName(request.getName());
@@ -112,7 +127,9 @@ public class CourseService {
             if (teacher.getRole() != Role.TEACHER) throw ErrorCode.INVALID_REQUEST.toException();
             course.setTeacher(teacher);
         }
-        return classroomMapper.toCourseResponse(courseRepository.save(course));
+        Course saved = courseRepository.save(course);
+        cancelPendingIfCourseNoLongerEligible(saved);
+        return classroomMapper.toCourseResponse(saved);
     }
 
     /**
@@ -130,7 +147,9 @@ public class CourseService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         course.setStatus(status);
-        return classroomMapper.toCourseResponse(courseRepository.save(course));
+        Course saved = courseRepository.save(course);
+        cancelPendingIfCourseNoLongerEligible(saved);
+        return classroomMapper.toCourseResponse(saved);
     }
 
     @Transactional
@@ -151,7 +170,34 @@ public class CourseService {
         requireNoActiveStudents(id);
         course.setIsActive(false);
 
-        return classroomMapper.toCourseResponse(courseRepository.save(course));
+        Course saved = courseRepository.save(course);
+        enrollmentLifecycleService.cancelPendingForCourse(
+                saved, null, EnrollmentLifecycleService.REASON_COURSE_CLOSED);
+        return classroomMapper.toCourseResponse(saved);
+    }
+
+    private void cancelPendingIfCourseNoLongerEligible(Course course) {
+        LocalDate today = LocalDate.now(AppTimeZone.ZONE);
+        boolean closedByState = !Boolean.TRUE.equals(course.getIsActive())
+                || (course.getStatus() != CourseStatus.ENROLLING && course.getStatus() != CourseStatus.IN_PROGRESS);
+        boolean closedByDate = (course.getEndDate() != null && today.isAfter(course.getEndDate()))
+                || (course.getEnrollmentCloseAt() != null && today.isAfter(course.getEnrollmentCloseAt()))
+                || (course.getStatus() == CourseStatus.IN_PROGRESS && course.getEnrollmentCloseAt() == null
+                    && course.weekOn(today) != null
+                    && course.weekOn(today) > classroomProperties.getEnrollment().getLateJoinWeeks());
+        if (closedByState || closedByDate) {
+            enrollmentLifecycleService.cancelPendingForCourse(
+                    course, null, EnrollmentLifecycleService.REASON_COURSE_CLOSED);
+            return;
+        }
+        int maxStudents = course.getMaxStudents() != null
+                ? course.getMaxStudents().intValue()
+                : classroomProperties.getDefaultMaxStudents();
+        long activeCount = courseStudentRepository.countByCourseIdAndStatus(course.getId(), ClassStudentStatus.ACTIVE);
+        if (activeCount >= maxStudents) {
+            enrollmentLifecycleService.cancelPendingForCourse(
+                    course, null, EnrollmentLifecycleService.REASON_COURSE_FULL);
+        }
     }
 
     @Transactional

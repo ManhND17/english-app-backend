@@ -1,6 +1,7 @@
 package com.example.english_app.service.classroom;
 
 import com.example.english_app.dto.request.classroom.CourseWeekActivityRequest;
+import com.example.english_app.dto.request.classroom.MoveCourseWeekActivityRequest;
 import com.example.english_app.dto.response.classroom.CourseWeekActivityResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
@@ -8,6 +9,7 @@ import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
 import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.CourseStatus;
+import com.example.english_app.entity.enums.CourseWeekStatus;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
@@ -20,6 +22,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -130,6 +134,92 @@ public class CourseActivityService {
         }
 
         return courseWeekService.mapActivityToResponse(courseWeekActivityRepository.save(activity));
+    }
+
+    /**
+     * Moves an activity to another week and/or day of week and normalizes sortOrder within affected days.
+     * Changing week or day is blocked once students have submitted the linked assignment; moving out of a
+     * published week into a draft week removes the unsubmitted assignment so students do not see draft items.
+     */
+    @Transactional
+    public CourseWeekActivityResponse moveActivity(
+            Long courseId,
+            Long sourceWeekId,
+            Long activityId,
+            MoveCourseWeekActivityRequest request,
+            Long actorId) {
+        Course course = findCourseOrThrow(courseId);
+        if (course.getStatus() == CourseStatus.ENDED) {
+            throw ErrorCode.COURSE_CLOSED.toException();
+        }
+
+        findWeekOrThrow(sourceWeekId, courseId);
+        CourseWeek targetWeek = findWeekOrThrow(request.getTargetWeekId(), courseId);
+        CourseWeekActivity activity = findActivityOrThrow(activityId, sourceWeekId);
+        courseAccessService.requirePlanOwner(actorId, course, ownerOf(activity));
+
+        Short oldDay = activity.getDayOfWeek();
+        boolean crossWeek = !targetWeek.getId().equals(sourceWeekId);
+        boolean dayChanged = !Objects.equals(oldDay, request.getDayOfWeek());
+
+        Assignment assignment = activity.getAssignment();
+        if ((crossWeek || dayChanged) && assignment != null
+                && assignmentSubmissionRepository.existsByAssignmentId(assignment.getId())) {
+            throw new AppException(ErrorCode.WEEK_ACTIVITY_LOCKED,
+                    "Không thể chuyển sang ngày hoặc tuần khác vì hoạt động này đã có học viên nộp bài");
+        }
+
+        List<CourseWeekActivity> targetDayActivities = new ArrayList<>(
+                courseWeekActivityRepository.findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(
+                        targetWeek.getId(), request.getDayOfWeek()));
+        targetDayActivities.removeIf(item -> item.getId().equals(activity.getId()));
+
+        activity.setWeek(targetWeek);
+        activity.setDayOfWeek(request.getDayOfWeek());
+
+        int insertIndex = request.getSortOrder() == null
+                ? targetDayActivities.size()
+                : Math.max(0, Math.min(request.getSortOrder(), targetDayActivities.size()));
+        targetDayActivities.add(insertIndex, activity);
+
+        for (int i = 0; i < targetDayActivities.size(); i++) {
+            targetDayActivities.get(i).setSortOrder((short) i);
+        }
+
+        if (crossWeek || dayChanged) {
+            List<CourseWeekActivity> sourceRemaining = new ArrayList<>();
+            for (CourseWeekActivity item : courseWeekActivityRepository
+                    .findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(sourceWeekId, oldDay)) {
+                if (!item.getId().equals(activity.getId())) {
+                    sourceRemaining.add(item);
+                }
+            }
+            for (int i = 0; i < sourceRemaining.size(); i++) {
+                sourceRemaining.get(i).setSortOrder((short) i);
+            }
+            if (!sourceRemaining.isEmpty()) {
+                courseWeekActivityRepository.saveAll(sourceRemaining);
+            }
+        }
+
+        if (assignment != null && (crossWeek || dayChanged)) {
+            if (crossWeek && targetWeek.getStatus() == CourseWeekStatus.DRAFT) {
+                activity.setAssignment(null);
+                assignment.setWeekActivityId(null);
+                courseWeekActivityRepository.saveAll(targetDayActivities);
+                courseWeekActivityRepository.flush();
+                assignmentRepository.delete(assignment);
+                return courseWeekService.mapActivityToResponse(activity);
+            } else {
+                LocalDate activityDate = targetWeek.getStartDate().plusDays(request.getDayOfWeek() - 1);
+                assignment.setAvailableFrom(activityDate.atStartOfDay());
+                assignment.setDeadlineAt(targetWeek.getStartDate().plusDays(6).atTime(23, 59, 59));
+                assignmentRepository.save(assignment);
+            }
+        }
+
+        courseWeekActivityRepository.saveAll(targetDayActivities);
+        return courseWeekService.mapActivityToResponse(activity);
     }
 
     @Transactional

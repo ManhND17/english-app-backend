@@ -19,6 +19,7 @@ import java.time.LocalDate;
 public class CourseLifecycleService {
 
     private final CourseRepository courseRepository;
+    private final EnrollmentLifecycleService enrollmentLifecycleService;
 
     @Transactional
     public void advanceByDate() {
@@ -33,5 +34,6 @@ public class CourseLifecycleService {
         if (ended + started + enrolling > 0) {
             log.info("Course status by date: {} ended, {} started, {} opened for enrollment", ended, started, enrolling);
         }
+        enrollmentLifecycleService.cancelPendingForClosedCourses(today);
     }
 }

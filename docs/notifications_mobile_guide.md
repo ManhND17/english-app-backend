@@ -83,13 +83,14 @@ màn hình của mình (giống `navigation.route` của Kế hoạch hôm nay).
 |---|---|---|---|
 | `ASSIGNMENT` | `courseId`, `assignmentId` | Bài tập mới; bài đổi hạn nộp hoặc nội dung; bài sắp hết hạn | Chi tiết bài tập |
 | `MATERIAL` | `courseId`, `materialId` | Lớp có tài liệu mới | Tài liệu của lớp |
-| `COURSE` | `courseId` | Được thêm vào lớp | Màn lớp học |
+| `COURSE` | `courseId` | Được thêm / duyệt vào lớp (học viên); lớp có học viên mới (giáo viên web) | Màn lớp học |
+| `AVAILABLE_COURSES` | `courseId` | Yêu cầu vào lớp bị từ chối hoặc tự động hủy | Danh sách lớp phù hợp / yêu cầu tham gia |
 | `ROADMAP` | – | Lộ trình đã tạo xong | Màn lộ trình |
 | `FINAL_TEST` | – | Hoàn thành lộ trình; nhắc 1 lần sau 3 ngày nếu chưa làm bài cuối khóa | Gọi `GET /final-test/eligibility`, mở màn bài kiểm tra cuối khóa (hoặc báo cáo nếu đã làm) |
 | `FINAL_REPORT` | `assessmentId` | Báo cáo cuối khóa đã có nhận xét (`READY`) | Màn báo cáo cuối khóa (`GET /final-test/reports/{assessmentId}`) |
 | `TODAY_PLAN` | – | Nhắc giữ chuỗi học | Kế hoạch hôm nay |
 | `SUBSCRIPTION` | – | Thanh toán thành công / gói kích hoạt; tạm rời lớp vì gói hết hạn | Màn gói cước |
-| `SUBMISSION`, `SKILL_EXERCISE_MANAGEMENT` | – | Chỉ gửi cho giáo viên (web) | Không dùng |
+| `SUBMISSION`, `SKILL_EXERCISE_MANAGEMENT`, `ENROLLMENT_REQUESTS`, `COURSE_SUGGESTIONS` | – | Chỉ gửi cho giáo viên / quản trị viên (web) | Không dùng |
 
 Quy tắc:
 

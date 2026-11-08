@@ -2,6 +2,8 @@ package com.example.english_app.controller.classroom;
 
 import com.example.english_app.dto.request.classroom.CourseWeekActivityRequest;
 import com.example.english_app.dto.request.classroom.CreateCourseWeekRequest;
+import com.example.english_app.dto.request.classroom.MoveCourseWeekActivityRequest;
+import com.example.english_app.dto.request.classroom.ReorderCourseWeeksRequest;
 import com.example.english_app.dto.request.classroom.UpdateCourseWeekRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.classroom.CourseWeekActivityResponse;
@@ -51,6 +53,20 @@ public class CourseWeekController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<CourseWeekResponse>>> getWeeks(@PathVariable Long courseId) {
         return ResponseEntity.ok(ApiResponse.success(courseWeekService.getWeeks(courseId, getCurrentUserId())));
+    }
+
+    @Operation(summary = "Lấy toàn bộ lộ trình các tuần kèm danh sách hoạt động")
+    @GetMapping("/details")
+    public ResponseEntity<ApiResponse<List<CourseWeekDetailResponse>>> getWeekDetails(@PathVariable Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(courseWeekService.getWeekDetails(courseId, getCurrentUserId())));
+    }
+
+    @Operation(summary = "Sắp xếp lại thứ tự các tuần học (kéo thả)")
+    @PutMapping("/reorder")
+    public ResponseEntity<ApiResponse<List<CourseWeekResponse>>> reorderWeeks(
+            @PathVariable Long courseId,
+            @Valid @RequestBody ReorderCourseWeeksRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(courseWeekService.reorderWeeks(courseId, request, getCurrentUserId())));
     }
 
     @Operation(summary = "Chi tiết một tuần học kèm các hoạt động ngày")
@@ -104,6 +120,16 @@ public class CourseWeekController {
             @PathVariable Long activityId,
             @Valid @RequestBody CourseWeekActivityRequest request) {
         return ResponseEntity.ok(ApiResponse.success(courseActivityService.updateActivity(courseId, weekId, activityId, request, getCurrentUserId())));
+    }
+
+    @Operation(summary = "Di chuyển hoạt động sang tuần/ngày khác hoặc thay đổi thứ tự")
+    @PutMapping("/{weekId}/activities/{activityId}/move")
+    public ResponseEntity<ApiResponse<CourseWeekActivityResponse>> moveActivity(
+            @PathVariable Long courseId,
+            @PathVariable Long weekId,
+            @PathVariable Long activityId,
+            @Valid @RequestBody MoveCourseWeekActivityRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(courseActivityService.moveActivity(courseId, weekId, activityId, request, getCurrentUserId())));
     }
 
     @Operation(summary = "Xóa hoạt động học của ngày")

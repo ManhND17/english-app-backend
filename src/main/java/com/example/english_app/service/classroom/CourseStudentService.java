@@ -1,5 +1,7 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.config.ClassroomProperties;
 import com.example.english_app.dto.request.classroom.CourseStudentRequest;
 import com.example.english_app.dto.request.classroom.UpdateCourseStudentStatusRequest;
 import com.example.english_app.dto.response.PageResponse;
@@ -34,9 +36,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import com.example.english_app.entity.enums.NotificationType;
@@ -58,6 +63,9 @@ public class CourseStudentService {
     private final AssignmentRepository assignmentRepository;
     private final AssignmentSubmissionRepository submissionRepository;
     private final NotificationOutboxService notificationOutboxService;
+    private final EnrollmentEligibilityService enrollmentEligibilityService;
+    private final EnrollmentLifecycleService enrollmentLifecycleService;
+    private final ClassroomProperties classroomProperties;
 
     @Transactional
     public CourseStudentResponse addStudentToCourse(Long actorId, Long courseId, CourseStudentRequest request) {
@@ -67,27 +75,41 @@ public class CourseStudentService {
         if (!Boolean.TRUE.equals(course.getIsActive())) {
             throw ErrorCode.COURSE_ACCESS_DENIED.toException();
         }
-        if (courseStudentRepository.existsByCourseIdAndStudentId(courseId, request.getStudentId())) {
+        Optional<CourseStudent> existingOpt = courseStudentRepository
+                .findByCourseIdAndStudentId(courseId, request.getStudentId());
+        if (existingOpt.isPresent() && existingOpt.get().getStatus() == ClassStudentStatus.ACTIVE) {
             throw ErrorCode.STUDENT_ALREADY_IN_COURSE.toException();
         }
 
         User student = userRepository.findById(request.getStudentId())
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-        if (student.getRole() != Role.STUDENT) {
+        if (student.getRole() != Role.STUDENT || !Boolean.TRUE.equals(student.getIsActive())
+                || student.getDeletedAt() != null) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
         requirePlanFor(course, student.getId());
+        enrollmentEligibilityService.requireOpenCourse(course, LocalDate.now(AppTimeZone.ZONE), true);
+        enrollmentEligibilityService.requireNotFull(course);
 
-        CourseStudent courseStudent = CourseStudent.builder()
+        LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
+        boolean reactivating = existingOpt.isPresent();
+        CourseStudent courseStudent = existingOpt.orElseGet(() -> CourseStudent.builder()
                 .course(course)
                 .student(student)
-                .status(ClassStudentStatus.ACTIVE)
-                .build();
+                .build());
+        courseStudent.setStatus(ClassStudentStatus.ACTIVE);
+        courseStudent.setJoinedAt(now);
 
         CourseStudent saved = courseStudentRepository.save(courseStudent);
+        String studentKey = reactivating
+                ? "course-rejoined:" + saved.getId() + ":" + now.toEpochSecond(ZoneOffset.UTC)
+                : "course-joined:" + saved.getId();
         notificationOutboxService.enqueue(student.getId(), NotificationType.SYSTEM, "Bạn đã được thêm vào lớp",
                 "Bạn đã được thêm vào lớp " + course.getName() + ". Vào lớp để xem bài tập và tài liệu.",
-                "course-joined:" + saved.getId(), NotificationOutboxService.target("COURSE", "courseId", course.getId()));
+                studentKey, NotificationOutboxService.target("COURSE", "courseId", course.getId()));
+        enrollmentLifecycleService.completePendingOnDirectAdd(courseId, student.getId(), actorId);
+        enrollmentLifecycleService.notifyTeacherStudentJoined(course, student, "direct:" + saved.getId());
+        cancelPendingIfCourseFull(course, actorId);
         return classroomMapper.toCourseStudentResponse(saved);
     }
 
@@ -105,16 +127,35 @@ public class CourseStudentService {
     @Transactional
     public CourseStudentResponse updateStudentStatus(Long actorId, Long courseId, Long studentId,
             UpdateCourseStudentStatusRequest request) {
-        Course course = courseRepository.findById(courseId)
+        boolean activating = request.getStatus() == ClassStudentStatus.ACTIVE;
+        Course course = (activating
+                ? courseRepository.findByIdForUpdate(courseId)
+                : courseRepository.findById(courseId))
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         courseAccessService.requireAdmin(actorId);
         CourseStudent courseStudent = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
                 .orElseThrow(() -> ErrorCode.STUDENT_NOT_IN_COURSE.toException());
-        if (request.getStatus() == ClassStudentStatus.ACTIVE && courseStudent.getStatus() != ClassStudentStatus.ACTIVE) {
+        boolean newlyActivated = activating && courseStudent.getStatus() != ClassStudentStatus.ACTIVE;
+        if (newlyActivated) {
+            if (!Boolean.TRUE.equals(course.getIsActive())) {
+                throw ErrorCode.COURSE_ACCESS_DENIED.toException();
+            }
             requirePlanFor(course, studentId);
+            enrollmentEligibilityService.requireOpenCourse(course, LocalDate.now(AppTimeZone.ZONE), true);
+            enrollmentEligibilityService.requireNotFull(course);
+            courseStudent.setJoinedAt(LocalDateTime.now(AppTimeZone.ZONE));
         }
         courseStudent.setStatus(request.getStatus());
-        return classroomMapper.toCourseStudentResponse(courseStudentRepository.save(courseStudent));
+        CourseStudent saved = courseStudentRepository.save(courseStudent);
+        if (newlyActivated) {
+            enrollmentLifecycleService.completePendingOnDirectAdd(courseId, studentId, actorId);
+            if (courseStudent.getStudent() != null) {
+                enrollmentLifecycleService.notifyTeacherStudentJoined(
+                        course, courseStudent.getStudent(), "reactivate:" + saved.getId());
+            }
+            cancelPendingIfCourseFull(course, actorId);
+        }
+        return classroomMapper.toCourseStudentResponse(saved);
     }
 
     public PageResponse<CourseStudentDetailResponse> getStudentsByCourseWithStats(Long actorId, Long courseId, String keyword,
@@ -227,8 +268,11 @@ public class CourseStudentService {
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         courseAccessService.requireAdmin(actorId);
         String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        PlanName required = course.getRequiredPlan() == null || course.getRequiredPlan() == PlanName.BASIC
+                ? PlanName.PREMIUM
+                : course.getRequiredPlan();
         Page<User> userPage = userRepository.searchEnrollmentCandidates(normalizedKeyword, Role.STUDENT,
-                course.getRequiredPlan() == PlanName.BASIC, PlanAccessService.plansCovering(course.getRequiredPlan()),
+                false, PlanAccessService.plansCovering(required),
                 LocalDateTime.now(), courseId, pageable);
         List<UserResponse> content = userPage.getContent().stream()
                 .map(student -> UserResponse.builder()
@@ -264,10 +308,24 @@ public class CourseStudentService {
         return PageResponse.of(coursePage, content);
     }
 
-    /** A course is open to its required plan and every higher one (BASIC courses to everyone). */
+    /** A course is open to its required plan and every higher one. */
     private void requirePlanFor(Course course, Long studentId) {
-        if (!planAccessService.canAttend(studentId, course.getRequiredPlan())) {
+        PlanName required = course.getRequiredPlan() == null || course.getRequiredPlan() == PlanName.BASIC
+                ? PlanName.PREMIUM
+                : course.getRequiredPlan();
+        if (!planAccessService.canAttend(studentId, required)) {
             throw ErrorCode.STUDENT_PLAN_TOO_LOW.toException();
+        }
+    }
+
+    private void cancelPendingIfCourseFull(Course course, Long actorId) {
+        int maxStudents = course.getMaxStudents() != null
+                ? course.getMaxStudents().intValue()
+                : classroomProperties.getDefaultMaxStudents();
+        long activeCount = courseStudentRepository.countByCourseIdAndStatus(course.getId(), ClassStudentStatus.ACTIVE);
+        if (activeCount >= maxStudents) {
+            enrollmentLifecycleService.cancelPendingForCourse(
+                    course, actorId, EnrollmentLifecycleService.REASON_COURSE_FULL);
         }
     }
 }

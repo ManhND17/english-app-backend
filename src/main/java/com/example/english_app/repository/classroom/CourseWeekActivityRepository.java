@@ -12,6 +12,10 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
 
     List<CourseWeekActivity> findByWeekIdOrderByDayOfWeekAscSortOrderAsc(Long weekId);
 
+    List<CourseWeekActivity> findByWeekIdInOrderByDayOfWeekAscSortOrderAscIdAsc(List<Long> weekIds);
+
+    List<CourseWeekActivity> findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(Long weekId, Short dayOfWeek);
+
     Optional<CourseWeekActivity> findByAssignmentId(Long assignmentId);
 
     long countByWeekId(Long weekId);

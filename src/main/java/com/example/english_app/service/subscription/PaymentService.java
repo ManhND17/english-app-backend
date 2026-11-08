@@ -31,6 +31,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.classroom.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 
 @Slf4j
@@ -46,6 +47,7 @@ public class PaymentService {
     private final UserRepository userRepository;
     private final StringRedisTemplate redisTemplate;
     private final NotificationOutboxService notificationOutboxService;
+    private final EnrollmentLifecycleService enrollmentLifecycleService;
 
     private static final String PAYMENT_TIMEOUT_PREFIX = "payment_timeout:";
 
@@ -207,6 +209,8 @@ public class PaymentService {
                             notificationOutboxService.enqueue(subscription.getUser().getId(), NotificationType.SYSTEM,
                                     "Thanh toán thành công", planActivatedBody(subscription),
                                     "payment-success:" + vnp_TxnRef, NotificationOutboxService.target("SUBSCRIPTION"));
+                            enrollmentLifecycleService.notifyAdminsPlanActivated(
+                                    subscription.getUser(), subscription.getPlan().getName(), "vnpay:" + vnp_TxnRef);
                         } else {
                             // Thất bại
                             transaction.setStatus(PaymentStatus.FAILED);

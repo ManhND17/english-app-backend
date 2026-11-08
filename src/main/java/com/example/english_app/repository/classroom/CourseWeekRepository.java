@@ -16,6 +16,10 @@ public interface CourseWeekRepository extends JpaRepository<CourseWeek, Long> {
 
     List<CourseWeek> findByCourseIdOrderByWeekNumberAsc(Long courseId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT cw FROM CourseWeek cw WHERE cw.course.id = :courseId ORDER BY cw.weekNumber ASC")
+    List<CourseWeek> findByCourseIdForUpdate(@Param("courseId") Long courseId);
+
     Optional<CourseWeek> findByCourseIdAndWeekNumber(Long courseId, Short weekNumber);
 
     boolean existsByCourseIdAndWeekNumber(Long courseId, Short weekNumber);

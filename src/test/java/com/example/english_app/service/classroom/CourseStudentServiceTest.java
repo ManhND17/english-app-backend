@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.config.ClassroomProperties;
 import com.example.english_app.dto.request.classroom.CourseStudentRequest;
 import com.example.english_app.dto.request.classroom.UpdateCourseStudentStatusRequest;
 import com.example.english_app.dto.response.classroom.CourseResponse;
@@ -59,6 +60,9 @@ class CourseStudentServiceTest {
     @Mock private AssignmentRepository assignmentRepository;
     @Mock private AssignmentSubmissionRepository submissionRepository;
     @Mock private NotificationOutboxService notificationOutboxService;
+    @Mock private EnrollmentEligibilityService enrollmentEligibilityService;
+    @Mock private EnrollmentLifecycleService enrollmentLifecycleService;
+    @org.mockito.Spy private ClassroomProperties classroomProperties = new ClassroomProperties();
     @InjectMocks private CourseStudentService service;
 
     @Test
@@ -231,7 +235,7 @@ class CourseStudentServiceTest {
     @Test
     void updateStatusRejectsStudentOutsideCourse() {
         Course course = Course.builder().id(10L).build();
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.empty());
 
         AppException error = assertThrows(AppException.class, () -> service.updateStudentStatus(1L, 10L, 7L,
@@ -268,10 +272,34 @@ class CourseStudentServiceTest {
     }
 
     @Test
+    void addStudentReactivatesInactiveRecordAndCancelsPendingWhenCourseFillsLastSeat() {
+        User teacher = User.builder().id(3L).fullName("Co Giao").build();
+        Course course = Course.builder().id(10L).name("IELTS B1").teacher(teacher)
+                .isActive(true).requiredPlan(PlanName.PREMIUM).maxStudents((short) 2).build();
+        User student = User.builder().id(7L).fullName("An").role(Role.STUDENT).build();
+        CourseStudent existing = CourseStudent.builder().id(55L).course(course).student(student)
+                .status(ClassStudentStatus.INACTIVE).build();
+        when(courseRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(existing));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(student));
+        when(planAccessService.canAttend(7L, PlanName.PREMIUM)).thenReturn(true);
+        when(courseStudentRepository.save(any(CourseStudent.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(courseStudentRepository.countByCourseIdAndStatus(10L, ClassStudentStatus.ACTIVE)).thenReturn(2L);
+
+        service.addStudentToCourse(2L, 10L, enroll(7L));
+
+        assertEquals(ClassStudentStatus.ACTIVE, existing.getStatus());
+        verify(enrollmentLifecycleService).completePendingOnDirectAdd(10L, 7L, 2L);
+        verify(enrollmentLifecycleService).notifyTeacherStudentJoined(eq(course), eq(student), any());
+        verify(enrollmentLifecycleService).cancelPendingForCourse(
+                course, 2L, EnrollmentLifecycleService.REASON_COURSE_FULL);
+    }
+
+    @Test
     void reactivatingStudentBelowTheCoursePlanIsRejected() {
         Course course = Course.builder().id(10L).requiredPlan(PlanName.PRO_MAX).build();
         CourseStudent enrollment = CourseStudent.builder().id(5L).course(course).status(ClassStudentStatus.INACTIVE).build();
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L)).thenReturn(Optional.of(enrollment));
         when(planAccessService.canAttend(7L, PlanName.PRO_MAX)).thenReturn(false);
 

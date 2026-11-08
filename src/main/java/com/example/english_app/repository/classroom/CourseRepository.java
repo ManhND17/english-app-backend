@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -36,6 +37,12 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     boolean existsByTeacherId(Long teacherId);
 
     List<Course> findAllByIsActiveTrue();
+
+    @EntityGraph(attributePaths = {"teacher"})
+    @Query("SELECT c FROM Course c WHERE c.isActive = true "
+            + "AND c.status IN (com.example.english_app.entity.enums.CourseStatus.ENROLLING, "
+            + "com.example.english_app.entity.enums.CourseStatus.IN_PROGRESS)")
+    List<Course> findEligibleForEnrollmentWithTeacher();
 
     /**
      * Moves courses forward along DRAFT → ENROLLING → IN_PROGRESS → ENDED by their dates, never backward (a status

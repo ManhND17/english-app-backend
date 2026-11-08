@@ -11,8 +11,10 @@ import com.example.english_app.dto.request.classroom.CourseRequest;
 import com.example.english_app.dto.request.classroom.CourseStatusUpdateRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
+import com.example.english_app.dto.response.classroom.AdminCourseSuggestionsResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.service.classroom.CourseService;
+import com.example.english_app.service.classroom.EnrollmentQueryService;
 
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -25,6 +27,14 @@ import lombok.RequiredArgsConstructor;
 public class AdminCourseController {
 
     private final CourseService courseService;
+    private final EnrollmentQueryService enrollmentQueryService;
+
+    @Operation(summary = "Gợi ý lớp học phù hợp cho học viên (sau khi mua gói hoặc cần xếp lớp)")
+    @GetMapping("/suggestions")
+    public ResponseEntity<ApiResponse<AdminCourseSuggestionsResponse>> getCourseSuggestions(
+            @RequestParam Long studentId) {
+        return ResponseEntity.ok(ApiResponse.success(enrollmentQueryService.getCourseSuggestionsForAdmin(studentId)));
+    }
 
     @Operation(summary = "Lấy danh sách khóa học")
     @GetMapping

@@ -194,11 +194,20 @@ vnpay:
   api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
 
 classroom:
+  default-max-students: ${CLASSROOM_DEFAULT_MAX_STUDENTS:30}
+  lifecycle:
+    cron: ${CLASSROOM_LIFECYCLE_CRON:0 5 0 * * *}
   plan-expiry:
     # End of day: students are taken out of courses their plan no longer covers (plan lapsed or course tier raised).
     cron: ${CLASSROOM_PLAN_EXPIRY_CRON:0 0 0 * * *}
     # A lapsed plan keeps the student's seat this long, so renewing in time keeps them in the course.
     grace: ${CLASSROOM_PLAN_EXPIRY_GRACE:PT24H}
+  enrollment:
+    late-join-weeks: ${CLASSROOM_ENROLLMENT_LATE_JOIN_WEEKS:2}
+    max-pending: ${CLASSROOM_ENROLLMENT_MAX_PENDING:3}
+    remind-after: ${CLASSROOM_ENROLLMENT_REMIND_AFTER:P2D}
+    cleanup-cron: ${CLASSROOM_ENROLLMENT_CLEANUP_CRON:0 10 0 * * *}
+    reminder-cron: ${CLASSROOM_ENROLLMENT_REMINDER_CRON:0 0 9 * * *}
 
 google-play:
   # Bật khi đã có package, service account và Pub/Sub (docs/payment/setup.md).

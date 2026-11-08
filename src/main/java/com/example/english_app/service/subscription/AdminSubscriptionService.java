@@ -19,6 +19,7 @@ import com.example.english_app.repository.subscription.StoreSubscriptionReposito
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.classroom.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -54,6 +55,7 @@ public class AdminSubscriptionService {
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final UserRepository userRepository;
     private final NotificationOutboxService notificationOutboxService;
+    private final EnrollmentLifecycleService enrollmentLifecycleService;
 
     @Transactional(readOnly = true)
     public PageResponse<AdminSubscriptionResponse> list(String keyword, PlanName plan, String state, Pageable pageable) {
@@ -125,6 +127,8 @@ public class AdminSubscriptionService {
                 "Bạn được cấp gói " + label(plan.getName()),
                 "Gói " + label(plan.getName()) + " có hiệu lực đến " + saved.getEndDate().format(DAY) + ".",
                 "subscription-granted:" + saved.getId(), NotificationOutboxService.target("SUBSCRIPTION"));
+        enrollmentLifecycleService.notifyAdminsPlanActivated(
+                learner, plan.getName(), "admin:" + saved.getId());
         return toResponse(saved, now, "ADMIN");
     }
 
@@ -151,6 +155,7 @@ public class AdminSubscriptionService {
                 "Quản trị viên đã kết thúc gói " + label(subscription.getPlan().getName())
                         + " của bạn. Liên hệ hỗ trợ nếu có thắc mắc.",
                 "subscription-cancelled:" + id, NotificationOutboxService.target("SUBSCRIPTION"));
+        enrollmentLifecycleService.cancelIneligiblePendingForStudent(subscription.getUser().getId());
         return toResponse(subscription, now, paymentTransactionRepository.findPaidSubscriptionIds(List.of(id)).isEmpty()
                 ? "ADMIN" : "VNPAY");
     }

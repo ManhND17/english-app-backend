@@ -15,6 +15,7 @@ import com.example.english_app.repository.subscription.StoreSubscriptionReposito
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.classroom.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
@@ -43,8 +44,9 @@ class AdminSubscriptionServiceTest {
     private final PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final NotificationOutboxService outbox = mock(NotificationOutboxService.class);
+    private final EnrollmentLifecycleService enrollmentLifecycle = mock(EnrollmentLifecycleService.class);
     private final AdminSubscriptionService service =
-            new AdminSubscriptionService(subscriptions, plans, stores, payments, users, outbox);
+            new AdminSubscriptionService(subscriptions, plans, stores, payments, users, outbox, enrollmentLifecycle);
 
     private final User learner = User.builder().id(7L).fullName("Lan").email("lan@example.com").role(Role.STUDENT).build();
     private final SubscriptionPlan premium = SubscriptionPlan.builder().id(2L).name(PlanName.PREMIUM)
@@ -65,6 +67,7 @@ class AdminSubscriptionServiceTest {
         assertThat(granted.state()).isEqualTo("ACTIVE");
         assertThat(granted.source()).isEqualTo("ADMIN");
         verify(outbox).enqueue(eq(7L), any(), anyString(), anyString(), anyString(), any());
+        verify(enrollmentLifecycle).notifyAdminsPlanActivated(eq(learner), eq(PlanName.PREMIUM), anyString());
     }
 
     @Test
@@ -90,12 +93,14 @@ class AdminSubscriptionServiceTest {
     void cancellingEndsTheRunningPlanNow() {
         UserSubscription granted = running();
         when(subscriptions.findById(5L)).thenReturn(Optional.of(granted));
+        when(payments.findPaidSubscriptionIds(List.of(5L))).thenReturn(List.of());
 
         AdminSubscriptionResponse cancelled = service.cancel(5L);
 
         assertThat(granted.getStatus()).isEqualTo(SubscriptionStatus.CANCELLED);
         assertThat(granted.getEndDate()).isBeforeOrEqualTo(LocalDateTime.now().plusMinutes(1));
         assertThat(cancelled.state()).isEqualTo("CANCELLED");
+        verify(enrollmentLifecycle).cancelIneligiblePendingForStudent(7L);
     }
 
     @Test

@@ -206,6 +206,10 @@ public enum ErrorCode {
     COURSE_CLOSED(9410, "Khóa học đã kết thúc hoặc không còn cho phép thao tác này", HttpStatus.CONFLICT),
     ENROLLMENT_REQUEST_EXISTS(9411, "Bạn đã có một yêu cầu tham gia lớp học đang chờ xét duyệt", HttpStatus.CONFLICT),
     EXTENSION_INVALID(9412, "Thời gian gia hạn không hợp lệ hoặc vượt quá số ngày cho phép", HttpStatus.BAD_REQUEST),
+    TOO_MANY_ENROLLMENT_REQUESTS(9413, "Bạn đã có quá số yêu cầu tham gia lớp đang chờ duyệt cho phép", HttpStatus.CONFLICT),
+    ALREADY_ENROLLED(9414, "Bạn đã là học viên đang theo học của lớp này", HttpStatus.CONFLICT),
+    ENROLLMENT_REQUEST_NOT_FOUND(9415, "Yêu cầu tham gia lớp học không tồn tại", HttpStatus.NOT_FOUND),
+    ENROLLMENT_REQUEST_NOT_PENDING(9416, "Yêu cầu tham gia lớp học không còn ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
 
     // Teacher - Student Chat (Pro Max)
     CHAT_NOT_ALLOWED(9451, "Bạn không đủ điều kiện để nhắn tin với giáo viên này", HttpStatus.FORBIDDEN),

@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import com.example.english_app.entity.enums.NotificationType;
+import com.example.english_app.service.classroom.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import com.example.english_app.service.subscription.PaymentService;
 
@@ -44,6 +45,7 @@ public class StoreSubscriptionSync {
     private final SubscriptionPlanRepository planRepository;
     private final UserRepository userRepository;
     private final NotificationOutboxService notificationOutboxService;
+    private final EnrollmentLifecycleService enrollmentLifecycleService;
 
     /** Owner of a known token, else owner of the token it replaces (an upgrade bought outside the verify call). */
     @Transactional(readOnly = true)
@@ -90,6 +92,10 @@ public class StoreSubscriptionSync {
                     .build();
         }
 
+        boolean wasTokenActive = subscription.getUserSubscription() != null
+                && subscription.getUserSubscription().getStatus() == SubscriptionStatus.ACTIVE;
+        var previousTokenPlan = subscription.getPlan() != null ? subscription.getPlan().getName() : null;
+
         replaceLinkedToken(userId, purchase.linkedPurchaseToken());
 
         StoreSubscriptionState state = revoked || subscription.getState() == StoreSubscriptionState.REVOKED
@@ -107,6 +113,18 @@ public class StoreSubscriptionSync {
         syncEntitlement(subscription, toLocal(purchase.startTime()));
 
         StoreSubscription saved = storeSubscriptionRepository.save(subscription);
+        UserSubscription entitlement = saved.getUserSubscription();
+        if (entitlement != null) {
+            if (entitlement.getStatus() == SubscriptionStatus.ACTIVE
+                    && (!wasTokenActive || previousTokenPlan != saved.getPlan().getName())) {
+                enrollmentLifecycleService.notifyAdminsPlanActivated(
+                        user,
+                        saved.getPlan().getName(),
+                        "google:" + entitlement.getId() + ":" + entitlement.getStartDate());
+            } else if (entitlement.getStatus() != SubscriptionStatus.ACTIVE) {
+                enrollmentLifecycleService.cancelIneligiblePendingForStudent(userId);
+            }
+        }
         log.info("Google Play subscription synced: userId={}, product={}, state={}, expiresAt={}",
                 userId, saved.getProductId(), saved.getState(), saved.getExpiresAt());
         return StoreSubscriptionSnapshot.of(saved);
@@ -120,6 +138,7 @@ public class StoreSubscriptionSync {
         found.ifPresent(subscription -> {
             subscription.setState(StoreSubscriptionState.REVOKED);
             syncEntitlement(subscription, null);
+            enrollmentLifecycleService.cancelIneligiblePendingForStudent(subscription.getUser().getId());
             log.info("Google Play subscription revoked: userId={}, product={}",
                     subscription.getUser().getId(), subscription.getProductId());
         });

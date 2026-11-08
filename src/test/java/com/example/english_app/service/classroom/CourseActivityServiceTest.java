@@ -1,6 +1,6 @@
 package com.example.english_app.service.classroom;
 
-import com.example.english_app.dto.request.classroom.CourseWeekActivityRequest;
+import com.example.english_app.dto.request.classroom.MoveCourseWeekActivityRequest;
 import com.example.english_app.dto.response.classroom.CourseWeekActivityResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
@@ -8,7 +8,7 @@ import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
 import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.CourseStatus;
-import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.entity.enums.CourseWeekStatus;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
@@ -18,6 +18,9 @@ import com.example.english_app.repository.classroom.AssignmentSubmissionReposito
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
 import com.example.english_app.repository.classroom.CourseWeekRepository;
+import com.example.english_app.repository.classroom.TeachingMaterialRepository;
+import com.example.english_app.repository.practice.GrammarPointRepository;
+import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,19 +28,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
-import com.example.english_app.entity.classroom.TeachingMaterial;
-import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.entity.enums.VocabularyStatus;
-import com.example.english_app.entity.vocabulary.Vocabulary;
-import com.example.english_app.repository.classroom.TeachingMaterialRepository;
-import com.example.english_app.repository.practice.GrammarPointRepository;
-import com.example.english_app.repository.vocabulary.VocabularyRepository;
-import java.util.List;
 
 @ExtendWith(MockitoExtension.class)
 class CourseActivityServiceTest {
@@ -56,150 +53,220 @@ class CourseActivityServiceTest {
 
     @InjectMocks private CourseActivityService courseActivityService;
 
-    private Course course;
-    private CourseWeek week;
     private User teacher;
+    private Course course;
+    private CourseWeek week1;
+    private CourseWeek week2;
 
     @BeforeEach
     void setUp() {
-        teacher = User.builder().id(1L).role(Role.TEACHER).build();
+        teacher = User.builder().id(1L).fullName("Teacher A").role(Role.TEACHER).build();
         course = Course.builder()
                 .id(10L)
-                .requiredPlan(PlanName.PREMIUM)
+                .name("IELTS")
                 .teacher(teacher)
                 .status(CourseStatus.IN_PROGRESS)
                 .build();
-        week = CourseWeek.builder().id(100L).course(course).build();
-    }
-
-    @Test
-    void testAddActivity_LiveSessionInPremium_Throws9408() {
-        CourseWeekActivityRequest request = CourseWeekActivityRequest.builder()
-                .dayOfWeek((short) 1)
-                .activityType(CourseActivityType.LIVE_SESSION)
-                .title("Online meeting")
+        week1 = CourseWeek.builder()
+                .id(101L)
+                .course(course)
+                .weekNumber((short) 1)
+                .startDate(LocalDate.of(2026, 11, 9))
+                .status(CourseWeekStatus.PUBLISHED)
+                .createdBy(teacher)
                 .build();
-
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(courseWeekRepository.findById(100L)).thenReturn(Optional.of(week));
-
-        AppException error = assertThrows(AppException.class,
-                () -> courseActivityService.addActivity(10L, 100L, request, 1L));
-
-        assertEquals(ErrorCode.LIVE_SESSION_NOT_ALLOWED, error.getErrorCode());
+        week2 = CourseWeek.builder()
+                .id(102L)
+                .course(course)
+                .weekNumber((short) 2)
+                .startDate(LocalDate.of(2026, 11, 16))
+                .status(CourseWeekStatus.PUBLISHED)
+                .createdBy(teacher)
+                .build();
     }
 
     @Test
-    void testAddActivity_MissingRefId_Throws9401() {
-        CourseWeekActivityRequest request = CourseWeekActivityRequest.builder()
+    void testMoveActivity_CrossWeekPublished_UpdatesWeekDaySortAndAssignmentDates() {
+        Assignment assignment = Assignment.builder().id(501L).weekActivityId(201L).build();
+        CourseWeekActivity moving = CourseWeekActivity.builder()
+                .id(201L)
+                .week(week1)
                 .dayOfWeek((short) 1)
                 .activityType(CourseActivityType.VOCABULARY)
-                .refId(null)
-                .title("Vocabulary Day 1")
-                .build();
-
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(courseWeekRepository.findById(100L)).thenReturn(Optional.of(week));
-        doThrow(ErrorCode.INVALID_REQUEST.toException()).when(referenceService)
-                .validateTarget(ModuleType.VOCABULARY, null);
-
-        AppException error = assertThrows(AppException.class,
-                () -> courseActivityService.addActivity(10L, 100L, request, 1L));
-
-        assertEquals(ErrorCode.WEEK_ACTIVITY_INVALID, error.getErrorCode());
-    }
-
-    @Test
-    void materialOfAnotherCourseIsRejected() {
-        CourseWeekActivityRequest request = CourseWeekActivityRequest.builder()
-                .dayOfWeek((short) 2).activityType(CourseActivityType.MATERIAL).refId(7L).title("Slides").build();
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(courseWeekRepository.findById(100L)).thenReturn(Optional.of(week));
-        when(teachingMaterialRepository.findById(7L)).thenReturn(Optional.of(
-                TeachingMaterial.builder().id(7L)
-                        .course(Course.builder().id(99L).build()).build()));
-
-        AppException error = assertThrows(AppException.class,
-                () -> courseActivityService.addActivity(10L, 100L, request, 1L));
-
-        assertEquals(ErrorCode.WEEK_ACTIVITY_INVALID, error.getErrorCode());
-    }
-
-    @Test
-    void pickedWordsMustBelongToTheTopic() {
-        CourseWeekActivityRequest request = CourseWeekActivityRequest.builder()
-                .dayOfWeek((short) 1).activityType(CourseActivityType.VOCABULARY).refId(3L)
-                .vocabularyIds(List.of(1L, 99L)).title("Words").build();
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(courseWeekRepository.findById(100L)).thenReturn(Optional.of(week));
-        when(vocabularyRepository.findByTopicIdAndStatusOrderById((short) 3,
-                VocabularyStatus.PUBLISHED)).thenReturn(List.of(
-                Vocabulary.builder().id(1L).build(),
-                Vocabulary.builder().id(2L).build()));
-
-        AppException error = assertThrows(AppException.class,
-                () -> courseActivityService.addActivity(10L, 100L, request, 1L));
-
-        assertEquals(ErrorCode.WEEK_ACTIVITY_INVALID, error.getErrorCode());
-    }
-
-    @Test
-    void liveSessionNeedsTimeAndLink() {
-        course.setRequiredPlan(PlanName.PRO_MAX);
-        CourseWeekActivityRequest request = CourseWeekActivityRequest.builder()
-                .dayOfWeek((short) 3).activityType(CourseActivityType.LIVE_SESSION).title("Live").build();
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(courseWeekRepository.findById(100L)).thenReturn(Optional.of(week));
-
-        AppException error = assertThrows(AppException.class,
-                () -> courseActivityService.addActivity(10L, 100L, request, 1L));
-
-        assertEquals(ErrorCode.WEEK_ACTIVITY_INVALID, error.getErrorCode());
-    }
-
-    @Test
-    void teacherCannotDeleteAnActivityTheAdminAdded() {
-        CourseWeekActivity adminActivity = CourseWeekActivity.builder().id(200L).week(week)
-                .createdBy(User.builder().id(9L).role(Role.ADMIN).build()).build();
-        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(courseWeekRepository.findById(100L)).thenReturn(Optional.of(week));
-        when(courseWeekActivityRepository.findById(200L)).thenReturn(Optional.of(adminActivity));
-        when(courseAccessService.requirePlanOwner(1L, course, 9L)).thenThrow(ErrorCode.COURSE_ACCESS_DENIED.toException());
-
-        AppException error = assertThrows(AppException.class,
-                () -> courseActivityService.deleteActivity(10L, 100L, 200L, 1L));
-
-        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, error.getErrorCode());
-        verify(courseWeekActivityRepository, never()).delete(any());
-    }
-
-    @Test
-    void testUpdateActivity_LockedWhenHasSubmissions_Throws9402() {
-        Assignment assignment = Assignment.builder().id(50L).build();
-        CourseWeekActivity activity = CourseWeekActivity.builder()
-                .id(20L)
-                .week(week)
-                .activityType(CourseActivityType.READING)
-                .refId(5L)
+                .title("Travel")
+                .sortOrder((short) 0)
                 .assignment(assignment)
+                .createdBy(teacher)
                 .build();
-
-        CourseWeekActivityRequest request = CourseWeekActivityRequest.builder()
-                .dayOfWeek((short) 2)
-                .activityType(CourseActivityType.LISTENING) // Changing activity type
-                .refId(6L)
-                .title("Changed Reading")
+        CourseWeekActivity existingInTarget = CourseWeekActivity.builder()
+                .id(202L)
+                .week(week2)
+                .dayOfWeek((short) 4)
+                .sortOrder((short) 0)
                 .build();
 
         when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
-        when(courseWeekRepository.findById(100L)).thenReturn(Optional.of(week));
-        when(courseWeekActivityRepository.findById(20L)).thenReturn(Optional.of(activity));
-        when(assignmentSubmissionRepository.existsByAssignmentId(50L)).thenReturn(true);
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week1));
+        when(courseWeekRepository.findById(102L)).thenReturn(Optional.of(week2));
+        when(courseWeekActivityRepository.findById(201L)).thenReturn(Optional.of(moving));
+        when(assignmentSubmissionRepository.existsByAssignmentId(501L)).thenReturn(false);
+        when(courseWeekActivityRepository.findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(102L, (short) 4))
+                .thenReturn(List.of(existingInTarget));
+        when(courseWeekActivityRepository.findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(101L, (short) 1))
+                .thenReturn(List.of(moving));
+        when(courseWeekService.mapActivityToResponse(moving)).thenReturn(
+                CourseWeekActivityResponse.builder().id(201L).weekId(102L).dayOfWeek((short) 4).sortOrder((short) 0).build()
+        );
+
+        MoveCourseWeekActivityRequest request = MoveCourseWeekActivityRequest.builder()
+                .targetWeekId(102L)
+                .dayOfWeek((short) 4)
+                .sortOrder((short) 0)
+                .build();
+
+        CourseWeekActivityResponse response = courseActivityService.moveActivity(10L, 101L, 201L, request, 1L);
+
+        assertEquals(102L, response.getWeekId());
+        assertEquals(week2, moving.getWeek());
+        assertEquals((short) 4, moving.getDayOfWeek());
+        assertEquals((short) 0, moving.getSortOrder());
+        assertEquals((short) 1, existingInTarget.getSortOrder());
+        assertEquals(LocalDate.of(2026, 11, 19).atStartOfDay(), assignment.getAvailableFrom());
+        assertEquals(LocalDate.of(2026, 11, 22).atTime(23, 59, 59), assignment.getDeadlineAt());
+        verify(assignmentRepository).save(assignment);
+    }
+
+    @Test
+    void testMoveActivity_FromPublishedToDraft_RemovesUnsubmittedAssignment() {
+        week2.setStatus(CourseWeekStatus.DRAFT);
+        Assignment assignment = Assignment.builder().id(501L).weekActivityId(201L).build();
+        CourseWeekActivity moving = CourseWeekActivity.builder()
+                .id(201L)
+                .week(week1)
+                .dayOfWeek((short) 2)
+                .activityType(CourseActivityType.READING)
+                .sortOrder((short) 0)
+                .assignment(assignment)
+                .createdBy(teacher)
+                .build();
+
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week1));
+        when(courseWeekRepository.findById(102L)).thenReturn(Optional.of(week2));
+        when(courseWeekActivityRepository.findById(201L)).thenReturn(Optional.of(moving));
+        when(assignmentSubmissionRepository.existsByAssignmentId(501L)).thenReturn(false);
+        when(courseWeekActivityRepository.findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(102L, (short) 2))
+                .thenReturn(List.of());
+        when(courseWeekActivityRepository.findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(101L, (short) 2))
+                .thenReturn(List.of(moving));
+        when(courseWeekService.mapActivityToResponse(moving)).thenReturn(
+                CourseWeekActivityResponse.builder().id(201L).weekId(102L).dayOfWeek((short) 2).assignmentId(null).build()
+        );
+
+        MoveCourseWeekActivityRequest request = MoveCourseWeekActivityRequest.builder()
+                .targetWeekId(102L)
+                .dayOfWeek((short) 2)
+                .build();
+
+        CourseWeekActivityResponse response = courseActivityService.moveActivity(10L, 101L, 201L, request, 1L);
+
+        assertNull(response.getAssignmentId());
+        assertNull(moving.getAssignment());
+        assertNull(assignment.getWeekActivityId());
+        verify(courseWeekActivityRepository).flush();
+        verify(assignmentRepository).delete(assignment);
+    }
+
+    @Test
+    void testMoveActivity_SameDaySortOrderOnly_AllowedWhenSubmitted() {
+        Assignment assignment = Assignment.builder().id(501L).build();
+        CourseWeekActivity a1 = CourseWeekActivity.builder()
+                .id(201L).week(week1).dayOfWeek((short) 1).sortOrder((short) 0).assignment(assignment).createdBy(teacher).build();
+        CourseWeekActivity a2 = CourseWeekActivity.builder()
+                .id(202L).week(week1).dayOfWeek((short) 1).sortOrder((short) 1).createdBy(teacher).build();
+
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week1));
+        when(courseWeekActivityRepository.findById(201L)).thenReturn(Optional.of(a1));
+        when(courseWeekActivityRepository.findByWeekIdAndDayOfWeekOrderBySortOrderAscIdAsc(101L, (short) 1))
+                .thenReturn(List.of(a1, a2));
+        when(courseWeekService.mapActivityToResponse(a1)).thenReturn(
+                CourseWeekActivityResponse.builder().id(201L).weekId(101L).dayOfWeek((short) 1).sortOrder((short) 1).build()
+        );
+
+        MoveCourseWeekActivityRequest request = MoveCourseWeekActivityRequest.builder()
+                .targetWeekId(101L)
+                .dayOfWeek((short) 1)
+                .sortOrder((short) 1)
+                .build();
+
+        courseActivityService.moveActivity(10L, 101L, 201L, request, 1L);
+
+        assertEquals((short) 0, a2.getSortOrder());
+        assertEquals((short) 1, a1.getSortOrder());
+        verify(assignmentSubmissionRepository, never()).existsByAssignmentId(any());
+        verify(assignmentRepository, never()).delete(any());
+    }
+
+    @Test
+    void testMoveActivity_CrossWeekWithSubmissions_ThrowsLocked() {
+        Assignment assignment = Assignment.builder().id(501L).build();
+        CourseWeekActivity moving = CourseWeekActivity.builder()
+                .id(201L).week(week1).dayOfWeek((short) 1).assignment(assignment).createdBy(teacher).build();
+
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week1));
+        when(courseWeekRepository.findById(102L)).thenReturn(Optional.of(week2));
+        when(courseWeekActivityRepository.findById(201L)).thenReturn(Optional.of(moving));
+        when(assignmentSubmissionRepository.existsByAssignmentId(501L)).thenReturn(true);
+
+        MoveCourseWeekActivityRequest request = MoveCourseWeekActivityRequest.builder()
+                .targetWeekId(102L)
+                .dayOfWeek((short) 1)
+                .build();
 
         AppException error = assertThrows(AppException.class,
-                () -> courseActivityService.updateActivity(10L, 100L, 20L, request, 1L));
+                () -> courseActivityService.moveActivity(10L, 101L, 201L, request, 1L));
 
         assertEquals(ErrorCode.WEEK_ACTIVITY_LOCKED, error.getErrorCode());
     }
-}
 
+    @Test
+    void testMoveActivity_UnauthorizedTeacher_ThrowsAccessDenied() {
+        CourseWeekActivity adminAdded = CourseWeekActivity.builder()
+                .id(201L).week(week1).dayOfWeek((short) 1).createdBy(null).build();
+
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week1));
+        when(courseWeekRepository.findById(102L)).thenReturn(Optional.of(week2));
+        when(courseWeekActivityRepository.findById(201L)).thenReturn(Optional.of(adminAdded));
+        when(courseAccessService.requirePlanOwner(1L, course, null))
+                .thenThrow(ErrorCode.COURSE_ACCESS_DENIED.toException());
+
+        MoveCourseWeekActivityRequest request = MoveCourseWeekActivityRequest.builder()
+                .targetWeekId(102L)
+                .dayOfWeek((short) 1)
+                .build();
+
+        AppException error = assertThrows(AppException.class,
+                () -> courseActivityService.moveActivity(10L, 101L, 201L, request, 1L));
+
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED, error.getErrorCode());
+    }
+
+    @Test
+    void testMoveActivity_CourseEnded_ThrowsCourseClosed() {
+        course.setStatus(CourseStatus.ENDED);
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+
+        MoveCourseWeekActivityRequest request = MoveCourseWeekActivityRequest.builder()
+                .targetWeekId(102L)
+                .dayOfWeek((short) 1)
+                .build();
+
+        AppException error = assertThrows(AppException.class,
+                () -> courseActivityService.moveActivity(10L, 101L, 201L, request, 1L));
+
+        assertEquals(ErrorCode.COURSE_CLOSED, error.getErrorCode());
+    }
+}

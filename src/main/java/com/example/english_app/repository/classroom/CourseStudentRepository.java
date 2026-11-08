@@ -109,4 +109,14 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
     @Query("SELECT new com.example.english_app.repository.classroom.CourseStudentRepository$CourseCount("
             + "cs.course.id, COUNT(cs)) FROM CourseStudent cs WHERE cs.course.id IN :courseIds GROUP BY cs.course.id")
     List<CourseCount> countByCourseIds(@Param("courseIds") Collection<Long> courseIds);
+
+    @Query("SELECT cs.course.id FROM CourseStudent cs "
+            + "WHERE cs.student.id = :studentId AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE")
+    List<Long> findActiveCourseIdsByStudentId(@Param("studentId") Long studentId);
+
+    @Query("SELECT new com.example.english_app.repository.classroom.CourseStudentRepository$CourseCount("
+            + "cs.course.id, COUNT(cs)) FROM CourseStudent cs "
+            + "WHERE cs.course.id IN :courseIds AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE "
+            + "GROUP BY cs.course.id")
+    List<CourseCount> countActiveByCourseIds(@Param("courseIds") Collection<Long> courseIds);
 }

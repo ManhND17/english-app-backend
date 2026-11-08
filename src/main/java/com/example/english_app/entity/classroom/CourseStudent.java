@@ -34,7 +34,7 @@ public class CourseStudent {
     private User student;
 
     @CreationTimestamp
-    @Column(name = "joined_at", nullable = false, updatable = false)
+    @Column(name = "joined_at", nullable = false)
     private LocalDateTime joinedAt;
 
     @Enumerated(EnumType.STRING)

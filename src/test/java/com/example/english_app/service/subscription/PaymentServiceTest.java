@@ -28,10 +28,15 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -59,6 +64,7 @@ class PaymentServiceTest {
     private StringRedisTemplate redisTemplate;
 
     @org.mockito.Mock private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
+    @org.mockito.Mock private com.example.english_app.service.classroom.EnrollmentLifecycleService enrollmentLifecycleService;
     @InjectMocks
     private PaymentService paymentService;
 
@@ -187,5 +193,28 @@ class PaymentServiceTest {
         assertThatThrownBy(() -> paymentService.getPaymentStatus("1726557891234", "notfound@test.com"))
                 .isInstanceOf(AppException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("IPN thành công kích hoạt gói và thông báo admin xem lớp gợi ý")
+    void processVnpayIpn_success_notifiesAdminsForCourseSuggestions() {
+        transaction.setStatus(PaymentStatus.PENDING);
+        subscription.setStatus(SubscriptionStatus.PENDING_PAYMENT);
+
+        when(vnPayConfig.getHashSecret()).thenReturn("secret");
+        when(vnPayUtil.hmacSHA512(eq("secret"), anyString())).thenReturn("valid-hash");
+        when(paymentTransactionRepository.findByVnpTxnRef("1726557891234")).thenReturn(Optional.of(transaction));
+
+        Map<String, String> response = paymentService.processVnpayIpn(Map.of(
+                "vnp_TxnRef", "1726557891234",
+                "vnp_ResponseCode", "00",
+                "vnp_TransactionNo", "14682390",
+                "vnp_SecureHash", "valid-hash"));
+
+        assertThat(response.get("RspCode")).isEqualTo("00");
+        assertThat(transaction.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(subscription.getStatus()).isEqualTo(SubscriptionStatus.ACTIVE);
+        verify(enrollmentLifecycleService).notifyAdminsPlanActivated(
+                eq(owner), eq(PlanName.PREMIUM), eq("vnpay:1726557891234"));
     }
 }
