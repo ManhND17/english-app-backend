@@ -19,12 +19,17 @@ import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
 import com.example.english_app.service.practice.SkillExerciseService;
+import com.example.english_app.entity.speaking.SpeakingTurn;
+import com.example.english_app.mapper.SpeakingMapper;
+import com.example.english_app.repository.speaking.SpeakingTurnRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -43,6 +48,9 @@ public class AssignmentReferenceService {
     private final SkillExerciseAttemptRepository attemptRepository;
     private final SkillExerciseService skillExerciseService;
     private final AssignmentSubmissionRepository submissionRepository;
+    private final SpeakingMapper speakingMapper;
+    private final SpeakingTurnRepository speakingTurnRepository;
+    private final ObjectMapper objectMapper;
 
     /** Practice logs whose refId points to an IPA example word; IPA practice currently writes IPA_PHONEME. */
     private static final Set<PracticeType> WORD_PRACTICE_TYPES = EnumSet.of(PracticeType.WORD, PracticeType.IPA_PHONEME);
@@ -146,6 +154,7 @@ public class AssignmentReferenceService {
                     .completenessScore(toInteger(log.getCompletenessScore()))
                     .stressCorrect(log.getStressCorrect())
                     .studentAudioUrl(log.getAudioUrl())
+                    .pronunciationDetail(parseJsonNode(log.getPhonemeDetailJson()))
                     .build());
             case VOCABULARY -> roundRepository.findById(resultId).map(round -> SubmissionResultResponse.builder()
                     .moduleType(moduleType)
@@ -157,15 +166,19 @@ public class AssignmentReferenceService {
                     .durationSeconds(round.getDurationSeconds())
                     .xpEarned(round.getXpEarned())
                     .build());
-            case SPEAKING -> sessionRepository.findById(resultId).map(session -> SubmissionResultResponse.builder()
-                    .moduleType(moduleType)
-                    .resultId(session.getId())
-                    .completedAt(session.getEndedAt())
-                    .taskCompletionScore(toInteger(session.getTaskCompletionScore()))
-                    .fluencyScore(toInteger(session.getFluencyScore()))
-                    .intonationScore(toInteger(session.getIntonationScore()))
-                    .xpEarned(toInteger(session.getXpEarned()))
-                    .build());
+            case SPEAKING -> sessionRepository.findById(resultId).map(session -> {
+                List<SpeakingTurn> turns = speakingTurnRepository.findBySessionIdOrderByTurnIndexAscIdAsc(session.getId());
+                return SubmissionResultResponse.builder()
+                        .moduleType(moduleType)
+                        .resultId(session.getId())
+                        .completedAt(session.getEndedAt())
+                        .taskCompletionScore(toInteger(session.getTaskCompletionScore()))
+                        .fluencyScore(toInteger(session.getFluencyScore()))
+                        .intonationScore(toInteger(session.getIntonationScore()))
+                        .xpEarned(toInteger(session.getXpEarned()))
+                        .speakingSessionResult(speakingMapper.toSessionResponse(session, turns))
+                        .build();
+            });
             case READING, LISTENING, GRAMMAR -> skillExerciseService.submittedResult(resultId)
                     .map(result -> SubmissionResultResponse.builder()
                             .moduleType(moduleType)
@@ -192,5 +205,14 @@ public class AssignmentReferenceService {
 
     private static Integer toInteger(Short value) {
         return value != null ? value.intValue() : null;
+    }
+
+    private JsonNode parseJsonNode(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return objectMapper.readTree(json);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

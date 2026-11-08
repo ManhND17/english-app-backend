@@ -99,6 +99,7 @@ public class ClassroomMapper {
         if (entity == null)
             return null;
         User student = entity.getStudent();
+        User overriddenBy = entity.getScoreOverriddenBy();
         return AssignmentSubmissionResponse.builder()
                 .id(entity.getId())
                 .assignmentId(entity.getAssignment() != null ? entity.getAssignment().getId() : null)
@@ -110,13 +111,47 @@ public class ClassroomMapper {
                         .avatarUrl(student.getAvatarUrl())
                         .build() : null)
                 .resultRefId(entity.getResultRefId())
+                .autoScore(entity.getAutoScore())
                 .score(entity.getScore())
+                .scoreOverriddenById(overriddenBy != null ? overriddenBy.getId() : null)
+                .scoreOverriddenByName(overriddenBy != null ? overriddenBy.getFullName() : null)
+                .scoreOverriddenAt(entity.getScoreOverriddenAt())
+                .late(entity.getLate())
+                .gradingRevision(entity.getGradingRevision())
                 .status(entity.getStatus())
                 .submittedAt(entity.getSubmittedAt())
                 .teacherCommentText(entity.getTeacherCommentText())
                 .teacherAudioCommentUrl(entity.getTeacherAudioCommentUrl())
                 .commentedAt(entity.getCommentedAt())
+                .gradedAt(entity.getGradedAt())
                 .updatedAt(entity.getUpdatedAt())
+                .build();
+    }
+
+    public com.example.english_app.dto.response.classroom.AssignmentExtensionResponse toAssignmentExtensionResponse(
+            com.example.english_app.entity.classroom.AssignmentExtension entity) {
+        if (entity == null) return null;
+        User student = entity.getStudent();
+        User decider = entity.getDecidedBy();
+        Assignment assignment = entity.getAssignment();
+        return com.example.english_app.dto.response.classroom.AssignmentExtensionResponse.builder()
+                .id(entity.getId())
+                .assignmentId(assignment != null ? assignment.getId() : null)
+                .assignmentTitle(assignment != null ? assignment.getTitle() : null)
+                .courseId(assignment != null && assignment.getCourse() != null ? assignment.getCourse().getId() : null)
+                .courseName(assignment != null && assignment.getCourse() != null ? assignment.getCourse().getName() : null)
+                .studentId(student != null ? student.getId() : null)
+                .studentName(student != null ? student.getFullName() : null)
+                .studentEmail(student != null ? student.getEmail() : null)
+                .studentAvatarUrl(student != null ? student.getAvatarUrl() : null)
+                .originalDeadline(assignment != null ? assignment.getDeadlineAt() : null)
+                .requestedDeadline(entity.getRequestedDeadline())
+                .reason(entity.getReason())
+                .status(entity.getStatus())
+                .decidedById(decider != null ? decider.getId() : null)
+                .decidedByName(decider != null ? decider.getFullName() : null)
+                .decidedAt(entity.getDecidedAt())
+                .createdAt(entity.getCreatedAt())
                 .build();
     }
 

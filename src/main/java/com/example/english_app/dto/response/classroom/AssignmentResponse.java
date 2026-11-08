@@ -19,6 +19,10 @@ public class AssignmentResponse {
     /** VOCABULARY: number of words fixed when the assignment was given. */
     private Integer wordCount;
     private LocalDateTime deadlineAt;
+    /** The effective deadline for the querying student (includes approved personal extension, else equals deadlineAt). */
+    private LocalDateTime effectiveDeadlineAt;
+    /** The student's extension request for this assignment, if any. */
+    private AssignmentExtensionResponse extension;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     /** Only filled for teacher views; null for students. */

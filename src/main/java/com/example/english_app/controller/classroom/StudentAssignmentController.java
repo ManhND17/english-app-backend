@@ -35,6 +35,7 @@ public class StudentAssignmentController {
     private final AssignmentService assignmentService;
     private final AssignmentSubmissionService submissionService;
     private final VocabularyAssignmentService vocabularyAssignmentService;
+    private final com.example.english_app.service.classroom.AssignmentExtensionService extensionService;
     private final UserRepository userRepository;
 
     private User getCurrentStudent() {
@@ -83,5 +84,16 @@ public class StudentAssignmentController {
         return ResponseEntity
                 .ok(ApiResponse.success(submissionService.submitAssignment(
                         student.getId(), courseId, assignmentId, request)));
+    }
+
+    @Operation(summary = "Xin gia hạn nộp bài tập cá nhân")
+    @PostMapping("/{assignmentId}/extension")
+    public ResponseEntity<ApiResponse<com.example.english_app.dto.response.classroom.AssignmentExtensionResponse>> requestExtension(
+            @PathVariable Long courseId,
+            @PathVariable Long assignmentId,
+            @Valid @RequestBody com.example.english_app.dto.request.classroom.RequestAssignmentExtensionRequest request) {
+        User student = getCurrentStudent();
+        return ResponseEntity.ok(ApiResponse.success(
+                extensionService.requestExtension(student.getId(), courseId, assignmentId, request)));
     }
 }

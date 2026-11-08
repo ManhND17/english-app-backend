@@ -19,14 +19,15 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class GradeSubmissionRequest {
-    @NotNull(message = "Score is required")
+    /** Optional: if null, preserves auto_score; if set, overrides score. */
     @DecimalMin(value = "0.0", message = "Score must be at least 0")
     @DecimalMax(value = "100.0", message = "Score must not exceed 100")
     @Digits(integer = 3, fraction = 2, message = "Score must have at most 2 decimal places")
     private BigDecimal score;
 
-    @NotNull(message = "Status is required")
-    private AssignmentSubmissionStatus status;
+    /** Optional: defaults to GRADED. */
+    @Builder.Default
+    private AssignmentSubmissionStatus status = AssignmentSubmissionStatus.GRADED;
 
     @Size(max = 5000, message = "Comment must not exceed 5000 characters")
     private String teacherCommentText;

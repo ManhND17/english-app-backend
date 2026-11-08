@@ -18,6 +18,10 @@ import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.entity.practice.SkillExerciseAttempt;
+import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
+import com.example.english_app.repository.classroom.CourseStudentRepository;
+import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
+import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.notification.NotificationOutboxService;
@@ -52,6 +56,10 @@ class AssignmentSubmissionServiceTest {
     @Mock private VocabularyAssignmentService vocabularyAssignmentService;
     @Mock private LearningActivityEvents learningActivityEvents;
     @Mock private SkillExerciseAttemptRepository skillExerciseAttemptRepository;
+    @Mock private PronunciationPracticeLogRepository practiceRepository;
+    @Mock private SpeakingSessionRepository sessionRepository;
+    @Mock private AssignmentExtensionRepository extensionRepository;
+    @Mock private CourseStudentRepository courseStudentRepository;
     @InjectMocks private AssignmentSubmissionService service;
 
     @Test
@@ -123,6 +131,7 @@ class AssignmentSubmissionServiceTest {
                 .status(AssignmentSubmissionStatus.GRADED).teacherAudioCommentUrl("https://audio.test/comment.mp3").build();
         when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
         when(submissionRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(submission));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(User.builder().id(1L).fullName("Teacher").build()));
         when(submissionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(classroomMapper.toAssignmentSubmissionResponse(any())).thenReturn(AssignmentSubmissionResponse.builder().build());
 
@@ -143,6 +152,7 @@ class AssignmentSubmissionServiceTest {
                 .student(User.builder().id(7L).build()).status(AssignmentSubmissionStatus.GRADED).gradingRevision(1L).build();
         when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
         when(submissionRepository.findByIdForUpdate(4L)).thenReturn(Optional.of(submission));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(User.builder().id(1L).fullName("Teacher").build()));
         when(submissionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         service.gradeSubmission(1L,10L,3L,4L,GradeSubmissionRequest.builder()
                 .status(AssignmentSubmissionStatus.GRADED).score(new BigDecimal("95")).build());

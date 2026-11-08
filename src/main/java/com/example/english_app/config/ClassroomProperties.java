@@ -18,6 +18,14 @@ public class ClassroomProperties {
     private Lifecycle lifecycle = new Lifecycle();
     private PlanExpiry planExpiry = new PlanExpiry();
     private Enrollment enrollment = new Enrollment();
+    private Extension extension = new Extension();
+
+    @Getter
+    @Setter
+    public static class Extension {
+        /** Maximum days a personal assignment deadline can be extended beyond the general deadline. */
+        private int maxDays = 7;
+    }
 
     @Getter
     @Setter

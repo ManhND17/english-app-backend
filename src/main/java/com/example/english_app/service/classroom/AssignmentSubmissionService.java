@@ -1,6 +1,16 @@
 package com.example.english_app.service.classroom;
 
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
+import com.example.english_app.entity.classroom.AssignmentExtension;
+import com.example.english_app.entity.classroom.CourseStudent;
+import com.example.english_app.entity.enums.AssignmentExtensionStatus;
+import com.example.english_app.entity.enums.CourseStatus;
+import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
+import com.example.english_app.repository.classroom.CourseStudentRepository;
+import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
+import com.example.english_app.repository.speaking.SpeakingSessionRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -48,18 +58,25 @@ public class AssignmentSubmissionService {
     private final VocabularyAssignmentService vocabularyAssignmentService;
     private final LearningActivityEvents learningActivityEvents;
     private final SkillExerciseAttemptRepository skillExerciseAttemptRepository;
+    private final PronunciationPracticeLogRepository practiceRepository;
+    private final SpeakingSessionRepository sessionRepository;
+    private final AssignmentExtensionRepository extensionRepository;
+    private final CourseStudentRepository courseStudentRepository;
 
     @Transactional
     public AssignmentSubmissionResponse submitAssignment(Long studentId, Long courseId, Long assignmentId,
             AssignmentSubmissionRequest request) {
         Assignment assignment = assignmentRepository.findByIdForUpdate(assignmentId)
-                .orElseThrow(() -> ErrorCode.ASSIGNMENT_NOT_FOUND.toException());
+                .orElseThrow(ErrorCode.ASSIGNMENT_NOT_FOUND::toException);
         if (!assignment.getCourse().getId().equals(courseId)) {
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
         }
+        if (assignment.getCourse().getStatus() == CourseStatus.ENDED) {
+            throw ErrorCode.COURSE_CLOSED.toException();
+        }
 
         User student = userRepository.findById(studentId)
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
 
         courseAccessService.requireActiveStudent(student.getId(), assignment.getCourse());
         if (!assignment.isOpenAt(LocalDateTime.now())) {
@@ -84,33 +101,112 @@ public class AssignmentSubmissionService {
         }
 
         LocalDateTime submittedAt = LocalDateTime.now();
+        JsonNode vocabSnapshot = null;
         if (wordList) {
-            submission.setResultSnapshot(vocabularyAssignmentService.snapshot(assignment, studentId, submittedAt));
+            vocabSnapshot = vocabularyAssignmentService.snapshot(assignment, studentId, submittedAt);
+            submission.setResultSnapshot(vocabSnapshot);
             submission.setResultRefId(null);
         } else {
             submission.setResultRefId(resultRefId);
         }
-        submission.setStatus(assignment.getDeadlineAt() != null && submittedAt.isAfter(assignment.getDeadlineAt())
-                ? AssignmentSubmissionStatus.LATE
-                : AssignmentSubmissionStatus.SUBMITTED);
+
+        // 1. Resolve effective deadline (approved personal extension takes precedence over assignment deadline)
+        LocalDateTime effectiveDeadline = extensionRepository
+                .findByAssignmentIdAndStudentIdAndStatus(assignmentId, studentId, AssignmentExtensionStatus.APPROVED)
+                .map(AssignmentExtension::getRequestedDeadline)
+                .orElse(assignment.getDeadlineAt());
+
+        // 2. Resolve activity date vs student enrollment date for late flag (weekly_course_design §6.4 & §6.5)
+        boolean pastEffectiveDeadline = effectiveDeadline != null && submittedAt.isAfter(effectiveDeadline);
+        boolean late;
+        if (pastEffectiveDeadline) {
+            late = true;
+        } else if (assignment.getAvailableFrom() != null) {
+            LocalDate activityDate = assignment.getAvailableFrom().toLocalDate();
+            LocalDate studentJoinedDate = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
+                    .map(CourseStudent::getJoinedAt)
+                    .map(LocalDateTime::toLocalDate)
+                    .orElse(null);
+            if (studentJoinedDate != null && activityDate.isBefore(studentJoinedDate)) {
+                late = false;
+            } else {
+                late = submittedAt.toLocalDate().isAfter(activityDate);
+            }
+        } else {
+            late = false;
+        }
+        submission.setLate(late);
         submission.setSubmittedAt(submittedAt);
 
-        AssignmentSubmission saved = submissionRepository.save(submission);
-        // Read before auto-grading replaces LATE with GRADED.
-        boolean late = saved.getStatus() == AssignmentSubmissionStatus.LATE;
-        if (assignment.getModuleType().isSkillExercise()) {
-            saved = gradeSkillExercise(saved, resultRefId);
+        // 3. Compute auto-grade across all module types
+        BigDecimal autoScore = calculateAutoScore(assignment, resultRefId, vocabSnapshot);
+        submission.setAutoScore(autoScore);
+        if (submission.getScore() == null || submission.getScoreOverriddenBy() == null) {
+            submission.setScore(autoScore);
         }
+
+        if (pastEffectiveDeadline && autoScore == null) {
+            submission.setStatus(AssignmentSubmissionStatus.LATE);
+        } else {
+            submission.setStatus(autoScore != null ? AssignmentSubmissionStatus.GRADED : AssignmentSubmissionStatus.SUBMITTED);
+        }
+
+        if (autoScore != null) {
+            submission.setGradedAt(submittedAt);
+            submission.setGradingRevision(submission.getGradingRevision() + 1);
+        }
+
+        AssignmentSubmission saved = submissionRepository.save(submission);
+        if (autoScore != null) {
+            learningActivityEvents.assignmentGraded(saved);
+        }
+
         // The course's current teacher grades it (assignment.teacher is whoever created it, maybe replaced since).
         User grader = assignment.getCourse().getTeacher();
         if (grader != null) {
             notificationOutboxService.enqueue(grader.getId(), NotificationType.ASSIGNMENT,
                     late ? "Bài nộp trễ" : "Bài nộp mới",
-                    student.getFullName() + " đã nộp bài \"" + assignment.getTitle() + "\"" + (late ? " (sau hạn nộp)." : "."),
+                    student.getFullName() + " đã nộp bài \"" + assignment.getTitle() + "\"" + (late ? " (sau ngày dự kiến của lộ trình)." : "."),
                     "submission-received:" + saved.getId() + ":" + submittedAt,
                     submissionTarget(assignment, saved));
         }
         return classroomMapper.toAssignmentSubmissionResponse(saved);
+    }
+
+    private BigDecimal calculateAutoScore(Assignment assignment, Long resultRefId, JsonNode vocabSnapshot) {
+        ModuleType moduleType = assignment.getModuleType();
+        if (moduleType == null) {
+            return null;
+        }
+        if (moduleType.isSkillExercise() && resultRefId != null) {
+            return skillExerciseAttemptRepository.findById(resultRefId)
+                    .map(attempt -> BigDecimal.valueOf(attempt.getScore()))
+                    .orElse(null);
+        }
+        if (moduleType == ModuleType.PRONUNCIATION && resultRefId != null) {
+            return practiceRepository.findById(resultRefId)
+                    .map(log -> BigDecimal.valueOf(log.getOverallScore()))
+                    .orElse(null);
+        }
+        if (moduleType == ModuleType.SPEAKING && resultRefId != null) {
+            return sessionRepository.findById(resultRefId)
+                    .map(session -> {
+                        int count = 0;
+                        double sum = 0.0;
+                        if (session.getTaskCompletionScore() != null) { sum += session.getTaskCompletionScore(); count++; }
+                        if (session.getFluencyScore() != null) { sum += session.getFluencyScore(); count++; }
+                        if (session.getIntonationScore() != null) { sum += session.getIntonationScore(); count++; }
+                        if (count > 0) {
+                            return BigDecimal.valueOf(Math.round((sum / count) * 100.0) / 100.0);
+                        }
+                        return null;
+                    })
+                    .orElse(null);
+        }
+        if (moduleType == ModuleType.VOCABULARY) {
+            return null;
+        }
+        return null;
     }
 
     /** The notification target of one submission: the web opens it on the grading page. */
@@ -119,59 +215,61 @@ public class AssignmentSubmissionService {
                 "assignmentId", assignment.getId(), "submissionId", submission.getId());
     }
 
-    /**
-     * Reading, listening and grammar answers are graded by the server, so the submission is GRADED at once with the
-     * attempt's score; the teacher can still add comments or change the score. Like a teacher's grading, it is a
-     * learning event, and it blocks resubmitting.
-     */
-    private AssignmentSubmission gradeSkillExercise(AssignmentSubmission submission, Long attemptId) {
-        Short score = skillExerciseAttemptRepository.findById(attemptId)
-                .map(attempt -> attempt.getScore())
-                .orElseThrow(() -> ErrorCode.INVALID_REQUEST.toException());
-        submission.setScore(BigDecimal.valueOf(score));
-        submission.setStatus(AssignmentSubmissionStatus.GRADED);
-        submission.setGradedAt(LocalDateTime.now());
-        submission.setGradingRevision(submission.getGradingRevision() + 1);
-        AssignmentSubmission graded = submissionRepository.save(submission);
-        learningActivityEvents.assignmentGraded(graded);
-        return graded;
-    }
-
     @Transactional
     public AssignmentSubmissionResponse gradeSubmission(Long teacherId, Long courseId, Long assignmentId,
             Long submissionId, GradeSubmissionRequest request) {
         assignmentRepository.findByIdForUpdate(assignmentId)
-                .orElseThrow(() -> ErrorCode.ASSIGNMENT_NOT_FOUND.toException());
+                .orElseThrow(ErrorCode.ASSIGNMENT_NOT_FOUND::toException);
         AssignmentSubmission submission = submissionRepository.findByIdForUpdate(submissionId)
-                .orElseThrow(() -> ErrorCode.SUBMISSION_NOT_FOUND.toException());
+                .orElseThrow(ErrorCode.SUBMISSION_NOT_FOUND::toException);
         if (!submission.getAssignment().getId().equals(assignmentId)
                 || !submission.getAssignment().getCourse().getId().equals(courseId)) {
             throw ErrorCode.SUBMISSION_NOT_FOUND.toException();
         }
         courseAccessService.requireCourseTeacher(teacherId, submission.getAssignment().getCourse());
-        if (request.getStatus() != AssignmentSubmissionStatus.GRADED || request.getScore() == null
-                || request.getScore().signum() < 0 || request.getScore().compareTo(BigDecimal.valueOf(100)) > 0) {
+
+        BigDecimal overrideScore = request.getScore();
+        if (overrideScore != null && (overrideScore.signum() < 0 || overrideScore.compareTo(BigDecimal.valueOf(100)) > 0)) {
             throw ErrorCode.INVALID_REQUEST.toException();
         }
+
         // Saving a grade again without changing it is not a new grading: no revision, event or notification.
         if (submission.getStatus() == AssignmentSubmissionStatus.GRADED && unchanged(submission, request)) {
             return classroomMapper.toAssignmentSubmissionResponse(submission);
         }
 
-        submission.setScore(request.getScore());
+        User teacher = userRepository.findById(teacherId)
+                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
+        LocalDateTime now = LocalDateTime.now();
+
+        boolean scoreChanged = overrideScore != null
+                && (submission.getScore() == null || submission.getScore().compareTo(overrideScore) != 0);
+
+        if (scoreChanged) {
+            submission.setScore(overrideScore);
+            submission.setScoreOverriddenBy(teacher);
+            submission.setScoreOverriddenAt(now);
+        } else if (submission.getScore() == null) {
+            submission.setScore(submission.getAutoScore());
+        }
+
         submission.setGradingRevision(submission.getGradingRevision() + 1);
         submission.setTeacherCommentText(request.getTeacherCommentText());
         submission.setTeacherAudioCommentUrl(request.getTeacherAudioCommentUrl());
-        submission.setStatus(request.getStatus());
-        submission.setCommentedAt(LocalDateTime.now());
-        submission.setGradedAt(submission.getCommentedAt());
+        submission.setStatus(AssignmentSubmissionStatus.GRADED);
+        submission.setCommentedAt(now);
+        submission.setGradedAt(now);
 
         AssignmentSubmission savedSubmission = submissionRepository.save(submission);
         learningActivityEvents.assignmentGraded(savedSubmission);
 
+        String notifBody = scoreChanged
+                ? "Giáo viên đã cập nhật điểm cho bài tập \"" + savedSubmission.getAssignment().getTitle() + "\"."
+                : "Giáo viên đã nhận xét bài tập \"" + savedSubmission.getAssignment().getTitle() + "\".";
+
         notificationOutboxService.enqueue(savedSubmission.getStudent().getId(), NotificationType.GRADE,
-            "Đã có điểm", 
-            "Bài tập " + savedSubmission.getAssignment().getTitle() + " đã được chấm điểm.", 
+            "Điểm bài tập",
+            notifBody,
             "submission-graded:" + savedSubmission.getId() + ":" + savedSubmission.getGradingRevision(),
             NotificationOutboxService.assignmentTarget(savedSubmission.getAssignment()));
 

@@ -38,6 +38,9 @@ import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.NotificationType;
 
+import com.example.english_app.entity.classroom.AssignmentExtension;
+import com.example.english_app.entity.enums.AssignmentExtensionStatus;
+import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
 import com.example.english_app.service.notification.AnnouncementService;
@@ -61,6 +64,7 @@ public class AssignmentService {
     private final AssignmentReferenceService referenceService;
     private final VocabularyAssignmentService vocabularyAssignmentService;
     private final AnnouncementService announcementService;
+    private final AssignmentExtensionRepository extensionRepository;
 
     @Transactional
     public AssignmentResponse createAssignment(Long teacherId, Long courseId, AssignmentRequest request) {
@@ -188,9 +192,24 @@ public class AssignmentService {
         Map<Long, AssignmentSubmission> mine = ids.isEmpty() ? Map.of()
                 : submissionRepository.findAllByStudentIdAndAssignmentIdIn(studentId, ids).stream()
                         .collect(Collectors.toMap(submission -> submission.getAssignment().getId(), Function.identity()));
+        Map<Long, AssignmentExtension> extensions = ids.isEmpty() ? Map.of()
+                : extensionRepository.findByStudentIdAndAssignmentIdIn(studentId, ids).stream()
+                        .collect(Collectors.toMap(ext -> ext.getAssignment().getId(), Function.identity(), (a, b) -> a));
+
         return toPageResponse(pageResult, assignment -> {
             AssignmentResponse response = classroomMapper.toAssignmentResponse(assignment);
             response.setMySubmission(toMySubmission(mine.get(assignment.getId())));
+            AssignmentExtension ext = extensions.get(assignment.getId());
+            if (ext != null) {
+                response.setExtension(classroomMapper.toAssignmentExtensionResponse(ext));
+                if (ext.getStatus() == AssignmentExtensionStatus.APPROVED) {
+                    response.setEffectiveDeadlineAt(ext.getRequestedDeadline());
+                } else {
+                    response.setEffectiveDeadlineAt(assignment.getDeadlineAt());
+                }
+            } else {
+                response.setEffectiveDeadlineAt(assignment.getDeadlineAt());
+            }
             if (withCourseName) {
                 response.setCourseName(assignment.getCourse().getName());
             }

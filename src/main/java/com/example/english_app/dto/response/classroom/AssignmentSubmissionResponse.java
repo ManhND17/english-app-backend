@@ -15,11 +15,18 @@ public class AssignmentSubmissionResponse {
     private Long studentId;
     private SubmissionStudentResponse studentInfo;
     private Long resultRefId;
+    private BigDecimal autoScore;
     private BigDecimal score;
+    private Long scoreOverriddenById;
+    private String scoreOverriddenByName;
+    private LocalDateTime scoreOverriddenAt;
+    private Boolean late;
+    private Long gradingRevision;
     private AssignmentSubmissionStatus status;
     private LocalDateTime submittedAt;
     private String teacherCommentText;
     private String teacherAudioCommentUrl;
     private LocalDateTime commentedAt;
+    private LocalDateTime gradedAt;
     private LocalDateTime updatedAt;
 }

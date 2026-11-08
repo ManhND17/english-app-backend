@@ -48,8 +48,26 @@ public class AssignmentSubmission {
     @Builder.Default
     private Long gradingRevision = 0L;
 
+    /** System auto-graded score frozen upon submission; never overwritten. */
+    @Column(name = "auto_score", precision = 5, scale = 2)
+    private BigDecimal autoScore;
+
+    /** Official effective grade: defaults to auto_score, overridden if teacher grades. */
     @Column(precision = 5, scale = 2)
     private BigDecimal score;
+
+    /** Teacher who overrode the score, or null if using auto_score. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "score_overridden_by")
+    private User scoreOverriddenBy;
+
+    @Column(name = "score_overridden_at")
+    private LocalDateTime scoreOverriddenAt;
+
+    /** Whether submitted after the activity's scheduled day in the weekly syllabus. */
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean late = false;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

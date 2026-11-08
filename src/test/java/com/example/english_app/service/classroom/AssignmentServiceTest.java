@@ -16,6 +16,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.ClassroomMapper;
 import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
@@ -49,6 +50,7 @@ class AssignmentServiceTest {
     @Mock private AssignmentSubmissionRepository submissionRepository;
     @Mock private AssignmentReferenceService referenceService;
     @Mock private VocabularyAssignmentService vocabularyAssignmentService;
+    @Mock private AssignmentExtensionRepository extensionRepository;
     @Mock private com.example.english_app.service.subscription.PlanAccessService planAccessService;
     @org.mockito.Mock private com.example.english_app.service.notification.AnnouncementService announcementService;
     @InjectMocks private AssignmentService service;

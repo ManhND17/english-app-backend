@@ -208,6 +208,8 @@ classroom:
     remind-after: ${CLASSROOM_ENROLLMENT_REMIND_AFTER:P2D}
     cleanup-cron: ${CLASSROOM_ENROLLMENT_CLEANUP_CRON:0 10 0 * * *}
     reminder-cron: ${CLASSROOM_ENROLLMENT_REMINDER_CRON:0 0 9 * * *}
+  extension:
+    max-days: ${CLASSROOM_EXTENSION_MAX_DAYS:7}
 
 google-play:
   # Bật khi đã có package, service account và Pub/Sub (docs/payment/setup.md).
