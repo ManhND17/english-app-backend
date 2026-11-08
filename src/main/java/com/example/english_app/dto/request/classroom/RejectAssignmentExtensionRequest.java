@@ -15,3 +15,4 @@ public class RejectAssignmentExtensionRequest {
     @Size(max = 500, message = "Lý do từ chối tối đa 500 ký tự")
     private String note;
 }
+

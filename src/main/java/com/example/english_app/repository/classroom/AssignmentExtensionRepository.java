@@ -53,3 +53,4 @@ public interface AssignmentExtensionRepository extends JpaRepository<AssignmentE
             + "AND ae.status = com.example.english_app.entity.enums.AssignmentExtensionStatus.REQUESTED")
     long countPendingByCourseId(@Param("courseId") Long courseId);
 }
+

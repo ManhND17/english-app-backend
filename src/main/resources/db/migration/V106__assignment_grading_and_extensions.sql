@@ -43,3 +43,4 @@ CREATE INDEX IF NOT EXISTS idx_assignment_extensions_assignment_status
 
 CREATE INDEX IF NOT EXISTS idx_assignment_extensions_status_created
     ON assignment_extensions (status, created_at);
+

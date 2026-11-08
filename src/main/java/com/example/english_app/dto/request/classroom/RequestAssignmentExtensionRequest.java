@@ -21,3 +21,4 @@ public class RequestAssignmentExtensionRequest {
     @Size(max = 500, message = "Lý do xin gia hạn tối đa 500 ký tự")
     private String reason;
 }
+

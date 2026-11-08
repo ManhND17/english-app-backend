@@ -80,3 +80,4 @@ public class TeacherAssignmentExtensionController {
                 extensionService.grantExtensionByTeacher(getCurrentTeacherId(), courseId, assignmentId, studentId, request)));
     }
 }
+

@@ -210,6 +210,9 @@ public enum ErrorCode {
     ALREADY_ENROLLED(9414, "Bạn đã là học viên đang theo học của lớp này", HttpStatus.CONFLICT),
     ENROLLMENT_REQUEST_NOT_FOUND(9415, "Yêu cầu tham gia lớp học không tồn tại", HttpStatus.NOT_FOUND),
     ENROLLMENT_REQUEST_NOT_PENDING(9416, "Yêu cầu tham gia lớp học không còn ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
+    COURSE_REVIEW_NOT_FOUND(9417, "Không tìm thấy bản nhận xét định kỳ", HttpStatus.NOT_FOUND),
+    REVIEW_ALREADY_PUBLISHED(9418, "Bản nhận xét này đã được xuất bản", HttpStatus.CONFLICT),
+    REVIEW_RATING_INVALID(9419, "Điểm đánh giá phải từ 1 đến 5", HttpStatus.BAD_REQUEST),
 
     // Teacher - Student Chat (Pro Max)
     CHAT_NOT_ALLOWED(9451, "Bạn không đủ điều kiện để nhắn tin với giáo viên này", HttpStatus.FORBIDDEN),

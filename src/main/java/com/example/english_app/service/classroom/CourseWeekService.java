@@ -10,14 +10,17 @@ import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
+import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.CourseWeekStatus;
+import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
 import com.example.english_app.repository.classroom.CourseWeekRepository;
 import com.example.english_app.repository.user.UserRepository;
@@ -49,6 +52,7 @@ public class CourseWeekService {
     private final AssignmentSubmissionRepository assignmentSubmissionRepository;
     private final CourseAccessService courseAccessService;
     private final UserRepository userRepository;
+    private final CourseStudentRepository courseStudentRepository;
 
     @Transactional(readOnly = true)
     public List<CourseWeekResponse> getWeeks(Long courseId, Long actorId) {
@@ -70,6 +74,7 @@ public class CourseWeekService {
             return List.of();
         }
 
+        boolean maskLive = shouldMaskLiveMeetingUrl(course, actorId);
         List<Long> weekIds = weeks.stream().map(CourseWeek::getId).toList();
         Map<Long, List<CourseWeekActivity>> activitiesByWeek = courseWeekActivityRepository
                 .findByWeekIdInOrderByDayOfWeekAscSortOrderAscIdAsc(weekIds)
@@ -81,7 +86,7 @@ public class CourseWeekService {
                     List<CourseWeekActivity> activities = activitiesByWeek.getOrDefault(week.getId(), List.of());
                     return CourseWeekDetailResponse.builder()
                             .week(mapToResponse(week, activities.size()))
-                            .activities(activities.stream().map(this::mapActivityToResponse).collect(Collectors.toList()))
+                            .activities(activities.stream().map(a -> mapActivityToResponse(a, maskLive)).collect(Collectors.toList()))
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -92,12 +97,13 @@ public class CourseWeekService {
         Course course = findCourseOrThrow(courseId);
         courseAccessService.requireCourseViewer(actorId, course);
 
+        boolean maskLive = shouldMaskLiveMeetingUrl(course, actorId);
         CourseWeek week = findWeekOrThrow(weekId, courseId);
         List<CourseWeekActivity> activities = courseWeekActivityRepository.findByWeekIdOrderByDayOfWeekAscSortOrderAsc(weekId);
 
         return CourseWeekDetailResponse.builder()
                 .week(mapToResponse(week))
-                .activities(activities.stream().map(this::mapActivityToResponse).collect(Collectors.toList()))
+                .activities(activities.stream().map(a -> mapActivityToResponse(a, maskLive)).collect(Collectors.toList()))
                 .build();
     }
 
@@ -297,6 +303,11 @@ public class CourseWeekService {
     }
 
     public CourseWeekActivityResponse mapActivityToResponse(CourseWeekActivity activity) {
+        return mapActivityToResponse(activity, false);
+    }
+
+    public CourseWeekActivityResponse mapActivityToResponse(CourseWeekActivity activity, boolean maskLiveUrl) {
+        String meetingUrl = maskLiveUrl ? null : activity.getLiveMeetingUrl();
         return CourseWeekActivityResponse.builder()
                 .id(activity.getId())
                 .weekId(activity.getWeek().getId())
@@ -310,7 +321,7 @@ public class CourseWeekService {
                 .note(activity.getNote())
                 .liveStartsAt(activity.getLiveStartsAt())
                 .liveDurationMinutes(activity.getLiveDurationMinutes())
-                .liveMeetingUrl(activity.getLiveMeetingUrl())
+                .liveMeetingUrl(meetingUrl)
                 .liveRecordingUrl(activity.getLiveRecordingUrl())
                 .sortOrder(activity.getSortOrder())
                 .assignmentId(activity.getAssignment() != null ? activity.getAssignment().getId() : null)
@@ -318,6 +329,24 @@ public class CourseWeekService {
                 .createdAt(activity.getCreatedAt())
                 .updatedAt(activity.getUpdatedAt())
                 .build();
+    }
+
+    private boolean shouldMaskLiveMeetingUrl(Course course, Long actorId) {
+        if (course.getStatus() == CourseStatus.ENDED) {
+            return true;
+        }
+        if (actorId == null) {
+            return true;
+        }
+        return userRepository.findById(actorId).map(u -> {
+            if (u.getRole() == Role.ADMIN) return false;
+            if (u.getRole() == Role.TEACHER && course.getTeacher() != null && course.getTeacher().getId().equals(actorId)) {
+                return false;
+            }
+            return !courseStudentRepository.findByCourseIdAndStudentId(course.getId(), actorId)
+                    .map(cs -> cs.getStatus() == ClassStudentStatus.ACTIVE)
+                    .orElse(false);
+        }).orElse(true);
     }
 
     private static String replaceWeekNumberPrefix(String title, Short oldNumber, Short newNumber) {
