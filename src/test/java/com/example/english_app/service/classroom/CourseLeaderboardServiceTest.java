@@ -42,6 +42,7 @@ class CourseLeaderboardServiceTest {
     @Mock private AssignmentSubmissionRepository assignmentSubmissionRepository;
     @Mock private StudentDailyActivityRepository studentDailyActivityRepository;
     @Mock private CourseAccessService courseAccessService;
+    @Mock private com.example.english_app.repository.user.UserRepository userRepository;
 
     @InjectMocks private CourseLeaderboardService courseLeaderboardService;
 
@@ -218,5 +219,29 @@ class CourseLeaderboardServiceTest {
         assertEquals("bi***@gmail.com", entryB.getEmail());
         assertNull(entryB.getAvatarUrl());
         assertFalse(entryB.getIsCurrentViewer());
+    }
+
+    @Test
+    @DisplayName("Admin xem bảng xếp hạng không bị lỗi và thấy đầy đủ tên học viên")
+    void testGetLeaderboard_AdminViewer() {
+        ReflectionTestUtils.setField(courseLeaderboardService, "showNames", false);
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+
+        User admin = User.builder().id(999L).role(Role.ADMIN).fullName("Admin User").build();
+        when(userRepository.findById(999L)).thenReturn(Optional.of(admin));
+
+        CourseStudent csA = CourseStudent.builder().course(course).student(studentA).status(ClassStudentStatus.ACTIVE).build();
+        when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(List.of(csA));
+        when(courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(100L)).thenReturn(List.of());
+        when(assignmentRepository.findAllByCourseId(100L)).thenReturn(List.of());
+        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentIdIn(any())).thenReturn(List.of());
+
+        CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(100L, CourseLeaderboardPeriod.COURSE, null, 999L);
+
+        assertNotNull(res);
+        verify(courseAccessService).requireCourseViewer(999L, course);
+        assertEquals(1, res.getRankings().size());
+        assertEquals("Nguyen Van An", res.getRankings().get(0).getDisplayName());
+        assertEquals("an@gmail.com", res.getRankings().get(0).getEmail());
     }
 }

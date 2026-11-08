@@ -6,10 +6,12 @@ import com.example.english_app.entity.classroom.*;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.CourseLeaderboardPeriod;
 import com.example.english_app.entity.enums.CourseWeekStatus;
+import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.classroom.*;
+import com.example.english_app.repository.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -34,6 +36,7 @@ public class CourseLeaderboardService {
     private final AssignmentSubmissionRepository assignmentSubmissionRepository;
     private final StudentDailyActivityRepository studentDailyActivityRepository;
     private final CourseAccessService courseAccessService;
+    private final UserRepository userRepository;
 
     @Value("${classroom.leaderboard.show-names:true}")
     private boolean showNames = true;
@@ -49,8 +52,12 @@ public class CourseLeaderboardService {
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
 
         // Check view access: active students, teachers/admins, or alumni viewers if course ENDED
+        boolean isStaff = false;
         if (viewerId != null) {
-            courseAccessService.requireAlumniViewer(viewerId, course);
+            courseAccessService.requireCourseViewer(viewerId, course);
+            isStaff = userRepository.findById(viewerId)
+                    .map(u -> u.getRole() == Role.ADMIN || (course.getTeacher() != null && course.getTeacher().getId().equals(viewerId)))
+                    .orElse(false);
         }
 
         if (period == null) {
@@ -225,8 +232,8 @@ public class CourseLeaderboardService {
             String email;
             String avatarUrl;
 
-            // Anonymization check
-            if (!showNames && viewerId != null && !isCurrentViewer) {
+            // Anonymization check: teachers and admins always see full student names
+            if (!showNames && viewerId != null && !isCurrentViewer && !isStaff) {
                 displayName = maskName(student.getFullName());
                 email = maskEmail(student.getEmail());
                 avatarUrl = null;

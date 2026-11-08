@@ -123,7 +123,7 @@ public class CourseAccessService {
             return;
         }
         if (actor.getRole() == Role.STUDENT) {
-            requireActiveStudent(actorId, course);
+            requireAlumniViewer(actorId, course);
             return;
         }
         throw ErrorCode.COURSE_ACCESS_DENIED.toException();
@@ -170,13 +170,22 @@ public class CourseAccessService {
 
     /**
      * Read-only view for former active students after course ENDED, without requiring an active subscription.
+     * Admins and the course's teacher always have view access.
      */
-    public void requireAlumniViewer(Long studentId, Course course) {
-        if (course.getStatus() != CourseStatus.ENDED) {
-            requireActiveStudent(studentId, course);
+    public void requireAlumniViewer(Long actorId, Course course) {
+        User actor = userRepository.findById(actorId)
+                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
+        if (actor.getRole() == Role.ADMIN) {
             return;
         }
-        courseStudentRepository.findByCourseIdAndStudentId(course.getId(), studentId)
+        if (actor.getRole() == Role.TEACHER && course.getTeacher().getId().equals(actorId)) {
+            return;
+        }
+        if (course.getStatus() != CourseStatus.ENDED) {
+            requireActiveStudent(actorId, course);
+            return;
+        }
+        courseStudentRepository.findByCourseIdAndStudentId(course.getId(), actorId)
                 .filter(cs -> cs.getStatus() == ClassStudentStatus.ACTIVE)
                 .orElseThrow(() -> ErrorCode.COURSE_ACCESS_DENIED.toException());
     }
