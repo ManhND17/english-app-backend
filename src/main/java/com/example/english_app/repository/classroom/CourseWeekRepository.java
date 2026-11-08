@@ -16,6 +16,8 @@ public interface CourseWeekRepository extends JpaRepository<CourseWeek, Long> {
 
     List<CourseWeek> findByCourseIdOrderByWeekNumberAsc(Long courseId);
 
+    long countByCourseId(Long courseId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT cw FROM CourseWeek cw WHERE cw.course.id = :courseId ORDER BY cw.weekNumber ASC")
     List<CourseWeek> findByCourseIdForUpdate(@Param("courseId") Long courseId);

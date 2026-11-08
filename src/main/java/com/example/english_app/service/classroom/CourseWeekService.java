@@ -1,7 +1,9 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.dto.request.classroom.CopyCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.CreateCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.ReorderCourseWeeksRequest;
+import com.example.english_app.dto.request.classroom.SuggestCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.UpdateCourseWeekRequest;
 import com.example.english_app.dto.response.classroom.CourseWeekActivityResponse;
 import com.example.english_app.dto.response.classroom.CourseWeekDetailResponse;
@@ -10,13 +12,18 @@ import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
+import com.example.english_app.entity.classroom.TeachingMaterial;
+import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ClassStudentStatus;
-import com.example.english_app.entity.enums.CourseStatus;
-import com.example.english_app.entity.enums.CourseLiveStatus;
 import com.example.english_app.entity.enums.CourseActivityType;
+import com.example.english_app.entity.enums.CourseLiveStatus;
+import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.CourseWeekStatus;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
+import com.example.english_app.entity.practice.GrammarPoint;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.AssignmentRepository;
@@ -25,7 +32,10 @@ import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
 import com.example.english_app.repository.classroom.CourseWeekRepository;
+import com.example.english_app.repository.classroom.TeachingMaterialRepository;
+import com.example.english_app.repository.practice.GrammarPointRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.repository.vocabulary.TopicRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +66,9 @@ public class CourseWeekService {
     private final CourseAccessService courseAccessService;
     private final UserRepository userRepository;
     private final CourseStudentRepository courseStudentRepository;
+    private final TopicRepository topicRepository;
+    private final GrammarPointRepository grammarPointRepository;
+    private final TeachingMaterialRepository teachingMaterialRepository;
 
     @Transactional(readOnly = true)
     public List<CourseWeekResponse> getWeeks(Long courseId, Long actorId) {
@@ -277,6 +290,256 @@ public class CourseWeekService {
         courseWeekRepository.delete(week);
     }
 
+    @Transactional
+    public CourseWeekDetailResponse suggestWeek(Long courseId, SuggestCourseWeekRequest request, Long actorId) {
+        Course course = findCourseOrThrow(courseId);
+        if (course.getStatus() == CourseStatus.ENDED) {
+            throw ErrorCode.COURSE_CLOSED.toException();
+        }
+        User actor = courseAccessService.requireWeekPlanner(actorId, course);
+
+        short nextNumber = request.getWeekNumber() != null
+                ? request.getWeekNumber()
+                : (short) (courseWeekRepository.countByCourseId(courseId) + 1);
+
+        if (courseWeekRepository.existsByCourseIdAndWeekNumber(courseId, nextNumber)) {
+            throw ErrorCode.COURSE_WEEK_EXISTS.toException();
+        }
+
+        LocalDate startDate = request.getStartDate();
+        String title = request.getTitle() != null && !request.getTitle().isBlank()
+                ? request.getTitle().trim()
+                : ("Tuần " + nextNumber);
+
+        CourseWeek week = CourseWeek.builder()
+                .course(course)
+                .weekNumber(nextNumber)
+                .startDate(startDate)
+                .title(title)
+                .goal(request.getGoal() != null ? request.getGoal().trim() : "Lộ trình học theo chuẩn CEFR " + (course.getCefrTarget() != null ? course.getCefrTarget().name() : ""))
+                .status(CourseWeekStatus.DRAFT)
+                .createdBy(actor)
+                .build();
+        week = courseWeekRepository.save(week);
+
+        // Find existing activities in this course to avoid duplicates
+        List<CourseWeek> existingWeeks = courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(courseId);
+        List<Long> weekIds = existingWeeks.stream().map(CourseWeek::getId).toList();
+        List<CourseWeekActivity> existingActs = weekIds.isEmpty() ? List.of() :
+                courseWeekActivityRepository.findByWeekIdInOrderByDayOfWeekAscSortOrderAscIdAsc(weekIds);
+
+        Set<Long> usedTopicIds = existingActs.stream()
+                .filter(a -> a.getActivityType() == CourseActivityType.VOCABULARY && a.getRefId() != null)
+                .map(CourseWeekActivity::getRefId)
+                .collect(Collectors.toSet());
+        Set<Long> usedGrammarIds = existingActs.stream()
+                .filter(a -> a.getActivityType() == CourseActivityType.GRAMMAR && a.getRefId() != null)
+                .map(CourseWeekActivity::getRefId)
+                .collect(Collectors.toSet());
+
+        CefrLevel cefr = course.getCefrTarget() != null ? course.getCefrTarget() : CefrLevel.B1;
+        List<CourseWeekActivity> suggestedActivities = new ArrayList<>();
+
+        // Day 1 (Monday): VOCABULARY
+        Topic topic = null;
+        if (request.getTopicId() != null) {
+            topic = topicRepository.findById(request.getTopicId().shortValue()).orElse(null);
+        }
+        if (topic == null) {
+            topic = topicRepository.findAll().stream()
+                    .filter(t -> Boolean.TRUE.equals(t.getIsActive()) && !usedTopicIds.contains((long) t.getId()))
+                    .filter(t -> t.getCefrLevel() == cefr)
+                    .findFirst()
+                    .orElse(topicRepository.findAll().stream()
+                            .filter(t -> Boolean.TRUE.equals(t.getIsActive()) && !usedTopicIds.contains((long) t.getId()))
+                            .findFirst()
+                            .orElse(null));
+        }
+
+        if (topic != null) {
+            suggestedActivities.add(CourseWeekActivity.builder()
+                    .week(week)
+                    .dayOfWeek((short) 1)
+                    .activityType(CourseActivityType.VOCABULARY)
+                    .refId((long) topic.getId())
+                    .title("Từ vựng: " + (topic.getNameVi() != null ? topic.getNameVi() : topic.getNameEn()))
+                    .note("Học và ghi nhớ toàn bộ từ vựng chủ đề " + topic.getNameEn())
+                    .sortOrder((short) 0)
+                    .createdBy(actor)
+                    .build());
+        }
+
+        // Day 2 (Tuesday): GRAMMAR
+        GrammarPoint grammar = grammarPointRepository.findAllByIsActiveTrueAndCefrLevelOrderBySortOrderAscIdAsc(cefr).stream()
+                .filter(g -> !usedGrammarIds.contains((long) g.getId()))
+                .findFirst()
+                .orElse(grammarPointRepository.findAllByIsActiveTrueOrderByCefrLevelAscSortOrderAscIdAsc().stream()
+                        .filter(g -> !usedGrammarIds.contains((long) g.getId()))
+                        .findFirst()
+                        .orElse(null));
+
+        if (grammar != null) {
+            String grammarTitle = grammar.getNameVi() != null && !grammar.getNameVi().isBlank()
+                    ? grammar.getNameVi()
+                    : grammar.getNameEn();
+            suggestedActivities.add(CourseWeekActivity.builder()
+                    .week(week)
+                    .dayOfWeek((short) 2)
+                    .activityType(CourseActivityType.GRAMMAR)
+                    .refId((long) grammar.getId())
+                    .grammarPointId((long) grammar.getId())
+                    .title("Ngữ pháp: " + grammarTitle)
+                    .note("Nắm vững cấu trúc và hoàn thành bài tập áp dụng")
+                    .sortOrder((short) 0)
+                    .createdBy(actor)
+                    .build());
+        }
+
+        // Day 3 (Wednesday): PRONUNCIATION
+        suggestedActivities.add(CourseWeekActivity.builder()
+                .week(week)
+                .dayOfWeek((short) 3)
+                .activityType(CourseActivityType.PRONUNCIATION)
+                .title("Luyện phát âm & Ngữ điệu câu")
+                .note("Luyện đọc các cặp âm chuẩn xác và ghi âm để AI chấm điểm")
+                .sortOrder((short) 0)
+                .createdBy(actor)
+                .build());
+
+        // Day 4 (Thursday): READING
+        suggestedActivities.add(CourseWeekActivity.builder()
+                .week(week)
+                .dayOfWeek((short) 4)
+                .activityType(CourseActivityType.READING)
+                .title("Đọc hiểu & Mở rộng vốn từ")
+                .note("Đọc kỹ đoạn văn và trả lời các câu hỏi kiểm tra độ hiểu")
+                .sortOrder((short) 0)
+                .createdBy(actor)
+                .build());
+
+        // Day 5 (Friday): SPEAKING
+        suggestedActivities.add(CourseWeekActivity.builder()
+                .week(week)
+                .dayOfWeek((short) 5)
+                .activityType(CourseActivityType.SPEAKING)
+                .title("Thực hành Nói & Giao tiếp phản xạ")
+                .note("Hội thoại theo tình huống và hoàn thành các nhiệm vụ giao tiếp")
+                .sortOrder((short) 0)
+                .createdBy(actor)
+                .build());
+
+        // Day 6 (Saturday): MATERIAL or Revision
+        List<TeachingMaterial> materials = teachingMaterialRepository.findAllByCourseId(courseId);
+        if (!materials.isEmpty()) {
+            TeachingMaterial mat = materials.get(0);
+            suggestedActivities.add(CourseWeekActivity.builder()
+                    .week(week)
+                    .dayOfWeek((short) 6)
+                    .activityType(CourseActivityType.MATERIAL)
+                    .refId(mat.getId())
+                    .title("Tài liệu tự học: " + mat.getTitle())
+                    .note("Nghiên cứu tài liệu bổ trợ và tự ôn tập kiến thức trong tuần")
+                    .sortOrder((short) 0)
+                    .createdBy(actor)
+                    .build());
+        }
+
+        List<CourseWeekActivity> savedActivities = courseWeekActivityRepository.saveAll(suggestedActivities);
+
+        boolean maskLive = shouldMaskLiveMeetingUrl(course, actorId);
+        return CourseWeekDetailResponse.builder()
+                .week(mapToResponse(week, savedActivities.size()))
+                .activities(savedActivities.stream().map(a -> mapActivityToResponse(a, maskLive)).toList())
+                .build();
+    }
+
+    @Transactional
+    public CourseWeekDetailResponse copyWeek(Long sourceCourseId, Long sourceWeekId, CopyCourseWeekRequest request, Long actorId) {
+        Course sourceCourse = findCourseOrThrow(sourceCourseId);
+        CourseWeek sourceWeek = findWeekOrThrow(sourceWeekId, sourceCourseId);
+
+        Long targetCourseId = request.getTargetCourseId() != null ? request.getTargetCourseId() : sourceCourseId;
+        Course targetCourse = findCourseOrThrow(targetCourseId);
+        if (targetCourse.getStatus() == CourseStatus.ENDED) {
+            throw ErrorCode.COURSE_CLOSED.toException();
+        }
+        User actor = courseAccessService.requireWeekPlanner(actorId, targetCourse);
+
+        short nextNumber = request.getTargetWeekNumber() != null
+                ? request.getTargetWeekNumber()
+                : (short) (courseWeekRepository.countByCourseId(targetCourseId) + 1);
+
+        if (courseWeekRepository.existsByCourseIdAndWeekNumber(targetCourseId, nextNumber)) {
+            throw ErrorCode.COURSE_WEEK_EXISTS.toException();
+        }
+
+        String title = request.getTitle() != null && !request.getTitle().isBlank()
+                ? request.getTitle().trim()
+                : ("Tuần " + nextNumber + ": " + stripWeekPrefix(sourceWeek.getTitle()));
+
+        CourseWeek targetWeek = CourseWeek.builder()
+                .course(targetCourse)
+                .weekNumber(nextNumber)
+                .startDate(request.getStartDate())
+                .title(title)
+                .goal(sourceWeek.getGoal())
+                .status(CourseWeekStatus.DRAFT)
+                .createdBy(actor)
+                .build();
+        targetWeek = courseWeekRepository.save(targetWeek);
+
+        List<CourseWeekActivity> sourceActivities = courseWeekActivityRepository
+                .findByWeekIdOrderByDayOfWeekAscSortOrderAsc(sourceWeekId);
+        List<CourseWeekActivity> copiedActivities = new ArrayList<>();
+
+        for (CourseWeekActivity sa : sourceActivities) {
+            // If LIVE_SESSION and target course is not PRO_MAX, skip
+            if (sa.getActivityType() == CourseActivityType.LIVE_SESSION && targetCourse.getRequiredPlan() != PlanName.PRO_MAX) {
+                continue;
+            }
+
+            LocalDateTime exactStartsAt = null;
+            LocalDateTime exactEndsAt = null;
+            if (sa.getActivityType() == CourseActivityType.LIVE_SESSION && sa.getLiveStartsAt() != null) {
+                LocalDate sessionDate = targetWeek.getStartDate().plusDays(sa.getDayOfWeek() - 1);
+                exactStartsAt = sessionDate.atTime(sa.getLiveStartsAt());
+                int dur = sa.getLiveDurationMinutes() != null ? sa.getLiveDurationMinutes() : 60;
+                exactEndsAt = exactStartsAt.plusMinutes(dur);
+            }
+
+            CourseWeekActivity ca = CourseWeekActivity.builder()
+                    .week(targetWeek)
+                    .dayOfWeek(sa.getDayOfWeek())
+                    .activityType(sa.getActivityType())
+                    .refId(sa.getRefId())
+                    .vocabularyIds(sa.getVocabularyIds())
+                    .grammarPointId(sa.getGrammarPointId())
+                    .materialIds(sa.getMaterialIds())
+                    .title(sa.getTitle())
+                    .note(sa.getNote())
+                    .liveStartsAt(sa.getLiveStartsAt())
+                    .liveDurationMinutes(sa.getLiveDurationMinutes())
+                    .liveMeetingUrl(sa.getLiveMeetingUrl())
+                    .liveRecordingUrl(null)
+                    .exactStartsAt(exactStartsAt)
+                    .exactEndsAt(exactEndsAt)
+                    .liveStatus(sa.getActivityType() == CourseActivityType.LIVE_SESSION ? CourseLiveStatus.SCHEDULED : null)
+                    .sortOrder(sa.getSortOrder())
+                    .createdBy(actor)
+                    .build();
+
+            copiedActivities.add(ca);
+        }
+
+        List<CourseWeekActivity> savedCopies = courseWeekActivityRepository.saveAll(copiedActivities);
+
+        boolean maskLive = shouldMaskLiveMeetingUrl(targetCourse, actorId);
+        return CourseWeekDetailResponse.builder()
+                .week(mapToResponse(targetWeek, savedCopies.size()))
+                .activities(savedCopies.stream().map(a -> mapActivityToResponse(a, maskLive)).toList())
+                .build();
+    }
+
     private Course findCourseOrThrow(Long courseId) {
         return courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
@@ -390,6 +653,11 @@ public class CourseWeekService {
             return title;
         }
         return "Tuần " + newNumber + title.substring(matcher.end());
+    }
+
+    private static String stripWeekPrefix(String title) {
+        if (title == null) return "";
+        return title.replaceFirst("^\\s*(?i)tuần\\s+\\d+\\s*[:\\-–·]?\\s*", "").trim();
     }
 
     private static Long ownerOf(CourseWeek week) {

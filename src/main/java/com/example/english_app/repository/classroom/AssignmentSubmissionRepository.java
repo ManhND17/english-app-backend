@@ -88,6 +88,8 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
 
     List<AssignmentSubmission> findByAssignmentId(Long assignmentId);
 
+    List<AssignmentSubmission> findByAssignmentIdIn(Collection<Long> assignmentIds);
+
     /** Who submitted what, for many assignments in one query. */
     record Submitter(Long assignmentId, Long studentId) {
     }

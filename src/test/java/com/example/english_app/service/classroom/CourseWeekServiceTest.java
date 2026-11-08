@@ -1,13 +1,18 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.dto.request.classroom.CopyCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.CreateCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.ReorderCourseWeeksRequest;
+import com.example.english_app.dto.request.classroom.SuggestCourseWeekRequest;
 import com.example.english_app.dto.response.classroom.CourseWeekDetailResponse;
 import com.example.english_app.dto.response.classroom.CourseWeekResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
+import com.example.english_app.entity.classroom.TeachingMaterial;
+import com.example.english_app.entity.practice.GrammarPoint;
+import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.CourseWeekStatus;
@@ -18,8 +23,12 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
 import com.example.english_app.repository.classroom.CourseWeekRepository;
+import com.example.english_app.repository.classroom.TeachingMaterialRepository;
+import com.example.english_app.repository.practice.GrammarPointRepository;
+import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,6 +56,10 @@ class CourseWeekServiceTest {
     @Mock private AssignmentSubmissionRepository assignmentSubmissionRepository;
     @Mock private CourseAccessService courseAccessService;
     @Mock private UserRepository userRepository;
+    @Mock private CourseStudentRepository courseStudentRepository;
+    @Mock private TopicRepository topicRepository;
+    @Mock private GrammarPointRepository grammarPointRepository;
+    @Mock private TeachingMaterialRepository teachingMaterialRepository;
 
     @InjectMocks private CourseWeekService courseWeekService;
 
@@ -291,6 +304,126 @@ class CourseWeekServiceTest {
                 () -> courseWeekService.reorderWeeks(10L, new ReorderCourseWeeksRequest(List.of(102L, 101L)), 1L));
 
         assertEquals(ErrorCode.COURSE_ACCESS_DENIED, error.getErrorCode());
+    }
+
+    @Test
+    void testSuggestWeek_Success() {
+        SuggestCourseWeekRequest req = SuggestCourseWeekRequest.builder()
+                .startDate(LocalDate.of(2026, 11, 23))
+                .weekNumber((short) 2)
+                .title("Tuần 2: Môi trường")
+                .goal("Nắm vững từ vựng môi trường")
+                .topicId(5L)
+                .build();
+
+        Topic topic = Topic.builder().id((short) 5).nameVi("Môi trường").nameEn("Environment").build();
+        GrammarPoint grammar = GrammarPoint.builder().id((short) 1).nameVi("Hiện tại hoàn thành").nameEn("Present Perfect").build();
+        TeachingMaterial mat = TeachingMaterial.builder().id(20L).title("Tài liệu bài đọc").build();
+
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseAccessService.requireWeekPlanner(1L, course)).thenReturn(teacher);
+        when(courseWeekRepository.existsByCourseIdAndWeekNumber(10L, (short) 2)).thenReturn(false);
+        when(topicRepository.findById((short) 5)).thenReturn(Optional.of(topic));
+        when(grammarPointRepository.findAllByIsActiveTrueAndCefrLevelOrderBySortOrderAscIdAsc(any())).thenReturn(List.of(grammar));
+        when(teachingMaterialRepository.findAllByCourseId(10L)).thenReturn(List.of(mat));
+
+        CourseWeek savedWeek = CourseWeek.builder()
+                .id(50L)
+                .course(course)
+                .weekNumber((short) 2)
+                .startDate(req.getStartDate())
+                .title(req.getTitle())
+                .goal(req.getGoal())
+                .status(CourseWeekStatus.DRAFT)
+                .createdBy(teacher)
+                .build();
+        when(courseWeekRepository.save(any(CourseWeek.class))).thenReturn(savedWeek);
+        when(courseWeekActivityRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        CourseWeekDetailResponse response = courseWeekService.suggestWeek(10L, req, 1L);
+
+        assertNotNull(response);
+        assertEquals(50L, response.getWeek().getId());
+        assertEquals((short) 2, response.getWeek().getWeekNumber());
+        assertEquals(6, response.getActivities().size());
+        assertEquals(CourseActivityType.VOCABULARY, response.getActivities().get(0).getActivityType());
+        assertEquals(CourseActivityType.GRAMMAR, response.getActivities().get(1).getActivityType());
+        assertEquals(CourseActivityType.PRONUNCIATION, response.getActivities().get(2).getActivityType());
+        assertEquals(CourseActivityType.READING, response.getActivities().get(3).getActivityType());
+        assertEquals(CourseActivityType.SPEAKING, response.getActivities().get(4).getActivityType());
+        assertEquals(CourseActivityType.MATERIAL, response.getActivities().get(5).getActivityType());
+    }
+
+    @Test
+    void testCopyWeek_Success() {
+        CourseWeek sourceWeek = CourseWeek.builder()
+                .id(101L)
+                .course(course)
+                .weekNumber((short) 1)
+                .startDate(LocalDate.of(2026, 11, 9))
+                .title("Tuần 1: Giới thiệu bản thân")
+                .goal("Tự tin giới thiệu")
+                .createdBy(teacher)
+                .build();
+
+        CourseWeekActivity sa1 = CourseWeekActivity.builder()
+                .id(1L)
+                .week(sourceWeek)
+                .dayOfWeek((short) 1)
+                .activityType(CourseActivityType.VOCABULARY)
+                .title("Từ vựng")
+                .sortOrder((short) 0)
+                .build();
+
+        CopyCourseWeekRequest req = CopyCourseWeekRequest.builder()
+                .targetCourseId(10L)
+                .targetWeekNumber((short) 2)
+                .startDate(LocalDate.of(2026, 11, 16))
+                .title("Tuần 2: Giới thiệu bản thân nâng cao")
+                .build();
+
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(sourceWeek));
+        when(courseAccessService.requireWeekPlanner(1L, course)).thenReturn(teacher);
+        when(courseWeekRepository.existsByCourseIdAndWeekNumber(10L, (short) 2)).thenReturn(false);
+
+        CourseWeek targetWeek = CourseWeek.builder()
+                .id(102L)
+                .course(course)
+                .weekNumber((short) 2)
+                .startDate(req.getStartDate())
+                .title(req.getTitle())
+                .goal(sourceWeek.getGoal())
+                .status(CourseWeekStatus.DRAFT)
+                .createdBy(teacher)
+                .build();
+        when(courseWeekRepository.save(any(CourseWeek.class))).thenReturn(targetWeek);
+        when(courseWeekActivityRepository.findByWeekIdOrderByDayOfWeekAscSortOrderAsc(101L)).thenReturn(List.of(sa1));
+        when(courseWeekActivityRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+
+        CourseWeekDetailResponse response = courseWeekService.copyWeek(10L, 101L, req, 1L);
+
+        assertNotNull(response);
+        assertEquals(102L, response.getWeek().getId());
+        assertEquals((short) 2, response.getWeek().getWeekNumber());
+        assertEquals(1, response.getActivities().size());
+        assertEquals("Từ vựng", response.getActivities().get(0).getTitle());
+    }
+
+    @Test
+    void testCopyWeek_CourseClosed_ThrowsException() {
+        Course endedCourse = Course.builder().id(10L).status(CourseStatus.ENDED).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(endedCourse));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(CourseWeek.builder().id(101L).course(endedCourse).build()));
+
+        CopyCourseWeekRequest req = CopyCourseWeekRequest.builder()
+                .startDate(LocalDate.of(2026, 11, 16))
+                .build();
+
+        AppException error = assertThrows(AppException.class,
+                () -> courseWeekService.copyWeek(10L, 101L, req, 1L));
+
+        assertEquals(ErrorCode.COURSE_CLOSED, error.getErrorCode());
     }
 }
 

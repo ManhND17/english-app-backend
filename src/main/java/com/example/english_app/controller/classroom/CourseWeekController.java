@@ -1,9 +1,11 @@
 package com.example.english_app.controller.classroom;
 
+import com.example.english_app.dto.request.classroom.CopyCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.CourseWeekActivityRequest;
 import com.example.english_app.dto.request.classroom.CreateCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.MoveCourseWeekActivityRequest;
 import com.example.english_app.dto.request.classroom.ReorderCourseWeeksRequest;
+import com.example.english_app.dto.request.classroom.SuggestCourseWeekRequest;
 import com.example.english_app.dto.request.classroom.UpdateCourseWeekRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.classroom.CourseWeekActivityResponse;
@@ -156,6 +158,23 @@ public class CourseWeekController {
             @PathVariable Long courseId,
             @PathVariable Long weekId) {
         return ResponseEntity.ok(ApiResponse.success(courseWeekProgressService.getWeekProgress(courseId, weekId, getCurrentUserId())));
+    }
+
+    @Operation(summary = "Gợi ý một tuần học theo chuẩn CEFR và chủ đề")
+    @PostMapping("/suggest")
+    public ResponseEntity<ApiResponse<CourseWeekDetailResponse>> suggestWeek(
+            @PathVariable Long courseId,
+            @Valid @RequestBody SuggestCourseWeekRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(courseWeekService.suggestWeek(courseId, request, getCurrentUserId())));
+    }
+
+    @Operation(summary = "Sao chép tuần học sang tuần khác hoặc khóa học khác")
+    @PostMapping("/{weekId}/copy")
+    public ResponseEntity<ApiResponse<CourseWeekDetailResponse>> copyWeek(
+            @PathVariable Long courseId,
+            @PathVariable Long weekId,
+            @Valid @RequestBody CopyCourseWeekRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(courseWeekService.copyWeek(courseId, weekId, request, getCurrentUserId())));
     }
 }
 
