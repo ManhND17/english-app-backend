@@ -30,10 +30,14 @@ public interface EnrollmentRequestRepository extends JpaRepository<EnrollmentReq
 
     boolean existsByCourseIdAndStudentIdAndStatus(Long courseId, Long studentId, EnrollmentRequestStatus status);
 
+    boolean existsByCourseIdAndStudentIdAndStatusIn(Long courseId, Long studentId, Collection<EnrollmentRequestStatus> statuses);
+
     Optional<EnrollmentRequest> findByCourseIdAndStudentIdAndStatus(Long courseId, Long studentId,
                                                                     EnrollmentRequestStatus status);
 
     long countByStudentIdAndStatus(Long studentId, EnrollmentRequestStatus status);
+
+    long countByStudentIdAndStatusIn(Long studentId, Collection<EnrollmentRequestStatus> statuses);
 
     long countByCourseIdAndStatus(Long courseId, EnrollmentRequestStatus status);
 
@@ -42,6 +46,9 @@ public interface EnrollmentRequestRepository extends JpaRepository<EnrollmentReq
 
     @EntityGraph(attributePaths = {"course", "student"})
     List<EnrollmentRequest> findByStudentIdAndStatus(Long studentId, EnrollmentRequestStatus status);
+
+    @EntityGraph(attributePaths = {"course", "student"})
+    List<EnrollmentRequest> findByStudentIdAndStatusIn(Long studentId, Collection<EnrollmentRequestStatus> statuses);
 
     @EntityGraph(attributePaths = {"course"})
     List<EnrollmentRequest> findByStudentIdAndCourseIdInOrderByIdDesc(Long studentId, Collection<Long> courseIds);

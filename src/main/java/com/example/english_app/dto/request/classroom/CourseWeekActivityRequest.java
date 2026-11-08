@@ -10,6 +10,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -39,6 +40,8 @@ public class CourseWeekActivityRequest {
     private String title;
 
     private String note;
+
+    private LocalDateTime customDeadlineAt;
 
     private LocalTime liveStartsAt;
 

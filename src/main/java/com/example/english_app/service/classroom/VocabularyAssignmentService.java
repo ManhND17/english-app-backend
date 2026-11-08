@@ -80,7 +80,7 @@ public class VocabularyAssignmentService {
     /** The assignment's words with the student's status of each, and whether it can be submitted. */
     public WordListResponse studentProgress(Long studentId, Long courseId, Long assignmentId) {
         Assignment assignment = vocabularyAssignment(courseId, assignmentId);
-        courseAccessService.requireActiveStudent(studentId, assignment.getCourse());
+        courseAccessService.requireAlumniViewer(studentId, assignment.getCourse());
         if (!assignment.isOpenAt(LocalDateTime.now())) {
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
         }

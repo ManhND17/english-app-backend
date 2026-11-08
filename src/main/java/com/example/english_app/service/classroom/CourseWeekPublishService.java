@@ -86,6 +86,17 @@ public class CourseWeekPublishService {
             LocalDate activityDate = week.getStartDate().plusDays(activity.getDayOfWeek() - 1);
             LocalDateTime availableFrom = activityDate.atStartOfDay();
 
+            LocalDateTime resolvedDeadlineAt;
+            if (activity.getCustomDeadlineAt() != null) {
+                resolvedDeadlineAt = activity.getCustomDeadlineAt();
+            } else if (activity.getDayOfWeek() >= 5) {
+                // Friday..Sunday activities: deadline is Sunday of NEXT week to guarantee enough study time
+                LocalDate nextSunday = week.getStartDate().plusDays(13);
+                resolvedDeadlineAt = nextSunday.atTime(23, 59, 59);
+            } else {
+                resolvedDeadlineAt = deadlineAt;
+            }
+
             Assignment assignment = activity.getAssignment();
             if (assignment == null) {
                 // Generate a new assignment for this activity
@@ -98,7 +109,7 @@ public class CourseWeekPublishService {
                         .refId(activity.getRefId())
                         .vocabularyIds(activity.getVocabularyIds())
                         .availableFrom(availableFrom)
-                        .deadlineAt(deadlineAt)
+                        .deadlineAt(resolvedDeadlineAt)
                         .weekActivityId(activity.getId())
                         .contentUpdatedAt(LocalDateTime.now())
                         .build();
@@ -118,7 +129,7 @@ public class CourseWeekPublishService {
                     assignment.setModuleType(moduleType);
                     assignment.setRefId(activity.getRefId());
                     assignment.setAvailableFrom(availableFrom);
-                    assignment.setDeadlineAt(deadlineAt);
+                    assignment.setDeadlineAt(resolvedDeadlineAt);
                     if (contentChanged) {
                         fixWords(assignment, activity);
                         assignment.setContentUpdatedAt(LocalDateTime.now());

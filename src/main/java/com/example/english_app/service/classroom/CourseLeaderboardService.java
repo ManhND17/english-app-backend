@@ -177,12 +177,35 @@ public class CourseLeaderboardService {
                     ? round(totalScore / submittedCount, 1)
                     : 0.0;
 
-            double completionRate = totalAssignments > 0
-                    ? round(((double) submittedCount / totalAssignments) * 100.0, 1)
-                    : 0.0;
+            LocalDate studentJoinedDate = cs.getJoinedAt() != null ? cs.getJoinedAt().toLocalDate() : null;
+            LocalDate effectiveStartDate;
+            if (studentJoinedDate == null) {
+                effectiveStartDate = course.getStartDate();
+            } else {
+                int dow = studentJoinedDate.getDayOfWeek().getValue();
+                // If joined Friday..Sunday, official required assignments start next Monday (day 8 - dow)
+                effectiveStartDate = dow >= 5 ? studentJoinedDate.plusDays(8 - dow) : studentJoinedDate;
+            }
 
-            double leaderboardScore = totalAssignments > 0
-                    ? round(averageScore * ((double) submittedCount / totalAssignments), 2)
+            int studentRequiredAssignments = (int) relevantAssignments.stream()
+                    .filter(a -> {
+                        if (effectiveStartDate == null || a.getAvailableFrom() == null) return true;
+                        return !a.getAvailableFrom().toLocalDate().isBefore(effectiveStartDate);
+                    })
+                    .count();
+
+            int studentTotalAssignments = period == CourseLeaderboardPeriod.WEEK
+                    ? totalAssignments
+                    : (studentRequiredAssignments > 0 ? studentRequiredAssignments : totalAssignments);
+            int effectiveDenominator = Math.max(submittedCount, studentTotalAssignments);
+
+            double completionRate = effectiveDenominator > 0
+                    ? round(((double) submittedCount / effectiveDenominator) * 100.0, 1)
+                    : 0.0;
+            completionRate = Math.min(100.0, completionRate);
+
+            double leaderboardScore = effectiveDenominator > 0
+                    ? round(averageScore * Math.min(1.0, ((double) submittedCount / effectiveDenominator)), 2)
                     : averageScore;
 
             long studyMinutes = studyMinutesMap.getOrDefault(studentId, 0L);
@@ -219,7 +242,7 @@ public class CourseLeaderboardService {
                     .email(email)
                     .avatarUrl(avatarUrl)
                     .submittedCount(submittedCount)
-                    .totalAssignments(totalAssignments)
+                    .totalAssignments(studentTotalAssignments)
                     .completionRate(completionRate)
                     .averageScore(averageScore)
                     .leaderboardScore(leaderboardScore)

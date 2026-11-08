@@ -165,12 +165,12 @@ public class EnrollmentEligibilityService {
 
     public void requireEligibleForRequest(User student, Course course, LocalDate today) {
         requireEligibleForApproval(student, course, today);
-        if (enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatus(
-                course.getId(), student.getId(), EnrollmentRequestStatus.PENDING)) {
+        if (enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(
+                course.getId(), student.getId(), java.util.List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED))) {
             throw ErrorCode.ENROLLMENT_REQUEST_EXISTS.toException();
         }
-        long pendingCount = enrollmentRequestRepository.countByStudentIdAndStatus(
-                student.getId(), EnrollmentRequestStatus.PENDING);
+        long pendingCount = enrollmentRequestRepository.countByStudentIdAndStatusIn(
+                student.getId(), java.util.List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED));
         if (pendingCount >= classroomProperties.getEnrollment().getMaxPending()) {
             throw ErrorCode.TOO_MANY_ENROLLMENT_REQUESTS.toException();
         }

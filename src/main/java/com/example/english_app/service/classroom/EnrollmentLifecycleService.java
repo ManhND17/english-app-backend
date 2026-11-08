@@ -151,6 +151,41 @@ public class EnrollmentLifecycleService {
     }
 
     @Transactional
+    public int waitlistPendingForCourse(Course course, Long decidedById, String reason) {
+        if (course == null || course.getId() == null) {
+            return 0;
+        }
+        List<EnrollmentRequest> pending = enrollmentRequestRepository
+                .findByCourseIdAndStatusOrderByCreatedAtAsc(course.getId(), EnrollmentRequestStatus.PENDING);
+        if (pending.isEmpty()) {
+            return 0;
+        }
+        User decider = decidedById == null ? null : userRepository.findById(decidedById).orElse(null);
+        LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
+        for (EnrollmentRequest req : pending) {
+            req.setStatus(EnrollmentRequestStatus.WAITLISTED);
+            req.setDecisionNote(reason);
+            req.setDecidedBy(decider);
+            req.setDecidedAt(now);
+        }
+        enrollmentRequestRepository.saveAll(pending);
+        for (EnrollmentRequest req : pending) {
+            notifyStudentWaitlisted(req, course, reason);
+        }
+        return pending.size();
+    }
+
+    private void notifyStudentWaitlisted(EnrollmentRequest req, Course course, String reason) {
+        notificationOutboxService.enqueue(
+                req.getStudent().getId(),
+                NotificationType.SYSTEM,
+                "Yêu cầu vào lớp được chuyển vào danh sách chờ",
+                "Lớp " + course.getName() + " hiện đã đủ học viên. Yêu cầu của bạn đã được chuyển vào danh sách chờ (Waitlist) thay vì hủy.",
+                "enrollment-waitlisted:" + req.getId(),
+                NotificationOutboxService.target("AVAILABLE_COURSES", "courseId", course.getId()));
+    }
+
+    @Transactional
     public int cancelPendingForCourse(Course course, Long decidedById, String reason) {
         if (course == null || course.getId() == null) {
             return 0;
@@ -178,7 +213,7 @@ public class EnrollmentLifecycleService {
     @Transactional
     public int cancelIneligiblePendingForStudent(Long studentId) {
         List<EnrollmentRequest> pending = enrollmentRequestRepository
-                .findByStudentIdAndStatus(studentId, EnrollmentRequestStatus.PENDING);
+                .findByStudentIdAndStatusIn(studentId, List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED));
         if (pending.isEmpty()) {
             return 0;
         }
@@ -201,7 +236,7 @@ public class EnrollmentLifecycleService {
         for (EnrollmentRequest req : toCancel) {
             notifyStudentAutoCancelled(req, req.getCourse(), REASON_PLAN_LOST);
         }
-        log.info("Auto-cancelled {} ineligible pending enrollment request(s) for student {}", toCancel.size(), studentId);
+        log.info("Auto-cancelled {} ineligible pending/waitlisted enrollment request(s) for student {}", toCancel.size(), studentId);
         return toCancel.size();
     }
 
@@ -214,25 +249,37 @@ public class EnrollmentLifecycleService {
         Map<Long, Long> activeCounts = loadActiveCounts(pending);
         LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
         List<EnrollmentRequest> toCancel = new ArrayList<>();
+        List<EnrollmentRequest> toWaitlist = new ArrayList<>();
         for (EnrollmentRequest req : pending) {
             Course course = req.getCourse();
             String reason = closureOrCapacityReason(course, activeCounts, today);
-            if (reason != null) {
+            if (REASON_COURSE_FULL.equals(reason)) {
+                req.setStatus(EnrollmentRequestStatus.WAITLISTED);
+                req.setDecisionNote(reason);
+                req.setDecidedAt(now);
+                toWaitlist.add(req);
+            } else if (reason != null) {
                 req.setStatus(EnrollmentRequestStatus.CANCELLED);
                 req.setDecisionNote(reason);
                 req.setDecidedAt(now);
                 toCancel.add(req);
             }
         }
-        if (toCancel.isEmpty()) {
-            return 0;
+        if (!toWaitlist.isEmpty()) {
+            enrollmentRequestRepository.saveAll(toWaitlist);
+            for (EnrollmentRequest req : toWaitlist) {
+                notifyStudentWaitlisted(req, req.getCourse(), req.getDecisionNote());
+            }
         }
-        enrollmentRequestRepository.saveAll(toCancel);
-        for (EnrollmentRequest req : toCancel) {
-            notifyStudentAutoCancelled(req, req.getCourse(), req.getDecisionNote());
+        if (!toCancel.isEmpty()) {
+            enrollmentRequestRepository.saveAll(toCancel);
+            for (EnrollmentRequest req : toCancel) {
+                notifyStudentAutoCancelled(req, req.getCourse(), req.getDecisionNote());
+            }
         }
-        log.info("Auto-cancelled {} pending enrollment request(s) for closed/full courses", toCancel.size());
-        return toCancel.size();
+        log.info("Handled {} closed/full request(s): {} waitlisted, {} cancelled",
+                toWaitlist.size() + toCancel.size(), toWaitlist.size(), toCancel.size());
+        return toCancel.size() + toWaitlist.size();
     }
 
     @Transactional
@@ -251,6 +298,7 @@ public class EnrollmentLifecycleService {
         LocalDateTime now = LocalDateTime.now(AppTimeZone.ZONE);
 
         List<EnrollmentRequest> toCancel = new ArrayList<>();
+        List<EnrollmentRequest> toWaitlist = new ArrayList<>();
         for (EnrollmentRequest req : pending) {
             Course course = req.getCourse();
             User student = req.getStudent();
@@ -263,22 +311,33 @@ public class EnrollmentLifecycleService {
                     reason = REASON_PLAN_LOST;
                 }
             }
-            if (reason != null) {
+            if (REASON_COURSE_FULL.equals(reason)) {
+                req.setStatus(EnrollmentRequestStatus.WAITLISTED);
+                req.setDecisionNote(reason);
+                req.setDecidedAt(now);
+                toWaitlist.add(req);
+            } else if (reason != null) {
                 req.setStatus(EnrollmentRequestStatus.CANCELLED);
                 req.setDecisionNote(reason);
                 req.setDecidedAt(now);
                 toCancel.add(req);
             }
         }
-        if (toCancel.isEmpty()) {
-            return 0;
+        if (!toWaitlist.isEmpty()) {
+            enrollmentRequestRepository.saveAll(toWaitlist);
+            for (EnrollmentRequest req : toWaitlist) {
+                notifyStudentWaitlisted(req, req.getCourse(), req.getDecisionNote());
+            }
         }
-        enrollmentRequestRepository.saveAll(toCancel);
-        for (EnrollmentRequest req : toCancel) {
-            notifyStudentAutoCancelled(req, req.getCourse(), req.getDecisionNote());
+        if (!toCancel.isEmpty()) {
+            enrollmentRequestRepository.saveAll(toCancel);
+            for (EnrollmentRequest req : toCancel) {
+                notifyStudentAutoCancelled(req, req.getCourse(), req.getDecisionNote());
+            }
         }
-        log.info("Daily enrollment cleanup cancelled {} pending request(s)", toCancel.size());
-        return toCancel.size();
+        log.info("Daily enrollment cleanup processed {} request(s): {} waitlisted, {} cancelled",
+                toWaitlist.size() + toCancel.size(), toWaitlist.size(), toCancel.size());
+        return toCancel.size() + toWaitlist.size();
     }
 
     @Transactional

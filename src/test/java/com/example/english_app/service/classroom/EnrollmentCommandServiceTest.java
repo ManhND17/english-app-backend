@@ -39,6 +39,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -111,9 +112,9 @@ class EnrollmentCommandServiceTest {
         when(planAccessService.canAttend(10L, PlanName.PREMIUM)).thenReturn(true);
         when(courseStudentRepository.countByCourseIdAndStatus(20L, ClassStudentStatus.ACTIVE)).thenReturn(0L);
         when(courseStudentRepository.findByCourseIdAndStudentId(20L, 10L)).thenReturn(Optional.empty());
-        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatus(20L, 10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(eq(20L), eq(10L), anyCollection()))
                 .thenReturn(false);
-        when(enrollmentRequestRepository.countByStudentIdAndStatus(10L, EnrollmentRequestStatus.PENDING)).thenReturn(0L);
+        when(enrollmentRequestRepository.countByStudentIdAndStatusIn(eq(10L), anyCollection())).thenReturn(0L);
         when(enrollmentRequestRepository.saveAndFlush(any(EnrollmentRequest.class))).thenAnswer(inv -> {
             EnrollmentRequest r = inv.getArgument(0);
             r.setId(500L);
@@ -137,16 +138,16 @@ class EnrollmentCommandServiceTest {
         when(planAccessService.canAttend(10L, PlanName.PREMIUM)).thenReturn(true);
         when(courseStudentRepository.countByCourseIdAndStatus(20L, ClassStudentStatus.ACTIVE)).thenReturn(0L);
         when(courseStudentRepository.findByCourseIdAndStudentId(20L, 10L)).thenReturn(Optional.empty());
-        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatus(20L, 10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(eq(20L), eq(10L), anyCollection()))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> service.createRequest(10L, 20L, null))
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENROLLMENT_REQUEST_EXISTS));
 
-        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatus(20L, 10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(eq(20L), eq(10L), anyCollection()))
                 .thenReturn(false);
-        when(enrollmentRequestRepository.countByStudentIdAndStatus(10L, EnrollmentRequestStatus.PENDING)).thenReturn(3L);
+        when(enrollmentRequestRepository.countByStudentIdAndStatusIn(eq(10L), anyCollection())).thenReturn(3L);
 
         assertThatThrownBy(() -> service.createRequest(10L, 20L, null))
                 .isInstanceOfSatisfying(AppException.class,
@@ -227,7 +228,7 @@ class EnrollmentCommandServiceTest {
 
         assertThat(formerInactive.getStatus()).isEqualTo(ClassStudentStatus.ACTIVE);
         assertThat(formerInactive.getJoinedAt()).isNotNull();
-        verify(lifecycleService).cancelPendingForCourse(course, 1L, EnrollmentLifecycleService.REASON_COURSE_FULL);
+        verify(lifecycleService).waitlistPendingForCourse(course, 1L, EnrollmentLifecycleService.REASON_COURSE_FULL);
 
         // Concurrent second admin sees request auto-cancelled with REASON_COURSE_FULL -> returns COURSE_FULL (9409)
         EnrollmentRequest loserReq = pendingRequest(503L);

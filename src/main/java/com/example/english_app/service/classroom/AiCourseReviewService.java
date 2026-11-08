@@ -29,7 +29,7 @@ public class AiCourseReviewService {
     @AllArgsConstructor
     @Builder
     public static class AiDraftReviewPayload {
-        private Integer overallRating;
+        private Short overallRating;
         private Map<String, Integer> skillRatings;
         private String commentText;
     }
@@ -115,7 +115,7 @@ public class AiCourseReviewService {
                     });
                 }
                 AiDraftReviewPayload parsed = AiDraftReviewPayload.builder()
-                        .overallRating(overallRating)
+                        .overallRating((short) overallRating)
                         .skillRatings(skillRatings)
                         .commentText(commentText)
                         .build();
@@ -132,16 +132,16 @@ public class AiCourseReviewService {
 
     private void normalizeRatings(AiDraftReviewPayload payload) {
         if (payload.getOverallRating() == null || payload.getOverallRating() < 1) {
-            payload.setOverallRating(1);
+            payload.setOverallRating((short) 1);
         } else if (payload.getOverallRating() > 5) {
-            payload.setOverallRating(5);
+            payload.setOverallRating((short) 5);
         }
 
         if (payload.getSkillRatings() == null) {
             payload.setSkillRatings(new LinkedHashMap<>());
         }
         for (String skill : List.of("VOCABULARY", "SPEAKING", "PRONUNCIATION", "READING", "LISTENING", "GRAMMAR")) {
-            int rating = payload.getSkillRatings().getOrDefault(skill, payload.getOverallRating());
+            int rating = payload.getSkillRatings().getOrDefault(skill, (int) payload.getOverallRating());
             payload.getSkillRatings().put(skill, Math.max(1, Math.min(5, rating)));
         }
     }
@@ -207,7 +207,7 @@ public class AiCourseReviewService {
         sb.append("- Kế hoạch tiếp theo: Hãy tiếp tục duy trì ít nhất 15-20 phút học mỗi ngày và tích cực tham gia các buổi luyện nói để tự tin hơn nhé. Chúc em học tốt!");
 
         return AiDraftReviewPayload.builder()
-                .overallRating(rating)
+                .overallRating((short) rating)
                 .skillRatings(skillRatings)
                 .commentText(sb.toString())
                 .build();

@@ -58,6 +58,9 @@ public class CourseWeekActivity {
     @Column(columnDefinition = "TEXT")
     private String note;
 
+    @Column(name = "custom_deadline_at")
+    private LocalDateTime customDeadlineAt;
+
     @Column(name = "live_starts_at")
     private LocalTime liveStartsAt;
 

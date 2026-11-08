@@ -324,7 +324,7 @@ public class CourseStudentService {
                 : classroomProperties.getDefaultMaxStudents();
         long activeCount = courseStudentRepository.countByCourseIdAndStatus(course.getId(), ClassStudentStatus.ACTIVE);
         if (activeCount >= maxStudents) {
-            enrollmentLifecycleService.cancelPendingForCourse(
+            enrollmentLifecycleService.waitlistPendingForCourse(
                     course, actorId, EnrollmentLifecycleService.REASON_COURSE_FULL);
         }
     }

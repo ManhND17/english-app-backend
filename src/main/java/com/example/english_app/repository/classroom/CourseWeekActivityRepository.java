@@ -58,5 +58,17 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
             @Param("startsAt") LocalDateTime startsAt,
             @Param("endsAt") LocalDateTime endsAt,
             @Param("excludeId") Long excludeId);
+
+    @Query("""
+        SELECT COUNT(a) > 0 FROM CourseWeekActivity a
+        JOIN a.week w
+        JOIN w.course c
+        JOIN CourseStudent cs ON cs.course.id = c.id
+        WHERE cs.student.id = :studentId
+          AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE
+          AND (w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED OR c.status = com.example.english_app.entity.enums.CourseStatus.ENDED)
+          AND (a.refId = :refId OR a.grammarPointId = :refId)
+    """)
+    boolean existsInPublishedWeeksForStudent(@Param("studentId") Long studentId, @Param("refId") Long refId);
 }
 

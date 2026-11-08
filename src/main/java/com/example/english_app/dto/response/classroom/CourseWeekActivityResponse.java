@@ -26,6 +26,7 @@ public class CourseWeekActivityResponse {
     private List<Long> materialIds;
     private String title;
     private String note;
+    private LocalDateTime customDeadlineAt;
     private LocalTime liveStartsAt;
     private Short liveDurationMinutes;
     private String liveMeetingUrl;

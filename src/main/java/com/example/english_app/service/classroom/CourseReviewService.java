@@ -58,7 +58,7 @@ public class CourseReviewService {
         List<CourseReview> reviews;
         if (periodType != null && periodIndex != null) {
             reviews = courseReviewRepository.findByCourseIdAndPeriodTypeAndPeriodIndexOrderByStudentIdAsc(
-                    courseId, periodType, periodIndex);
+                    courseId, periodType, periodIndex.shortValue());
         } else {
             reviews = courseReviewRepository.findByCourseIdOrderByPeriodTypeAscPeriodIndexAscStudentIdAsc(courseId);
         }
@@ -85,7 +85,7 @@ public class CourseReviewService {
             if (request.getOverallRating() < 1 || request.getOverallRating() > 5) {
                 throw ErrorCode.REVIEW_RATING_INVALID.toException();
             }
-            review.setOverallRating(request.getOverallRating());
+            review.setOverallRating(request.getOverallRating().shortValue());
         }
 
         if (request.getSkillRatings() != null) {
@@ -176,8 +176,9 @@ public class CourseReviewService {
             throw ErrorCode.REVIEW_NOT_ALLOWED.toException();
         }
 
+        Short targetPeriodIndex = request.getPeriodIndex() != null ? request.getPeriodIndex().shortValue() : null;
         List<CourseReview> reviews = courseReviewRepository.findByCourseIdAndPeriodTypeAndPeriodIndexOrderByStudentIdAsc(
-                courseId, request.getPeriodType(), request.getPeriodIndex());
+                courseId, request.getPeriodType(), targetPeriodIndex);
 
         if (request.getStudentIds() != null && !request.getStudentIds().isEmpty()) {
             Set<Long> targetIds = new HashSet<>(request.getStudentIds());
@@ -217,7 +218,7 @@ public class CourseReviewService {
                     .studentId(r.getStudent().getId())
                     .studentName(r.getStudent().getFullName())
                     .periodType(r.getPeriodType())
-                    .periodIndex(r.getPeriodIndex())
+                    .periodIndex(r.getPeriodIndex() != null ? r.getPeriodIndex().intValue() : null)
                     .dueAt(r.getDueAt())
                     .daysOverdue(daysOverdue)
                     .build();
@@ -253,12 +254,12 @@ public class CourseReviewService {
                 .studentEmail(student.getEmail())
                 .studentAvatarUrl(student.getAvatarUrl())
                 .periodType(review.getPeriodType())
-                .periodIndex(review.getPeriodIndex())
+                .periodIndex(review.getPeriodIndex() != null ? review.getPeriodIndex().intValue() : null)
                 .periodStart(review.getPeriodStart())
                 .periodEnd(review.getPeriodEnd())
                 .dueAt(review.getDueAt())
                 .status(review.getStatus())
-                .overallRating(review.getOverallRating())
+                .overallRating(review.getOverallRating() != null ? review.getOverallRating().intValue() : null)
                 .skillRatings(review.getSkillRatings())
                 .commentText(review.getCommentText())
                 .commentAudioUrl(review.getCommentAudioUrl())

@@ -154,7 +154,7 @@ public class AssignmentService {
             Pageable pageable) {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
-        courseAccessService.requireActiveStudent(studentId, course);
+        courseAccessService.requireAlumniViewer(studentId, course);
         Page<Assignment> pageResult = assignmentRepository.findOpenByCourseIdWithKeyword(courseId, keyword, pageable);
         return toStudentPage(studentId, pageResult, false);
     }

@@ -71,14 +71,20 @@ public class AssignmentSubmissionService {
         if (!assignment.getCourse().getId().equals(courseId)) {
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
         }
+        LocalDateTime now = LocalDateTime.now();
         if (assignment.getCourse().getStatus() == CourseStatus.ENDED) {
-            throw ErrorCode.COURSE_CLOSED.toException();
+            AssignmentExtension approvedExt = extensionRepository
+                    .findByAssignmentIdAndStudentIdAndStatus(assignmentId, studentId, AssignmentExtensionStatus.APPROVED)
+                    .orElse(null);
+            if (approvedExt == null || approvedExt.getRequestedDeadline() == null || now.isAfter(approvedExt.getRequestedDeadline())) {
+                throw ErrorCode.COURSE_CLOSED.toException();
+            }
         }
 
         User student = userRepository.findById(studentId)
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
 
-        courseAccessService.requireActiveStudent(student.getId(), assignment.getCourse());
+        courseAccessService.requireAlumniViewer(student.getId(), assignment.getCourse());
         if (!assignment.isOpenAt(LocalDateTime.now())) {
             // Not open yet: to the student it does not exist.
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
@@ -127,8 +133,14 @@ public class AssignmentSubmissionService {
                     .map(CourseStudent::getJoinedAt)
                     .map(LocalDateTime::toLocalDate)
                     .orElse(null);
-            if (studentJoinedDate != null && activityDate.isBefore(studentJoinedDate)) {
-                late = false;
+            if (studentJoinedDate != null) {
+                boolean joinedLateInWeek = studentJoinedDate.getDayOfWeek().getValue() >= 5;
+                if (activityDate.isBefore(studentJoinedDate)
+                        || (joinedLateInWeek && !submittedAt.toLocalDate().isAfter(studentJoinedDate.plusDays(7)))) {
+                    late = false;
+                } else {
+                    late = submittedAt.toLocalDate().isAfter(activityDate);
+                }
             } else {
                 late = submittedAt.toLocalDate().isAfter(activityDate);
             }
@@ -325,7 +337,7 @@ public class AssignmentSubmissionService {
         if (!assignment.getCourse().getId().equals(courseId)) {
             throw ErrorCode.ASSIGNMENT_NOT_FOUND.toException();
         }
-        courseAccessService.requireActiveStudent(studentId, assignment.getCourse());
+        courseAccessService.requireAlumniViewer(studentId, assignment.getCourse());
         AssignmentSubmission submission = submissionRepository.findByAssignmentIdAndStudentId(assignmentId, studentId)
                 .orElseThrow(() -> ErrorCode.SUBMISSION_NOT_FOUND.toException());
         AssignmentSubmissionResponse response = classroomMapper.toAssignmentSubmissionResponse(submission);

@@ -88,7 +88,7 @@ class CourseReviewServiceTest {
                 .course(proMaxCourse)
                 .student(student)
                 .periodType(CourseReviewPeriodType.WEEK)
-                .periodIndex(1)
+                .periodIndex((short) 1)
                 .periodStart(LocalDate.now().minusDays(7))
                 .periodEnd(LocalDate.now().minusDays(1))
                 .dueAt(LocalDateTime.now().plusDays(2))
@@ -132,7 +132,7 @@ class CourseReviewServiceTest {
     @Test
     @DisplayName("publishReview: Successfully publishes review and enqueues notification")
     void publishReview_success() {
-        pendingReview.setOverallRating(5);
+        pendingReview.setOverallRating((short) 5);
         pendingReview.setCommentText("Học viên xuất sắc, phát âm chuẩn.");
 
         when(courseRepository.findById(1L)).thenReturn(Optional.of(proMaxCourse));

@@ -42,7 +42,7 @@ public class CourseReview {
     private CourseReviewPeriodType periodType;
 
     @Column(name = "period_index", nullable = false)
-    private Integer periodIndex;
+    private Short periodIndex;
 
     @Column(name = "period_start", nullable = false)
     private LocalDate periodStart;
@@ -59,7 +59,7 @@ public class CourseReview {
     private CourseReviewStatus status = CourseReviewStatus.PENDING;
 
     @Column(name = "overall_rating")
-    private Integer overallRating;
+    private Short overallRating;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "skill_ratings", columnDefinition = "jsonb")

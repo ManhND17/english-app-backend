@@ -93,6 +93,7 @@ public class CourseActivityService {
                 .materialIds(request.getMaterialIds())
                 .title(request.getTitle())
                 .note(request.getNote())
+                .customDeadlineAt(request.getCustomDeadlineAt())
                 .liveStartsAt(request.getLiveStartsAt())
                 .liveDurationMinutes(request.getLiveDurationMinutes())
                 .liveMeetingUrl(request.getLiveMeetingUrl())
@@ -159,6 +160,7 @@ public class CourseActivityService {
         activity.setMaterialIds(request.getMaterialIds());
         activity.setTitle(request.getTitle());
         activity.setNote(request.getNote());
+        activity.setCustomDeadlineAt(request.getCustomDeadlineAt());
         activity.setLiveStartsAt(request.getLiveStartsAt());
         activity.setLiveDurationMinutes(request.getLiveDurationMinutes());
         activity.setLiveMeetingUrl(request.getLiveMeetingUrl());
@@ -171,6 +173,9 @@ public class CourseActivityService {
         if (assignment != null) {
             assignment.setTitle(activity.getTitle());
             assignment.setDescription(activity.getNote());
+            if (activity.getCustomDeadlineAt() != null && !assignmentSubmissionRepository.existsByAssignmentId(assignment.getId())) {
+                assignment.setDeadlineAt(activity.getCustomDeadlineAt());
+            }
             assignmentRepository.save(assignment);
         }
 

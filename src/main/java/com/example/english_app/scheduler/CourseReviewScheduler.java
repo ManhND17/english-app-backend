@@ -78,7 +78,7 @@ public class CourseReviewScheduler {
                 }
                 LocalDate weekEnd = week.getStartDate().plusDays(6);
                 if (weekEnd.isBefore(today)) {
-                    int weekNum = week.getWeekNumber();
+                    short weekNum = week.getWeekNumber();
                     LocalDateTime dueAt = weekEnd.atTime(23, 59, 59).plusDays(dueDays);
 
                     for (CourseStudent cs : activeStudents) {
@@ -106,7 +106,7 @@ public class CourseReviewScheduler {
 
                     // 2. 4-Week Block reviews (end of week 4, 8, 12...)
                     if (weekNum % 4 == 0) {
-                        int blockIndex = weekNum / 4;
+                        short blockIndex = (short) (weekNum / 4);
                         short startWeekNum = (short) (weekNum - 3);
                         Optional<CourseWeek> startWeekOpt = courseWeekRepository
                                 .findByCourseIdAndWeekNumber(course.getId(), startWeekNum);
@@ -147,7 +147,7 @@ public class CourseReviewScheduler {
                 for (CourseStudent cs : activeStudents) {
                     User student = cs.getStudent();
                     if (!courseReviewRepository.existsByCourseIdAndStudentIdAndPeriodTypeAndPeriodIndex(
-                            course.getId(), student.getId(), CourseReviewPeriodType.FINAL, 1)) {
+                            course.getId(), student.getId(), CourseReviewPeriodType.FINAL, (short) 1)) {
 
                         Map<String, Object> stats = courseReviewStatsService.aggregatePeriodStats(
                                 course.getId(), student.getId(), course.getStartDate(), course.getEndDate());
@@ -156,7 +156,7 @@ public class CourseReviewScheduler {
                                 .course(course)
                                 .student(student)
                                 .periodType(CourseReviewPeriodType.FINAL)
-                                .periodIndex(1)
+                                .periodIndex((short) 1)
                                 .periodStart(course.getStartDate())
                                 .periodEnd(course.getEndDate())
                                 .dueAt(dueAt)

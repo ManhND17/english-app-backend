@@ -69,7 +69,7 @@ public class EnrollmentCommandService {
         if (!request.getStudent().getId().equals(studentId)) {
             throw ErrorCode.ACCESS_DENIED.toException();
         }
-        if (request.getStatus() != EnrollmentRequestStatus.PENDING) {
+        if (request.getStatus() != EnrollmentRequestStatus.PENDING && request.getStatus() != EnrollmentRequestStatus.WAITLISTED) {
             throw ErrorCode.ENROLLMENT_REQUEST_NOT_PENDING.toException();
         }
 
@@ -104,7 +104,7 @@ public class EnrollmentCommandService {
                 && EnrollmentLifecycleService.REASON_COURSE_FULL.equals(request.getDecisionNote())) {
             throw ErrorCode.COURSE_FULL.toException();
         }
-        if (request.getStatus() != EnrollmentRequestStatus.PENDING) {
+        if (request.getStatus() != EnrollmentRequestStatus.PENDING && request.getStatus() != EnrollmentRequestStatus.WAITLISTED) {
             throw ErrorCode.ENROLLMENT_REQUEST_NOT_PENDING.toException();
         }
 
@@ -140,7 +140,7 @@ public class EnrollmentCommandService {
 
         long activeAfter = courseStudentRepository.countByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE);
         if (activeAfter >= eligibilityService.effectiveMaxStudents(course)) {
-            lifecycleService.cancelPendingForCourse(course, adminId, EnrollmentLifecycleService.REASON_COURSE_FULL);
+            lifecycleService.waitlistPendingForCourse(course, adminId, EnrollmentLifecycleService.REASON_COURSE_FULL);
         }
         return toResponse(saved, course, student);
     }
@@ -149,7 +149,7 @@ public class EnrollmentCommandService {
     public EnrollmentRequestResponse rejectRequest(Long requestId, Long adminId, RejectEnrollmentRequest body) {
         EnrollmentRequest request = enrollmentRequestRepository.findByIdForUpdate(requestId)
                 .orElseThrow(ErrorCode.ENROLLMENT_REQUEST_NOT_FOUND::toException);
-        if (request.getStatus() != EnrollmentRequestStatus.PENDING) {
+        if (request.getStatus() != EnrollmentRequestStatus.PENDING && request.getStatus() != EnrollmentRequestStatus.WAITLISTED) {
             throw ErrorCode.ENROLLMENT_REQUEST_NOT_PENDING.toException();
         }
         User admin = userRepository.findById(adminId)

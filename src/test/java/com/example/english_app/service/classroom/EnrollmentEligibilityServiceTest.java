@@ -30,6 +30,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -164,9 +166,9 @@ class EnrollmentEligibilityServiceTest {
 
         when(courseStudentRepository.findByCourseIdAndStudentId(20L, 10L))
                 .thenReturn(Optional.of(CourseStudent.builder().status(ClassStudentStatus.INACTIVE).build()));
-        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatus(20L, 10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(eq(20L), eq(10L), anyCollection()))
                 .thenReturn(false);
-        when(enrollmentRequestRepository.countByStudentIdAndStatus(10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.countByStudentIdAndStatusIn(eq(10L), anyCollection()))
                 .thenReturn(0L);
 
         service.requireEligibleForRequest(student, course, today);
@@ -177,16 +179,16 @@ class EnrollmentEligibilityServiceTest {
         when(planAccessService.canAttend(10L, PlanName.PREMIUM)).thenReturn(true);
         when(courseStudentRepository.countByCourseIdAndStatus(20L, ClassStudentStatus.ACTIVE)).thenReturn(0L);
         when(courseStudentRepository.findByCourseIdAndStudentId(20L, 10L)).thenReturn(Optional.empty());
-        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatus(20L, 10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(eq(20L), eq(10L), anyCollection()))
                 .thenReturn(true);
 
         assertThatThrownBy(() -> service.requireEligibleForRequest(student, course, today))
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENROLLMENT_REQUEST_EXISTS));
 
-        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatus(20L, 10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(eq(20L), eq(10L), anyCollection()))
                 .thenReturn(false);
-        when(enrollmentRequestRepository.countByStudentIdAndStatus(10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.countByStudentIdAndStatusIn(eq(10L), anyCollection()))
                 .thenReturn(3L);
 
         assertThatThrownBy(() -> service.requireEligibleForRequest(student, course, today))

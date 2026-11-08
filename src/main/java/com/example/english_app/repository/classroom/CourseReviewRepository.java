@@ -17,13 +17,13 @@ import java.util.Optional;
 public interface CourseReviewRepository extends JpaRepository<CourseReview, Long> {
 
     Optional<CourseReview> findByCourseIdAndStudentIdAndPeriodTypeAndPeriodIndex(
-            Long courseId, Long studentId, CourseReviewPeriodType periodType, Integer periodIndex);
+            Long courseId, Long studentId, CourseReviewPeriodType periodType, Short periodIndex);
 
     boolean existsByCourseIdAndStudentIdAndPeriodTypeAndPeriodIndex(
-            Long courseId, Long studentId, CourseReviewPeriodType periodType, Integer periodIndex);
+            Long courseId, Long studentId, CourseReviewPeriodType periodType, Short periodIndex);
 
     List<CourseReview> findByCourseIdAndPeriodTypeAndPeriodIndexOrderByStudentIdAsc(
-            Long courseId, CourseReviewPeriodType periodType, Integer periodIndex);
+            Long courseId, CourseReviewPeriodType periodType, Short periodIndex);
 
     List<CourseReview> findByCourseIdOrderByPeriodTypeAscPeriodIndexAscStudentIdAsc(Long courseId);
 
