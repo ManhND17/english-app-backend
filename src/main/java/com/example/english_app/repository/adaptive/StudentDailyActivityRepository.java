@@ -39,6 +39,24 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
             @Param("estimatedSeconds") int estimatedSeconds,
             @Param("updatedAt") LocalDateTime updatedAt);
 
+    /** XP-only upsert: leaves activity_count untouched so an XP award alone never counts as a study session. */
+    @Modifying
+    @Query(value = """
+            INSERT INTO student_daily_activity (
+                student_id, activity_date, measured_seconds,
+                estimated_seconds, activity_count, xp_earned, updated_at)
+            VALUES (:studentId, :activityDate, 0, 0, 0, :xp, :updatedAt)
+            ON CONFLICT (student_id, activity_date)
+            DO UPDATE SET
+                xp_earned = student_daily_activity.xp_earned + EXCLUDED.xp_earned,
+                updated_at = EXCLUDED.updated_at
+            """, nativeQuery = true)
+    int addXp(
+            @Param("studentId") Long studentId,
+            @Param("activityDate") LocalDate activityDate,
+            @Param("xp") int xp,
+            @Param("updatedAt") LocalDateTime updatedAt);
+
     @Query("SELECT COALESCE(SUM(s.measuredSeconds + s.estimatedSeconds), 0L) / 60 FROM StudentDailyActivity s WHERE s.studentId = :studentId")
     Long sumTotalStudyMinutesByStudentId(@Param("studentId") Long studentId);
 
@@ -49,6 +67,17 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
             GROUP BY s.studentId
             """)
     java.util.List<StudentStudyMinutesProjection> sumTotalStudyMinutesByStudentIdIn(@Param("studentIds") java.util.Collection<Long> studentIds);
+
+    @Query("""
+            SELECT s.studentId AS studentId, (COALESCE(SUM(s.measuredSeconds + s.estimatedSeconds), 0L) / 60) AS totalStudyMinutes
+            FROM StudentDailyActivity s
+            WHERE s.studentId IN :studentIds AND s.activityDate >= :from AND s.activityDate <= :to
+            GROUP BY s.studentId
+            """)
+    java.util.List<StudentStudyMinutesProjection> sumStudyMinutesByStudentIdInBetween(
+            @Param("studentIds") java.util.Collection<Long> studentIds,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
 
     interface StudentStudyMinutesProjection {
         Long getStudentId();

@@ -81,6 +81,7 @@ public class GameficationService {
     private final LearningActivityEvents learningActivityEvents;
     private final StudentDailyActivityRepository studentDailyActivityRepository;
     private final CourseContentAccess courseContentAccess;
+    private final XpLedgerService xpLedgerService;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -144,7 +145,7 @@ public class GameficationService {
         };
 
         // Atomic statements: a concurrent reward (mini-game, speaking, IPA) is never overwritten.
-        studentStatRepository.addXp(user.getId(), xpEarned);
+        xpLedgerService.award(user.getId(), xpEarned);
         studentStatRepository.recordActivityDay(user.getId(), LocalDate.now(AppTimeZone.ZONE));
         StudentStat stat = studentStatRepository.findByStudentId(user.getId())
                 .orElseThrow(() -> new IllegalStateException("student_stats row missing after addXp"));

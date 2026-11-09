@@ -156,7 +156,7 @@ class CourseLeaderboardServiceTest {
         when(projD.getStudentId()).thenReturn(4L);
         when(projD.getTotalStudyMinutes()).thenReturn(150L);
 
-        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentIdIn(any()))
+        when(studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(any(), any(), any()))
                 .thenReturn(List.of(projA, projB, projC, projD));
 
         CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(100L, CourseLeaderboardPeriod.COURSE, null, 1L);
@@ -201,7 +201,7 @@ class CourseLeaderboardServiceTest {
         when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(List.of(csA, csB));
         when(courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(100L)).thenReturn(List.of());
         when(assignmentRepository.findAllByCourseId(100L)).thenReturn(List.of());
-        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentIdIn(any())).thenReturn(List.of());
+        when(studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(any(), any(), any())).thenReturn(List.of());
 
         // Viewer is Student A (id = 1L)
         CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(100L, CourseLeaderboardPeriod.COURSE, null, 1L);
@@ -210,13 +210,13 @@ class CourseLeaderboardServiceTest {
         // Student A (viewer): not masked
         CourseLeaderboardEntryResponse entryA = rankings.stream().filter(r -> r.getStudentId().equals(1L)).findFirst().orElseThrow();
         assertEquals("Nguyen Van An", entryA.getDisplayName());
-        assertEquals("an@gmail.com", entryA.getEmail());
+        assertNull(entryA.getEmail());
         assertTrue(entryA.getIsCurrentViewer());
 
         // Student B (peer): masked!
         CourseLeaderboardEntryResponse entryB = rankings.stream().filter(r -> r.getStudentId().equals(2L)).findFirst().orElseThrow();
         assertEquals("T. T. Binh", entryB.getDisplayName());
-        assertEquals("bi***@gmail.com", entryB.getEmail());
+        assertNull(entryB.getEmail());
         assertNull(entryB.getAvatarUrl());
         assertFalse(entryB.getIsCurrentViewer());
     }
@@ -234,7 +234,7 @@ class CourseLeaderboardServiceTest {
         when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(List.of(csA));
         when(courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(100L)).thenReturn(List.of());
         when(assignmentRepository.findAllByCourseId(100L)).thenReturn(List.of());
-        when(studentDailyActivityRepository.sumTotalStudyMinutesByStudentIdIn(any())).thenReturn(List.of());
+        when(studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(any(), any(), any())).thenReturn(List.of());
 
         CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(100L, CourseLeaderboardPeriod.COURSE, null, 999L);
 

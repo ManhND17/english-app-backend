@@ -51,11 +51,12 @@ class GameficationServiceTest {
     private final CourseStudentRepository courseStudentRepository = mock(CourseStudentRepository.class);
     private final SyllabusItemRepository syllabusItemRepository = mock(SyllabusItemRepository.class);
     private final StudentStatRepository studentStatRepository = mock(StudentStatRepository.class);
+    private final XpLedgerService xpLedger = mock(XpLedgerService.class);
     private final StudentDailyActivityRepository studentDailyActivityRepository = mock(StudentDailyActivityRepository.class);
     private final GameficationService service = new GameficationService(studentStatRepository,
             progressRepository, vocabularyRepository, userRepository, courseStudentRepository, syllabusItemRepository,
             mock(IdempotencyKeyRepository.class), mock(VocabularyService.class), mock(LearningActivityEvents.class),
-            studentDailyActivityRepository, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
+            studentDailyActivityRepository, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger);
 
     private final LocalDate today = LocalDate.now(AppTimeZone.ZONE);
 

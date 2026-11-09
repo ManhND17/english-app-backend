@@ -61,6 +61,7 @@ public class MinigameRoundService {
     private final TopicProgressService topicProgressService;
     private final LearningActivityEvents learningActivityEvents;
     private final CourseContentAccess courseContentAccess;
+    private final XpLedgerService xpLedgerService;
 
     /** Starts a round of the word, or returns the student's open round of it so it can be continued. */
     @Transactional
@@ -150,7 +151,7 @@ public class MinigameRoundService {
         roundRepository.save(round);
 
         // Atomic statements: a concurrent reward (flashcards, speaking, IPA) is never overwritten.
-        studentStatRepository.addXp(student.getId(), xp);
+        xpLedgerService.award(student.getId(), xp);
         studentStatRepository.recordActivityDay(student.getId(), LocalDate.now(AppTimeZone.ZONE));
         return answerResult(question, questions, studentStat(student));
     }

@@ -154,7 +154,7 @@ public class CourseLeaderboardService {
 
         // Query study minutes in period
         List<StudentDailyActivityRepository.StudentStudyMinutesProjection> studyMinutesProjections =
-                studentDailyActivityRepository.sumTotalStudyMinutesByStudentIdIn(studentIds);
+                studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(studentIds, startDate, endDate);
         Map<Long, Long> studyMinutesMap = studyMinutesProjections.stream()
                 .collect(Collectors.toMap(
                         StudentDailyActivityRepository.StudentStudyMinutesProjection::getStudentId,
@@ -235,11 +235,11 @@ public class CourseLeaderboardService {
             // Anonymization check: teachers and admins always see full student names
             if (!showNames && viewerId != null && !isCurrentViewer && !isStaff) {
                 displayName = maskName(student.getFullName());
-                email = maskEmail(student.getEmail());
+                email = null;
                 avatarUrl = null;
             } else {
                 displayName = student.getFullName() != null ? student.getFullName() : student.getEmail();
-                email = student.getEmail();
+                email = isStaff ? student.getEmail() : null;
                 avatarUrl = student.getAvatarUrl();
             }
 
@@ -275,7 +275,9 @@ public class CourseLeaderboardService {
         // Assign rank & badges
         for (int i = 0; i < entries.size(); i++) {
             CourseLeaderboardEntryResponse entry = entries.get(i);
-            int rank = i + 1;
+            // Competition ranking (1, 2, 2, 4): equal standings share a rank so badges never depend on sort order.
+            boolean tiedWithPrevious = i > 0 && hasSameStanding(entries.get(i - 1), entry);
+            int rank = tiedWithPrevious ? entries.get(i - 1).getRank() : i + 1;
             entry.setRank(rank);
 
             if (rank == 1 && entry.getSubmittedCount() > 0) {
@@ -305,6 +307,13 @@ public class CourseLeaderboardService {
                 .build();
     }
 
+    private static boolean hasSameStanding(CourseLeaderboardEntryResponse a, CourseLeaderboardEntryResponse b) {
+        return a.getSubmittedCount() == b.getSubmittedCount()
+                && Double.compare(a.getAverageScore(), b.getAverageScore()) == 0
+                && a.getStudyMinutes() == b.getStudyMinutes()
+                && Objects.equals(a.getLastSubmittedAt(), b.getLastSubmittedAt());
+    }
+
     private static double round(double value, int places) {
         if (Double.isNaN(value) || Double.isInfinite(value)) return 0.0;
         return BigDecimal.valueOf(value).setScale(places, RoundingMode.HALF_UP).doubleValue();
@@ -320,14 +329,5 @@ public class CourseLeaderboardService {
         }
         sb.append(parts[parts.length - 1]);
         return sb.toString();
-    }
-
-    private static String maskEmail(String email) {
-        if (email == null || !email.contains("@")) return "***@***";
-        int atIdx = email.indexOf('@');
-        String namePart = email.substring(0, atIdx);
-        String domainPart = email.substring(atIdx);
-        if (namePart.length() <= 2) return namePart.charAt(0) + "***" + domainPart;
-        return namePart.substring(0, 2) + "***" + domainPart;
     }
 }

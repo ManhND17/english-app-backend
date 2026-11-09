@@ -1,7 +1,7 @@
 package com.example.english_app.scheduler;
 
 import com.example.english_app.entity.ipa.FailedJob;
-import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.repository.ipa.FailedJobRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +28,7 @@ import java.util.List;
 public class FailedJobReprocessScheduler {
 
     private final FailedJobRepository   failedJobRepository;
-    private final StudentStatRepository studentStatRepository;
+    private final XpLedgerService xpLedgerService;
 
     /**
      * Chạy lúc 02:00 AM mỗi ngày — cron expression: "0 0 2 * * *"
@@ -71,7 +71,7 @@ public class FailedJobReprocessScheduler {
         int xpReward = extractXpFromPayload(job.getPayloadJson());
 
         // One atomic statement (creates the row if missing): never overwrites XP added concurrently elsewhere.
-        studentStatRepository.addXp(studentId, xpReward);
+        xpLedgerService.award(studentId, xpReward);
 
         // Mark as PROCESSED
         job.setStatus("PROCESSED");
