@@ -149,7 +149,8 @@ class EnrollmentLifecycleServiceTest {
                 .id(301L).course(premiumCourse).student(student).status(EnrollmentRequestStatus.PENDING).build();
         EnrollmentRequest proMaxReq = EnrollmentRequest.builder()
                 .id(302L).course(proMaxCourse).student(student).status(EnrollmentRequestStatus.PENDING).build();
-        when(enrollmentRequestRepository.findByStudentIdAndStatus(10L, EnrollmentRequestStatus.PENDING))
+        when(enrollmentRequestRepository.findByStudentIdAndStatusIn(10L,
+                List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED)))
                 .thenReturn(List.of(premiumReq, proMaxReq));
         when(planAccessService.currentPlan(10L)).thenReturn(PlanName.PREMIUM);
 
@@ -182,7 +183,7 @@ class EnrollmentLifecycleServiceTest {
     }
 
     @Test
-    void runDailyCleanupCancelsEndedFullAndPlanLostRequestsAndKeepsValidOnes() {
+    void runDailyCleanupCancelsEndedAndPlanLostWaitlistsFullAndKeepsValidOnes() {
         LocalDate today = LocalDate.now(AppTimeZone.ZONE);
         Course ended = Course.builder().id(23L).name("Ended").requiredPlan(PlanName.PREMIUM)
                 .status(CourseStatus.ENDED).maxStudents((short) 30).isActive(true).build();
@@ -209,7 +210,7 @@ class EnrollmentLifecycleServiceTest {
         assertThat(cancelled).isEqualTo(3);
         assertThat(endedReq.getStatus()).isEqualTo(EnrollmentRequestStatus.CANCELLED);
         assertThat(endedReq.getDecisionNote()).isEqualTo(EnrollmentLifecycleService.REASON_COURSE_CLOSED);
-        assertThat(fullReq.getStatus()).isEqualTo(EnrollmentRequestStatus.CANCELLED);
+        assertThat(fullReq.getStatus()).isEqualTo(EnrollmentRequestStatus.WAITLISTED);
         assertThat(fullReq.getDecisionNote()).isEqualTo(EnrollmentLifecycleService.REASON_COURSE_FULL);
         assertThat(lostPlanReq.getStatus()).isEqualTo(EnrollmentRequestStatus.CANCELLED);
         assertThat(lostPlanReq.getDecisionNote()).isEqualTo(EnrollmentLifecycleService.REASON_PLAN_LOST);
