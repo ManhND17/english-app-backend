@@ -102,7 +102,7 @@
         <dependency>
             <groupId>com.cloudinary</groupId>
             <artifactId>cloudinary-http44</artifactId>
-            <version>1.38.0</version>
+            <version>1.39.0</version>
         </dependency>
 
         <!-- Azure Blob Storage for production audio/media storage -->
