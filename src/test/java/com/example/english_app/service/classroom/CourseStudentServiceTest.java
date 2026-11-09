@@ -272,7 +272,7 @@ class CourseStudentServiceTest {
     }
 
     @Test
-    void addStudentReactivatesInactiveRecordAndCancelsPendingWhenCourseFillsLastSeat() {
+    void addStudentReactivatesInactiveRecordAndWaitlistsPendingWhenCourseFillsLastSeat() {
         User teacher = User.builder().id(3L).fullName("Co Giao").build();
         Course course = Course.builder().id(10L).name("IELTS B1").teacher(teacher)
                 .isActive(true).requiredPlan(PlanName.PREMIUM).maxStudents((short) 2).build();
@@ -291,7 +291,7 @@ class CourseStudentServiceTest {
         assertEquals(ClassStudentStatus.ACTIVE, existing.getStatus());
         verify(enrollmentLifecycleService).completePendingOnDirectAdd(10L, 7L, 2L);
         verify(enrollmentLifecycleService).notifyTeacherStudentJoined(eq(course), eq(student), any());
-        verify(enrollmentLifecycleService).cancelPendingForCourse(
+        verify(enrollmentLifecycleService).waitlistPendingForCourse(
                 course, 2L, EnrollmentLifecycleService.REASON_COURSE_FULL);
     }
 

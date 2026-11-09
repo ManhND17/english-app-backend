@@ -1,5 +1,6 @@
 package com.example.english_app.service.subscription;
 
+import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.subscription.GrantSubscriptionRequest;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionResponse;
 import com.example.english_app.entity.enums.PlanName;
@@ -98,7 +99,7 @@ class AdminSubscriptionServiceTest {
         AdminSubscriptionResponse cancelled = service.cancel(5L);
 
         assertThat(granted.getStatus()).isEqualTo(SubscriptionStatus.CANCELLED);
-        assertThat(granted.getEndDate()).isBeforeOrEqualTo(LocalDateTime.now().plusMinutes(1));
+        assertThat(granted.getEndDate()).isBeforeOrEqualTo(LocalDateTime.now(AppTimeZone.ZONE).plusMinutes(1));
         assertThat(cancelled.state()).isEqualTo("CANCELLED");
         verify(enrollmentLifecycle).cancelIneligiblePendingForStudent(7L);
     }
