@@ -5,6 +5,7 @@ import com.example.english_app.dto.response.classroom.CourseLeaderboardResponse;
 import com.example.english_app.entity.classroom.*;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
 import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.enums.CourseLeaderboardMetric;
 import com.example.english_app.entity.enums.CourseLeaderboardPeriod;
 import com.example.english_app.entity.enums.CourseWeekStatus;
 import com.example.english_app.entity.enums.Role;
@@ -140,23 +141,23 @@ class CourseLeaderboardServiceTest {
                 .thenReturn(List.of(subA1, subA2, subA3, subB1, subB2, subC1, subC2, subD1, subD2));
 
         // Mock study minutes projections
-        StudentDailyActivityRepository.StudentStudyMinutesProjection projA = mock(StudentDailyActivityRepository.StudentStudyMinutesProjection.class);
+        StudentDailyActivityRepository.CourseActivityTotals projA = mock(StudentDailyActivityRepository.CourseActivityTotals.class);
         when(projA.getStudentId()).thenReturn(1L);
-        when(projA.getTotalStudyMinutes()).thenReturn(100L);
+        when(projA.getStudyMinutes()).thenReturn(100L);
 
-        StudentDailyActivityRepository.StudentStudyMinutesProjection projB = mock(StudentDailyActivityRepository.StudentStudyMinutesProjection.class);
+        StudentDailyActivityRepository.CourseActivityTotals projB = mock(StudentDailyActivityRepository.CourseActivityTotals.class);
         when(projB.getStudentId()).thenReturn(2L);
-        when(projB.getTotalStudyMinutes()).thenReturn(200L);
+        when(projB.getStudyMinutes()).thenReturn(200L);
 
-        StudentDailyActivityRepository.StudentStudyMinutesProjection projC = mock(StudentDailyActivityRepository.StudentStudyMinutesProjection.class);
+        StudentDailyActivityRepository.CourseActivityTotals projC = mock(StudentDailyActivityRepository.CourseActivityTotals.class);
         when(projC.getStudentId()).thenReturn(3L);
-        when(projC.getTotalStudyMinutes()).thenReturn(150L);
+        when(projC.getStudyMinutes()).thenReturn(150L);
 
-        StudentDailyActivityRepository.StudentStudyMinutesProjection projD = mock(StudentDailyActivityRepository.StudentStudyMinutesProjection.class);
+        StudentDailyActivityRepository.CourseActivityTotals projD = mock(StudentDailyActivityRepository.CourseActivityTotals.class);
         when(projD.getStudentId()).thenReturn(4L);
-        when(projD.getTotalStudyMinutes()).thenReturn(150L);
+        when(projD.getStudyMinutes()).thenReturn(150L);
 
-        when(studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(any(), any(), any()))
+        when(studentDailyActivityRepository.sumCourseActivity(any(), any(), any()))
                 .thenReturn(List.of(projA, projB, projC, projD));
 
         CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(100L, CourseLeaderboardPeriod.COURSE, null, 1L);
@@ -201,7 +202,7 @@ class CourseLeaderboardServiceTest {
         when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(List.of(csA, csB));
         when(courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(100L)).thenReturn(List.of());
         when(assignmentRepository.findAllByCourseId(100L)).thenReturn(List.of());
-        when(studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(any(), any(), any())).thenReturn(List.of());
+        when(studentDailyActivityRepository.sumCourseActivity(any(), any(), any())).thenReturn(List.of());
 
         // Viewer is Student A (id = 1L)
         CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(100L, CourseLeaderboardPeriod.COURSE, null, 1L);
@@ -234,7 +235,7 @@ class CourseLeaderboardServiceTest {
         when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(List.of(csA));
         when(courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(100L)).thenReturn(List.of());
         when(assignmentRepository.findAllByCourseId(100L)).thenReturn(List.of());
-        when(studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(any(), any(), any())).thenReturn(List.of());
+        when(studentDailyActivityRepository.sumCourseActivity(any(), any(), any())).thenReturn(List.of());
 
         CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(100L, CourseLeaderboardPeriod.COURSE, null, 999L);
 
@@ -243,5 +244,67 @@ class CourseLeaderboardServiceTest {
         assertEquals(1, res.getRankings().size());
         assertEquals("Nguyen Van An", res.getRankings().get(0).getDisplayName());
         assertEquals("an@gmail.com", res.getRankings().get(0).getEmail());
+    }
+
+    private void givenFourStudentsWithActivity(long[][] xpAndMinutesById) {
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+        List<CourseStudent> students = List.of(studentA, studentB, studentC, studentD).stream()
+                .map(s -> CourseStudent.builder().course(course).student(s).status(ClassStudentStatus.ACTIVE).build())
+                .toList();
+        when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(students);
+        when(courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(100L)).thenReturn(List.of());
+        when(assignmentRepository.findAllByCourseId(100L)).thenReturn(List.of());
+        List<StudentDailyActivityRepository.CourseActivityTotals> totals = new java.util.ArrayList<>();
+        for (int i = 0; i < xpAndMinutesById.length; i++) {
+            StudentDailyActivityRepository.CourseActivityTotals row = mock(StudentDailyActivityRepository.CourseActivityTotals.class);
+            when(row.getStudentId()).thenReturn((long) (i + 1));
+            when(row.getXp()).thenReturn(xpAndMinutesById[i][0]);
+            when(row.getStudyMinutes()).thenReturn(xpAndMinutesById[i][1]);
+            totals.add(row);
+        }
+        when(studentDailyActivityRepository.sumCourseActivity(any(), any(), any())).thenReturn(totals);
+    }
+
+    @Test
+    @DisplayName("Metric XP: xếp theo XP, bằng XP thì cùng hạng, người 0 XP không có huy hiệu")
+    void testGetLeaderboard_XpMetric() {
+        // A: 50xp, B: 120xp/200m, C: 120xp/150m, D: 0xp
+        givenFourStudentsWithActivity(new long[][]{{50, 10}, {120, 200}, {120, 150}, {0, 0}});
+
+        CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(
+                100L, CourseLeaderboardMetric.XP, CourseLeaderboardPeriod.COURSE, null, 1L);
+
+        List<CourseLeaderboardEntryResponse> r = res.getRankings();
+        assertEquals(CourseLeaderboardMetric.XP, res.getMetric());
+        assertEquals(List.of(2L, 3L, 1L, 4L), r.stream().map(CourseLeaderboardEntryResponse::getStudentId).toList());
+        assertEquals(List.of(1, 1, 3, 4), r.stream().map(CourseLeaderboardEntryResponse::getRank).toList());
+        assertEquals("THỦ KHOA", r.get(0).getBadge());
+        assertEquals("THỦ KHOA", r.get(1).getBadge());
+        assertEquals(120L, r.get(0).getXpEarned());
+        assertNull(r.get(3).getBadge());
+    }
+
+    @Test
+    @DisplayName("Metric STUDY_TIME: xếp theo phút học")
+    void testGetLeaderboard_StudyTimeMetric() {
+        givenFourStudentsWithActivity(new long[][]{{500, 10}, {1, 200}, {1, 150}, {0, 150}});
+
+        CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(
+                100L, CourseLeaderboardMetric.STUDY_TIME, CourseLeaderboardPeriod.COURSE, null, 1L);
+
+        List<CourseLeaderboardEntryResponse> r = res.getRankings();
+        assertEquals(List.of(2L, 3L, 4L, 1L), r.stream().map(CourseLeaderboardEntryResponse::getStudentId).toList());
+        assertEquals(List.of(1, 2, 2, 4), r.stream().map(CourseLeaderboardEntryResponse::getRank).toList());
+    }
+
+    @Test
+    @DisplayName("Metric null được coi là COURSE_POINTS")
+    void testGetLeaderboard_NullMetricDefaultsToCoursePoints() {
+        givenFourStudentsWithActivity(new long[][]{});
+
+        CourseLeaderboardResponse res = courseLeaderboardService.getLeaderboard(
+                100L, null, CourseLeaderboardPeriod.COURSE, null, 1L);
+
+        assertEquals(CourseLeaderboardMetric.COURSE_POINTS, res.getMetric());
     }
 }

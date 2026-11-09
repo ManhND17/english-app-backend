@@ -2,6 +2,7 @@ package com.example.english_app.controller.classroom;
 
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.classroom.CourseLeaderboardResponse;
+import com.example.english_app.entity.enums.CourseLeaderboardMetric;
 import com.example.english_app.entity.enums.CourseLeaderboardPeriod;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
@@ -36,10 +37,11 @@ public class CourseLeaderboardController {
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<ApiResponse<CourseLeaderboardResponse>> getStudentLeaderboard(
             @PathVariable Long courseId,
+            @RequestParam(required = false, defaultValue = "COURSE_POINTS") CourseLeaderboardMetric metric,
             @RequestParam(required = false, defaultValue = "COURSE") CourseLeaderboardPeriod period,
             @RequestParam(required = false) Long weekId) {
         return ResponseEntity.ok(ApiResponse.success(
-                courseLeaderboardService.getLeaderboard(courseId, period, weekId, getCurrentUserId())
+                courseLeaderboardService.getLeaderboard(courseId, metric, period, weekId, getCurrentUserId())
         ));
     }
 
@@ -49,10 +51,11 @@ public class CourseLeaderboardController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN', 'STUDENT')")
     public ResponseEntity<ApiResponse<CourseLeaderboardResponse>> getCourseLeaderboard(
             @PathVariable Long courseId,
+            @RequestParam(required = false, defaultValue = "COURSE_POINTS") CourseLeaderboardMetric metric,
             @RequestParam(required = false, defaultValue = "COURSE") CourseLeaderboardPeriod period,
             @RequestParam(required = false) Long weekId) {
         return ResponseEntity.ok(ApiResponse.success(
-                courseLeaderboardService.getLeaderboard(courseId, period, weekId, getCurrentUserId())
+                courseLeaderboardService.getLeaderboard(courseId, metric, period, weekId, getCurrentUserId())
         ));
     }
 }

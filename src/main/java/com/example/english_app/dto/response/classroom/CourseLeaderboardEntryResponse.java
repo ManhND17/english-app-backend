@@ -23,6 +23,7 @@ public class CourseLeaderboardEntryResponse {
     private double averageScore;
     private double leaderboardScore;
     private long studyMinutes;
+    private long xpEarned;
     private LocalDateTime lastSubmittedAt;
     private Boolean isCurrentViewer;
     private String badge;

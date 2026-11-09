@@ -1,5 +1,6 @@
 package com.example.english_app.dto.response.classroom;
 
+import com.example.english_app.entity.enums.CourseLeaderboardMetric;
 import com.example.english_app.entity.enums.CourseLeaderboardPeriod;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -16,6 +17,7 @@ import java.util.List;
 public class CourseLeaderboardResponse {
     private Long courseId;
     private String courseName;
+    private CourseLeaderboardMetric metric;
     private CourseLeaderboardPeriod period;
     private Long weekId;
     private Short weekNumber;

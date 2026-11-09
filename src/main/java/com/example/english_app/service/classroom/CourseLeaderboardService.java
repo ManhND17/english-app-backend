@@ -4,6 +4,7 @@ import com.example.english_app.dto.response.classroom.CourseLeaderboardEntryResp
 import com.example.english_app.dto.response.classroom.CourseLeaderboardResponse;
 import com.example.english_app.entity.classroom.*;
 import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.enums.CourseLeaderboardMetric;
 import com.example.english_app.entity.enums.CourseLeaderboardPeriod;
 import com.example.english_app.entity.enums.CourseWeekStatus;
 import com.example.english_app.entity.enums.Role;
@@ -12,6 +13,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.classroom.*;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.util.NameMasker;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -41,12 +44,22 @@ public class CourseLeaderboardService {
     @Value("${classroom.leaderboard.show-names:true}")
     private boolean showNames = true;
 
-    @Transactional(readOnly = true)
     public CourseLeaderboardResponse getLeaderboard(
             Long courseId,
             CourseLeaderboardPeriod period,
             Long requestedWeekId,
             Long viewerId) {
+        return getLeaderboard(courseId, CourseLeaderboardMetric.COURSE_POINTS, period, requestedWeekId, viewerId);
+    }
+
+    @Transactional(readOnly = true)
+    public CourseLeaderboardResponse getLeaderboard(
+            Long courseId,
+            CourseLeaderboardMetric requestedMetric,
+            CourseLeaderboardPeriod period,
+            Long requestedWeekId,
+            Long viewerId) {
+        CourseLeaderboardMetric metric = requestedMetric != null ? requestedMetric : CourseLeaderboardMetric.COURSE_POINTS;
 
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
@@ -70,14 +83,13 @@ public class CourseLeaderboardService {
             return CourseLeaderboardResponse.builder()
                     .courseId(courseId)
                     .courseName(course.getName())
+                    .metric(metric)
                     .period(period)
                     .totalActiveStudents(0)
                     .totalAssignments(0)
                     .rankings(List.of())
                     .build();
         }
-
-        List<Long> studentIds = activeStudents.stream().map(cs -> cs.getStudent().getId()).toList();
 
         // Determine period boundaries & relevant assignments
         LocalDate startDate;
@@ -152,14 +164,12 @@ public class CourseLeaderboardService {
         Map<Long, List<AssignmentSubmission>> subsByStudent = submissions.stream()
                 .collect(Collectors.groupingBy(s -> s.getStudent().getId()));
 
-        // Query study minutes in period
-        List<StudentDailyActivityRepository.StudentStudyMinutesProjection> studyMinutesProjections =
-                studentDailyActivityRepository.sumStudyMinutesByStudentIdInBetween(studentIds, startDate, endDate);
-        Map<Long, Long> studyMinutesMap = studyMinutesProjections.stream()
-                .collect(Collectors.toMap(
-                        StudentDailyActivityRepository.StudentStudyMinutesProjection::getStudentId,
-                        p -> p.getTotalStudyMinutes() != null ? p.getTotalStudyMinutes() : 0L,
-                        (a, b) -> a));
+        Map<Long, StudentDailyActivityRepository.CourseActivityTotals> activityByStudent =
+                studentDailyActivityRepository.sumCourseActivity(courseId, startDate, endDate).stream()
+                        .collect(Collectors.toMap(
+                                StudentDailyActivityRepository.CourseActivityTotals::getStudentId,
+                                Function.identity(),
+                                (a, b) -> a));
 
         // Build raw entry objects
         List<CourseLeaderboardEntryResponse> entries = new ArrayList<>();
@@ -215,7 +225,9 @@ public class CourseLeaderboardService {
                     ? round(averageScore * Math.min(1.0, ((double) submittedCount / effectiveDenominator)), 2)
                     : averageScore;
 
-            long studyMinutes = studyMinutesMap.getOrDefault(studentId, 0L);
+            StudentDailyActivityRepository.CourseActivityTotals activity = activityByStudent.get(studentId);
+            long studyMinutes = activity != null && activity.getStudyMinutes() != null ? activity.getStudyMinutes() : 0L;
+            long xpEarned = activity != null && activity.getXp() != null ? activity.getXp() : 0L;
             if (studyMinutes > maxStudyMinutes) {
                 maxStudyMinutes = studyMinutes;
             }
@@ -234,7 +246,7 @@ public class CourseLeaderboardService {
 
             // Anonymization check: teachers and admins always see full student names
             if (!showNames && viewerId != null && !isCurrentViewer && !isStaff) {
-                displayName = maskName(student.getFullName());
+                displayName = NameMasker.mask(student.getFullName());
                 email = null;
                 avatarUrl = null;
             } else {
@@ -254,37 +266,27 @@ public class CourseLeaderboardService {
                     .averageScore(averageScore)
                     .leaderboardScore(leaderboardScore)
                     .studyMinutes(studyMinutes)
+                    .xpEarned(xpEarned)
                     .lastSubmittedAt(lastSubmittedAt)
                     .isCurrentViewer(isCurrentViewer)
                     .build());
         }
 
-        // Multi-tier Sorting:
-        // 1. submittedCount DESC
-        // 2. averageScore DESC
-        // 3. studyMinutes DESC
-        // 4. lastSubmittedAt ASC (earlier is better, nulls last)
-        Comparator<CourseLeaderboardEntryResponse> comparator = Comparator
-                .comparingInt(CourseLeaderboardEntryResponse::getSubmittedCount).reversed()
-                .thenComparing(Comparator.comparingDouble(CourseLeaderboardEntryResponse::getAverageScore).reversed())
-                .thenComparing(Comparator.comparingLong(CourseLeaderboardEntryResponse::getStudyMinutes).reversed())
-                .thenComparing(CourseLeaderboardEntryResponse::getLastSubmittedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+        entries.sort(CourseLeaderboardRanking.comparator(metric));
 
-        entries.sort(comparator);
-
-        // Assign rank & badges
         for (int i = 0; i < entries.size(); i++) {
             CourseLeaderboardEntryResponse entry = entries.get(i);
             // Competition ranking (1, 2, 2, 4): equal standings share a rank so badges never depend on sort order.
-            boolean tiedWithPrevious = i > 0 && hasSameStanding(entries.get(i - 1), entry);
+            boolean tiedWithPrevious = i > 0 && CourseLeaderboardRanking.sameStanding(metric, entries.get(i - 1), entry);
             int rank = tiedWithPrevious ? entries.get(i - 1).getRank() : i + 1;
             entry.setRank(rank);
 
-            if (rank == 1 && entry.getSubmittedCount() > 0) {
+            boolean scored = CourseLeaderboardRanking.hasScore(metric, entry);
+            if (rank == 1 && scored) {
                 entry.setBadge("THỦ KHOA");
-            } else if (rank == 2 && entry.getSubmittedCount() > 0) {
+            } else if (rank == 2 && scored) {
                 entry.setBadge("Á KHOA 1");
-            } else if (rank == 3 && entry.getSubmittedCount() > 0) {
+            } else if (rank == 3 && scored) {
                 entry.setBadge("Á KHOA 2");
             } else if (maxStudyMinutes > 0 && entry.getStudyMinutes() == maxStudyMinutes) {
                 entry.setBadge("CHĂM CHỈ");
@@ -296,6 +298,7 @@ public class CourseLeaderboardService {
         return CourseLeaderboardResponse.builder()
                 .courseId(courseId)
                 .courseName(course.getName())
+                .metric(metric)
                 .period(period)
                 .weekId(targetWeek != null ? targetWeek.getId() : null)
                 .weekNumber(targetWeek != null ? targetWeek.getWeekNumber() : null)
@@ -307,27 +310,9 @@ public class CourseLeaderboardService {
                 .build();
     }
 
-    private static boolean hasSameStanding(CourseLeaderboardEntryResponse a, CourseLeaderboardEntryResponse b) {
-        return a.getSubmittedCount() == b.getSubmittedCount()
-                && Double.compare(a.getAverageScore(), b.getAverageScore()) == 0
-                && a.getStudyMinutes() == b.getStudyMinutes()
-                && Objects.equals(a.getLastSubmittedAt(), b.getLastSubmittedAt());
-    }
-
     private static double round(double value, int places) {
         if (Double.isNaN(value) || Double.isInfinite(value)) return 0.0;
         return BigDecimal.valueOf(value).setScale(places, RoundingMode.HALF_UP).doubleValue();
     }
 
-    private static String maskName(String fullName) {
-        if (fullName == null || fullName.isBlank()) return "Học viên";
-        String[] parts = fullName.trim().split("\\s+");
-        if (parts.length <= 1) return parts[0];
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < parts.length - 1; i++) {
-            sb.append(parts[i].charAt(0)).append(". ");
-        }
-        sb.append(parts[parts.length - 1]);
-        return sb.toString();
-    }
 }

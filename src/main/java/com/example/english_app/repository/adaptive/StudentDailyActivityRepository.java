@@ -68,16 +68,30 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
             """)
     java.util.List<StudentStudyMinutesProjection> sumTotalStudyMinutesByStudentIdIn(@Param("studentIds") java.util.Collection<Long> studentIds);
 
-    @Query("""
-            SELECT s.studentId AS studentId, (COALESCE(SUM(s.measuredSeconds + s.estimatedSeconds), 0L) / 60) AS totalStudyMinutes
-            FROM StudentDailyActivity s
-            WHERE s.studentId IN :studentIds AND s.activityDate >= :from AND s.activityDate <= :to
-            GROUP BY s.studentId
-            """)
-    java.util.List<StudentStudyMinutesProjection> sumStudyMinutesByStudentIdInBetween(
-            @Param("studentIds") java.util.Collection<Long> studentIds,
+    /**
+     * XP and study minutes per student of a course within [from, to], ignoring days before the student joined:
+     * a latecomer is not credited with what they did before the course.
+     */
+    @Query(value = """
+            SELECT d.student_id AS "studentId",
+                   COALESCE(SUM(d.xp_earned), 0) AS "xp",
+                   COALESCE(SUM(d.measured_seconds + d.estimated_seconds), 0) / 60 AS "studyMinutes"
+            FROM student_daily_activity d
+            JOIN class_students cs ON cs.student_id = d.student_id AND cs.class_id = :courseId
+            WHERE d.activity_date BETWEEN :from AND :to
+              AND d.activity_date >= CAST(cs.joined_at AS date)
+            GROUP BY d.student_id
+            """, nativeQuery = true)
+    java.util.List<CourseActivityTotals> sumCourseActivity(
+            @Param("courseId") Long courseId,
             @Param("from") LocalDate from,
             @Param("to") LocalDate to);
+
+    interface CourseActivityTotals {
+        Long getStudentId();
+        Long getXp();
+        Long getStudyMinutes();
+    }
 
     interface StudentStudyMinutesProjection {
         Long getStudentId();
