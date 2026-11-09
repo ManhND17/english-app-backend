@@ -11,5 +11,6 @@ public enum NotificationType {
     /** Sent by a teacher or an admin from the announcements screen. */
     ANNOUNCEMENT,
     LEADERBOARD_GLOBAL,
-    LEADERBOARD_COURSE
+    LEADERBOARD_COURSE,
+    LEAGUE_RESULT
 }
