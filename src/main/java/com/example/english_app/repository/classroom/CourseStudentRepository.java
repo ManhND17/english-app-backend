@@ -64,6 +64,55 @@ public interface CourseStudentRepository extends JpaRepository<CourseStudent, Lo
     List<com.example.english_app.entity.classroom.Course> findActiveCoursesByStudentId(@Param("studentId") Long studentId);
 
     /**
+     * Checks if the student is an ACTIVE student in at least one active, non-ended course with requiredPlan taught by teacherId.
+     */
+    @Query("SELECT COUNT(cs) > 0 FROM CourseStudent cs " +
+           "WHERE cs.student.id = :studentId " +
+           "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE " +
+           "AND cs.course.teacher.id = :teacherId " +
+           "AND cs.course.requiredPlan = :requiredPlan " +
+           "AND cs.course.isActive = true " +
+           "AND cs.course.status <> com.example.english_app.entity.enums.CourseStatus.ENDED")
+    boolean hasActiveProMaxEnrollmentWithTeacher(
+            @Param("studentId") Long studentId,
+            @Param("teacherId") Long teacherId,
+            @Param("requiredPlan") PlanName requiredPlan);
+
+    /**
+     * Find all distinct active, non-ended courses shared between a student and a teacher.
+     */
+    @Query("SELECT cs.course FROM CourseStudent cs " +
+           "WHERE cs.student.id = :studentId " +
+           "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE " +
+           "AND cs.course.teacher.id = :teacherId " +
+           "AND cs.course.isActive = true " +
+           "AND cs.course.status <> com.example.english_app.entity.enums.CourseStatus.ENDED")
+    List<com.example.english_app.entity.classroom.Course> findSharedActiveCourses(
+            @Param("studentId") Long studentId,
+            @Param("teacherId") Long teacherId);
+
+    /**
+     * For a teacher: find all distinct active students in active, non-ended courses taught by this teacher.
+     */
+    @Query("SELECT DISTINCT cs.student FROM CourseStudent cs " +
+           "WHERE cs.course.teacher.id = :teacherId " +
+           "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE " +
+           "AND cs.course.isActive = true " +
+           "AND cs.course.status <> com.example.english_app.entity.enums.CourseStatus.ENDED")
+    List<com.example.english_app.entity.user.User> findActiveStudentsOfTeacher(@Param("teacherId") Long teacherId);
+
+    /**
+     * For a student: find all distinct teachers of active, non-ended courses where student is ACTIVE.
+     */
+    @Query("SELECT DISTINCT cs.course.teacher FROM CourseStudent cs " +
+           "WHERE cs.student.id = :studentId " +
+           "AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE " +
+           "AND cs.course.isActive = true " +
+           "AND cs.course.status <> com.example.english_app.entity.enums.CourseStatus.ENDED " +
+           "AND cs.course.teacher IS NOT NULL")
+    List<com.example.english_app.entity.user.User> findActiveTeachersOfStudent(@Param("studentId") Long studentId);
+
+    /**
      * Moves ACTIVE students of courses requiring {@code required} to INACTIVE unless they hold a subscription to one
      * of the {@code covering} plans that is ACTIVE and ends after {@code coveredSince}.
      */

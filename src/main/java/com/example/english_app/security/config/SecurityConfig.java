@@ -101,6 +101,7 @@ public class SecurityConfig {
                                                                 "/api/v1/payments/vnpay-return",
                                                                 "/api/v1/payments/vnpay-ipn",
                                                                 GOOGLE_PLAY_NOTIFICATIONS_PATH,
+                                                                "/api/v1/ws/**",
                                                                 "/actuator/health")
                                                 .permitAll()
                                                 .requestMatchers("/actuator/**")
