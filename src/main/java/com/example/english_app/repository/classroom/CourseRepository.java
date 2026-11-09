@@ -22,6 +22,8 @@ import org.springframework.data.jpa.repository.Modifying;
 public interface CourseRepository extends JpaRepository<Course, Long> {
     boolean existsByRequiredPlan(PlanName requiredPlan);
 
+    List<Course> findByStatusAndIsActiveTrue(com.example.english_app.entity.enums.CourseStatus status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Course c where c.id = :id")
     Optional<Course> findByIdForUpdate(@Param("id") Long id);

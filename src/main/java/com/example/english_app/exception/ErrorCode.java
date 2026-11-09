@@ -227,6 +227,11 @@ public enum ErrorCode {
     CHAT_ATTACHMENT_INVALID(9455, "File đính kèm không hợp lệ", HttpStatus.BAD_REQUEST),
     CHAT_RATE_LIMIT(9456, "Bạn đang gửi tin nhắn quá nhanh, vui lòng thử lại sau giây lát", HttpStatus.TOO_MANY_REQUESTS),
 
+    // Leaderboard
+    LEADERBOARD_USER_NOT_RANKABLE(9470, "Chỉ học viên mới có thể bị loại khỏi bảng xếp hạng", HttpStatus.BAD_REQUEST),
+    LEADERBOARD_JOB_RUNNING(9471, "Job thông báo xếp hạng đang chạy, vui lòng thử lại sau", HttpStatus.CONFLICT),
+    LEADERBOARD_NOTIFICATION_DISABLED(9472, "Thông báo xếp hạng đang tắt, chỉ có thể chạy thử (dry-run)", HttpStatus.CONFLICT),
+
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);
 

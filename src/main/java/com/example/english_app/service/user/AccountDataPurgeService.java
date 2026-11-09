@@ -74,7 +74,9 @@ public class AccountDataPurgeService {
             "DELETE FROM xp_transactions WHERE student_id = ?",
             "DELETE FROM student_stats WHERE student_id = ?",
             "DELETE FROM failed_jobs WHERE student_id = ?",
-            "DELETE FROM idempotency_keys WHERE user_id = ?"
+            "DELETE FROM idempotency_keys WHERE user_id = ?",
+            "DELETE FROM leaderboard_snapshot_entries WHERE user_id = ?",
+            "DELETE FROM leaderboard_exclusions WHERE user_id = ?"
     );
 
     private static final List<String> DELETE_ACCOUNT_RECORDS_SQL = List.of(

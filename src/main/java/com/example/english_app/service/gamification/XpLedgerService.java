@@ -1,12 +1,12 @@
 package com.example.english_app.service.gamification;
 
-import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -20,13 +20,14 @@ public class XpLedgerService {
 
     private final StudentStatRepository studentStatRepository;
     private final StudentDailyActivityRepository studentDailyActivityRepository;
+    private final Clock clock;
 
     @Transactional
     public void award(Long studentId, int xp) {
         studentStatRepository.addXp(studentId, xp);
         if (xp > 0) {
             studentDailyActivityRepository.addXp(
-                    studentId, LocalDate.now(AppTimeZone.ZONE), xp, LocalDateTime.now(AppTimeZone.ZONE));
+                    studentId, LocalDate.now(clock), xp, LocalDateTime.now(clock));
         }
     }
 }
