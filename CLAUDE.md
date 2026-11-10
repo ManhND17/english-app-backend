@@ -35,6 +35,7 @@ Swagger: `http://localhost:8080/swagger-ui.html`.
 - Thời gian nghiệp vụ theo `AppTimeZone` (Asia/Ho_Chi_Minh).
 - Không hardcode ngưỡng/URL/timeout/secret → `*Properties` + biến môi trường.
 - Message hiển thị cho người dùng: tiếng Việt. Tên định danh code, log, Javadoc: tiếng Anh.
+- Comment: chỉ giải thích **vì sao**, không lặp lại code, không Javadoc cho getter/DTO, không ghi lịch sử thay đổi (xem `.claude/rules/comments.md`).
 
 ## Bí mật — KHÔNG đọc, in, commit
 `src/main/resources/firebase-adminsdk.json`, `application-local.yaml`, `application-prod.yaml`, `.env*`. `application.yaml` chỉ chứa `${ENV_VAR}`.
