@@ -60,6 +60,7 @@ class CourseWeekServiceTest {
     @Mock private TopicRepository topicRepository;
     @Mock private GrammarPointRepository grammarPointRepository;
     @Mock private TeachingMaterialRepository teachingMaterialRepository;
+    @Mock private com.example.english_app.repository.classroom.AssignmentExtensionRepository assignmentExtensionRepository;
 
     @InjectMocks private CourseWeekService courseWeekService;
 

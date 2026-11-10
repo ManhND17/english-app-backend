@@ -42,6 +42,10 @@ public class ClassroomMapper {
                 .startDate(entity.getStartDate())
                 .endDate(entity.getEndDate())
                 .isActive(entity.getIsActive())
+                .shortDescription(entity.getShortDescription())
+                .thumbnailUrl(entity.getThumbnailUrl())
+                .isFeatured(entity.getIsFeatured())
+                .featuredOrder(entity.getFeaturedOrder())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .build();

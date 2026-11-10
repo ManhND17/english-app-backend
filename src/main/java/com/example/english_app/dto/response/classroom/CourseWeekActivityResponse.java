@@ -39,6 +39,10 @@ public class CourseWeekActivityResponse {
     private Boolean userAttended;
     private Short sortOrder;
     private Long assignmentId;
+    /** True when the activity has a graded/required assignment attached (additive; also set in teacher views). */
+    private Boolean hasAssignment;
+    /** Student views only: the deadline that applies to the caller (approved personal extension, else the assignment's). */
+    private LocalDateTime effectiveDeadlineAt;
     private Long createdBy;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

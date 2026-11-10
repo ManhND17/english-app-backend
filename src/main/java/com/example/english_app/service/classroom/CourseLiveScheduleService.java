@@ -134,7 +134,9 @@ public class CourseLiveScheduleService {
                 .filter(cs -> cs.getStatus() == ClassStudentStatus.ACTIVE)
                 .orElseThrow(() -> ErrorCode.COURSE_ACCESS_DENIED.toException());
 
-        CourseWeekActivity activity = courseWeekActivityRepository.findById(activityId)
+        // Row lock: parallel joins (double tap, retry) queue here, so the second one finds the first's attendance and
+        // returns it instead of hitting the unique constraint or adding study minutes twice.
+        CourseWeekActivity activity = courseWeekActivityRepository.findByIdForUpdate(activityId)
                 .orElseThrow(() -> ErrorCode.LIVE_SESSION_NOT_FOUND.toException());
 
         if (!activity.getWeek().getCourse().getId().equals(courseId)

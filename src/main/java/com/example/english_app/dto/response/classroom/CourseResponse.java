@@ -26,6 +26,10 @@ public class CourseResponse {
     private LocalDate startDate;
     private LocalDate endDate;
     private Boolean isActive;
+    private String shortDescription;
+    private String thumbnailUrl;
+    private Boolean isFeatured;
+    private Short featuredOrder;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

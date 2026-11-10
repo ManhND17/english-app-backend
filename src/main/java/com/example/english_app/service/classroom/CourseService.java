@@ -81,9 +81,17 @@ public class CourseService {
                 .startDate(request.getStartDate())
                 .endDate(request.getEndDate())
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
+                .shortDescription(blankToNull(request.getShortDescription()))
+                .thumbnailUrl(blankToNull(request.getThumbnailUrl()))
+                .isFeatured(Boolean.TRUE.equals(request.getIsFeatured()))
+                .featuredOrder(Boolean.TRUE.equals(request.getIsFeatured()) ? request.getFeaturedOrder() : null)
                 .build();
 
         return classroomMapper.toCourseResponse(courseRepository.save(course));
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Transactional
@@ -120,6 +128,18 @@ public class CourseService {
             course.setStartDate(request.getStartDate());
         if (request.getEndDate() != null)
             course.setEndDate(request.getEndDate());
+        if (request.getShortDescription() != null)
+            course.setShortDescription(blankToNull(request.getShortDescription()));
+        if (request.getThumbnailUrl() != null)
+            course.setThumbnailUrl(blankToNull(request.getThumbnailUrl()));
+        if (request.getIsFeatured() != null) {
+            course.setIsFeatured(request.getIsFeatured());
+            if (!request.getIsFeatured()) {
+                course.setFeaturedOrder(null);
+            }
+        }
+        if (request.getFeaturedOrder() != null && Boolean.TRUE.equals(course.getIsFeatured()))
+            course.setFeaturedOrder(request.getFeaturedOrder());
 
         if (request.getTeacherId() != null) {
             User teacher = userRepository.findById(request.getTeacherId())

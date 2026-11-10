@@ -61,6 +61,22 @@ public class Course {
     @Column(name = "enrollment_close_at")
     private LocalDate enrollmentCloseAt;
 
+    /** Teaser shown on the student catalog; falls back to a trimmed description when null. */
+    @Column(name = "short_description", length = 300)
+    private String shortDescription;
+
+    @Column(name = "thumbnail_url", length = 500)
+    private String thumbnailUrl;
+
+    /** Admin-curated "featured" flag: featured courses lead the student catalog. */
+    @Column(name = "is_featured", nullable = false)
+    @Builder.Default
+    private Boolean isFeatured = false;
+
+    /** Position among featured courses, ascending; null sorts last. */
+    @Column(name = "featured_order")
+    private Short featuredOrder;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;

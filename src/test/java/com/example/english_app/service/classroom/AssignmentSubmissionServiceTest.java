@@ -7,6 +7,9 @@ import com.example.english_app.dto.response.classroom.AssignmentSubmissionDetail
 import com.example.english_app.dto.response.classroom.AssignmentSubmissionResponse;
 import com.example.english_app.dto.response.classroom.SubmissionResultResponse;
 import com.example.english_app.entity.classroom.Assignment;
+import com.example.english_app.entity.enums.CourseStatus;
+import com.example.english_app.entity.enums.AssignmentExtensionStatus;
+import com.example.english_app.entity.classroom.AssignmentExtension;
 import com.example.english_app.entity.classroom.AssignmentSubmission;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
@@ -93,6 +96,59 @@ class AssignmentSubmissionServiceTest {
         verify(submissionRepository).save(argThat(submission -> submission.getStatus() == AssignmentSubmissionStatus.LATE
                 && submission.getResultSnapshot() == SNAPSHOT && submission.getResultRefId() == null));
         verify(referenceService, never()).validateResult(any(), any(), any());
+    }
+
+    @Test
+    void endedCourseRejectsSubmitWithoutAnApprovedExtension() {
+        Assignment assignment = assignment(3L, 10L);
+        assignment.getCourse().setStatus(CourseStatus.ENDED);
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(extensionRepository.findByAssignmentIdAndStudentIdAndStatus(3L, 7L, AssignmentExtensionStatus.APPROVED))
+                .thenReturn(Optional.empty());
+
+        AppException error = assertThrows(AppException.class, () -> service.submitAssignment(7L, 10L, 3L, null));
+
+        assertEquals(ErrorCode.COURSE_CLOSED, error.getErrorCode());
+        verifyNoInteractions(submissionRepository);
+    }
+
+    @Test
+    void endedCourseRejectsSubmitAfterTheApprovedExtensionExpired() {
+        Assignment assignment = assignment(3L, 10L);
+        assignment.getCourse().setStatus(CourseStatus.ENDED);
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(extensionRepository.findByAssignmentIdAndStudentIdAndStatus(3L, 7L, AssignmentExtensionStatus.APPROVED))
+                .thenReturn(Optional.of(AssignmentExtension.builder().assignment(assignment)
+                        .status(AssignmentExtensionStatus.APPROVED)
+                        .requestedDeadline(LocalDateTime.now().minusMinutes(1)).build()));
+
+        AppException error = assertThrows(AppException.class, () -> service.submitAssignment(7L, 10L, 3L, null));
+
+        assertEquals(ErrorCode.COURSE_CLOSED, error.getErrorCode());
+        verifyNoInteractions(submissionRepository);
+    }
+
+    @Test
+    void endedCourseAcceptsSubmitWithinAnApprovedExtension() {
+        Assignment assignment = assignment(3L, 10L);
+        assignment.getCourse().setStatus(CourseStatus.ENDED);
+        assignment.setDeadlineAt(LocalDateTime.now().minusDays(2));
+        AssignmentExtension extension = AssignmentExtension.builder().assignment(assignment)
+                .status(AssignmentExtensionStatus.APPROVED).requestedDeadline(LocalDateTime.now().plusDays(1)).build();
+        User student = User.builder().id(7L).build();
+        when(assignmentRepository.findByIdForUpdate(3L)).thenReturn(Optional.of(assignment));
+        when(extensionRepository.findByAssignmentIdAndStudentIdAndStatus(3L, 7L, AssignmentExtensionStatus.APPROVED))
+                .thenReturn(Optional.of(extension));
+        when(userRepository.findById(7L)).thenReturn(Optional.of(student));
+        when(submissionRepository.findByAssignmentIdAndStudentId(3L, 7L)).thenReturn(Optional.empty());
+        when(submissionRepository.save(any(AssignmentSubmission.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(classroomMapper.toAssignmentSubmissionResponse(any())).thenReturn(AssignmentSubmissionResponse.builder().build());
+        when(vocabularyAssignmentService.snapshot(eq(assignment), eq(7L), any())).thenReturn(SNAPSHOT);
+
+        service.submitAssignment(7L, 10L, 3L, null);
+
+        // The assignment deadline passed two days ago, but the personal extension makes this on time.
+        verify(submissionRepository).save(argThat(submission -> submission.getStatus() != AssignmentSubmissionStatus.LATE));
     }
 
     @Test

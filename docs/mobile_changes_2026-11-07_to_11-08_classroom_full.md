@@ -63,7 +63,8 @@
 ### 2.1. Quản lý Tuyển sinh & Hàng đợi Danh sách chờ (`WAITLISTED`)
 - **Trước đây:** Khi lớp học đầy sĩ số (`activeStudents >= maxStudents`), mọi yêu cầu đang chờ (`PENDING`) tự động chuyển sang `CANCELLED`. Nếu sau này có học viên rời lớp thì học viên cũ bị mất lượt.
 - **Hiện tại:** 
-  - Yêu cầu xin vào lớp chuyển sang trạng thái **`WAITLISTED`** kèm lý do `Lớp học đã đủ sĩ số tối đa; yêu cầu được đưa vào danh sách chờ`.
+  - Yêu cầu **đã gửi (`PENDING`)** sẽ do **hệ thống** chuyển sang **`WAITLISTED`** khi lớp vừa đầy (kèm lý do `Lớp học đã đủ sĩ số tối đa; yêu cầu được đưa vào danh sách chờ`). **Học viên không thể tự đăng ký vào danh sách chờ**: khi lớp đã đầy, `canRequest=false` và `POST /enrollment-requests` trả `9409` (bị từ chối, không tạo yêu cầu). Xem `mobile_changes_2026-11-10_course_catalog.md`.
+  - Admin duyệt thủ công; hệ thống **không tự** đưa `WAITLISTED` lên `PENDING`/`APPROVED` khi có chỗ, UI không được hứa "tự động được nhận".
   - Học viên trong danh sách chờ **có thể tự hủy yêu cầu** của chính mình bất kỳ lúc nào qua `DELETE /student/enrollment-requests/{requestId}`.
   - Khi lớp có chỗ trống, Admin có thể duyệt trực tiếp một yêu cầu từ `WAITLISTED` sang `APPROVED` mà không bắt học viên phải nộp đơn lại từ đầu.
   - Mobile cần hiển thị huy hiệu trạng thái màu cam/vàng: **"Danh sách chờ"**.
@@ -106,7 +107,7 @@
 ### 2.7. Đánh giá định kỳ (Course Periodic Reviews)
 - Dành cho học viên các lớp **Pro Max** (học viên có tương tác 1:1 với giáo viên).
 - 3 chu kỳ đánh giá:
-  - `WEEKLY`: Đánh giá tuần.
+  - `WEEK`: Đánh giá tuần.
   - `BLOCK`: Đánh giá khối 4 tuần (tiến độ theo tháng).
   - `FINAL`: Nhận xét tổng kết cuối khóa.
 - Dữ liệu trả về gồm: Đánh giá sao tổng quan (1 đến 5 sao), điểm chi tiết từng kỹ năng (`grammar`, `vocabulary`, `pronunciation`, `fluency`, `coherence`), lời nhận xét từ giáo viên (văn bản & file audio nhận xét), và ảnh chụp số liệu học tập (`statsSnapshot`: tỷ lệ chuyên cần, tỷ lệ nộp bài, điểm TB).
@@ -115,7 +116,7 @@
 - Áp dụng cho các hoạt động có kiểu `LIVE_SESSION`.
 - Link phòng học (`meetingUrl`) được bảo vệ: chỉ học viên chính thức trong lớp mới mở được.
 - Link bắt đầu mở từ **15 phút trước giờ học** cho đến khi buổi học kết thúc.
-- Khi học viên bấm nút vào học, hệ thống **tự động ghi nhận điểm danh chuyên cần** (`ATTENDED` hoặc `LATE`) và tự động cộng số phút học vào hoạt động ngày.
+- Khi học viên bấm nút vào học, hệ thống **tự động ghi nhận điểm danh chuyên cần** (`ON_TIME` hoặc `LATE`) và tự động cộng số phút học vào hoạt động ngày.
 
 ### 2.9. Quyền xem lại cho Cựu học viên (Alumni Viewer Access)
 - Khi khóa học kết thúc (`status = ENDED`), các học viên từng hoạt động trong lớp (`ACTIVE`) tự động nhận quyền **Cựu học viên (Alumni Viewer)**.
@@ -195,7 +196,7 @@
 ### 3.2. Lộ trình Tuần, Hoạt động & Hạn nộp bài
 
 #### 3.2.1. Lấy danh sách tuần học của khóa
-- **Method & URL:** `GET /api/v1/courses/{courseId}/weeks`
+- **Method & URL:** ~~`GET /api/v1/courses/{courseId}/weeks`~~ — **học viên không gọi được (403, chỉ TEACHER/ADMIN)**. Dùng `GET /api/v1/student/courses/{courseId}/weeks` (xem `mobile_changes_2026-11-10_student_weeks_and_live.md`).
 - **Response mẫu item (`200 OK`):**
 ```json
 {
@@ -212,7 +213,7 @@
 ```
 
 #### 3.2.2. Lấy chi tiết tuần học kèm hoạt động theo ngày
-- **Method & URL:** `GET /api/v1/courses/{courseId}/weeks/{weekId}`
+- **Method & URL:** ~~`GET /api/v1/courses/{courseId}/weeks/{weekId}`~~ — chỉ TEACHER/ADMIN; học viên dùng danh sách tuần kèm hoạt động ở endpoint student ở trên.
 - **Response mẫu (`200 OK`):**
 ```json
 {
@@ -291,7 +292,7 @@
 ### 3.3. Vào phòng học Trực tuyến & Tự động điểm danh
 
 - **Method & URL:** `POST /api/v1/student/courses/{courseId}/activities/{activityId}/join-live`
-- **Mô tả:** Gọi khi học viên bấm nút "Vào phòng học trực tuyến". Mở trước giờ học 15 phút. Hệ thống tự động ghi nhận điểm danh `ATTENDED`.
+- **Mô tả:** Gọi khi học viên bấm nút "Vào phòng học trực tuyến". Mở trước giờ học 15 phút. Hệ thống tự động ghi nhận điểm danh `ON_TIME` (vào trễ quá 15 phút sau giờ bắt đầu: `LATE`).
 - **Response mẫu (`200 OK`):**
 ```json
 {
@@ -303,7 +304,7 @@
     "meetingUrl": "https://meet.google.com/abc-defg-hij",
     "startsAt": "2026-11-15T19:30:00",
     "endsAt": "2026-11-15T21:00:00",
-    "attendanceStatus": "ATTENDED",
+    "attendanceStatus": "ON_TIME",
     "joinedAt": "2026-11-15T19:25:12",
     "studyMinutes": 90
   }
@@ -334,7 +335,7 @@
     "studentName": "Trần Văn An",
     "requestedDeadline": "2026-11-20T23:59:59",
     "reason": "Em bị sốt xuất huyết...",
-    "status": "PENDING",
+    "status": "REQUESTED",
     "reviewNote": null,
     "reviewedAt": null,
     "reviewedByName": null
@@ -420,7 +421,7 @@
       "id": 56,
       "courseId": 15,
       "courseName": "IELTS Speaking Intensive B2",
-      "periodType": "WEEKLY",
+      "periodType": "WEEK",
       "periodIndex": 2,
       "periodStart": "2026-11-10",
       "periodEnd": "2026-11-16",
@@ -450,7 +451,7 @@
 > **Lưu ý Mobile:**
 > - `overallRating`: Thang điểm sao từ 1 đến 5 sao.
 > - `commentAudioUrl`: Nếu có URL âm thanh, hiển thị trình phát audio để học viên nghe lời nhận xét bằng giọng nói của giáo viên.
-> - `periodType`: `WEEKLY` (Tuần), `BLOCK` (Khối 4 tuần), `FINAL` (Tổng kết).
+> - `periodType`: `WEEK` (Tuần), `BLOCK` (Khối 4 tuần), `FINAL` (Tổng kết).
 
 ---
 
@@ -477,7 +478,7 @@
 | Mã lỗi (Code) | Tên lỗi (Enum) | HTTP Status | Thông báo gợi ý cho người dùng trên Mobile |
 |---|---|---|---|
 | `9407` | `COURSE_PLAN_REQUIRED` | 409 Conflict | *"Gói học hiện tại không đủ điều kiện tham gia lớp này. Vui lòng nâng cấp gói."* |
-| `9409` | `COURSE_FULL` | 409 Conflict | *"Lớp học đã đủ sĩ số tối đa. Yêu cầu của bạn đã được chuyển vào Danh sách chờ."* |
+| `9409` | `COURSE_FULL` | 409 Conflict | *"Khóa học đã đủ chỗ."* (yêu cầu **không** được tạo; học viên không thể tự vào danh sách chờ) |
 | `9410` | `COURSE_CLOSED` | 409 Conflict | *"Khóa học đã đóng đăng ký hoặc đã kết thúc."* |
 | `9411` | `ENROLLMENT_REQUEST_EXISTS` | 409 Conflict | *"Bạn đã có yêu cầu tham gia lớp này đang chờ xử lý."* |
 | `9413` | `TOO_MANY_ENROLLMENT_REQUESTS`| 409 Conflict | *"Bạn chỉ có thể gửi tối đa 3 yêu cầu xin vào lớp đồng thời."* |
@@ -502,7 +503,7 @@
 - [ ] Gửi đơn xin vào lớp `POST /student/courses/{courseId}/enrollment-requests` với modal nhập ghi chú nguyện vọng (tối đa 500 ký tự).
 
 ### 2. Màn hình Chi tiết Lớp học & Lộ trình Tuần (`CourseDetailScreen`)
-- [ ] Tích hợp `GET /courses/{courseId}/weeks` và `GET /courses/{courseId}/weeks/{weekId}`.
+- [ ] Tích hợp `GET /student/courses/{courseId}/weeks` (thay cho `/courses/{courseId}/weeks*`, vốn dành cho giáo viên/admin).
 - [ ] Hiển thị danh sách hoạt động học theo từng ngày trong tuần.
 - [ ] Phân loại hoạt động:
   - Hoạt động có bài tập (`hasAssignment: true`): Hiện hạn nộp (`effectiveDeadlineAt`), trạng thái đã nộp/chưa nộp, nút "Làm bài".

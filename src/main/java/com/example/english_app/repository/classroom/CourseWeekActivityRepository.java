@@ -1,7 +1,9 @@
 package com.example.english_app.repository.classroom;
 
 import com.example.english_app.entity.classroom.CourseWeekActivity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,6 +14,11 @@ import java.util.Optional;
 
 @Repository
 public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekActivity, Long> {
+
+    /** Serializes concurrent joins of one live session so the attendance row and study minutes are created once. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM CourseWeekActivity a WHERE a.id = :id")
+    Optional<CourseWeekActivity> findByIdForUpdate(@Param("id") Long id);
 
     List<CourseWeekActivity> findByWeekIdOrderByDayOfWeekAscSortOrderAsc(Long weekId);
 
@@ -66,9 +73,13 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
         JOIN CourseStudent cs ON cs.course.id = c.id
         WHERE cs.student.id = :studentId
           AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE
-          AND (w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED OR c.status = com.example.english_app.entity.enums.CourseStatus.ENDED)
-          AND (a.refId = :refId OR a.grammarPointId = :refId)
+          AND c.isActive = true
+          AND w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED
+          AND a.activityType = :activityType
+          AND a.refId = :refId
     """)
-    boolean existsInPublishedWeeksForStudent(@Param("studentId") Long studentId, @Param("refId") Long refId);
+    boolean existsInPublishedWeeksForStudent(@Param("studentId") Long studentId,
+            @Param("activityType") com.example.english_app.entity.enums.CourseActivityType activityType,
+            @Param("refId") Long refId);
 }
 

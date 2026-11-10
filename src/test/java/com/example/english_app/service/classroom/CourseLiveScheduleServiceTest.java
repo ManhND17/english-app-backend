@@ -141,7 +141,7 @@ class CourseLiveScheduleServiceTest {
 
         when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStudentId(100L, 10L)).thenReturn(Optional.of(courseStudent));
-        when(courseWeekActivityRepository.findById(301L)).thenReturn(Optional.of(activity));
+        when(courseWeekActivityRepository.findByIdForUpdate(301L)).thenReturn(Optional.of(activity));
         when(courseLiveAttendanceRepository.findByActivityIdAndStudentId(301L, 10L)).thenReturn(Optional.empty());
 
         when(courseLiveAttendanceRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
@@ -155,6 +155,40 @@ class CourseLiveScheduleServiceTest {
 
         verify(courseLiveAttendanceRepository).save(any(CourseLiveAttendance.class));
         verify(studentDailyActivityRepository).accumulate(eq(10L), eq(startsAt.toLocalDate()), eq(90 * 60), eq(0), any());
+    }
+
+    @Test
+    @DisplayName("Joining again returns the first attendance without adding study minutes or a second row")
+    void testJoinLiveSessionIsIdempotent() {
+        LocalDateTime startsAt = LocalDateTime.now().minusMinutes(40);
+        CourseWeekActivity activity = CourseWeekActivity.builder()
+                .id(305L)
+                .week(week1)
+                .activityType(CourseActivityType.LIVE_SESSION)
+                .liveMeetingUrl("https://meet.google.com/test")
+                .exactStartsAt(startsAt)
+                .exactEndsAt(startsAt.plusMinutes(90))
+                .liveDurationMinutes((short) 90)
+                .build();
+        CourseStudent courseStudent = CourseStudent.builder()
+                .course(course).student(student).status(ClassStudentStatus.ACTIVE).build();
+        LocalDateTime firstJoin = startsAt.plusMinutes(20);
+        CourseLiveAttendance first = CourseLiveAttendance.builder()
+                .activity(activity).student(student).joinedAt(firstJoin)
+                .status(LiveAttendanceStatus.LATE).studyMinutes(90).build();
+
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(100L, 10L)).thenReturn(Optional.of(courseStudent));
+        when(courseWeekActivityRepository.findByIdForUpdate(305L)).thenReturn(Optional.of(activity));
+        when(courseLiveAttendanceRepository.findByActivityIdAndStudentId(305L, 10L)).thenReturn(Optional.of(first));
+
+        LiveSessionJoinResponse response = liveScheduleService.joinLiveSession(100L, 305L, 10L);
+
+        assertEquals(LiveAttendanceStatus.LATE, response.getAttendanceStatus());
+        assertEquals(firstJoin, response.getJoinedAt());
+        assertEquals(90, response.getStudyMinutes());
+        verify(courseLiveAttendanceRepository, never()).save(any());
+        verifyNoInteractions(studentDailyActivityRepository);
     }
 
     @Test
@@ -179,7 +213,7 @@ class CourseLiveScheduleServiceTest {
 
         when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStudentId(100L, 10L)).thenReturn(Optional.of(courseStudent));
-        when(courseWeekActivityRepository.findById(302L)).thenReturn(Optional.of(activity));
+        when(courseWeekActivityRepository.findByIdForUpdate(302L)).thenReturn(Optional.of(activity));
 
         AppException ex = assertThrows(AppException.class, () ->
                 liveScheduleService.joinLiveSession(100L, 302L, 10L));

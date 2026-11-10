@@ -7,6 +7,8 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -49,4 +51,20 @@ public class CourseRequest {
     
     @Builder.Default
     private Boolean isActive = true;
+
+    /** Catalog teaser; null keeps the current value, blank clears it. */
+    @Size(max = 300, message = "Mô tả ngắn tối đa 300 ký tự")
+    private String shortDescription;
+
+    /** https image URL (from POST /upload-image); null keeps the current value, blank clears it. */
+    @Size(max = 500, message = "Đường dẫn ảnh tối đa 500 ký tự")
+    @Pattern(regexp = "^$|^https://\\S+$", message = "Ảnh bìa phải là đường dẫn https hợp lệ")
+    private String thumbnailUrl;
+
+    /** Null keeps the current value. Turning it off also clears {@code featuredOrder}. */
+    private Boolean isFeatured;
+
+    @Min(value = 0, message = "Thứ tự nổi bật phải từ 0 trở lên")
+    @Max(value = 999, message = "Thứ tự nổi bật không vượt quá 999")
+    private Short featuredOrder;
 }
