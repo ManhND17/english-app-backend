@@ -33,7 +33,7 @@ Extension status enum: REQUESTED | APPROVED | REJECTED   (MD cũ ghi PENDING: sa
 Attendance status enum: ON_TIME | LATE | ABSENT | EXCUSED   (MD cũ ghi ATTENDED: sai)
 EnrollmentRequest status: PENDING | WAITLISTED | APPROVED | REJECTED | CANCELLED
 Đã sửa tài liệu mobile_changes_2026-11-07_to_11-08_classroom_full.md. Code không đổi enum.
-DELETE enrollment response: chưa đối chiếu lại trong đợt này (OpenAPI: EnrollmentRequestResponse). Còn mở.
+DELETE enrollment response: đã đo thực tế: HTTP 200, data là EnrollmentRequestResponse đầy đủ (id, courseId, courseName, status...), không phải data:null.
 ErrorResponse example: chưa đo thêm 403/409 thực tế; mã lỗi đã đối chiếu với ErrorCode: 9001 NOT_FOUND 404, 9007 403, 9008 403, 9013 409, 9407 409, 9409 409, 9410 409, 9411 409, 9413 409, 9414 409, 9415 404, 9416 409.
 
 BE-04: FIXED (rà đủ các điểm vào của nội dung COURSE scope)
@@ -46,7 +46,7 @@ Lỗi chức năng đã sửa: bài tập kỹ năng (READING/LISTENING/GRAMMAR)
   materials (/courses/{courseId}/materials, view, download): kiểm tra thành viên ACTIVE hoặc alumni và material thuộc đúng courseId (không IDOR theo materialId).
 Hạn chế còn lại (an toàn nhưng chặt hơn spec): IPA phoneme detail không bao giờ trả example word COURSE cho học viên, kể cả từ được giao (muốn luyện phải gọi assess theo id).
 Quyền truy cập học liệu khác quyền nộp bài: nộp bài vẫn đi qua AssignmentSubmissionService (ACTIVE + ENDED/gia hạn), không đổi.
-Chưa kiểm chứng: JPQL mới của CourseWeekActivityRepository chưa được chạy với DB thật (bộ test hiện không validate truy vấn JPA); test tích hợp Postgres đang bị skip.
+Đã kiểm chứng trên Postgres 15 thật (10/11/2026): JPQL mới chạy đúng. Học viên của khóa có hoạt động VOCABULARY refId=900 mở được topic COURSE 900; topic COURSE 901 (chỉ có hoạt động PRONUNCIATION refId=901 và hoạt động ở tuần DRAFT) trả 404; người ngoài khóa nhận 404.
 
 BE-05: ALREADY_SUPPORTED (nay có test)
 ENDED chỉ cho nộp khi có extension APPROVED còn hạn (đúng như mô tả), thêm 3 test: không gia hạn => 9410; gia hạn hết hạn => 9410; gia hạn còn hạn => nộp được và không bị tính trễ dù hạn gốc đã qua.
@@ -75,3 +75,23 @@ Remaining blockers:
  4. DELETE enrollment response và ví dụ ErrorResponse thực tế.
  5. Test đồng thời thật sự (POST enrollment, join-live) cần DB tích hợp.
 ```
+
+## Kiểm chứng runtime (Postgres 15, app profile local, 10/11/2026)
+Flyway áp dụng V102→V117 thành công, Hibernate `validate` đạt với 4 cột mới. Dữ liệu QA đã dọn sạch sau khi test.
+- GET /student/courses/catalog: BASIC thấy khóa PRO_MAX/PREMIUM với `UPGRADE_PLAN`; không có khóa DRAFT; teacher chỉ gồm id, fullName, avatarUrl; `size=500` bị cắt về 20; `/available` của BASIC vẫn `[]`.
+- PREMIUM: khóa còn chỗ `REQUEST_ENROLLMENT`; khóa PRO_MAX `UPGRADE_PLAN`; khóa đầy `NOT_AVAILABLE`; POST khóa đầy 409/9409, POST khóa PRO_MAX 409/9407, POST trùng 409/9411; sau khi gửi đơn catalog trả `VIEW_REQUEST`; đơn `WAITLISTED` thì `canRequest=false` ở /available và `VIEW_REQUEST` ở catalog; hủy WAITLISTED 200.
+- 6 POST song song cùng học viên: 1 thành công (200), 5 lỗi 409, DB chỉ có 1 yêu cầu mở.
+- GET /student/courses/{id}/weeks: chỉ tuần PUBLISHED, `liveMeetingUrl` null, người ngoài khóa 403/9007, gói không đủ 409/9013; route cũ /courses/{id}/weeks với STUDENT: 403.
+- Admin: PUT với isFeatured/featuredOrder/shortDescription/thumbnailUrl lưu đúng; thumbnailUrl không phải https bị 400; tắt nổi bật + chuỗi rỗng xoá các field.
+
+## Phát hiện khi chạy thật (không thuộc các thay đổi trên) và cách đã xử lý
+1. **Hai migration cùng version 112** làm app không khởi động được trên main ("Found more than one migration with version 112").
+   Đã sửa: giữ `V112__teacher_student_chat.sql` (vào main trước, ngày 09/11), đổi `V112__daily_xp_and_scheduler_locks.sql` thành `V118__daily_xp_and_scheduler_locks.sql` và làm idempotent (IF NOT EXISTS).
+   Không migration V113..V117 phụ thuộc cứng vào hai file này. Đã chạy chuỗi V1..V118 trên DB rỗng: 113 migration thành công, app khởi động, Hibernate validate đạt.
+   **DB đã chạy file XP dưới số 112 (thường là DB dev nhánh son-dev, chưa từng chạy file chat):** `FlywayConfig` tự `repair` khi khởi động nên checksum 112 bị ghi đè thành của file chat và Flyway coi như chat đã chạy, trong khi bảng `chat_*` chưa được tạo.
+   Hãy chạy tay file `V112__teacher_student_chat.sql` (idempotent) rồi khởi động lại; V118 sẽ tự chạy lại an toàn. DB nào đã chạy cả hai (như DB local đã dùng `V112_1`) thì chỉ cần sửa lịch sử:
+   `UPDATE flyway_schema_history SET version='118', script='V118__daily_xp_and_scheduler_locks.sql' WHERE version='112' AND description LIKE 'daily xp%';` rồi
+   `UPDATE flyway_schema_history SET version='112', script='V112__teacher_student_chat.sql' WHERE version='112.1';` (chạy đúng thứ tự này).
+   Production: cần kiểm tra `flyway_schema_history` trước khi deploy. Nếu prod chỉ có chat ở 112 thì không cần làm gì thêm, V118 sẽ chạy mới.
+2. **Thiếu bean `applicationTaskExecutor`**: Boot không tạo vì repo có `ScheduledThreadPoolExecutor` (cũng là `Executor`), nhưng `AdminLeaderboardService` và `AdminLeagueService` inject theo tên bean này. Đã sửa bằng `ApplicationTaskExecutorConfiguration` (cùng builder của Boot).
+3. `CourseRequest` có mặc định `maxStudents=30`, `isActive=true`: PUT /admin/courses/{id} thiếu hai field này sẽ đặt lại sức chứa về 30 và bật lại khóa. Frontend luôn gửi đủ nên chưa lộ. Chưa sửa.
