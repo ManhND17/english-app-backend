@@ -133,6 +133,7 @@ public class CourseLiveScheduleService {
         CourseStudent courseStudent = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
                 .filter(cs -> cs.getStatus() == ClassStudentStatus.ACTIVE)
                 .orElseThrow(() -> ErrorCode.COURSE_ACCESS_DENIED.toException());
+        courseAccessService.requireActiveStudent(studentId, course);
 
         // Row lock: parallel joins (double tap, retry) queue here, so the second one finds the first's attendance and
         // returns it instead of hitting the unique constraint or adding study minutes twice.
@@ -140,7 +141,9 @@ public class CourseLiveScheduleService {
                 .orElseThrow(() -> ErrorCode.LIVE_SESSION_NOT_FOUND.toException());
 
         if (!activity.getWeek().getCourse().getId().equals(courseId)
-                || activity.getActivityType() != CourseActivityType.LIVE_SESSION) {
+                || activity.getActivityType() != CourseActivityType.LIVE_SESSION
+                || activity.getWeek().getStatus() != CourseWeekStatus.PUBLISHED
+                || activity.getLiveStatus() == CourseLiveStatus.CANCELLED) {
             throw ErrorCode.LIVE_SESSION_NOT_FOUND.toException();
         }
 

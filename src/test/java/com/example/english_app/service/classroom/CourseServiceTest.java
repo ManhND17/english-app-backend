@@ -123,6 +123,40 @@ class CourseServiceTest {
         assertNull(course.getFeaturedOrder());
     }
 
+    @Test void updateWithoutCapacityOrActiveFlagKeepsBothAsTheyWere() {
+        CourseRepository repository = mock(CourseRepository.class);
+        CourseService service = newService(mock(UserRepository.class), repository, mock(CourseStudentRepository.class),
+                mock(ClassroomMapper.class), mock(CourseAccessService.class), mock(EnrollmentLifecycleService.class));
+        Course course = Course.builder().id(1L).name("Old").maxStudents((short) 12).isActive(false).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(course));
+        when(repository.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
+        CourseRequest request = new CourseRequest();
+        request.setName("New name");
+
+        service.updateCourse(1L, request);
+
+        assertEquals("New name", course.getName());
+        assertEquals((short) 12, course.getMaxStudents());
+        assertFalse(course.getIsActive());
+    }
+
+    @Test void createWithoutCapacityOrActiveFlagUsesTheConfiguredDefaults() {
+        UserRepository users = mock(UserRepository.class);
+        CourseRepository repository = mock(CourseRepository.class);
+        CourseService service = newService(users, repository, mock(CourseStudentRepository.class),
+                mock(ClassroomMapper.class), mock(CourseAccessService.class), mock(EnrollmentLifecycleService.class));
+        when(users.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).role(Role.TEACHER).build()));
+        when(repository.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
+        CourseRequest request = new CourseRequest();
+        request.setName("Fresh");
+        request.setTeacherId(7L);
+
+        service.createCourse(request);
+
+        verify(repository).save(argThat((Course saved) -> saved.getMaxStudents() == new ClassroomProperties().getDefaultMaxStudents()
+                && Boolean.TRUE.equals(saved.getIsActive())));
+    }
+
     @Test void getCourseChecksTeacherOwnership() {
         CourseRepository repository = mock(CourseRepository.class);
         CourseAccessService access = mock(CourseAccessService.class);

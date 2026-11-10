@@ -180,6 +180,21 @@ class EnrollmentCommandServiceTest {
     }
 
     @Test
+    void ownerCancelsAWaitlistedRequestAndAnUnknownIdIsNotFound() {
+        EnrollmentRequest req = pendingRequest(502L);
+        req.setStatus(EnrollmentRequestStatus.WAITLISTED);
+        when(enrollmentRequestRepository.findByIdForUpdate(502L)).thenReturn(Optional.of(req));
+        when(enrollmentRequestRepository.save(req)).thenReturn(req);
+        when(planAccessService.currentPlan(10L)).thenReturn(PlanName.PREMIUM);
+
+        assertThat(service.cancelRequest(10L, 502L).getStatus()).isEqualTo(EnrollmentRequestStatus.CANCELLED);
+
+        assertThatThrownBy(() -> service.cancelRequest(10L, 404L))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ENROLLMENT_REQUEST_NOT_FOUND));
+    }
+
+    @Test
     void approveRequestAcquiresCourseLockBeforeRequestLockAndEnrollsStudent() {
         EnrollmentRequest req = pendingRequest(501L);
         when(enrollmentRequestRepository.findCourseIdById(501L)).thenReturn(Optional.of(20L));

@@ -91,13 +91,16 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     /**
      * STUDENT_SCOPE limited to the courses the student's plan lets them open ({@code attendablePlans}): after a plan
      * lapses and before the nightly job deactivates the enrollment, such a course would otherwise be listed and
-     * then refused with STUDENT_PLAN_TOO_LOW.
+     * then refused with STUDENT_PLAN_TOO_LOW. READABLE_SCOPE also keeps ENDED courses whatever the plan: their former
+     * students may read assignments and grades, but nothing there is still to do, so the to-do queries use the former.
      */
     String ATTENDABLE_SCOPE = STUDENT_SCOPE + "AND c.requiredPlan IN :attendablePlans ";
+    String READABLE_SCOPE = STUDENT_SCOPE + "AND (c.requiredPlan IN :attendablePlans "
+            + "OR c.status = com.example.english_app.entity.enums.CourseStatus.ENDED) ";
 
     /** Assignments of every active course the student is ACTIVE in, nearest deadline first. */
-    @Query(value = "SELECT a " + ATTENDABLE_SCOPE + NEAREST_DEADLINE_FIRST,
-            countQuery = "SELECT COUNT(a) " + ATTENDABLE_SCOPE)
+    @Query(value = "SELECT a " + READABLE_SCOPE + NEAREST_DEADLINE_FIRST,
+            countQuery = "SELECT COUNT(a) " + READABLE_SCOPE)
     Page<Assignment> findAllForStudent(@Param("studentId") Long studentId,
             @Param("attendablePlans") Collection<PlanName> attendablePlans,
             Pageable pageable);
@@ -134,9 +137,9 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     LocalDateTime findLatestChangeForStudent(@Param("studentId") Long studentId);
 
     /** Same scope, only assignments whose submission by the student has one of the given statuses. */
-    @Query(value = "SELECT a " + ATTENDABLE_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
+    @Query(value = "SELECT a " + READABLE_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
             "WHERE s.assignment = a AND s.student.id = :studentId AND s.status IN :statuses)" + NEAREST_DEADLINE_FIRST,
-            countQuery = "SELECT COUNT(a) " + ATTENDABLE_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
+            countQuery = "SELECT COUNT(a) " + READABLE_SCOPE + "AND EXISTS (SELECT 1 FROM AssignmentSubmission s " +
                     "WHERE s.assignment = a AND s.student.id = :studentId AND s.status IN :statuses)")
     Page<Assignment> findForStudentBySubmissionStatus(@Param("studentId") Long studentId,
             @Param("attendablePlans") Collection<PlanName> attendablePlans,

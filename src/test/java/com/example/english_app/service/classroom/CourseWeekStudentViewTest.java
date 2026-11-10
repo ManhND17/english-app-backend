@@ -45,6 +45,7 @@ class CourseWeekStudentViewTest {
     @Mock private AssignmentRepository assignmentRepository;
     @Mock private AssignmentExtensionRepository assignmentExtensionRepository;
     @Mock private CourseAccessService courseAccessService;
+    @Mock private com.example.english_app.repository.classroom.CourseLiveAttendanceRepository courseLiveAttendanceRepository;
 
     @InjectMocks private CourseWeekService service;
 
@@ -82,6 +83,27 @@ class CourseWeekStudentViewTest {
         assertThat(item.getHasAssignment()).isFalse();
         assertThat(item.getAssignmentId()).isNull();
         assertThat(item.getEffectiveDeadlineAt()).isNull();
+    }
+
+    @Test
+    void liveSessionsTellWhetherTheCallerAttendedAndOtherActivitiesLeaveItNull() {
+        CourseWeekActivity attended = activity(1L, CourseActivityType.LIVE_SESSION, null);
+        CourseWeekActivity missed = activity(2L, CourseActivityType.LIVE_SESSION, null);
+        CourseWeekActivity self = activity(3L, CourseActivityType.VOCABULARY, null);
+        when(courseWeekActivityRepository.findByWeekIdInOrderByDayOfWeekAscSortOrderAscIdAsc(List.of(45L)))
+                .thenReturn(List.of(attended, missed, self));
+        when(courseLiveAttendanceRepository.findByStudentIdAndActivityIdIn(org.mockito.ArgumentMatchers.eq(10L), anyCollection()))
+                .thenReturn(List.of(
+                        com.example.english_app.entity.classroom.CourseLiveAttendance.builder().activity(attended).student(null)
+                                .status(com.example.english_app.entity.enums.LiveAttendanceStatus.LATE).build(),
+                        com.example.english_app.entity.classroom.CourseLiveAttendance.builder().activity(missed).student(null)
+                                .status(com.example.english_app.entity.enums.LiveAttendanceStatus.ABSENT).build()));
+
+        List<CourseWeekActivityResponse> items = service.getPublishedWeekDetailsForStudent(15L, 10L).getFirst().getActivities();
+
+        assertThat(items.get(0).getUserAttended()).isTrue();
+        assertThat(items.get(1).getUserAttended()).isFalse();
+        assertThat(items.get(2).getUserAttended()).isNull();
     }
 
     @Test

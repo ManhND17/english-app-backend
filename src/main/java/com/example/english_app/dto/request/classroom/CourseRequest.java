@@ -34,10 +34,10 @@ public class CourseRequest {
     /** Lowest plan a student needs to join; default PREMIUM. */
     private PlanName requiredPlan;
 
+    /** Null keeps the current value on update; create falls back to classroom.default-max-students. */
     @Min(value = 1, message = "Sĩ số tối đa phải từ 1 trở lên")
     @Max(value = 500, message = "Sĩ số tối đa không vượt quá 500")
-    @Builder.Default
-    private Short maxStudents = 30;
+    private Short maxStudents;
 
     private CourseStatus status;
 
@@ -49,8 +49,8 @@ public class CourseRequest {
     
     private LocalDate endDate;
     
-    @Builder.Default
-    private Boolean isActive = true;
+    /** Null keeps the current value on update; a new course is active. */
+    private Boolean isActive;
 
     /** Catalog teaser; null keeps the current value, blank clears it. */
     @Size(max = 300, message = "Mô tả ngắn tối đa 300 ký tự")

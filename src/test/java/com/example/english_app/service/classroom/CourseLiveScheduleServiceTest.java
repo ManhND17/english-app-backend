@@ -191,6 +191,71 @@ class CourseLiveScheduleServiceTest {
         verifyNoInteractions(studentDailyActivityRepository);
     }
 
+    private CourseWeekActivity liveActivity(Long id, CourseWeek week) {
+        LocalDateTime startsAt = LocalDateTime.now().plusMinutes(5);
+        return CourseWeekActivity.builder().id(id).week(week).activityType(CourseActivityType.LIVE_SESSION)
+                .liveMeetingUrl("https://meet.google.com/secret").exactStartsAt(startsAt)
+                .exactEndsAt(startsAt.plusMinutes(60)).liveDurationMinutes((short) 60).build();
+    }
+
+    private void enrolledStudent() {
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(100L, 10L)).thenReturn(Optional.of(
+                CourseStudent.builder().course(course).student(student).status(ClassStudentStatus.ACTIVE).build()));
+    }
+
+    private void assertJoinRejected(Long activityId, ErrorCode expected) {
+        AppException ex = assertThrows(AppException.class, () -> liveScheduleService.joinLiveSession(100L, activityId, 10L));
+        assertEquals(expected, ex.getErrorCode());
+        verifyNoInteractions(courseLiveAttendanceRepository, studentDailyActivityRepository);
+    }
+
+    @Test
+    @DisplayName("Join never hands out the link for a DRAFT week, a cancelled session or another course's session")
+    void testJoinRejectsDraftCancelledAndForeignSessions() {
+        enrolledStudent();
+        week1.setStatus(CourseWeekStatus.DRAFT);
+        when(courseWeekActivityRepository.findByIdForUpdate(401L)).thenReturn(Optional.of(liveActivity(401L, week1)));
+        assertJoinRejected(401L, ErrorCode.LIVE_SESSION_NOT_FOUND);
+
+        week1.setStatus(CourseWeekStatus.PUBLISHED);
+        CourseWeekActivity cancelled = liveActivity(402L, week1);
+        cancelled.setLiveStatus(CourseLiveStatus.CANCELLED);
+        when(courseWeekActivityRepository.findByIdForUpdate(402L)).thenReturn(Optional.of(cancelled));
+        assertJoinRejected(402L, ErrorCode.LIVE_SESSION_NOT_FOUND);
+
+        Course other = Course.builder().id(999L).build();
+        CourseWeek foreign = CourseWeek.builder().id(300L).course(other).status(CourseWeekStatus.PUBLISHED).build();
+        when(courseWeekActivityRepository.findByIdForUpdate(403L)).thenReturn(Optional.of(liveActivity(403L, foreign)));
+        assertJoinRejected(403L, ErrorCode.LIVE_SESSION_NOT_FOUND);
+
+        CourseWeekActivity notLive = liveActivity(404L, week1);
+        notLive.setActivityType(CourseActivityType.VOCABULARY);
+        when(courseWeekActivityRepository.findByIdForUpdate(404L)).thenReturn(Optional.of(notLive));
+        assertJoinRejected(404L, ErrorCode.LIVE_SESSION_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("Join is refused to a non-member, outside a Pro Max or ended course, and when the plan lapsed")
+    void testJoinRejectsNonMemberWrongCourseAndLapsedPlan() {
+        when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
+        when(courseStudentRepository.findByCourseIdAndStudentId(100L, 10L)).thenReturn(Optional.empty());
+        assertJoinRejected(401L, ErrorCode.COURSE_ACCESS_DENIED);
+
+        enrolledStudent();
+        org.mockito.Mockito.doThrow(ErrorCode.STUDENT_PLAN_TOO_LOW.toException())
+                .when(courseAccessService).requireActiveStudent(10L, course);
+        assertJoinRejected(401L, ErrorCode.STUDENT_PLAN_TOO_LOW);
+        verify(courseWeekActivityRepository, never()).findByIdForUpdate(any());
+
+        course.setRequiredPlan(PlanName.PREMIUM);
+        assertJoinRejected(401L, ErrorCode.LIVE_SESSION_NOT_ALLOWED);
+
+        course.setRequiredPlan(PlanName.PRO_MAX);
+        course.setStatus(CourseStatus.ENDED);
+        assertJoinRejected(401L, ErrorCode.COURSE_CLOSED);
+    }
+
     @Test
     @DisplayName("Join live session throws LIVE_SESSION_NOT_STARTED if earlier than 15 mins")
     void testJoinLiveSessionNotStarted() {

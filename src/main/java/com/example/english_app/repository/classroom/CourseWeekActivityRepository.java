@@ -77,6 +77,7 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
           AND w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED
           AND a.activityType = :activityType
           AND a.refId = :refId
+          AND (a.grammarPointId IS NULL OR a.grammarPointId <> a.refId)
     """)
     boolean existsInPublishedWeeksForStudent(@Param("studentId") Long studentId,
             @Param("activityType") com.example.english_app.entity.enums.CourseActivityType activityType,

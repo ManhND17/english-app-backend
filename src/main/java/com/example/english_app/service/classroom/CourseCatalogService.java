@@ -7,7 +7,6 @@ import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.EnrollmentRequest;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.CourseCtaAction;
-import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.EnrollmentRequestStatus;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.user.User;

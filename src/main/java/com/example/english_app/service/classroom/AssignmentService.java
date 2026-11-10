@@ -39,7 +39,6 @@ import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.NotificationType;
 
 import com.example.english_app.entity.classroom.AssignmentExtension;
-import com.example.english_app.entity.enums.AssignmentExtensionStatus;
 import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
@@ -202,14 +201,8 @@ public class AssignmentService {
             AssignmentExtension ext = extensions.get(assignment.getId());
             if (ext != null) {
                 response.setExtension(classroomMapper.toAssignmentExtensionResponse(ext));
-                if (ext.getStatus() == AssignmentExtensionStatus.APPROVED) {
-                    response.setEffectiveDeadlineAt(ext.getRequestedDeadline());
-                } else {
-                    response.setEffectiveDeadlineAt(assignment.getDeadlineAt());
-                }
-            } else {
-                response.setEffectiveDeadlineAt(assignment.getDeadlineAt());
             }
+            response.setEffectiveDeadlineAt(AssignmentDeadlines.effective(assignment, ext));
             if (withCourseName) {
                 response.setCourseName(assignment.getCourse().getName());
             }
