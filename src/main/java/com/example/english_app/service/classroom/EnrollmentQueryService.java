@@ -111,23 +111,13 @@ public class EnrollmentQueryService {
         }
 
         List<Long> courseIds = matched.stream().map(Course::getId).toList();
-        Map<Long, Long> activeCounts = loadActiveCounts(courseIds);
-        Map<Long, EnrollmentRequest> latestRequests = new LinkedHashMap<>();
-        for (EnrollmentRequest req : enrollmentRequestRepository
-                .findByStudentIdAndCourseIdInOrderByIdDesc(studentId, courseIds)) {
-            latestRequests.merge(req.getCourse().getId(), req, (existing, incoming) -> {
-                if (existing.getStatus() == EnrollmentRequestStatus.PENDING) {
-                    return existing;
-                }
-                if (incoming.getStatus() == EnrollmentRequestStatus.PENDING) {
-                    return incoming;
-                }
-                return existing;
-            });
-        }
+        Map<Long, Long> activeCounts = eligibilityService.loadActiveCounts(courseIds);
+        Map<Long, EnrollmentRequest> latestRequests = eligibilityService.relevantRequestsByCourse(studentId, courseIds);
+        long openRequestCount = eligibilityService.countOpenRequests(studentId);
 
         return matched.stream()
-                .map(course -> toAvailableCourseResponse(course, activeCounts, latestRequests.get(course.getId())))
+                .map(course -> toAvailableCourseResponse(course, activeCounts, latestRequests.get(course.getId()),
+                        today, openRequestCount))
                 .sorted(Comparator
                         .comparing(AvailableCourseResponse::isFull)
                         .thenComparingInt(item -> cefrDistance(studentCefr, item.getCefrTarget()))
@@ -137,13 +127,18 @@ public class EnrollmentQueryService {
     }
 
     private AvailableCourseResponse toAvailableCourseResponse(
-            Course course, Map<Long, Long> activeCounts, EnrollmentRequest latestReq) {
+            Course course, Map<Long, Long> activeCounts, EnrollmentRequest latestReq,
+            LocalDate today, long openRequestCount) {
         int maxStudents = eligibilityService.effectiveMaxStudents(course);
         long activeStudents = activeCounts.getOrDefault(course.getId(), 0L);
         long seatsLeft = Math.max(0L, maxStudents - activeStudents);
         boolean full = seatsLeft == 0L;
         String requestStatus = latestReq != null ? latestReq.getStatus().name() : "NONE";
-        boolean canRequest = !full && (latestReq == null || latestReq.getStatus() != EnrollmentRequestStatus.PENDING);
+        // The list is already filtered by plan and "not an active member", so only the remaining rules matter here.
+        boolean canRequest = eligibilityService.evaluate(course, today, new EnrollmentEligibilityService.EnrollmentFacts(
+                true, activeStudents, false,
+                latestReq != null && EnrollmentEligibilityService.isOpen(latestReq.getStatus()),
+                openRequestCount)).canRequest();
 
         User teacherEntity = course.getTeacher();
         CourseTeacherResponse teacher = teacherEntity == null ? null : CourseTeacherResponse.builder()
@@ -190,7 +185,7 @@ public class EnrollmentQueryService {
         }
         Map<Long, PlanName> studentPlans = planAccessService.currentPlans(studentIds);
         Map<Long, CefrLevel> studentCefrs = eligibilityService.resolveStudentCefrs(studentIds);
-        Map<Long, Long> activeCounts = loadActiveCounts(courseIds);
+        Map<Long, Long> activeCounts = eligibilityService.loadActiveCounts(courseIds);
 
         return requests.stream().map(req -> {
             Course course = req.getCourse();
@@ -224,16 +219,6 @@ public class EnrollmentQueryService {
                     .decidedAt(req.getDecidedAt())
                     .build();
         }).toList();
-    }
-
-    private Map<Long, Long> loadActiveCounts(java.util.Collection<Long> courseIds) {
-        Map<Long, Long> counts = new LinkedHashMap<>();
-        if (!courseIds.isEmpty()) {
-            for (CourseStudentRepository.CourseCount row : courseStudentRepository.countActiveByCourseIds(courseIds)) {
-                counts.put(row.courseId(), row.total());
-            }
-        }
-        return counts;
     }
 
     private static int cefrDistance(CefrLevel studentCefr, CefrLevel courseCefr) {

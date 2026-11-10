@@ -63,7 +63,8 @@
 ### 2.1. Quản lý Tuyển sinh & Hàng đợi Danh sách chờ (`WAITLISTED`)
 - **Trước đây:** Khi lớp học đầy sĩ số (`activeStudents >= maxStudents`), mọi yêu cầu đang chờ (`PENDING`) tự động chuyển sang `CANCELLED`. Nếu sau này có học viên rời lớp thì học viên cũ bị mất lượt.
 - **Hiện tại:** 
-  - Yêu cầu xin vào lớp chuyển sang trạng thái **`WAITLISTED`** kèm lý do `Lớp học đã đủ sĩ số tối đa; yêu cầu được đưa vào danh sách chờ`.
+  - Yêu cầu **đã gửi (`PENDING`)** sẽ do **hệ thống** chuyển sang **`WAITLISTED`** khi lớp vừa đầy (kèm lý do `Lớp học đã đủ sĩ số tối đa; yêu cầu được đưa vào danh sách chờ`). **Học viên không thể tự đăng ký vào danh sách chờ**: khi lớp đã đầy, `canRequest=false` và `POST /enrollment-requests` trả `9409` (bị từ chối, không tạo yêu cầu). Xem `mobile_changes_2026-11-10_course_catalog.md`.
+  - Admin duyệt thủ công; hệ thống **không tự** đưa `WAITLISTED` lên `PENDING`/`APPROVED` khi có chỗ, UI không được hứa "tự động được nhận".
   - Học viên trong danh sách chờ **có thể tự hủy yêu cầu** của chính mình bất kỳ lúc nào qua `DELETE /student/enrollment-requests/{requestId}`.
   - Khi lớp có chỗ trống, Admin có thể duyệt trực tiếp một yêu cầu từ `WAITLISTED` sang `APPROVED` mà không bắt học viên phải nộp đơn lại từ đầu.
   - Mobile cần hiển thị huy hiệu trạng thái màu cam/vàng: **"Danh sách chờ"**.
@@ -477,7 +478,7 @@
 | Mã lỗi (Code) | Tên lỗi (Enum) | HTTP Status | Thông báo gợi ý cho người dùng trên Mobile |
 |---|---|---|---|
 | `9407` | `COURSE_PLAN_REQUIRED` | 409 Conflict | *"Gói học hiện tại không đủ điều kiện tham gia lớp này. Vui lòng nâng cấp gói."* |
-| `9409` | `COURSE_FULL` | 409 Conflict | *"Lớp học đã đủ sĩ số tối đa. Yêu cầu của bạn đã được chuyển vào Danh sách chờ."* |
+| `9409` | `COURSE_FULL` | 409 Conflict | *"Khóa học đã đủ chỗ."* (yêu cầu **không** được tạo; học viên không thể tự vào danh sách chờ) |
 | `9410` | `COURSE_CLOSED` | 409 Conflict | *"Khóa học đã đóng đăng ký hoặc đã kết thúc."* |
 | `9411` | `ENROLLMENT_REQUEST_EXISTS` | 409 Conflict | *"Bạn đã có yêu cầu tham gia lớp này đang chờ xử lý."* |
 | `9413` | `TOO_MANY_ENROLLMENT_REQUESTS`| 409 Conflict | *"Bạn chỉ có thể gửi tối đa 3 yêu cầu xin vào lớp đồng thời."* |

@@ -3,6 +3,7 @@ package com.example.english_app.service.classroom;
 import com.example.english_app.config.ClassroomProperties;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.classroom.EnrollmentRequest;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.CourseStatus;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -163,17 +165,97 @@ public class EnrollmentEligibilityService {
         requireNotAlreadyActiveEnrolled(course.getId(), student.getId());
     }
 
-    public void requireEligibleForRequest(User student, Course course, LocalDate today) {
-        requireEligibleForApproval(student, course, today);
-        if (enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(
-                course.getId(), student.getId(), java.util.List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED))) {
-            throw ErrorCode.ENROLLMENT_REQUEST_EXISTS.toException();
-        }
-        long pendingCount = enrollmentRequestRepository.countByStudentIdAndStatusIn(
-                student.getId(), java.util.List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED));
-        if (pendingCount >= classroomProperties.getEnrollment().getMaxPending()) {
-            throw ErrorCode.TOO_MANY_ENROLLMENT_REQUESTS.toException();
+    /** Facts about one student/course pair that decide whether a new enrollment request may be created. */
+    public record EnrollmentFacts(boolean planEligible, long activeCount, boolean alreadyActive,
+                                  boolean hasOpenRequest, long openRequestCount) {
+    }
+
+    /** Outcome of {@link #evaluate}: {@code blocker} is the error a POST would raise, or null when allowed. */
+    public record EnrollmentVerdict(ErrorCode blocker) {
+        public static final EnrollmentVerdict ALLOWED = new EnrollmentVerdict(null);
+
+        public boolean canRequest() {
+            return blocker == null;
         }
     }
-}
 
+    /**
+     * Single source of truth for "may this student request this course now?". The POST endpoint throws
+     * {@link EnrollmentVerdict#blocker()}; the available/catalog listings derive {@code canRequest} and the CTA from it,
+     * so the button can never disagree with what the POST accepts. Checks run in the order of the codes returned.
+     */
+    public EnrollmentVerdict evaluate(Course course, LocalDate today, EnrollmentFacts facts) {
+        if (!facts.planEligible()) {
+            return new EnrollmentVerdict(ErrorCode.COURSE_PLAN_REQUIRED);
+        }
+        if (!isCourseOpenForEnrollment(course, today, false)) {
+            return new EnrollmentVerdict(ErrorCode.COURSE_CLOSED);
+        }
+        if (facts.activeCount() >= effectiveMaxStudents(course)) {
+            return new EnrollmentVerdict(ErrorCode.COURSE_FULL);
+        }
+        if (facts.alreadyActive()) {
+            return new EnrollmentVerdict(ErrorCode.ALREADY_ENROLLED);
+        }
+        if (facts.hasOpenRequest()) {
+            return new EnrollmentVerdict(ErrorCode.ENROLLMENT_REQUEST_EXISTS);
+        }
+        if (facts.openRequestCount() >= classroomProperties.getEnrollment().getMaxPending()) {
+            return new EnrollmentVerdict(ErrorCode.TOO_MANY_ENROLLMENT_REQUESTS);
+        }
+        return EnrollmentVerdict.ALLOWED;
+    }
+
+    public void requireEligibleForRequest(User student, Course course, LocalDate today) {
+        requireActiveStudentAccount(student);
+        List<EnrollmentRequestStatus> open = List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED);
+        EnrollmentFacts facts = new EnrollmentFacts(
+                planAccessService.canAttend(student.getId(), normalizeRequiredPlan(course.getRequiredPlan())),
+                courseStudentRepository.countByCourseIdAndStatus(course.getId(), ClassStudentStatus.ACTIVE),
+                courseStudentRepository.findByCourseIdAndStudentId(course.getId(), student.getId())
+                        .filter(cs -> cs.getStatus() == ClassStudentStatus.ACTIVE).isPresent(),
+                enrollmentRequestRepository.existsByCourseIdAndStudentIdAndStatusIn(course.getId(), student.getId(), open),
+                enrollmentRequestRepository.countByStudentIdAndStatusIn(student.getId(), open));
+        EnrollmentVerdict verdict = evaluate(course, today, facts);
+        if (!verdict.canRequest()) {
+            throw verdict.blocker().toException();
+        }
+    }
+
+    public long countOpenRequests(Long studentId) {
+        return enrollmentRequestRepository.countByStudentIdAndStatusIn(
+                studentId, List.of(EnrollmentRequestStatus.PENDING, EnrollmentRequestStatus.WAITLISTED));
+    }
+
+    /** Active head-count per course in one query. */
+    public Map<Long, Long> loadActiveCounts(Collection<Long> courseIds) {
+        Map<Long, Long> counts = new HashMap<>();
+        if (!courseIds.isEmpty()) {
+            for (CourseStudentRepository.CourseCount row : courseStudentRepository.countActiveByCourseIds(courseIds)) {
+                counts.put(row.courseId(), row.total());
+            }
+        }
+        return counts;
+    }
+
+    /** The request that matters most per course for this student: an open one (PENDING/WAITLISTED) wins, else the newest. */
+    public Map<Long, EnrollmentRequest> relevantRequestsByCourse(Long studentId, Collection<Long> courseIds) {
+        Map<Long, EnrollmentRequest> result = new HashMap<>();
+        if (courseIds.isEmpty()) {
+            return result;
+        }
+        for (EnrollmentRequest req : enrollmentRequestRepository.findByStudentIdAndCourseIdInOrderByIdDesc(studentId, courseIds)) {
+            result.merge(req.getCourse().getId(), req, (existing, incoming) -> {
+                if (isOpen(existing.getStatus())) {
+                    return existing;
+                }
+                return isOpen(incoming.getStatus()) ? incoming : existing;
+            });
+        }
+        return result;
+    }
+
+    public static boolean isOpen(EnrollmentRequestStatus status) {
+        return status == EnrollmentRequestStatus.PENDING || status == EnrollmentRequestStatus.WAITLISTED;
+    }
+}

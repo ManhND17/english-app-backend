@@ -210,6 +210,38 @@ class EnrollmentQueryServiceTest {
         assertThat(item.getCourseSeatsLeft()).isEqualTo(8L);
     }
 
+    @Test
+    void waitlistedRequestAndPendingLimitMakeCanRequestFalse() {
+        // Regression: WAITLISTED used to leave canRequest=true, so the button led to a 9411 error.
+        Course waitlisted = course(1L, "Has waitlist", CefrLevel.B1, PlanName.PREMIUM, CourseStatus.ENROLLING, 30, today.plusDays(5));
+        Course free = course(2L, "Free", CefrLevel.B1, PlanName.PREMIUM, CourseStatus.ENROLLING, 30, today.plusDays(5));
+        when(userRepository.findById(10L)).thenReturn(Optional.of(student));
+        when(planAccessService.currentPlan(10L)).thenReturn(PlanName.PREMIUM);
+        when(learnerProfileRepository.findById(10L))
+                .thenReturn(Optional.of(LearnerProfile.builder().studentId(10L).cefrLevel(CefrLevel.B1).build()));
+        when(courseStudentRepository.findActiveCourseIdsByStudentId(10L)).thenReturn(List.of());
+        when(courseRepository.findEligibleForEnrollmentWithTeacher()).thenReturn(List.of(waitlisted, free));
+        when(courseStudentRepository.countActiveByCourseIds(anyCollection())).thenReturn(List.of());
+        when(enrollmentRequestRepository.findByStudentIdAndCourseIdInOrderByIdDesc(any(), anyCollection()))
+                .thenReturn(List.of(EnrollmentRequest.builder().id(9L).course(waitlisted).student(student)
+                        .status(EnrollmentRequestStatus.WAITLISTED).build()));
+        when(enrollmentRequestRepository.countByStudentIdAndStatusIn(any(), anyCollection())).thenReturn(1L);
+
+        List<AvailableCourseResponse> available = queryService.getAvailableCoursesForStudent(10L);
+
+        assertThat(available).filteredOn(c -> c.getId().equals(1L)).singleElement().satisfies(c -> {
+            assertThat(c.getRequestStatus()).isEqualTo("WAITLISTED");
+            assertThat(c.isCanRequest()).isFalse();
+        });
+        assertThat(available).filteredOn(c -> c.getId().equals(2L)).singleElement()
+                .satisfies(c -> assertThat(c.isCanRequest()).isTrue());
+
+        // Student at the pending limit: nothing can be requested, matching the 9413 the POST would raise.
+        when(enrollmentRequestRepository.countByStudentIdAndStatusIn(any(), anyCollection()))
+                .thenReturn((long) new ClassroomProperties().getEnrollment().getMaxPending());
+        assertThat(queryService.getAvailableCoursesForStudent(10L)).allSatisfy(c -> assertThat(c.isCanRequest()).isFalse());
+    }
+
     private Course course(Long id, String name, CefrLevel cefr, PlanName plan, CourseStatus status, int max, LocalDate startDate) {
         return Course.builder()
                 .id(id)
