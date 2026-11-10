@@ -60,3 +60,6 @@ docs-local/
 
 ###Firebase###
 firebase-adminsdk.json
+
+### Claude Code (personal) ###
+.claude/settings.local.json

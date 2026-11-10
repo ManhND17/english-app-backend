@@ -1,0 +1,46 @@
+# english-app-backend
+
+Backend Spring Boot cho app học tiếng Anh. Phục vụ 2 client:
+- **Web quản trị** (`../english-app-frontend`, React) — role `ADMIN`, `TEACHER`.
+- **App mobile** (Flutter, repo khác) — role `STUDENT`. Mọi thay đổi API mà mobile dùng phải có changelog trong `docs/` (xem skill `mobile-api-changelog`).
+
+## Stack
+Java 21 · Spring Boot 3.5 · Spring Security (OAuth2 resource server, JWT) · JPA/Hibernate · PostgreSQL 15 · Flyway · Redis (cache, rate limit, vector store) · Spring AI (OpenAI) · Azure Blob/Speech · Cloudinary · Firebase FCM · VNPay · springdoc-openapi. Deploy: GitHub Actions → Azure Web App (push `main`).
+
+## Lệnh thường dùng
+```bash
+docker compose up -d postgres redis         # DB 5433, Redis 6379
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+./mvnw test                                  # toàn bộ test
+./mvnw test -Dtest=TeacherCourseAuthorizationContractTest   # một class
+./mvnw -q compile                            # kiểm tra biên dịch nhanh
+```
+Swagger: `http://localhost:8080/swagger-ui.html`.
+
+## Kiến trúc (package `com.example.english_app`)
+`controller/<domain>` → `service/<domain>` → `repository/<domain>` → `entity/<domain>`.
+- `dto/request`, `dto/response` — DTO tách khỏi entity; **không bao giờ trả entity ra API**.
+- `mapper/` — mapper viết tay (`@Component`, builder), không dùng MapStruct.
+- `exception/` — `ErrorCode` (enum: code + message tiếng Việt + HttpStatus), `AppException`, `GlobalExceptionHandler`, `ApiErrorWriter`.
+- `config/*Properties` — tham số vận hành qua `@ConfigurationProperties`.
+- `scheduler/`, `event/`, `listener/` — job định kỳ, domain event, outbox.
+- `entity/enums/` — toàn bộ enum nghiệp vụ.
+- Domain: `classroom` (khóa học, tuần, bài tập, tuyển sinh, live session, review), `adaptive`, `assessment`, `practice`, `speaking`, `ipa`, `vocabulary`, `gamification`, `notification`, `subscription`, `onboarding`, `storage`, `auth`, `user`.
+
+## Convention bắt buộc (tóm tắt — chi tiết trong `.claude/rules/`)
+- Response thành công: `ResponseEntity<ApiResponse<T>>` với `ApiResponse.success(...)`; danh sách phân trang dùng `PageResponse<T>`.
+- Lỗi nghiệp vụ: `throw ErrorCode.XXX.toException()` (hoặc `new AppException(ErrorCode.XXX, msg, data)`). Không throw `RuntimeException`/`ResponseStatusException` trần.
+- Phân quyền 2 lớp: `@PreAuthorize` ở controller (role) **và** kiểm tra quyền sở hữu ở service (`CourseAccessService`, `Permission`).
+- Thay đổi schema **chỉ** qua Flyway migration mới (`ddl-auto: validate`). Không sửa migration đã merge.
+- Thời gian nghiệp vụ theo `AppTimeZone` (Asia/Ho_Chi_Minh).
+- Không hardcode ngưỡng/URL/timeout/secret → `*Properties` + biến môi trường.
+- Message hiển thị cho người dùng: tiếng Việt. Tên định danh code, log, Javadoc: tiếng Anh.
+
+## Bí mật — KHÔNG đọc, in, commit
+`src/main/resources/firebase-adminsdk.json`, `application-local.yaml`, `application-prod.yaml`, `.env*`. `application.yaml` chỉ chứa `${ENV_VAR}`.
+
+## Skills của repo
+- `new-endpoint` — thêm API end-to-end (DTO, service, controller, ErrorCode, test, changelog).
+- `flyway-migration` — tạo migration đúng chuẩn.
+- `mobile-api-changelog` — ghi `docs/mobile_changes_<date>.md` cho team Flutter.
+- `java-code-review` — review code Java/Spring theo checklist dự án.
