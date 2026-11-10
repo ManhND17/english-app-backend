@@ -98,4 +98,4 @@ Flyway áp dụng V102→V117 thành công, Hibernate `validate` đạt với 4 
    `UPDATE flyway_schema_history SET version='112', script='V112__teacher_student_chat.sql' WHERE version='112.1';` (chạy đúng thứ tự này).
    Production: cần kiểm tra `flyway_schema_history` trước khi deploy. Nếu prod chỉ có chat ở 112 thì không cần làm gì thêm, V118 sẽ chạy mới.
 2. **Thiếu bean `applicationTaskExecutor`**: Boot không tạo vì repo có `ScheduledThreadPoolExecutor` (cũng là `Executor`), nhưng `AdminLeaderboardService` và `AdminLeagueService` inject theo tên bean này. Đã sửa bằng `ApplicationTaskExecutorConfiguration` (cùng builder của Boot).
-3. `CourseRequest` có mặc định `maxStudents=30`, `isActive=true`: PUT /admin/courses/{id} thiếu hai field này sẽ đặt lại sức chứa về 30 và bật lại khóa. Frontend luôn gửi đủ nên chưa lộ. Chưa sửa.
+3. `CourseRequest` có mặc định `maxStudents=30`, `isActive=true` nên PUT /admin/courses/{id} thiếu hai field này đặt lại sức chứa về 30 và bật lại khóa. Đã sửa: bỏ mặc định ở DTO, null nghĩa là giữ nguyên khi sửa; khi tạo vẫn dùng `classroom.default-max-students` và khóa mới hoạt động (có test).
