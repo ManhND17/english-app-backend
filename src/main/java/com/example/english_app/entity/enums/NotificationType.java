@@ -12,5 +12,6 @@ public enum NotificationType {
     ANNOUNCEMENT,
     LEADERBOARD_GLOBAL,
     LEADERBOARD_COURSE,
-    LEAGUE_RESULT
+    LEAGUE_RESULT,
+    CHAT_MESSAGE
 }

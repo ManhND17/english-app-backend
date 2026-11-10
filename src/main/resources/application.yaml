@@ -314,3 +314,17 @@ storage:
     # Chu kỳ xử lý các job xóa file (mili giây).
     poll-ms: ${STORAGE_CLEANUP_POLL_MS:30000}
     max-jobs-per-poll: ${STORAGE_CLEANUP_MAX_JOBS_PER_POLL:25}
+
+chat:
+  rate-limit:
+    per-minute: ${CHAT_RATE_LIMIT_PER_MINUTE:20}
+  message-max-length: ${CHAT_MESSAGE_MAX_LENGTH:2000}
+  page-size-max: ${CHAT_PAGE_SIZE_MAX:100}
+  attachment-url-prefix: ${CHAT_ATTACHMENT_URL_PREFIX:https://res.cloudinary.com/}
+
+realtime:
+  ws:
+    ticket-ttl-seconds: ${REALTIME_WS_TICKET_TTL_SECONDS:30}
+    heartbeat-seconds: ${REALTIME_WS_HEARTBEAT_SECONDS:25}
+    max-sessions-per-user: ${REALTIME_WS_MAX_SESSIONS_PER_USER:5}
+

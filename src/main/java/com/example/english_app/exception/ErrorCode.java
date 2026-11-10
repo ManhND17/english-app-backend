@@ -220,12 +220,15 @@ public enum ErrorCode {
     LIVE_SESSION_NOT_FOUND(9424, "Không tìm thấy buổi học trực tuyến", HttpStatus.NOT_FOUND),
 
     // Teacher - Student Chat (Pro Max)
-    CHAT_NOT_ALLOWED(9451, "Bạn không đủ điều kiện để nhắn tin với giáo viên này", HttpStatus.FORBIDDEN),
-    CONVERSATION_NOT_FOUND(9452, "Cuộc trò chuyện không tồn tại", HttpStatus.NOT_FOUND),
-    CONVERSATION_READ_ONLY(9453, "Cuộc trò chuyện đã chuyển sang chế độ chỉ đọc do khóa học đã kết thúc", HttpStatus.FORBIDDEN),
-    CHAT_MESSAGE_TOO_LONG(9454, "Nội dung tin nhắn vượt quá độ dài cho phép", HttpStatus.BAD_REQUEST),
-    CHAT_ATTACHMENT_INVALID(9455, "File đính kèm không hợp lệ", HttpStatus.BAD_REQUEST),
-    CHAT_RATE_LIMIT(9456, "Bạn đang gửi tin nhắn quá nhanh, vui lòng thử lại sau giây lát", HttpStatus.TOO_MANY_REQUESTS),
+    CHAT_PLAN_REQUIRED(9451, "Chức năng nhắn tin chỉ áp dụng cho học viên có gói Pro Max và tham gia lớp Pro Max của giáo viên này", HttpStatus.FORBIDDEN),
+    CHAT_NOT_ALLOWED(9452, "Bạn không đủ điều kiện để nhắn tin với người dùng này", HttpStatus.FORBIDDEN),
+    CHAT_CONVERSATION_NOT_FOUND(9453, "Cuộc trò chuyện không tồn tại hoặc bạn không có quyền truy cập", HttpStatus.NOT_FOUND),
+    CHAT_MESSAGE_INVALID(9454, "Nội dung tin nhắn rỗng, quá dài hoặc file đính kèm không hợp lệ", HttpStatus.BAD_REQUEST),
+    CHAT_MESSAGE_TOO_LONG(9459, "Nội dung tin nhắn vượt quá độ dài cho phép", HttpStatus.BAD_REQUEST),
+    CHAT_ATTACHMENT_INVALID(9458, "File đính kèm không hợp lệ", HttpStatus.BAD_REQUEST),
+    CHAT_RATE_LIMIT(9455, "Bạn đang gửi tin nhắn quá nhanh, vui lòng thử lại sau giây lát", HttpStatus.TOO_MANY_REQUESTS),
+    REALTIME_TICKET_INVALID(9456, "Vé kết nối không hợp lệ hoặc đã hết hạn", HttpStatus.UNAUTHORIZED),
+    CONVERSATION_READ_ONLY(9457, "Cuộc trò chuyện đã chuyển sang chế độ chỉ đọc do khóa học đã kết thúc", HttpStatus.FORBIDDEN),
 
     // Leaderboard
     LEADERBOARD_USER_NOT_RANKABLE(9470, "Chỉ học viên mới có thể bị loại khỏi bảng xếp hạng", HttpStatus.BAD_REQUEST),
