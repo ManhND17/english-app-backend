@@ -13,6 +13,9 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.exception.GlobalExceptionHandler;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.dto.response.classroom.CourseCatalogItemResponse;
+import com.example.english_app.entity.enums.CourseCtaAction;
+import com.example.english_app.service.classroom.CourseCatalogService;
 import com.example.english_app.service.classroom.CourseService;
 import com.example.english_app.service.classroom.CourseStudentService;
 import com.example.english_app.service.classroom.EnrollmentCommandService;
@@ -52,6 +55,7 @@ class EnrollmentControllerContractTest {
     private final CourseStudentService courseStudentService = mock(CourseStudentService.class);
     private final EnrollmentQueryService queryService = mock(EnrollmentQueryService.class);
     private final EnrollmentCommandService commandService = mock(EnrollmentCommandService.class);
+    private final CourseCatalogService catalogService = mock(CourseCatalogService.class);
     private final UserRepository userRepository = mock(UserRepository.class);
 
     private MockMvc mvc;
@@ -59,7 +63,7 @@ class EnrollmentControllerContractTest {
     @BeforeEach
     void setUp() {
         mvc = MockMvcBuilders.standaloneSetup(
-                        new StudentCourseController(courseStudentService, queryService, commandService, userRepository),
+                        new StudentCourseController(courseStudentService, queryService, commandService, catalogService, userRepository),
                         new StudentEnrollmentController(queryService, commandService, userRepository),
                         new AdminCourseController(courseService, queryService),
                         new AdminEnrollmentController(queryService, commandService, userRepository))
@@ -83,6 +87,46 @@ class EnrollmentControllerContractTest {
                 .isEqualTo("hasRole('ADMIN')");
         assertThat(AdminEnrollmentController.class.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo("hasRole('ADMIN')");
+    }
+
+    @Test
+    void studentCatalogReturnsPromotionCardWithBackendDecidedCtaAndNoTeacherEmail() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("student@example.com", "pw"));
+        when(userRepository.findByEmail("student@example.com"))
+                .thenReturn(Optional.of(User.builder().id(10L).email("student@example.com").build()));
+        CourseCatalogItemResponse item = CourseCatalogItemResponse.builder()
+                .id(15L).name("IELTS Speaking").shortDescription("Luyện nói").requiredPlan(PlanName.PRO_MAX)
+                .featured(true).planEligible(false).cefrMatch(true).requestStatus("NONE").seatsLeft(3L)
+                .teacher(CourseCatalogItemResponse.Teacher.builder().id(7L).fullName("A").build())
+                .cta(CourseCatalogItemResponse.Cta.builder()
+                        .action(CourseCtaAction.UPGRADE_PLAN).label("Nâng cấp gói Pro Max để đăng ký").build())
+                .build();
+        when(catalogService.getCatalog(eq(10L), any())).thenReturn(PageResponse.<CourseCatalogItemResponse>builder()
+                .currentPage(0).pageSize(10).totalPages(1).totalElements(1).content(List.of(item)).build());
+
+        mvc.perform(get("/api/v1/student/courses/catalog"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].id").value(15))
+                .andExpect(jsonPath("$.data.content[0].requiredPlan").value("PRO_MAX"))
+                .andExpect(jsonPath("$.data.content[0].planEligible").value(false))
+                .andExpect(jsonPath("$.data.content[0].cta.action").value("UPGRADE_PLAN"))
+                .andExpect(jsonPath("$.data.content[0].teacher.fullName").value("A"))
+                .andExpect(jsonPath("$.data.content[0].teacher.email").doesNotExist());
+    }
+
+    @Test
+    void studentCatalogPageSizeIsCappedAtTwenty() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("student@example.com", "pw"));
+        when(userRepository.findByEmail("student@example.com"))
+                .thenReturn(Optional.of(User.builder().id(10L).email("student@example.com").build()));
+        when(catalogService.getCatalog(eq(10L), any())).thenReturn(PageResponse.<CourseCatalogItemResponse>builder()
+                .content(List.of()).build());
+
+        mvc.perform(get("/api/v1/student/courses/catalog").param("size", "500")).andExpect(status().isOk());
+
+        verify(catalogService).getCatalog(eq(10L), eq(PageRequest.of(0, 20)));
     }
 
     @Test

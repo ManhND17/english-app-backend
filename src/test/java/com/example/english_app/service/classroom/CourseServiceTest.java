@@ -96,6 +96,33 @@ class CourseServiceTest {
         verify(repository, never()).save(any());
     }
 
+    @Test void updateCanFeatureAndUnfeatureACourseAndBlankClearsTeaserFields() {
+        CourseRepository repository = mock(CourseRepository.class);
+        CourseService service = newService(mock(UserRepository.class), repository, mock(CourseStudentRepository.class),
+                mock(ClassroomMapper.class), mock(CourseAccessService.class), mock(EnrollmentLifecycleService.class));
+        Course course = Course.builder().id(1L).isActive(true).shortDescription("old")
+                .thumbnailUrl("https://img/x.png").build();
+        when(repository.findById(1L)).thenReturn(Optional.of(course));
+        when(repository.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CourseRequest feature = new CourseRequest();
+        feature.setIsFeatured(true);
+        feature.setFeaturedOrder((short) 2);
+        feature.setShortDescription("  ");
+        feature.setThumbnailUrl("");
+        service.updateCourse(1L, feature);
+        assertTrue(course.getIsFeatured());
+        assertEquals((short) 2, course.getFeaturedOrder());
+        assertNull(course.getShortDescription());
+        assertNull(course.getThumbnailUrl());
+
+        CourseRequest unfeature = new CourseRequest();
+        unfeature.setIsFeatured(false);
+        service.updateCourse(1L, unfeature);
+        assertFalse(course.getIsFeatured());
+        assertNull(course.getFeaturedOrder());
+    }
+
     @Test void getCourseChecksTeacherOwnership() {
         CourseRepository repository = mock(CourseRepository.class);
         CourseAccessService access = mock(CourseAccessService.class);

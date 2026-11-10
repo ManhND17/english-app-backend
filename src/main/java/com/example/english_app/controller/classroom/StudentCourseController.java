@@ -12,11 +12,13 @@ import com.example.english_app.dto.request.classroom.CreateEnrollmentRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.AvailableCourseResponse;
+import com.example.english_app.dto.response.classroom.CourseCatalogItemResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.dto.response.classroom.EnrollmentRequestResponse;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.classroom.CourseCatalogService;
 import com.example.english_app.service.classroom.CourseStudentService;
 import com.example.english_app.service.classroom.EnrollmentCommandService;
 import com.example.english_app.service.classroom.EnrollmentQueryService;
@@ -36,6 +38,7 @@ public class StudentCourseController {
     private final CourseStudentService courseStudentService;
     private final EnrollmentQueryService enrollmentQueryService;
     private final EnrollmentCommandService enrollmentCommandService;
+    private final CourseCatalogService courseCatalogService;
     private final UserRepository userRepository;
 
     private User getCurrentStudent() {
@@ -61,6 +64,20 @@ public class StudentCourseController {
         User student = getCurrentStudent();
         return ResponseEntity.ok(
                 ApiResponse.success(enrollmentQueryService.getAvailableCoursesForStudent(student.getId())));
+    }
+
+    @Operation(summary = "Khám phá khóa học (quảng bá cho mọi gói, kể cả BASIC)",
+            description = "Danh sách khóa học đang/sắp mở đăng ký, khóa nổi bật lên đầu. Mỗi khóa có `cta.action` do "
+                    + "backend quyết định: REQUEST_ENROLLMENT (gọi POST enrollment-requests), VIEW_REQUEST, "
+                    + "UPGRADE_PLAN (mở màn hình gói), NOT_AVAILABLE (nút vô hiệu). Chỉ là dữ liệu giới thiệu, "
+                    + "không cấp quyền học; quyền vẫn được kiểm tra khi đăng ký. size tối đa 20.")
+    @GetMapping("/catalog")
+    public ResponseEntity<ApiResponse<PageResponse<CourseCatalogItemResponse>>> getCatalog(
+            @PageableDefault(size = 10) Pageable pageable) {
+        User student = getCurrentStudent();
+        Pageable bounded = org.springframework.data.domain.PageRequest.of(
+                pageable.getPageNumber(), Math.min(pageable.getPageSize(), 20));
+        return ResponseEntity.ok(ApiResponse.success(courseCatalogService.getCatalog(student.getId(), bounded)));
     }
 
     @Operation(summary = "Gửi yêu cầu xin tham gia lớp học")
