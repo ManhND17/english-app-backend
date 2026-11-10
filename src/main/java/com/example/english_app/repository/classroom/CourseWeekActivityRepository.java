@@ -1,7 +1,9 @@
 package com.example.english_app.repository.classroom;
 
 import com.example.english_app.entity.classroom.CourseWeekActivity;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,6 +14,11 @@ import java.util.Optional;
 
 @Repository
 public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekActivity, Long> {
+
+    /** Serializes concurrent joins of one live session so the attendance row and study minutes are created once. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM CourseWeekActivity a WHERE a.id = :id")
+    Optional<CourseWeekActivity> findByIdForUpdate(@Param("id") Long id);
 
     List<CourseWeekActivity> findByWeekIdOrderByDayOfWeekAscSortOrderAsc(Long weekId);
 

@@ -9,6 +9,9 @@ import com.example.english_app.dto.response.classroom.CourseWeekActivityResponse
 import com.example.english_app.dto.response.classroom.CourseWeekDetailResponse;
 import com.example.english_app.dto.response.classroom.CourseWeekResponse;
 import com.example.english_app.entity.classroom.Assignment;
+import com.example.english_app.entity.classroom.AssignmentExtension;
+import com.example.english_app.entity.enums.AssignmentExtensionStatus;
+import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseWeek;
 import com.example.english_app.entity.classroom.CourseWeekActivity;
@@ -69,6 +72,7 @@ public class CourseWeekService {
     private final TopicRepository topicRepository;
     private final GrammarPointRepository grammarPointRepository;
     private final TeachingMaterialRepository teachingMaterialRepository;
+    private final AssignmentExtensionRepository assignmentExtensionRepository;
 
     @Transactional(readOnly = true)
     public List<CourseWeekResponse> getWeeks(Long courseId, Long actorId) {
@@ -78,6 +82,72 @@ public class CourseWeekService {
         return courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(courseId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * The roadmap as the learner may see it: PUBLISHED weeks only, the live-room link never included (it is handed out by
+     * {@code join-live} after the time-window check), and each activity's assignment resolved for this student in
+     * three queries however many weeks there are: not-yet-open assignments stay hidden, the deadline is the one that
+     * applies to the caller.
+     */
+    @Transactional(readOnly = true)
+    public List<CourseWeekDetailResponse> getPublishedWeekDetailsForStudent(Long courseId, Long studentId) {
+        Course course = findCourseOrThrow(courseId);
+        courseAccessService.requireAlumniViewer(studentId, course);
+
+        List<CourseWeek> weeks = courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(courseId).stream()
+                .filter(week -> week.getStatus() == CourseWeekStatus.PUBLISHED)
+                .toList();
+        if (weeks.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> weekIds = weeks.stream().map(CourseWeek::getId).toList();
+        Map<Long, List<CourseWeekActivity>> activitiesByWeek = courseWeekActivityRepository
+                .findByWeekIdInOrderByDayOfWeekAscSortOrderAscIdAsc(weekIds)
+                .stream()
+                .collect(Collectors.groupingBy(activity -> activity.getWeek().getId()));
+
+        Set<Long> assignmentIds = activitiesByWeek.values().stream()
+                .flatMap(List::stream)
+                .filter(a -> a.getAssignment() != null)
+                .map(a -> a.getAssignment().getId())
+                .collect(Collectors.toSet());
+        Map<Long, Assignment> assignments = assignmentIds.isEmpty() ? Map.of()
+                : assignmentRepository.findAllById(assignmentIds).stream()
+                        .collect(Collectors.toMap(Assignment::getId, Function.identity()));
+        Map<Long, AssignmentExtension> extensions = assignmentIds.isEmpty() ? Map.of()
+                : assignmentExtensionRepository.findByStudentIdAndAssignmentIdIn(studentId, assignmentIds).stream()
+                        .collect(Collectors.toMap(ext -> ext.getAssignment().getId(), Function.identity(), (a, b) -> a));
+        LocalDateTime now = LocalDateTime.now();
+
+        return weeks.stream()
+                .map(week -> {
+                    List<CourseWeekActivity> activities = activitiesByWeek.getOrDefault(week.getId(), List.of());
+                    return CourseWeekDetailResponse.builder()
+                            .week(mapToResponse(week, activities.size()))
+                            .activities(activities.stream()
+                                    .map(a -> toStudentActivity(a, assignments, extensions, now))
+                                    .collect(Collectors.toList()))
+                            .build();
+                })
+                .collect(Collectors.toList());
+    }
+
+    private CourseWeekActivityResponse toStudentActivity(CourseWeekActivity activity, Map<Long, Assignment> assignments,
+                                                         Map<Long, AssignmentExtension> extensions, LocalDateTime now) {
+        CourseWeekActivityResponse response = mapActivityToResponse(activity, true);
+        Assignment assignment = activity.getAssignment() == null ? null : assignments.get(activity.getAssignment().getId());
+        if (assignment == null || !assignment.isOpenAt(now)) {
+            // Not open yet: to the student it does not exist (same rule as the assignment APIs).
+            response.setAssignmentId(null);
+            response.setHasAssignment(assignment != null);
+            return response;
+        }
+        AssignmentExtension extension = extensions.get(assignment.getId());
+        boolean extended = extension != null && extension.getStatus() == AssignmentExtensionStatus.APPROVED;
+        response.setEffectiveDeadlineAt(extended ? extension.getRequestedDeadline() : assignment.getDeadlineAt());
+        return response;
     }
 
     @Transactional(readOnly = true)
@@ -619,6 +689,7 @@ public class CourseWeekService {
                 .rescheduleReason(activity.getRescheduleReason())
                 .sortOrder(activity.getSortOrder())
                 .assignmentId(activity.getAssignment() != null ? activity.getAssignment().getId() : null)
+                .hasAssignment(activity.getAssignment() != null)
                 .createdBy(activity.getCreatedBy() != null ? activity.getCreatedBy().getId() : null)
                 .createdAt(activity.getCreatedAt())
                 .updatedAt(activity.getUpdatedAt())
