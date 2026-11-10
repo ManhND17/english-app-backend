@@ -22,6 +22,15 @@ public final class AssignmentDeadlines {
         return assignment.getDeadlineAt();
     }
 
+    /** A custom deadline wins; Friday to Sunday activities are due the Sunday after next week's start, others this Sunday. */
+    public static LocalDateTime forActivity(LocalDate weekStart, int dayOfWeek, LocalDateTime customDeadline) {
+        if (customDeadline != null) {
+            return customDeadline;
+        }
+        int daysToSunday = dayOfWeek >= 5 ? 13 : 6;
+        return weekStart.plusDays(daysToSunday).atTime(23, 59, 59);
+    }
+
     /**
      * Past the deadline is always late. Otherwise the assignment is due on the day it opens, except for a student who
      * joined later: work opened before they joined is revision, and someone joining Friday to Sunday gets 7 days.

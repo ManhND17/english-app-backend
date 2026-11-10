@@ -100,6 +100,34 @@ class CourseLeaderboardFairnessTest {
     }
 
     @Test
+    void inAWeekRankingALateJoinerIsHeldOnlyToWhatOpenedAfterJoining() {
+        // Joined Wednesday 11 Nov: the Monday assignment of that week is revision, only Thursday's is required.
+        CourseStudent joined = CourseStudent.builder().course(course).student(student)
+                .status(ClassStudentStatus.ACTIVE).joinedAt(LocalDateTime.of(2026, 11, 11, 9, 0)).build();
+        when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(List.of(joined));
+        Assignment monday = Assignment.builder().id(101L).course(course).title("Mon")
+                .availableFrom(LocalDateTime.of(2026, 11, 9, 0, 0)).build();
+        Assignment thursday = Assignment.builder().id(102L).course(course).title("Thu")
+                .availableFrom(LocalDateTime.of(2026, 11, 12, 0, 0)).build();
+        CourseWeek week = CourseWeek.builder().id(10L).course(course).weekNumber((short) 2)
+                .startDate(LocalDate.of(2026, 11, 9)).status(CourseWeekStatus.PUBLISHED).build();
+        when(courseWeekRepository.findById(10L)).thenReturn(Optional.of(week));
+        when(courseWeekActivityRepository.findByWeekIdOrderByDayOfWeekAscSortOrderAsc(10L)).thenReturn(List.of(
+                CourseWeekActivity.builder().id(1L).week(week).assignment(monday).build(),
+                CourseWeekActivity.builder().id(2L).week(week).assignment(thursday).build()));
+        when(assignmentRepository.findAllByCourseId(100L)).thenReturn(List.of(monday, thursday));
+        when(assignmentSubmissionRepository.findByAssignmentIdIn(Set.of(101L, 102L))).thenReturn(List.of(
+                submission(thursday, AssignmentSubmissionStatus.GRADED, 80.0)));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(student));
+
+        var entry = service.getLeaderboard(100L, CourseLeaderboardMetric.COURSE_POINTS,
+                CourseLeaderboardPeriod.WEEK, 10L, 1L).getRankings().getFirst();
+
+        assertThat(entry.getTotalAssignments()).isEqualTo(1);
+        assertThat(entry.getCompletionRate()).isEqualTo(100.0);
+    }
+
+    @Test
     void aLearnerCannotRankADraftWeekButStaffCan() {
         CourseWeek draft = CourseWeek.builder().id(11L).course(course).weekNumber((short) 2)
                 .startDate(LocalDate.of(2026, 11, 9)).status(CourseWeekStatus.DRAFT).build();

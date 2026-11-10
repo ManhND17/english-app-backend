@@ -217,7 +217,7 @@ public class CourseLeaderboardService {
                     .count();
 
             int studentTotalAssignments = period == CourseLeaderboardPeriod.WEEK
-                    ? totalAssignments
+                    ? studentRequiredAssignments
                     : (studentRequiredAssignments > 0 ? studentRequiredAssignments : totalAssignments);
             int effectiveDenominator = Math.max(submittedCount, studentTotalAssignments);
 

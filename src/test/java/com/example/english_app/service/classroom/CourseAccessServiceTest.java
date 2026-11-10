@@ -3,6 +3,7 @@ package com.example.english_app.service.classroom;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -193,5 +194,35 @@ class CourseAccessServiceTest {
         when(planAccessService.canAttend(7L, PlanName.PREMIUM)).thenReturn(true);
 
         assertSame(enrollment, accessService.requireActiveStudent(7L, course));
+    }
+
+    @Test
+    void aFormerStudentOfAnEndedCourseReadsWithoutAPlanButOnlyIfTheyWereActive() {
+        Course ended = Course.builder().id(10L).isActive(true).status(CourseStatus.ENDED)
+                .requiredPlan(PlanName.PREMIUM).teacher(User.builder().id(1L).build()).build();
+        when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).role(Role.STUDENT).build()));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L))
+                .thenReturn(Optional.of(CourseStudent.builder().status(ClassStudentStatus.ACTIVE).build()));
+
+        accessService.requireAlumniViewer(7L, ended);
+        org.mockito.Mockito.verifyNoInteractions(planAccessService);
+
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L))
+                .thenReturn(Optional.of(CourseStudent.builder().status(ClassStudentStatus.INACTIVE).build()));
+        assertEquals(ErrorCode.COURSE_ACCESS_DENIED,
+                assertThrows(AppException.class, () -> accessService.requireAlumniViewer(7L, ended)).getErrorCode());
+    }
+
+    @Test
+    void aRunningCourseStillNeedsTheCurrentPlanEvenForReadingAsAnAlumniViewer() {
+        Course running = Course.builder().id(10L).isActive(true).status(CourseStatus.IN_PROGRESS)
+                .requiredPlan(PlanName.PREMIUM).teacher(User.builder().id(1L).build()).build();
+        when(userRepository.findById(7L)).thenReturn(Optional.of(User.builder().id(7L).role(Role.STUDENT).build()));
+        when(courseStudentRepository.findByCourseIdAndStudentId(10L, 7L))
+                .thenReturn(Optional.of(CourseStudent.builder().status(ClassStudentStatus.ACTIVE).build()));
+        when(planAccessService.canAttend(7L, PlanName.PREMIUM)).thenReturn(false);
+
+        assertEquals(ErrorCode.STUDENT_PLAN_TOO_LOW,
+                assertThrows(AppException.class, () -> accessService.requireAlumniViewer(7L, running)).getErrorCode());
     }
 }

@@ -39,7 +39,6 @@ import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.NotificationType;
 
 import com.example.english_app.entity.classroom.AssignmentExtension;
-import com.example.english_app.entity.enums.AssignmentExtensionStatus;
 import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;

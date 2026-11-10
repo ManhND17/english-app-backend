@@ -71,9 +71,7 @@ public class CourseWeekProgressService {
                         AssignmentSubmission sub = submissionOpt.get();
                         submitted = true;
                         submittedAt = sub.getSubmittedAt();
-                        if (assignment.getDeadlineAt() != null && submittedAt != null) {
-                            late = submittedAt.isAfter(assignment.getDeadlineAt());
-                        }
+                        late = Boolean.TRUE.equals(sub.getLate());
                         score = sub.getScore();
                     }
                 }

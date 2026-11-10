@@ -124,10 +124,10 @@
 
 ### 2.10. Truy cập Học liệu Lớp học (Course-Scoped Content Access)
 - Học liệu (Topic từ vựng, Tình huống luyện nói, Bài tập kỹ năng) có phạm vi `COURSE` trước đây chỉ mở được qua bài tập.
-- Nay học viên có thể mở trực tiếp nếu học liệu đó xuất hiện ở:
-  1. Bất kỳ bài tập (`Assignment`) nào của lớp.
-  2. Lộ trình hoạt động tuần đã xuất bản (`CourseWeekActivity`).
-  3. Danh mục tài liệu tham khảo của lớp (`TeachingMaterial`).
+- Nay học viên có thể mở trực tiếp nếu học liệu đó xuất hiện ở một trong hai nơi, trong khóa học mà họ đang học:
+  1. Một bài tập (`Assignment`) đã mở của khóa, **cùng loại** học liệu và cùng `refId`.
+  2. Một hoạt động của tuần **đã xuất bản** (`CourseWeekActivity`), **cùng loại** hoạt động và cùng `refId`.
+- Tài liệu tham khảo (`TeachingMaterial`) là tài nguyên riêng, xem qua `/courses/{courseId}/materials`, **không** mở được học liệu `COURSE` nào.
 
 ---
 
@@ -161,8 +161,8 @@
       "activeStudents": 25,
       "seatsLeft": 0,
       "full": true,
-      "badgeLabel": "Hết chỗ - Chờ duyệt",
-      "canRequest": true,
+      "badgeLabel": "Hết chỗ",
+      "canRequest": false,
       "enrollmentOpenAt": "2026-11-01",
       "enrollmentCloseAt": "2026-11-15",
       "startDate": "2026-11-20",
@@ -177,17 +177,24 @@
 ```
 
 > **Lưu ý UI Mobile:**
-> - `requestStatus`: `NONE` (chưa gửi đơn), `PENDING` (chờ duyệt), `WAITLISTED` (trong danh sách chờ), `APPROVED` (đã duyệt), `REJECTED` (từ chối).
+> - `requestStatus`: `NONE` (chưa gửi đơn), `PENDING` (chờ duyệt), `WAITLISTED` (trong danh sách chờ do hệ thống chuyển), `APPROVED` (đã duyệt), `REJECTED` (từ chối), `CANCELLED` (đã hủy).
+> - `canRequest=false` khi khóa đầy hoặc đã có yêu cầu `PENDING`/`WAITLISTED` hoặc đã chạm giới hạn yêu cầu chờ.
 > - Nếu `requestStatus == "WAITLISTED"`, hiện nút **"Hủy đăng ký chờ"** (`DELETE /student/enrollment-requests/{requestId}`).
 
 #### 3.1.2. Tự hủy yêu cầu tham gia lớp (kể cả PENDING và WAITLISTED)
 - **Method & URL:** `DELETE /api/v1/student/enrollment-requests/{requestId}`
-- **Response mẫu (`200 OK`):**
+- **Response (`200 OK`):** `data` là `EnrollmentRequestResponse` đầy đủ (rút gọn bên dưới), không phải `null`. Chỉ chủ yêu cầu hủy được (`403` nếu khác), chỉ khi `PENDING` hoặc `WAITLISTED` (`9416` nếu không).
 ```json
 {
   "success": true,
-  "message": "Đã hủy yêu cầu tham gia lớp thành công",
-  "data": null
+  "message": "Thành công",
+  "data": {
+    "id": 102,
+    "courseId": 15,
+    "courseName": "IELTS Speaking Intensive B2",
+    "status": "CANCELLED",
+    "decisionNote": "Học viên tự hủy yêu cầu"
+  }
 }
 ```
 
@@ -195,97 +202,13 @@
 
 ### 3.2. Lộ trình Tuần, Hoạt động & Hạn nộp bài
 
-#### 3.2.1. Lấy danh sách tuần học của khóa
-- **Method & URL:** ~~`GET /api/v1/courses/{courseId}/weeks`~~ — **học viên không gọi được (403, chỉ TEACHER/ADMIN)**. Dùng `GET /api/v1/student/courses/{courseId}/weeks` (xem `mobile_changes_2026-11-10_student_weeks_and_live.md`).
-- **Response mẫu item (`200 OK`):**
-```json
-{
-  "id": 45,
-  "courseId": 15,
-  "weekNumber": 2,
-  "title": "Topic 2: Environmental Challenges",
-  "focusArea": "Climate Change & Green Energy",
-  "status": "PUBLISHED",
-  "startDate": "2026-11-10",
-  "endDate": "2026-11-16",
-  "activityCount": 5
-}
-```
+#### 3.2.1. Lấy lộ trình tuần của khóa (kèm hoạt động)
+- **Method & URL (học viên):** `GET /api/v1/student/courses/{courseId}/weeks`. Các route `GET /api/v1/courses/{courseId}/weeks`, `/weeks/details`, `/weeks/{weekId}` **chỉ dành cho TEACHER/ADMIN**, học viên nhận 403.
+- Một request trả toàn bộ lộ trình (tuần đã xuất bản) kèm hoạt động. Hợp đồng JSON thực tế, tên field, ý nghĩa `hasAssignment`, `assignmentId`, `effectiveDeadlineAt`, `exactStartsAt`/`exactEndsAt`, `liveMeetingUrl` luôn `null` và các mã lỗi nằm ở **`mobile_changes_2026-11-10_student_weeks_and_live.md`**.
+- Tên field thật: tuần có `classId` (không phải `courseId`), `goal` (không phải `focusArea`), `startDate` (không có `endDate`); hoạt động có `note` (không phải `description`), `exactStartsAt`/`exactEndsAt` cho giờ buổi live (`liveStartsAt` chỉ là giờ trong ngày).
 
-#### 3.2.2. Lấy chi tiết tuần học kèm hoạt động theo ngày
-- **Method & URL:** ~~`GET /api/v1/courses/{courseId}/weeks/{weekId}`~~ — chỉ TEACHER/ADMIN; học viên dùng danh sách tuần kèm hoạt động ở endpoint student ở trên.
-- **Response mẫu (`200 OK`):**
-```json
-{
-  "success": true,
-  "data": {
-    "week": {
-      "id": 45,
-      "courseId": 15,
-      "weekNumber": 2,
-      "title": "Topic 2: Environmental Challenges",
-      "status": "PUBLISHED",
-      "startDate": "2026-11-10",
-      "endDate": "2026-11-16",
-      "activityCount": 3
-    },
-    "activities": [
-      {
-        "id": 121,
-        "weekId": 45,
-        "dayOfWeek": 2,
-        "activityType": "VOCABULARY",
-        "title": "Vocabulary: Climate Change Impact",
-        "description": "Học 15 từ vựng trọng tâm về biến đổi khí hậu",
-        "hasAssignment": true,
-        "customDeadlineAt": null,
-        "effectiveDeadlineAt": "2026-11-16T23:59:59",
-        "refId": 88,
-        "assignmentId": 340,
-        "liveStartsAt": null,
-        "liveDurationMinutes": null,
-        "liveMeetingUrl": null
-      },
-      {
-        "id": 122,
-        "weekId": 45,
-        "dayOfWeek": 5,
-        "activityType": "SPEAKING",
-        "title": "Speaking Practice: Renewable Solutions",
-        "description": "Luyện hội thoại AI về các giải pháp năng lượng tái tạo",
-        "hasAssignment": true,
-        "customDeadlineAt": "2026-11-23T23:59:59",
-        "effectiveDeadlineAt": "2026-11-23T23:59:59",
-        "refId": 42,
-        "assignmentId": 341,
-        "liveStartsAt": null,
-        "liveDurationMinutes": null,
-        "liveMeetingUrl": null
-      },
-      {
-        "id": 123,
-        "weekId": 45,
-        "dayOfWeek": 6,
-        "activityType": "LIVE_SESSION",
-        "title": "Live Workshop: Presentation Skills with Native Teacher",
-        "description": "Buổi học tương tác trực tuyến qua Google Meet",
-        "hasAssignment": false,
-        "customDeadlineAt": null,
-        "effectiveDeadlineAt": null,
-        "refId": null,
-        "assignmentId": null,
-        "liveStartsAt": "2026-11-15T19:30:00",
-        "liveDurationMinutes": 90,
-        "liveMeetingUrl": null
-      }
-    ]
-  }
-}
-```
-
-> **Lưu ý Mobile:**
-> - `dayOfWeek`: `1` (Thứ Hai) đến `7` (Chủ Nhật).
-> - Hoạt động `LIVE_SESSION` có `hasAssignment = false`: Không hiển thị nút "Nộp bài", thay bằng nút **"Vào phòng học"**. `liveMeetingUrl` ở đây được ẩn (`null`), chỉ trả về khi gọi API `join-live`.
+#### 3.2.2. Lấy chi tiết một tuần
+- Không có route riêng cho học viên: dùng danh sách ở 3.2.1 rồi lọc theo `week.id`.
 
 ---
 
@@ -331,19 +254,23 @@
     "id": 14,
     "assignmentId": 340,
     "assignmentTitle": "Vocabulary: Climate Change Impact",
+    "courseId": 15,
+    "courseName": "IELTS Speaking Intensive B2",
     "studentId": 89,
     "studentName": "Trần Văn An",
+    "originalDeadline": "2026-11-16T23:59:59",
     "requestedDeadline": "2026-11-20T23:59:59",
     "reason": "Em bị sốt xuất huyết...",
     "status": "REQUESTED",
-    "reviewNote": null,
-    "reviewedAt": null,
-    "reviewedByName": null
+    "decidedById": null,
+    "decidedByName": null,
+    "decidedAt": null,
+    "createdAt": "2026-11-12T08:00:00"
   }
 }
 ```
 
-> **Trạng thái đơn gia hạn (`status`):** `PENDING` (chờ giáo viên duyệt), `APPROVED` (đã duyệt — hạn nộp bài của học viên này tự động kéo dài đến `requestedDeadline`), `REJECTED` (từ chối).
+> **Trạng thái đơn gia hạn (`status`):** `REQUESTED` (chờ giáo viên duyệt), `APPROVED` (đã duyệt — hạn nộp bài của học viên này tự động kéo dài đến `requestedDeadline`), `REJECTED` (từ chối).
 
 ---
 
@@ -488,9 +415,9 @@
 | `9001` | `COURSE_NOT_FOUND` | 404 Not Found | *"Khóa học không tồn tại."* |
 | `9006` | `SUBMISSION_NOT_FOUND` | 404 Not Found | *"Chưa nộp bài tập này."* |
 | `9007` | `STUDENT_NOT_IN_COURSE` | 403 Forbidden | *"Bạn không thuộc danh sách học viên của lớp này."* |
-| `9008` | `COURSE_INACTIVE` | 409 Conflict | *"Lớp học tạm ngừng hoạt động."* |
+| `9008` | `COURSE_ACCESS_DENIED` | 403 Forbidden | *"Bạn không có quyền truy cập vào khóa học này."* (không phải học viên đang học, khóa đã kết thúc mà bạn chưa từng ACTIVE, hoặc khóa ngừng hoạt động) |
 | `9013` | `STUDENT_PLAN_TOO_LOW` | 409 Conflict | *"Gói học tài khoản đã hết hạn hoặc không đủ quyền truy cập lớp."* |
-| `8112` | `IPA_AUDIO_NO_SPEECH` | 400 Bad Request | *"Không phát hiện giọng nói rõ ràng. Vui lòng phát âm to và rõ hơn."* |
+| `8112` | `SPEAKING_AUDIO_NO_SPEECH` | 400 Bad Request | *"Không phát hiện giọng nói rõ ràng. Vui lòng phát âm to và rõ hơn."* |
 
 ---
 

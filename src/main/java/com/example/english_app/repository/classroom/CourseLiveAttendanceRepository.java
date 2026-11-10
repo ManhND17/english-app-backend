@@ -18,5 +18,7 @@ public interface CourseLiveAttendanceRepository extends JpaRepository<CourseLive
 
     boolean existsByActivityIdAndStudentId(Long activityId, Long studentId);
 
+    List<CourseLiveAttendance> findByStudentIdAndActivityIdIn(Long studentId, java.util.Collection<Long> activityIds);
+
     long countByActivityId(Long activityId);
 }

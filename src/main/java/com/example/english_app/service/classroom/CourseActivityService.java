@@ -267,7 +267,8 @@ public class CourseActivityService {
             } else {
                 LocalDate activityDate = targetWeek.getStartDate().plusDays(request.getDayOfWeek() - 1);
                 assignment.setAvailableFrom(activityDate.atStartOfDay());
-                assignment.setDeadlineAt(targetWeek.getStartDate().plusDays(6).atTime(23, 59, 59));
+                assignment.setDeadlineAt(AssignmentDeadlines.forActivity(
+                        targetWeek.getStartDate(), request.getDayOfWeek(), activity.getCustomDeadlineAt()));
                 assignmentRepository.save(assignment);
             }
         }

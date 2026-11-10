@@ -10,7 +10,6 @@ import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.fasterxml.jackson.databind.JsonNode;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.math.BigDecimal;
 import com.fasterxml.jackson.databind.node.ObjectNode;

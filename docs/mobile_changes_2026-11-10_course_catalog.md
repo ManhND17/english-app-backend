@@ -65,10 +65,12 @@ Field có thể `null`: `shortDescription` (không có mô tả), `thumbnailUrl`
 ### `cta.action` — Mobile **không tự suy** nút bấm
 | `action` | Khi nào | Mobile làm gì |
 |---|---|---|
-| `UPGRADE_PLAN` | Gói hiện tại không đủ (`planEligible=false`). Ưu tiên cao nhất, kể cả khóa đã đầy | Mở màn hình gói (`GET /subscription-plans`), gợi ý gói `requiredPlan`; mua xong tải lại catalog |
+| `UPGRADE_PLAN` | Gói hiện tại không đủ (`planEligible=false`) và chưa có yêu cầu đang mở. Thắng các lý do khác (đầy chỗ, đã đóng) | Mở màn hình gói (`GET /subscription-plans`), gợi ý gói `requiredPlan`; mua xong tải lại catalog |
 | `REQUEST_ENROLLMENT` | Được phép gửi yêu cầu | Gọi `POST /student/courses/{id}/enrollment-requests` |
 | `VIEW_REQUEST` | Đã có yêu cầu `PENDING`/`WAITLISTED` (luôn thắng các điều kiện khác) | Mở yêu cầu, cho hủy qua `DELETE /student/enrollment-requests/{requestId}` |
 | `NOT_AVAILABLE` | Đầy chỗ / chưa mở đăng ký / đã đóng / đạt giới hạn số yêu cầu chờ | Nút vô hiệu, hiển thị `cta.label` |
+
+Thứ tự quyết định: (1) có yêu cầu `PENDING`/`WAITLISTED` thì `VIEW_REQUEST`; (2) được phép gửi thì `REQUEST_ENROLLMENT`; (3) gói không đủ thì `UPGRADE_PLAN`; (4) còn lại `NOT_AVAILABLE`.
 
 Luôn hiển thị `cta.label` (đã là tiếng Việt). Không dựa vào `full` để quyết định nút Đăng ký.
 
@@ -81,6 +83,8 @@ Cấu trúc response **không đổi**. Giá trị `canRequest` giờ dùng chun
 - Khóa đầy → `canRequest=false` (như cũ).
 
 ## 3. Quy tắc đầy chỗ & danh sách chờ (đính chính)
+Khi nhiều điều kiện cùng đúng, backend trả lỗi đầu tiên theo thứ tự: `9407` (gói) → `9410` (đóng) → `9409` (đầy) → `9414` (đang học) → `9411` (đã có yêu cầu) → `9413` (giới hạn). Ví dụ khóa đầy mà bạn đã có yêu cầu `PENDING` nhận `9409`.
+
 | Tình huống | `full` | `canRequest` | `POST .../enrollment-requests` |
 |---|---|---|---|
 | Còn chỗ, chưa có yêu cầu | false | true | 200, `status=PENDING` |

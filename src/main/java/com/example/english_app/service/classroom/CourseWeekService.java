@@ -10,7 +10,6 @@ import com.example.english_app.dto.response.classroom.CourseWeekDetailResponse;
 import com.example.english_app.dto.response.classroom.CourseWeekResponse;
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.classroom.AssignmentExtension;
-import com.example.english_app.entity.enums.AssignmentExtensionStatus;
 import com.example.english_app.repository.classroom.AssignmentExtensionRepository;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseWeek;
@@ -22,6 +21,8 @@ import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.CourseLiveStatus;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.CourseWeekStatus;
+import com.example.english_app.entity.enums.LiveAttendanceStatus;
+import com.example.english_app.repository.classroom.CourseLiveAttendanceRepository;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.practice.GrammarPoint;
@@ -73,6 +74,7 @@ public class CourseWeekService {
     private final GrammarPointRepository grammarPointRepository;
     private final TeachingMaterialRepository teachingMaterialRepository;
     private final AssignmentExtensionRepository assignmentExtensionRepository;
+    private final CourseLiveAttendanceRepository courseLiveAttendanceRepository;
 
     @Transactional(readOnly = true)
     public List<CourseWeekResponse> getWeeks(Long courseId, Long actorId) {
@@ -118,6 +120,15 @@ public class CourseWeekService {
                 : assignmentExtensionRepository.findByStudentIdAndAssignmentIdIn(studentId, assignmentIds).stream()
                         .collect(Collectors.toMap(ext -> ext.getAssignment().getId(), Function.identity(), (a, b) -> a));
         LocalDateTime now = LocalDateTime.now();
+        Set<Long> liveIds = activitiesByWeek.values().stream().flatMap(List::stream)
+                .filter(a -> a.getActivityType() == CourseActivityType.LIVE_SESSION)
+                .map(CourseWeekActivity::getId)
+                .collect(Collectors.toSet());
+        Set<Long> attendedLiveIds = liveIds.isEmpty() ? Set.of()
+                : courseLiveAttendanceRepository.findByStudentIdAndActivityIdIn(studentId, liveIds).stream()
+                        .filter(att -> att.getStatus() == LiveAttendanceStatus.ON_TIME || att.getStatus() == LiveAttendanceStatus.LATE)
+                        .map(att -> att.getActivity().getId())
+                        .collect(Collectors.toSet());
 
         return weeks.stream()
                 .map(week -> {
@@ -125,7 +136,7 @@ public class CourseWeekService {
                     return CourseWeekDetailResponse.builder()
                             .week(mapToResponse(week, activities.size()))
                             .activities(activities.stream()
-                                    .map(a -> toStudentActivity(a, assignments, extensions, now))
+                                    .map(a -> toStudentActivity(a, assignments, extensions, now, attendedLiveIds))
                                     .collect(Collectors.toList()))
                             .build();
                 })
@@ -133,8 +144,12 @@ public class CourseWeekService {
     }
 
     private CourseWeekActivityResponse toStudentActivity(CourseWeekActivity activity, Map<Long, Assignment> assignments,
-                                                         Map<Long, AssignmentExtension> extensions, LocalDateTime now) {
+                                                         Map<Long, AssignmentExtension> extensions, LocalDateTime now,
+                                                         Set<Long> attendedLiveIds) {
         CourseWeekActivityResponse response = mapActivityToResponse(activity, true);
+        if (activity.getActivityType() == CourseActivityType.LIVE_SESSION) {
+            response.setUserAttended(attendedLiveIds.contains(activity.getId()));
+        }
         Assignment assignment = activity.getAssignment() == null ? null : assignments.get(activity.getAssignment().getId());
         if (assignment == null || !assignment.isOpenAt(now)) {
             // Not open yet: to the student it does not exist (same rule as the assignment APIs).

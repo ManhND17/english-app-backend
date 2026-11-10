@@ -37,6 +37,17 @@ class AssignmentDeadlinesTest {
     }
 
     @Test
+    void activityDeadlineIsCustomThenFridayToSundayNextSundayThenThisSunday() {
+        LocalDate monday = LocalDate.of(2026, 11, 9);
+
+        assertThat(AssignmentDeadlines.forActivity(monday, 2, null)).isEqualTo(LocalDate.of(2026, 11, 15).atTime(23, 59, 59));
+        assertThat(AssignmentDeadlines.forActivity(monday, 4, null)).isEqualTo(LocalDate.of(2026, 11, 15).atTime(23, 59, 59));
+        assertThat(AssignmentDeadlines.forActivity(monday, 5, null)).isEqualTo(LocalDate.of(2026, 11, 22).atTime(23, 59, 59));
+        assertThat(AssignmentDeadlines.forActivity(monday, 7, null)).isEqualTo(LocalDate.of(2026, 11, 22).atTime(23, 59, 59));
+        assertThat(AssignmentDeadlines.forActivity(monday, 6, at(30, 8))).isEqualTo(at(30, 8));
+    }
+
+    @Test
     void pastTheEffectiveDeadlineIsAlwaysLate() {
         assertThat(AssignmentDeadlines.isLate(at(16, 0), at(15, 23), at(9, 0), at(2, 0))).isTrue();
         assertThat(AssignmentDeadlines.isLate(at(16, 0), at(15, 23), null, null)).isTrue();
