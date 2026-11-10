@@ -54,6 +54,8 @@ import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import static com.example.english_app.repository.practice.SkillExerciseAttemptRepository.ExerciseStats;
 import com.example.english_app.entity.enums.ContentScope;
+import com.example.english_app.entity.enums.ModuleType;
+import com.example.english_app.service.classroom.CourseContentAccess;
 
 /**
  * Reading, listening and grammar exercises for students (docs/LRG/skill_practice_design.md §4): browse the
@@ -76,6 +78,7 @@ public class SkillExerciseService {
     private final SkillPracticeProperties properties;
     private final LearningActivityEvents learningActivityEvents;
     private final AssignmentRepository assignmentRepository;
+    private final CourseContentAccess courseContentAccess;
 
     /** A search term trimmed, or null when blank (no title filter). */
     static String keyword(String keyword) {
@@ -235,8 +238,11 @@ public class SkillExerciseService {
      */
     private boolean available(SkillExercise exercise, Long studentId) {
         boolean assigned = assignmentRepository.isSkillExerciseAssigned(studentId, exercise.getId());
-        // The course library is done only through an (open) assignment of the student's course.
-        if (exercise.getContentScope() == ContentScope.COURSE && !assigned) {
+        // The course library is done only through an (open) assignment or a published activity of the student's course.
+        // Also open as a self-study activity of a published week (no assignment attached).
+        if (exercise.getContentScope() == ContentScope.COURSE && !assigned
+                && !courseContentAccess.usable(studentId, ContentScope.COURSE,
+                        ModuleType.valueOf(exercise.getSkill().name()), exercise.getId())) {
             return false;
         }
         return exercise.getStatus() == ExerciseStatus.PUBLISHED

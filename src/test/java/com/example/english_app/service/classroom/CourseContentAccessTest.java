@@ -2,10 +2,12 @@ package com.example.english_app.service.classroom;
 
 import com.example.english_app.entity.classroom.Assignment;
 import com.example.english_app.entity.enums.ContentScope;
+import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
 import com.example.english_app.repository.user.UserRepository;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +20,10 @@ import static org.mockito.Mockito.*;
 class CourseContentAccessTest {
 
     private final AssignmentRepository assignments = mock(AssignmentRepository.class);
+    private final CourseWeekActivityRepository weekActivities = mock(CourseWeekActivityRepository.class);
     private final CourseContentAccess access = new CourseContentAccess(assignments, mock(UserRepository.class));
+    private final CourseContentAccess accessWithWeeks =
+            new CourseContentAccess(assignments, weekActivities, mock(UserRepository.class));
 
     @Test
     void sharedLibraryIsOpenToEveryLearner() {
@@ -37,6 +42,19 @@ class CourseContentAccessTest {
 
         when(assignments.existsByStudentIdAndModuleTypeAndRefId(7L, ModuleType.SPEAKING, 3L)).thenReturn(true);
         assertTrue(access.usable(7L, ContentScope.COURSE, ModuleType.SPEAKING, 3L));
+    }
+
+    @Test
+    void aPublishedWeekActivityOpensTheContentOfItsOwnKindOnly() {
+        // The student's course has a published VOCABULARY activity on topic 5 (refId 5, no assignment).
+        when(weekActivities.existsInPublishedWeeksForStudent(7L, CourseActivityType.VOCABULARY, 5L)).thenReturn(true);
+
+        assertTrue(accessWithWeeks.usable(7L, ContentScope.COURSE, ModuleType.VOCABULARY, 5L));
+        // Another course's COURSE speaking scenario / pronunciation word / exercise with the same number 5 stays closed.
+        assertFalse(accessWithWeeks.usable(7L, ContentScope.COURSE, ModuleType.SPEAKING, 5L));
+        assertFalse(accessWithWeeks.usable(7L, ContentScope.COURSE, ModuleType.PRONUNCIATION, 5L));
+        assertFalse(accessWithWeeks.usable(7L, ContentScope.COURSE, ModuleType.READING, 5L));
+        verify(weekActivities).existsInPublishedWeeksForStudent(7L, CourseActivityType.SPEAKING, 5L);
     }
 
     @Test

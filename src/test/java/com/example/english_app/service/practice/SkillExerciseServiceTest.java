@@ -4,6 +4,8 @@ import com.example.english_app.config.SkillPracticeProperties;
 import com.example.english_app.dto.request.practice.SkillExerciseSubmitRequest;
 import com.example.english_app.dto.response.practice.SkillExerciseAttemptResponse;
 import com.example.english_app.dto.response.practice.SkillExerciseResultResponse;
+import com.example.english_app.entity.enums.ContentScope;
+import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ExerciseAttemptStatus;
 import com.example.english_app.entity.enums.ExerciseItemType;
@@ -74,6 +76,7 @@ class SkillExerciseServiceTest {
     @Mock private StudentStatRepository studentStatRepository;
     @Mock private LearningActivityEvents learningActivityEvents;
     @Mock private AssignmentRepository assignmentRepository;
+    @Mock private com.example.english_app.service.classroom.CourseContentAccess courseContentAccess;
 
     private SkillExerciseService service;
     private SkillExercise exercise;
@@ -83,7 +86,7 @@ class SkillExerciseServiceTest {
     void setUp() {
         service = new SkillExerciseService(exerciseRepository, itemRepository, attemptRepository, answerRepository,
                 userRepository, skillStateRepository, profileRepository, studentStatRepository, new SkillPracticeProperties(),
-                learningActivityEvents, assignmentRepository);
+                learningActivityEvents, assignmentRepository, courseContentAccess);
         exercise = exercise(PracticeSkill.READING);
         items = List.of(
                 item(101L, 1, ExerciseItemType.MULTIPLE_CHOICE, "B"),
@@ -249,6 +252,27 @@ class SkillExerciseServiceTest {
 
         assertThat(service.start(STUDENT, EXERCISE).getExerciseId()).isEqualTo(EXERCISE);
         assertThat(service.submit(STUDENT, ATTEMPT, request(answer(101L, "B"))).getScore()).isEqualTo((short) 33);
+    }
+
+    @Test
+    void courseExerciseOpensThroughAPublishedWeekActivityWithoutAnAssignment() {
+        exercise.setContentScope(ContentScope.COURSE);
+        when(assignmentRepository.isSkillExerciseAssigned(STUDENT, EXERCISE)).thenReturn(false);
+        when(courseContentAccess.usable(STUDENT, ContentScope.COURSE, ModuleType.READING, EXERCISE)).thenReturn(true);
+        when(attemptRepository.findByExerciseIdAndStudentIdAndStatus(EXERCISE, STUDENT,
+                ExerciseAttemptStatus.IN_PROGRESS)).thenReturn(Optional.empty());
+
+        assertThat(service.start(STUDENT, EXERCISE).getExerciseId()).isEqualTo(EXERCISE);
+    }
+
+    @Test
+    void courseExerciseOfAnotherCourseCannotBeStarted() {
+        exercise.setContentScope(ContentScope.COURSE);
+        when(assignmentRepository.isSkillExerciseAssigned(STUDENT, EXERCISE)).thenReturn(false);
+        when(courseContentAccess.usable(STUDENT, ContentScope.COURSE, ModuleType.READING, EXERCISE)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.start(STUDENT, EXERCISE))
+                .extracting("errorCode").isEqualTo(ErrorCode.EXERCISE_NOT_AVAILABLE);
     }
 
     @Test

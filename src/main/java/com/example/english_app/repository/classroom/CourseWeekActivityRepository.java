@@ -73,9 +73,13 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
         JOIN CourseStudent cs ON cs.course.id = c.id
         WHERE cs.student.id = :studentId
           AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE
-          AND (w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED OR c.status = com.example.english_app.entity.enums.CourseStatus.ENDED)
-          AND (a.refId = :refId OR a.grammarPointId = :refId)
+          AND c.isActive = true
+          AND w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED
+          AND a.activityType = :activityType
+          AND a.refId = :refId
     """)
-    boolean existsInPublishedWeeksForStudent(@Param("studentId") Long studentId, @Param("refId") Long refId);
+    boolean existsInPublishedWeeksForStudent(@Param("studentId") Long studentId,
+            @Param("activityType") com.example.english_app.entity.enums.CourseActivityType activityType,
+            @Param("refId") Long refId);
 }
 

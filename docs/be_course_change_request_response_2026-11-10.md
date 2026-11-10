@@ -36,9 +36,17 @@ EnrollmentRequest status: PENDING | WAITLISTED | APPROVED | REJECTED | CANCELLED
 DELETE enrollment response: chưa đối chiếu lại trong đợt này (OpenAPI: EnrollmentRequestResponse). Còn mở.
 ErrorResponse example: chưa đo thêm 403/409 thực tế; mã lỗi đã đối chiếu với ErrorCode: 9001 NOT_FOUND 404, 9007 403, 9008 403, 9013 409, 9407 409, 9409 409, 9410 409, 9411 409, 9413 409, 9414 409, 9415 404, 9416 409.
 
-BE-04: PARTIAL — ALREADY_SUPPORTED ở tầng service, NEEDS_TEST ở tầng cross-controller
-Đã xác minh: tuần DRAFT không lộ (endpoint student lọc PUBLISHED, có test); URL live không lộ ở API tuần (null) và chỉ qua join-live (có kiểm tra ACTIVE + Pro Max + cửa sổ 15 phút).
-Chưa rà từng controller materials/exercise/speaking/vocab detail cho contentScope=COURSE (chưa mở, chưa kết luận). Cần rà riêng, xem Remaining.
+BE-04: FIXED (rà đủ các điểm vào của nội dung COURSE scope)
+Lỗi bảo mật đã sửa (CourseContentAccess.usable): nhánh "hoạt động trong tuần đã xuất bản" so refId với MỌI loại hoạt động (kể cả grammarPointId),
+  và nhánh "tài liệu" coi refId của topic/scenario/exercise/word là id của teaching material. Id là số nhỏ tự tăng (Topic dùng Short) nên rất dễ trùng:
+  học viên có hoạt động VOCABULARY refId=5 hoặc một tài liệu id=5 sẽ mở được topic/scenario/bài tập/từ phát âm COURSE id=5 của khóa khác.
+  Nay: kiểm tra theo đúng loại (activityType = moduleType, refId), chỉ tuần PUBLISHED (bỏ ngoại lệ "khóa ENDED thấy cả tuần DRAFT"), chỉ khóa đang is_active; bỏ nhánh tài liệu.
+Lỗi chức năng đã sửa: bài tập kỹ năng (READING/LISTENING/GRAMMAR) COURSE chỉ mở được qua assignment nên hoạt động tự học trong tuần xuất bản (không có assignment) không làm được. Nay mở được qua hoạt động tuần đúng loại.
+Đã rà, đạt (ALREADY_SUPPORTED): topic detail, vocabulary detail, speaking scenario detail và bắt đầu phiên, IPA pronunciation assess đều đi qua usable(); danh sách topic/exercise/vocabulary cho học viên chỉ lấy SYSTEM scope (COURSE không lọt vào thư viện chung);
+  materials (/courses/{courseId}/materials, view, download): kiểm tra thành viên ACTIVE hoặc alumni và material thuộc đúng courseId (không IDOR theo materialId).
+Hạn chế còn lại (an toàn nhưng chặt hơn spec): IPA phoneme detail không bao giờ trả example word COURSE cho học viên, kể cả từ được giao (muốn luyện phải gọi assess theo id).
+Quyền truy cập học liệu khác quyền nộp bài: nộp bài vẫn đi qua AssignmentSubmissionService (ACTIVE + ENDED/gia hạn), không đổi.
+Chưa kiểm chứng: JPQL mới của CourseWeekActivityRepository chưa được chạy với DB thật (bộ test hiện không validate truy vấn JPA); test tích hợp Postgres đang bị skip.
 
 BE-05: ALREADY_SUPPORTED (nay có test)
 ENDED chỉ cho nộp khi có extension APPROVED còn hạn (đúng như mô tả), thêm 3 test: không gia hạn => 9410; gia hạn hết hạn => 9410; gia hạn còn hạn => nộp được và không bị tính trễ dù hạn gốc đã qua.
@@ -60,10 +68,9 @@ BE-08: PARTIAL
 Docs: mobile_changes_2026-11-07_to_11-08_classroom_full.md đã sửa (waitlist, enum, route tuần). Thêm 3 file mobile_changes_2026-11-10_*.md và file này.
 OpenAPI: sinh tự động từ springdoc, sẽ tự cập nhật khi chạy (chưa xuất file api-docs mới). Contract test cho BASIC/PREMIUM/PRO_MAX/alumni/expired plan: mới có cho catalog và week student-view.
 
-Test results: ./mvnw test => 1369 test chạy, 0 lỗi, 86 skipped (10/11/2026). Migration V117 chưa chạy trên Postgres thật.
+Test results: ./mvnw test => 1372 test chạy, 0 lỗi, 86 skipped (10/11/2026). Migration V117 chưa chạy trên Postgres thật.
 Remaining blockers:
- 1. Chạy migration V117 trên DB thật (Docker chưa chạy khi làm).
- 2. BE-04: rà quyền COURSE-scope ở materials/exercise/speaking/vocab detail.
+ 1. Chạy migration V117 và khởi động app trên DB thật (Flyway + validate + JPQL mới của BE-04); Docker chưa chạy khi làm.
  3. BE-05: rà quyền alumni từng endpoint GET; test late-joiner/leaderboard.
  4. DELETE enrollment response và ví dụ ErrorResponse thực tế.
  5. Test đồng thời thật sự (POST enrollment, join-live) cần DB tích hợp.
