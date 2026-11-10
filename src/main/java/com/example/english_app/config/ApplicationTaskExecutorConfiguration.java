@@ -6,10 +6,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
- * Spring Boot only creates {@code applicationTaskExecutor} when the context has no other {@code Executor} bean.
- * The worker configurations define scheduled executors (which are {@code Executor}s), so Boot backs off and the
- * admin leaderboard/league services, which inject that bean by name, would fail to start. Define it explicitly with
- * the same builder (and {@code spring.task.execution.*} properties) Boot would have used.
+ * Boot skips its own applicationTaskExecutor when any other Executor bean exists (the worker configs define scheduled
+ * ones), but the admin leaderboard/league services inject it by name.
  */
 @Configuration
 public class ApplicationTaskExecutorConfiguration {

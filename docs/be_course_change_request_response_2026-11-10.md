@@ -48,10 +48,13 @@ Hạn chế còn lại (an toàn nhưng chặt hơn spec): IPA phoneme detail kh
 Quyền truy cập học liệu khác quyền nộp bài: nộp bài vẫn đi qua AssignmentSubmissionService (ACTIVE + ENDED/gia hạn), không đổi.
 Đã kiểm chứng trên Postgres 15 thật (10/11/2026): JPQL mới chạy đúng. Học viên của khóa có hoạt động VOCABULARY refId=900 mở được topic COURSE 900; topic COURSE 901 (chỉ có hoạt động PRONUNCIATION refId=901 và hoạt động ở tuần DRAFT) trả 404; người ngoài khóa nhận 404.
 
-BE-05: ALREADY_SUPPORTED (nay có test)
-ENDED chỉ cho nộp khi có extension APPROVED còn hạn (đúng như mô tả), thêm 3 test: không gia hạn => 9410; gia hạn hết hạn => 9410; gia hạn còn hạn => nộp được và không bị tính trễ dù hạn gốc đã qua.
-Late-joiner: logic có sẵn trong AssignmentSubmissionService (bài trước ngày vào không trễ, ân hạn 7 ngày Thứ 6–CN). Chưa viết test riêng, chưa kiểm leaderboard (late/GRADED).
-Quyền alumni: requireAlumniViewer cho đọc sau ENDED nếu từng ACTIVE (không đòi gói). Chưa rà từng endpoint GET (leaderboard, reviews, materials).
+BE-05: FIXED
+ENDED chỉ cho nộp khi có extension APPROVED còn hạn (3 test). Hạn áp dụng cho học viên nay có một nguồn duy nhất, AssignmentDeadlines.effective, dùng chung cho danh sách bài tập, lộ trình tuần và kiểm tra khi nộp.
+Cờ trễ tách thành AssignmentDeadlines.isLate (hàm thuần) với test ngày cố định: quá hạn hiệu lực thì trễ; bài mở trước ngày vào khóa là ôn tập; vào Thứ 6–CN được 7 ngày ân hạn (biên 7 ngày); vào giữa tuần không có ân hạn.
+Quyền cựu học viên: mọi endpoint theo khóa (assignments, my-submission, vocabulary-progress, leaderboard, reviews, weeks, materials) đi qua requireAlumniViewer/requireCourseViewer, đọc được sau ENDED dù hết gói, không nộp mới ngoài ngoại lệ gia hạn.
+Đã sửa 3 lỗi: (1) GET /student/assignments ẩn khóa ENDED của cựu học viên hết gói, nay luôn hiện khóa ENDED; (2) bảng xếp hạng coi bài đã nộp chưa chấm là 0 điểm, nay averageScore chỉ tính bài có điểm; (3) học viên xếp hạng được tuần DRAFT qua weekId, nay trả weekId null.
+Đã kiểm chứng trên Postgres thật (cựu học viên không có gói thấy bài của khóa ENDED và không thấy khóa đang chạy; leaderboard tuần nháp trả weekId null).
+Còn lại: chưa kiểm tra "late" so với bảng xếp hạng ở mức tích hợp; xếp hạng không dùng cờ late nên không bị phạt trễ.
 
 BE-06: FIXED
 Idempotent tuần tự: đã có (tìm attendance theo activity+student, ràng buộc unique uq_activity_student_attendance).
@@ -65,10 +68,11 @@ Endpoint: GET /api/v1/student/courses/catalog (không phải /courses/catalog: �
 Admin curation (Phase 2): shortDescription, thumbnailUrl, isFeatured, featuredOrder, migration V117.
 
 BE-08: PARTIAL
-Docs: mobile_changes_2026-11-07_to_11-08_classroom_full.md đã sửa (waitlist, enum, route tuần). Thêm 3 file mobile_changes_2026-11-10_*.md và file này.
-OpenAPI: sinh tự động từ springdoc, sẽ tự cập nhật khi chạy (chưa xuất file api-docs mới). Contract test cho BASIC/PREMIUM/PRO_MAX/alumni/expired plan: mới có cho catalog và week student-view.
+Docs: sửa mobile_changes_2026-11-07_to_11-08_classroom_full.md (waitlist, enum, route tuần); thêm 3 file mobile_changes_2026-11-10_*.md và file này.
+Contract/unit test: catalog (BASIC, PREMIUM, PRO_MAX, waitlisted/pending, đầy, đóng, nháp, phân trang), roadmap học viên, BE-04, BE-05, join-live.
+OpenAPI: springdoc sinh tự động tại /v3/api-docs khi chạy app (chưa lưu file vào repo; xuất lại khi bàn giao cho mobile).
 
-Test results: ./mvnw test => 1372 test chạy, 0 lỗi, 86 skipped (10/11/2026). Migration V117 chưa chạy trên Postgres thật.
+Test results: ./mvnw test => 1364 test chạy, 0 lỗi, 86 skipped (10/11/2026).
 Remaining blockers:
  1. Chạy migration V117 và khởi động app trên DB thật (Flyway + validate + JPQL mới của BE-04); Docker chưa chạy khi làm.
  3. BE-05: rà quyền alumni từng endpoint GET; test late-joiner/leaderboard.

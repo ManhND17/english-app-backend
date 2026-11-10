@@ -117,36 +117,16 @@ public class AssignmentSubmissionService {
         }
 
         // 1. Resolve effective deadline (approved personal extension takes precedence over assignment deadline)
-        LocalDateTime effectiveDeadline = extensionRepository
+        LocalDateTime effectiveDeadline = AssignmentDeadlines.effective(assignment, extensionRepository
                 .findByAssignmentIdAndStudentIdAndStatus(assignmentId, studentId, AssignmentExtensionStatus.APPROVED)
-                .map(AssignmentExtension::getRequestedDeadline)
-                .orElse(assignment.getDeadlineAt());
+                .orElse(null));
 
-        // 2. Resolve activity date vs student enrollment date for late flag (weekly_course_design §6.4 & §6.5)
+        // 2. Late flag (weekly_course_design §6.4 & §6.5)
+        LocalDateTime joinedAt = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
+                .map(CourseStudent::getJoinedAt)
+                .orElse(null);
         boolean pastEffectiveDeadline = effectiveDeadline != null && submittedAt.isAfter(effectiveDeadline);
-        boolean late;
-        if (pastEffectiveDeadline) {
-            late = true;
-        } else if (assignment.getAvailableFrom() != null) {
-            LocalDate activityDate = assignment.getAvailableFrom().toLocalDate();
-            LocalDate studentJoinedDate = courseStudentRepository.findByCourseIdAndStudentId(courseId, studentId)
-                    .map(CourseStudent::getJoinedAt)
-                    .map(LocalDateTime::toLocalDate)
-                    .orElse(null);
-            if (studentJoinedDate != null) {
-                boolean joinedLateInWeek = studentJoinedDate.getDayOfWeek().getValue() >= 5;
-                if (activityDate.isBefore(studentJoinedDate)
-                        || (joinedLateInWeek && !submittedAt.toLocalDate().isAfter(studentJoinedDate.plusDays(7)))) {
-                    late = false;
-                } else {
-                    late = submittedAt.toLocalDate().isAfter(activityDate);
-                }
-            } else {
-                late = submittedAt.toLocalDate().isAfter(activityDate);
-            }
-        } else {
-            late = false;
-        }
+        boolean late = AssignmentDeadlines.isLate(submittedAt, effectiveDeadline, assignment.getAvailableFrom(), joinedAt);
         submission.setLate(late);
         submission.setSubmittedAt(submittedAt);
 

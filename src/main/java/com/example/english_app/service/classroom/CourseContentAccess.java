@@ -34,10 +34,8 @@ public class CourseContentAccess {
     }
 
     /**
-     * Course-library content is usable through an open assignment or a PUBLISHED week activity of a course the student
-     * is ACTIVE in. Both checks are typed: {@code refId} is only a topic / scenario / exercise / word id within its
-     * own {@code moduleType}, so an equal number of another kind must never grant access (ids are small and collide).
-     * Teaching materials are a separate resource with their own access checks, not part of this rule.
+     * Course content opens through an assignment or a PUBLISHED week activity of the student's course. Both checks are
+     * typed by module because refId is only unique within its kind, and small ids of different kinds collide.
      */
     public boolean usable(Long studentId, ContentScope scope, ModuleType moduleType, Long refId) {
         if (scope == null || scope == ContentScope.SYSTEM) return true;

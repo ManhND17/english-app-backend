@@ -65,3 +65,8 @@ Các field khác của hoạt động (`vocabularyIds`, `grammarPointId`, `mater
 - [ ] Nút nộp bài chỉ hiện khi `assignmentId != null`; dùng `effectiveDeadlineAt` để hiển thị hạn.
 - [ ] Không đọc `liveMeetingUrl` từ API tuần; mở phòng học bằng `meetingUrl` của `join-live`.
 - [ ] Sửa enum: review `WEEK`, gia hạn `REQUESTED`/`APPROVED`/`REJECTED`, điểm danh `ON_TIME`/`LATE`/`ABSENT`/`EXCUSED`.
+
+## 3. Thay đổi hành vi khác (cùng ngày)
+- **`GET /student/assignments` (danh sách bài tập chéo khóa):** khóa đã `ENDED` luôn có mặt dù gói của học viên đã hết hạn (cựu học viên được xem lại bài tập và điểm). Khóa đang chạy mà gói không đủ vẫn bị ẩn như cũ.
+- **Bảng xếp hạng khóa (`GET /student/courses/{courseId}/leaderboard`):** `averageScore` chỉ tính các bài **đã có điểm**; bài đã nộp nhưng chưa chấm vẫn tính vào `submittedCount` và `completionRate` nhưng không còn bị coi là 0 điểm. Với `period=WEEK`, tuần nháp không xếp hạng được: `weekId` trả `null`.
+- **Cờ trễ khi nộp bài** không đổi về quy tắc (bài mở trước ngày học viên vào khóa là ôn tập, không phạt trễ; vào Thứ 6 đến Chủ nhật có 7 ngày ân hạn), nhưng nay dùng chung một hàm với phần hiển thị hạn nộp.

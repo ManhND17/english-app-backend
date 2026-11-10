@@ -122,6 +122,21 @@ class CourseCatalogServiceTest {
     }
 
     @Test
+    void proMaxStudentCanEnrollInEveryPlanTier() {
+        when(planAccessService.currentPlan(10L)).thenReturn(PlanName.PRO_MAX);
+        when(courseRepository.findEligibleForEnrollmentWithTeacher()).thenReturn(List.of(
+                course(1L, PlanName.PREMIUM, CourseStatus.ENROLLING, 10),
+                course(2L, PlanName.PRO_MAX, CourseStatus.ENROLLING, 10)));
+        stubNoRequests();
+
+        List<CourseCatalogItemResponse> items = service.getCatalog(10L, PageRequest.of(0, 10)).getContent();
+
+        assertThat(items).extracting(i -> i.getCta().getAction())
+                .containsOnly(CourseCtaAction.REQUEST_ENROLLMENT);
+        assertThat(items).allSatisfy(i -> assertThat(i.isPlanEligible()).isTrue());
+    }
+
+    @Test
     void waitlistedOrPendingRequestYieldsViewRequestCta() {
         when(planAccessService.currentPlan(10L)).thenReturn(PlanName.PREMIUM);
         Course c = course(1L, PlanName.PREMIUM, CourseStatus.ENROLLING, 2);

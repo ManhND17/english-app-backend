@@ -202,14 +202,8 @@ public class AssignmentService {
             AssignmentExtension ext = extensions.get(assignment.getId());
             if (ext != null) {
                 response.setExtension(classroomMapper.toAssignmentExtensionResponse(ext));
-                if (ext.getStatus() == AssignmentExtensionStatus.APPROVED) {
-                    response.setEffectiveDeadlineAt(ext.getRequestedDeadline());
-                } else {
-                    response.setEffectiveDeadlineAt(assignment.getDeadlineAt());
-                }
-            } else {
-                response.setEffectiveDeadlineAt(assignment.getDeadlineAt());
             }
+            response.setEffectiveDeadlineAt(AssignmentDeadlines.effective(assignment, ext));
             if (withCourseName) {
                 response.setCourseName(assignment.getCourse().getName());
             }

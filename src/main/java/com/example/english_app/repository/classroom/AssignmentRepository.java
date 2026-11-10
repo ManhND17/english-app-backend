@@ -91,9 +91,11 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     /**
      * STUDENT_SCOPE limited to the courses the student's plan lets them open ({@code attendablePlans}): after a plan
      * lapses and before the nightly job deactivates the enrollment, such a course would otherwise be listed and
-     * then refused with STUDENT_PLAN_TOO_LOW.
+     * then refused with STUDENT_PLAN_TOO_LOW. An ENDED course stays listed whatever the plan: its former students keep
+     * read access to their assignments and grades (see CourseAccessService.requireAlumniViewer).
      */
-    String ATTENDABLE_SCOPE = STUDENT_SCOPE + "AND c.requiredPlan IN :attendablePlans ";
+    String ATTENDABLE_SCOPE = STUDENT_SCOPE + "AND (c.requiredPlan IN :attendablePlans "
+            + "OR c.status = com.example.english_app.entity.enums.CourseStatus.ENDED) ";
 
     /** Assignments of every active course the student is ACTIVE in, nearest deadline first. */
     @Query(value = "SELECT a " + ATTENDABLE_SCOPE + NEAREST_DEADLINE_FIRST,

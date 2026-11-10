@@ -85,10 +85,8 @@ public class CourseWeekService {
     }
 
     /**
-     * The roadmap as the learner may see it: PUBLISHED weeks only, the live-room link never included (it is handed out by
-     * {@code join-live} after the time-window check), and each activity's assignment resolved for this student in
-     * three queries however many weeks there are: not-yet-open assignments stay hidden, the deadline is the one that
-     * applies to the caller.
+     * PUBLISHED weeks only, without the live link (join-live hands it out after the time check). Assignments are resolved
+     * for the caller in batch: not-yet-open ones stay hidden and the deadline includes the caller's extension.
      */
     @Transactional(readOnly = true)
     public List<CourseWeekDetailResponse> getPublishedWeekDetailsForStudent(Long courseId, Long studentId) {
@@ -144,9 +142,7 @@ public class CourseWeekService {
             response.setHasAssignment(assignment != null);
             return response;
         }
-        AssignmentExtension extension = extensions.get(assignment.getId());
-        boolean extended = extension != null && extension.getStatus() == AssignmentExtensionStatus.APPROVED;
-        response.setEffectiveDeadlineAt(extended ? extension.getRequestedDeadline() : assignment.getDeadlineAt());
+        response.setEffectiveDeadlineAt(AssignmentDeadlines.effective(assignment, extensions.get(assignment.getId())));
         return response;
     }
 

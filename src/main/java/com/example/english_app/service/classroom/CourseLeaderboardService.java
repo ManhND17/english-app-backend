@@ -73,6 +73,7 @@ public class CourseLeaderboardService {
                     .orElse(false);
         }
 
+        final boolean staffViewer = isStaff;
         if (period == null) {
             period = CourseLeaderboardPeriod.COURSE;
         }
@@ -101,11 +102,15 @@ public class CourseLeaderboardService {
             if (requestedWeekId != null) {
                 targetWeek = courseWeekRepository.findById(requestedWeekId)
                         .filter(w -> w.getCourse().getId().equals(courseId))
+                        .filter(w -> staffViewer || w.getStatus() == CourseWeekStatus.PUBLISHED)
                         .orElse(null);
             }
             if (targetWeek == null) {
                 LocalDate today = LocalDate.now();
-                List<CourseWeek> weeks = courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(courseId);
+                // Learners only know the published weeks; a draft week is not rankable for them.
+                List<CourseWeek> weeks = courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(courseId).stream()
+                        .filter(w -> staffViewer || w.getStatus() == CourseWeekStatus.PUBLISHED)
+                        .toList();
                 targetWeek = weeks.stream()
                         .filter(w -> !today.isBefore(w.getStartDate()) && !today.isAfter(w.getStartDate().plusDays(6)))
                         .findFirst()
@@ -184,15 +189,15 @@ public class CourseLeaderboardService {
                     .filter(s -> s.getStatus() != null)
                     .count();
 
-            double totalScore = studentSubs.stream()
+            // Only submissions that have a score count towards the average: one handed in but not graded yet is
+            // not a zero (it still counts as submitted for the completion rate below).
+            double averageScore = round(studentSubs.stream()
                     .filter(s -> s.getStatus() != null)
-                    .mapToDouble(s -> s.getScore() != null ? s.getScore().doubleValue()
-                            : (s.getAutoScore() != null ? s.getAutoScore().doubleValue() : 0.0))
-                    .sum();
-
-            double averageScore = submittedCount > 0
-                    ? round(totalScore / submittedCount, 1)
-                    : 0.0;
+                    .map(s -> s.getScore() != null ? s.getScore() : s.getAutoScore())
+                    .filter(Objects::nonNull)
+                    .mapToDouble(Number::doubleValue)
+                    .average()
+                    .orElse(0.0), 1);
 
             LocalDate studentJoinedDate = cs.getJoinedAt() != null ? cs.getJoinedAt().toLocalDate() : null;
             LocalDate effectiveStartDate;
