@@ -2,7 +2,7 @@ package com.example.english_app.service.ipa;
 
 import com.example.english_app.entity.ipa.FailedJob;
 import com.example.english_app.event.PronunciationCompletedEvent;
-import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.repository.ipa.FailedJobRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class RetryableGamificationService {
 
-    private final StudentStatRepository studentStatRepository;
+    private final XpLedgerService xpLedgerService;
     private final FailedJobRepository failedJobRepository;
 
     @Retryable(
@@ -33,7 +33,7 @@ public class RetryableGamificationService {
         if (event == null || event.getXpReward() <= 0) {
             return;
         }
-        studentStatRepository.addXp(event.getStudentId(), event.getXpReward());
+        xpLedgerService.award(event.getStudentId(), event.getXpReward());
         log.info("XP added: studentId={}, +{}xp, logId={}",
                 event.getStudentId(), event.getXpReward(), event.getLogId());
     }

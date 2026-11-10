@@ -11,6 +11,10 @@ public final class AppTimeZone {
     public static final String ID = "Asia/Ho_Chi_Minh";
     public static final ZoneId ZONE = ZoneId.of(ID);
 
+    public static java.time.LocalDateTime now() {
+        return java.time.LocalDateTime.now(ZONE);
+    }
+
     private AppTimeZone() {
     }
 

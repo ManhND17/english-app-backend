@@ -69,6 +69,14 @@ public class User {
     @Builder.Default
     private Boolean onboardingCompleted = false;
 
+    @Column(name = "leaderboard_visible", nullable = false)
+    @Builder.Default
+    private Boolean leaderboardVisible = true;
+
+    @Column(name = "leaderboard_notifications", nullable = false)
+    @Builder.Default
+    private Boolean leaderboardNotifications = true;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 

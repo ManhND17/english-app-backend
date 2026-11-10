@@ -2,7 +2,7 @@ package com.example.english_app.service.ipa;
 
 import com.example.english_app.entity.ipa.FailedJob;
 import com.example.english_app.event.PronunciationCompletedEvent;
-import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.repository.ipa.FailedJobRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -22,12 +22,13 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("RetryableGamificationService Unit Tests")
 class RetryableGamificationServiceTest {
 
-    @Mock private StudentStatRepository studentStatRepository;
+    @Mock private XpLedgerService xpLedgerService;
     @Mock private FailedJobRepository failedJobRepository;
 
     @InjectMocks
@@ -44,15 +45,15 @@ class RetryableGamificationServiceTest {
     void addXp_addsWithOneAtomicStatement() {
         gamificationService.addXp(event);
 
-        verify(studentStatRepository).addXp(1L, 20);
-        verify(studentStatRepository, never()).save(any());
+        verify(xpLedgerService).award(1L, 20);
+        verifyNoMoreInteractions(xpLedgerService);
     }
 
     @Test
     void addXp_ignoresNonPositiveXpReward() {
         gamificationService.addXp(new PronunciationCompletedEvent(1L, 0, 42L));
 
-        verify(studentStatRepository, never()).addXp(any(), anyInt());
+        verify(xpLedgerService, never()).award(any(), anyInt());
     }
 
     @Test

@@ -63,13 +63,14 @@ class MinigameRoundServiceTest {
     private final VocabularyRepository vocabularyRepository = mock(VocabularyRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final StudentStatRepository statRepository = mock(StudentStatRepository.class);
+    private final XpLedgerService xpLedger = mock(XpLedgerService.class);
     private final StudentVocabularyProgressRepository progressRepository = mock(StudentVocabularyProgressRepository.class);
     private final MinigameQuestions generator = mock(MinigameQuestions.class);
     private final TopicProgressService topicProgressService = mock(TopicProgressService.class);
     private final LearningActivityEvents events = mock(LearningActivityEvents.class);
     private final MinigameRoundService service = new MinigameRoundService(roundRepository, questionRepository,
             vocabularyRepository, userRepository, statRepository, progressRepository, generator, topicProgressService,
-            events, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
+            events, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger);
 
     private final User student = User.builder().id(7L).email("student@example.com").build();
     private final Topic topic = Topic.builder().id((short) 3).build();
@@ -86,7 +87,7 @@ class MinigameRoundServiceTest {
         doAnswer(invocation -> {
             stat.setTotalXp(stat.getTotalXp() + invocation.<Integer>getArgument(1));
             return null;
-        }).when(statRepository).addXp(eq(7L), anyInt());
+        }).when(xpLedger).award(eq(7L), anyInt());
     }
 
     @AfterEach
@@ -148,7 +149,7 @@ class MinigameRoundServiceTest {
         assertThat(result.getNextQuestion().getPosition()).isEqualTo((short) 2);
         assertThat(questions.get(0).getAttemptId()).isEqualTo("a1");
         assertThat(questions.get(1).getIssuedAt()).isEqualTo(questions.get(0).getAnsweredAt());
-        verify(statRepository).addXp(7L, 15);
+        verify(xpLedger).award(7L, 15);
         verify(statRepository).recordActivityDay(7L, LocalDate.now(AppTimeZone.ZONE));
         verify(statRepository, never()).save(any());
     }
@@ -207,7 +208,7 @@ class MinigameRoundServiceTest {
         assertThat(result.getAnswered().getCorrect()).isTrue();
         assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 15);
         assertThat(result.getTotalXp()).isEqualTo(100);
-        verify(statRepository, never()).addXp(anyLong(), anyInt());
+        verify(xpLedger, never()).award(anyLong(), anyInt());
     }
 
     @Test

@@ -51,6 +51,10 @@ public class StudentDailyActivity {
     @Column(name = "activity_count", nullable = false)
     private Integer activityCount = 0;
 
+    @Builder.Default
+    @Column(name = "xp_earned", nullable = false)
+    private Integer xpEarned = 0;
+
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 }
