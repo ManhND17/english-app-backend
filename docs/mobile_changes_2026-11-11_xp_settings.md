@@ -55,14 +55,15 @@ Admin có thể đổi số XP cho: mini-game, ôn từ vựng (theo mức đán
 
 Trước đây XP từ speaking được cộng vào tổng XP nhưng không vào XP theo ngày, nên bảng xếp hạng tuần/tháng và giải đấu hằng tuần bỏ sót. Giờ đã được tính; XP speaking từ lúc XP theo ngày bắt đầu được ghi nhận cũng đã được bù. Bảng xếp hạng có thể thay đổi thứ hạng so với trước.
 
-
 ## 5. Giải đấu: quy tắc do admin cấu hình, áp dụng từ tuần sau
 
 Admin có thể đổi số người mỗi nhóm, số người lên hạng, số người xuống hạng và XP tối thiểu để lên hạng. Thay đổi **chỉ áp dụng từ tuần kế tiếp** (thứ Hai 00:00), không bao giờ đổi giữa tuần đang diễn ra; mỗi tuần được chốt theo đúng quy tắc của tuần đó.
 
 - Shape của `GET /leagues/me` không đổi. Dùng các field trả về (`cohortSize`, `promoteSlots`, `demoteSlots`, `minXpToPromote`) để hiển thị, **không hard-code** 30/10/5/10 trong giao diện hay lời giải thích.
 - Trong một tuần, các giá trị này không đổi; sang tuần mới có thể khác.
+
 ## Hành động cần làm phía mobile
 - [ ] Màn chọn mục tiêu XP/ngày: đọc `dailyGoalOptions` từ `GET /onboarding/status` thay vì danh sách cố định.
 - [ ] Xử lý `400 / 4001` ở `POST /onboarding/settings` bằng cách tải lại danh sách.
 - [ ] Không hard-code số XP hay ngưỡng trả lời nhanh trong giao diện; dùng `xpEarned` và `speedBonus`.
+- [ ] Giải đấu: hiển thị `cohortSize`, `promoteSlots`, `demoteSlots`, `minXpToPromote` từ `GET /leagues/me`, không hard-code.
