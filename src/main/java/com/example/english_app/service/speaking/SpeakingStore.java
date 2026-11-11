@@ -36,6 +36,7 @@ import java.util.UUID;
 import java.util.stream.StreamSupport;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.gamification.XpLedgerService;
 import java.io.ByteArrayOutputStream;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -55,6 +56,7 @@ public class SpeakingStore {
     private final SpeakingJobRepository jobs;
     private final SpeakingRewardRepository rewards;
     private final StudentStatRepository stats;
+    private final XpLedgerService xpLedger;
     private final SpeakingJson json;
     private final ApplicationEventPublisher publisher;
     private final LearningActivityEvents learningActivityEvents;
@@ -572,7 +574,8 @@ public class SpeakingStore {
                 ? CUSTOM_SCENARIO_XP
                 : (short) (20 + Math.max(0, 10 - s.getHintUsedCount() * 2));
         if (rewards.insertOnce(s.getId(), s.getStudent().getId(), xp) > 0) {
-            stats.addXp(s.getStudent().getId(), xp);
+            // Through the ledger so the per-day XP behind the weekly leaderboard and leagues includes speaking.
+            xpLedger.award(s.getStudent().getId(), xp);
             // A completed speaking session is a learning day, like mini-games and vocabulary reviews.
             stats.recordActivityDay(s.getStudent().getId(), LocalDate.now(AppTimeZone.ZONE));
         }

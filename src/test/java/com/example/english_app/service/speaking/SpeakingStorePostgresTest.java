@@ -3,6 +3,8 @@ package com.example.english_app.service.speaking;
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.entity.speaking.*;
 import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
+import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.repository.speaking.*;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -65,7 +67,7 @@ class SpeakingStorePostgresTest {
                                   SpeakingRewardRepository rewards, StudentStatRepository stats, SpeakingJson json,
                                   ApplicationEventPublisher publisher,
                                   SpeakingTurnAudioSegmentRepository segments) {
-            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,stats,json, publisher,
+            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,stats,new XpLedgerService(stats, Mockito.mock(StudentDailyActivityRepository.class), java.time.Clock.systemDefaultZone()),json, publisher,
                     Mockito.mock(LearningActivityEvents.class), segments, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
         }
     }

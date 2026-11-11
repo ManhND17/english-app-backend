@@ -7,6 +7,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.repository.speaking.*;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,9 +38,10 @@ class SpeakingStoreTest {
     final SpeakingJobRepository jobs = mock(SpeakingJobRepository.class);
     final SpeakingRewardRepository rewards = mock(SpeakingRewardRepository.class);
     final StudentStatRepository stats = mock(StudentStatRepository.class);
+    final XpLedgerService xpLedger = mock(XpLedgerService.class);
     final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     final LearningActivityEvents learningActivityEvents = mock(LearningActivityEvents.class);
-    final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats,
+    final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats, xpLedger,
             new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents,
             mock(SpeakingTurnAudioSegmentRepository.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
     SpeakingSession session;
@@ -149,7 +151,7 @@ class SpeakingStoreTest {
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 100), null, null);
 
         assertThat(session.getXpEarned()).isEqualTo(SpeakingStore.CUSTOM_SCENARIO_XP);
-        verify(stats).addXp(7L, SpeakingStore.CUSTOM_SCENARIO_XP);
+        verify(xpLedger).award(7L, SpeakingStore.CUSTOM_SCENARIO_XP);
     }
 
     @Test void endClosesInputWhileAcceptedTurnFinishesAndIsIdempotent() {
@@ -284,7 +286,7 @@ class SpeakingStoreTest {
         assertThat(session.getStatus()).isEqualTo("COMPLETED");
         assertThat(session.getTaskCompletionScore()).isEqualTo((short) 100);
         assertThat(session.getXpEarned()).isEqualTo((short) 30);
-        verify(stats, never()).addXp(anyLong(), anyInt());
+        verify(xpLedger, never()).award(anyLong(), anyInt());
         verify(stats, never()).recordActivityDay(anyLong(), any());
         verify(jobs).complete(11L);
     }
@@ -295,7 +297,7 @@ class SpeakingStoreTest {
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
         when(rewards.insertOnce(1L, 7L, (short) 30)).thenReturn(1);
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
-        verify(stats).addXp(7L, 30);
+        verify(xpLedger).award(7L, 30);
         verify(stats).recordActivityDay(7L, LocalDate.now(AppTimeZone.ZONE));
         verify(learningActivityEvents).speakingSessionEvaluated(session);
     }

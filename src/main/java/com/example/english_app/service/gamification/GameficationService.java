@@ -135,7 +135,7 @@ public class GameficationService {
         learningActivityEvents.vocabularyReviewed(user.getId(), request.getAttemptId(), vocab.getId(),
                 vocab.getTopic() == null ? null : vocab.getTopic().getId(), request.getRating());
 
-        // XP theo mức: AGAIN=0, HARD=3, GOOD=5, EASY=8
+        // XP theo mức: AGAIN=0, HARD=2, FAIR=4, GOOD=5, EASY=8
         short xpEarned = switch (request.getRating()) {
             case AGAIN -> 0;
             case HARD  -> 2;
