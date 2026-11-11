@@ -33,7 +33,7 @@ class AlgorithmParametersServiceTest {
         var sm2 = service.parameters().sm2();
 
         assertThat(sm2.initialEasiness()).isEqualTo(2.5);
-        assertThat(sm2.minEasiness()).isEqualTo(1.3, org.assertj.core.data.Offset.offset(0.0001));
+        assertThat(sm2.minEasiness()).isEqualTo(1.3);
         assertThat(sm2.rememberedQuality()).isEqualTo(3);
         assertThat(sm2.firstIntervalDays()).isEqualTo(1);
         assertThat(sm2.secondIntervalDays()).isEqualTo(6);
