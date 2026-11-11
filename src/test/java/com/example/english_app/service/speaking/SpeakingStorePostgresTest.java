@@ -68,7 +68,7 @@ class SpeakingStorePostgresTest {
                                   ApplicationEventPublisher publisher,
                                   SpeakingTurnAudioSegmentRepository segments) {
             return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,stats,new XpLedgerService(stats, Mockito.mock(StudentDailyActivityRepository.class), java.time.Clock.systemDefaultZone()),json, publisher,
-                    Mockito.mock(LearningActivityEvents.class), segments, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
+                    Mockito.mock(LearningActivityEvents.class), segments, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), com.example.english_app.service.systemsetting.DefaultSystemSettings.defaults());
         }
     }
     @BeforeAll void initialize() throws Exception {

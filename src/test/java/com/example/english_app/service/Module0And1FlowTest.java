@@ -1,5 +1,6 @@
 package com.example.english_app.service;
 
+import com.example.english_app.service.systemsetting.DefaultSystemSettings;
 import com.example.english_app.entity.enums.TestPurpose;
 
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
@@ -56,8 +57,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
-import org.mockito.Mock;
 import org.mockito.Spy;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
@@ -103,6 +105,7 @@ class Module0And1FlowTest {
     @Mock private RoadmapProgressService roadmapProgressService;
     @Mock private LearningEventOutboxService learningEventOutboxService;
     @Mock private LearningActivityEvents learningActivityEvents;
+    @Mock private SystemSettingService systemSettings;
 
     @InjectMocks private OnboardingLifecycleService lifecycleService;
     private PlacementTestService placementTestService;
@@ -124,6 +127,7 @@ class Module0And1FlowTest {
 
     @BeforeEach
     void setUp() {
+        DefaultSystemSettings.stubDefaults(systemSettings);
         mockUser = User.builder()
                 .id(1L)
                 .email("student@test.com")
@@ -170,7 +174,8 @@ class Module0And1FlowTest {
                         userRepository,
                         studentStatRepository,
                         eventPublisher,
-                        learningActivityEvents
+                        learningActivityEvents,
+                        systemSettings
                 )
         , new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
     }

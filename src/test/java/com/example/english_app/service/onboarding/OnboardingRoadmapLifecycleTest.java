@@ -1,5 +1,8 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.service.systemsetting.DefaultSystemSettings;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import com.example.english_app.service.systemsetting.config.DailyGoalConfig;
 import com.example.english_app.entity.enums.TestPurpose;
 
 import com.example.english_app.dto.request.GoalSurveyRequest;
@@ -50,6 +53,7 @@ class OnboardingRoadmapLifecycleTest {
     @Mock private StudentStatRepository studentStatRepository;
     @Mock private RoadmapJobService roadmapJobService;
     @Mock private RoadmapProgressService roadmapProgressService;
+    private final SystemSettingService settings = DefaultSystemSettings.defaults();
 
     private OnboardingLifecycleService service;
     private StudentOnboarding onboarding;
@@ -59,7 +63,7 @@ class OnboardingRoadmapLifecycleTest {
         service = new OnboardingLifecycleService(
                 userRepository, onboardingRepository, sessionRepository,
                 dailyGoalRepository, studentStatRepository, new ObjectMapper(), roadmapJobService,
-                roadmapProgressService);
+                roadmapProgressService, settings);
         onboarding = StudentOnboarding.builder()
                 .student(User.builder().id(1L).fullName("Learner").build())
                 .goalSurveyJson("{}")
@@ -202,6 +206,56 @@ class OnboardingRoadmapLifecycleTest {
                 .isInstanceOf(AppException.class)
                 .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.GOAL_SURVEY_LOCKED));
+
+        verify(onboardingRepository, never()).save(any());
+    }
+
+    @Test
+    void statusExposesTheDailyGoalOptionsConfiguredByAdmins() {
+        when(settings.get(DailyGoalConfig.class)).thenReturn(new DailyGoalConfig(List.of(15, 25, 40)));
+        onboarding.setRoadmapStatus(RoadmapGenerationStatus.PENDING);
+        when(onboardingRepository.findByStudentIdWithUser(1L)).thenReturn(Optional.of(onboarding));
+
+        assertThat(service.getStatus(1L).getDailyGoalOptions()).containsExactly(15, 25, 40);
+    }
+
+    @Test
+    void settingsRejectAGoalOutsideTheConfiguredOptions() {
+        when(settings.get(DailyGoalConfig.class)).thenReturn(new DailyGoalConfig(List.of(15, 25, 40)));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(onboarding.getStudent()));
+        when(onboardingRepository.findByStudentId(1L)).thenReturn(Optional.of(onboarding));
+        OnboardingSettingsRequest request = new OnboardingSettingsRequest((short) 20, LocalTime.of(20, 0));
+
+        assertThatThrownBy(() -> service.saveSettings(1L, request))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
+
+        verify(onboardingRepository, never()).save(any());
+        verify(dailyGoalRepository, never()).save(any());
+    }
+
+    @Test
+    void settingsAcceptAGoalOnlyTheConfiguredOptionsContain() {
+        when(settings.get(DailyGoalConfig.class)).thenReturn(new DailyGoalConfig(List.of(15, 25, 40)));
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(onboarding.getStudent()));
+        when(onboardingRepository.findByStudentId(1L)).thenReturn(Optional.of(onboarding));
+        OnboardingSettingsRequest request = new OnboardingSettingsRequest((short) 25, LocalTime.of(20, 0));
+
+        // Not rejected as an invalid goal: it goes on to the next check (the roadmap is not ready in this fixture).
+        assertThatThrownBy(() -> service.saveSettings(1L, request))
+                .isInstanceOf(AppException.class)
+                .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isNotEqualTo(ErrorCode.INVALID_REQUEST));
+    }
+
+    @Test
+    void resendingTheSavedGoalAfterCompletionSucceedsEvenIfAdminsRemovedIt() {
+        when(settings.get(DailyGoalConfig.class)).thenReturn(new DailyGoalConfig(List.of(15, 25, 40)));
+        onboarding.setOnboardingCompleted(true);
+        onboarding.setDailyGoalXp((short) 20);
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(onboarding.getStudent()));
+        when(onboardingRepository.findByStudentId(1L)).thenReturn(Optional.of(onboarding));
+
+        service.saveSettings(1L, new OnboardingSettingsRequest((short) 20, null));
 
         verify(onboardingRepository, never()).save(any());
     }

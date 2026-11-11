@@ -1,5 +1,6 @@
 package com.example.english_app.service.systemsetting.config;
 
+import com.example.english_app.entity.enums.ReviewRating;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -26,6 +27,16 @@ public record ReviewXpConfig(
 ) implements SettingValue {
 
     public static final ReviewXpConfig DEFAULT = new ReviewXpConfig(0, 2, 4, 5, 8);
+
+    public int xpFor(ReviewRating rating) {
+        return switch (rating) {
+            case AGAIN -> again;
+            case HARD -> hard;
+            case FAIR -> fair;
+            case GOOD -> good;
+            case EASY -> easy;
+        };
+    }
 
     @JsonIgnore
     @AssertTrue(message = "XP phải không giảm khi mức đánh giá tăng (AGAIN ≤ HARD ≤ FAIR ≤ GOOD ≤ EASY)")

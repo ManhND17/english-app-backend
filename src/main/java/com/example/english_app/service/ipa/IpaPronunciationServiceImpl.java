@@ -37,12 +37,6 @@ import com.example.english_app.service.classroom.CourseContentAccess;
 @Slf4j
 public class IpaPronunciationServiceImpl implements IpaPronunciationService {
 
-    static final short MIN_SCORE_FOR_XP = IpaPronunciationStore.MIN_SCORE_FOR_XP;
-    static final int XP_LOW = IpaPronunciationStore.XP_LOW;
-    static final int XP_MEDIUM = IpaPronunciationStore.XP_MEDIUM;
-    static final int XP_HIGH = IpaPronunciationStore.XP_HIGH;
-    static final int DAILY_XP_CAP = IpaPronunciationStore.DAILY_XP_CAP;
-
     private static final float TARGET_PHONEME_WEIGHT = 0.60f;
     private static final float WORD_SCORE_WEIGHT = 0.40f;
     private static final int FAILED_TARGET_PHONEME_SCORE_CAP = 65;
@@ -235,10 +229,6 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
         if (currentCount > maxAttemptsPerMinute) {
             throw ErrorCode.RATE_LIMIT_EXCEEDED.toException();
         }
-    }
-
-    static int tierXp(Short overallScore) {
-        return IpaPronunciationStore.tierXp(overallScore);
     }
 
     private byte[] readBytes(MultipartFile audio) {

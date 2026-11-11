@@ -24,4 +24,11 @@ public record SpeakingXpConfig(
 ) implements SettingValue {
 
     public static final SpeakingXpConfig DEFAULT = new SpeakingXpConfig(20, 10, 2, 10);
+
+    public short xpFor(boolean customScenario, int hintsUsed) {
+        if (customScenario) {
+            return customScenarioXp.shortValue();
+        }
+        return (short) (baseXp + Math.max(0, maxHintBonus - hintsUsed * penaltyPerHint));
+    }
 }

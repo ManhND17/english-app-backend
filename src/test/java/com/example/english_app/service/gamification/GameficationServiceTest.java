@@ -1,5 +1,6 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.service.systemsetting.DefaultSystemSettings;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.gamification.StudentStat;
@@ -56,7 +57,8 @@ class GameficationServiceTest {
     private final GameficationService service = new GameficationService(studentStatRepository,
             progressRepository, vocabularyRepository, userRepository, courseStudentRepository, syllabusItemRepository,
             mock(IdempotencyKeyRepository.class), mock(VocabularyService.class), mock(LearningActivityEvents.class),
-            studentDailyActivityRepository, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger);
+            studentDailyActivityRepository, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger,
+            DefaultSystemSettings.defaults());
 
     private final LocalDate today = LocalDate.now(AppTimeZone.ZONE);
 

@@ -33,6 +33,20 @@ public record PronunciationXpConfig(
 
     public static final PronunciationXpConfig DEFAULT = new PronunciationXpConfig(40, 60, 80, 10, 15, 20, 100);
 
+    /** XP of one word at this overall score: nothing below {@code minScoreForXp}, then the tier the score reaches. */
+    public int tierXp(Short overallScore) {
+        if (overallScore == null || overallScore < minScoreForXp) {
+            return 0;
+        }
+        if (overallScore >= highScore) {
+            return xpHigh;
+        }
+        if (overallScore >= mediumScore) {
+            return xpMedium;
+        }
+        return xpLow;
+    }
+
     @JsonIgnore
     @AssertTrue(message = "Các ngưỡng điểm phải tăng dần: tối thiểu < trung bình < cao")
     public boolean isScoreThresholdsAscending() {

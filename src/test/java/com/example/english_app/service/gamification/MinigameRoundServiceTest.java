@@ -1,5 +1,8 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.service.systemsetting.DefaultSystemSettings;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import com.example.english_app.service.systemsetting.config.MinigameXpConfig;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.MinigameRoundStartRequest;
 import com.example.english_app.dto.request.QuestionAnswerRequest;
@@ -68,9 +71,11 @@ class MinigameRoundServiceTest {
     private final MinigameQuestions generator = mock(MinigameQuestions.class);
     private final TopicProgressService topicProgressService = mock(TopicProgressService.class);
     private final LearningActivityEvents events = mock(LearningActivityEvents.class);
+    private final SystemSettingService settings = DefaultSystemSettings.defaults();
     private final MinigameRoundService service = new MinigameRoundService(roundRepository, questionRepository,
             vocabularyRepository, userRepository, statRepository, progressRepository, generator, topicProgressService,
-            events, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger);
+            events, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger,
+            settings);
 
     private final User student = User.builder().id(7L).email("student@example.com").build();
     private final Topic topic = Topic.builder().id((short) 3).build();
@@ -158,6 +163,32 @@ class MinigameRoundServiceTest {
     void slowCorrectAnswerEarnsTheBaseXpOnly() {
         List<MinigameRoundQuestion> questions = givenOpenRound();
         questions.get(0).setIssuedAt(LocalDateTime.now().minusSeconds(10));
+
+        AnswerResultResponse result = service.answer(11L, 101L, answerRequest("B", "a1"));
+
+        assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 10);
+        assertThat(result.getSpeedBonus()).isFalse();
+    }
+
+    @Test
+    void awardsTheXpConfiguredByAdmins() {
+        when(settings.get(MinigameXpConfig.class)).thenReturn(new MinigameXpConfig(12, 2, 3, 4, 7, 6));
+        List<MinigameRoundQuestion> questions = givenOpenRound();
+        questions.get(0).setIssuedAt(LocalDateTime.now().minusSeconds(5));
+
+        AnswerResultResponse result = service.answer(11L, 101L, answerRequest("B", "a1"));
+
+        // The first question is Matching Flash: 12 base, and 5 s is within the 6 s threshold, so +7.
+        assertThat(result.getAnswered().getXpEarned()).isEqualTo((short) 19);
+        assertThat(result.getSpeedBonus()).isTrue();
+        verify(xpLedger).award(7L, 19);
+    }
+
+    @Test
+    void noSpeedBonusIsReportedWhenTheConfiguredBonusIsZero() {
+        when(settings.get(MinigameXpConfig.class)).thenReturn(new MinigameXpConfig(10, 10, 15, 20, 0, 3));
+        List<MinigameRoundQuestion> questions = givenOpenRound();
+        questions.get(0).setIssuedAt(LocalDateTime.now().minusSeconds(1));
 
         AnswerResultResponse result = service.answer(11L, 101L, answerRequest("B", "a1"));
 

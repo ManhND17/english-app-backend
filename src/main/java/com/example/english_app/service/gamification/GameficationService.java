@@ -61,6 +61,8 @@ import lombok.RequiredArgsConstructor;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import com.example.english_app.service.systemsetting.config.ReviewXpConfig;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
@@ -82,6 +84,7 @@ public class GameficationService {
     private final StudentDailyActivityRepository studentDailyActivityRepository;
     private final CourseContentAccess courseContentAccess;
     private final XpLedgerService xpLedgerService;
+    private final SystemSettingService systemSettings;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -135,14 +138,7 @@ public class GameficationService {
         learningActivityEvents.vocabularyReviewed(user.getId(), request.getAttemptId(), vocab.getId(),
                 vocab.getTopic() == null ? null : vocab.getTopic().getId(), request.getRating());
 
-        // XP theo mức: AGAIN=0, HARD=2, FAIR=4, GOOD=5, EASY=8
-        short xpEarned = switch (request.getRating()) {
-            case AGAIN -> 0;
-            case HARD  -> 2;
-            case FAIR  -> 4;
-            case GOOD  -> 5;
-            case EASY  -> 8;
-        };
+        short xpEarned = (short) systemSettings.get(ReviewXpConfig.class).xpFor(request.getRating());
 
         // Atomic statements: a concurrent reward (mini-game, speaking, IPA) is never overwritten.
         xpLedgerService.award(user.getId(), xpEarned);

@@ -1,5 +1,6 @@
 package com.example.english_app.service.systemsetting.config;
 
+import com.example.english_app.entity.enums.GameType;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -39,6 +40,20 @@ public record MinigameXpConfig(
 
     public static final MinigameXpConfig DEFAULT = new MinigameXpConfig(
             XP_MATCHING_FLASH, XP_LISTEN_CHOOSE, XP_WORD_SCRAMBLE, XP_FILL_CONTEXT, SPEED_BONUS_XP, FAST_ANSWER_SECONDS);
+
+    public int baseXp(GameType type) {
+        return switch (type) {
+            case MATCHING_FLASH -> matchingFlash;
+            case LISTEN_CHOOSE -> listenChoose;
+            case WORD_SCRAMBLE -> wordScramble;
+            case FILL_CONTEXT -> fillContext;
+        };
+    }
+
+    /** False when the bonus is 0, so a "speed bonus" is never reported for an answer that earned nothing extra. */
+    public boolean earnsSpeedBonus(int answerSeconds) {
+        return speedBonusXp > 0 && answerSeconds <= fastAnswerSeconds;
+    }
 
     // A threshold at or above the per-question study-time cap would make every counted answer "fast".
     @JsonIgnore

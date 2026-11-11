@@ -41,6 +41,8 @@ import java.util.Optional;
 import static com.example.english_app.constant.MinigameConstants.*;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import com.example.english_app.service.systemsetting.config.MinigameXpConfig;
 
 /**
  * Word rounds: the backend builds four questions when a round starts, grades each answer (XP and streak right away)
@@ -62,6 +64,7 @@ public class MinigameRoundService {
     private final LearningActivityEvents learningActivityEvents;
     private final CourseContentAccess courseContentAccess;
     private final XpLedgerService xpLedgerService;
+    private final SystemSettingService systemSettings;
 
     /** Starts a round of the word, or returns the student's open round of it so it can be continued. */
     @Transactional
@@ -112,6 +115,8 @@ public class MinigameRoundService {
     @Transactional
     public AnswerResultResponse answer(Long roundId, Long questionId, QuestionAnswerRequest request) {
         User student = currentUser();
+        // One snapshot per request: the XP awarded and the speed-bonus flag returned must come from the same amounts.
+        MinigameXpConfig xpConfig = systemSettings.get(MinigameXpConfig.class);
         MinigameRound round = roundRepository.findByIdAndStudentIdForUpdate(roundId, student.getId())
                 .orElseThrow(() -> ErrorCode.MINIGAME_ROUND_NOT_FOUND.toException());
         List<MinigameRoundQuestion> questions = questionRepository.findByRoundIdOrderByPosition(roundId);
@@ -123,7 +128,7 @@ public class MinigameRoundService {
             if (!retried.get().getId().equals(questionId)) {
                 throw ErrorCode.MINIGAME_QUESTION_NOT_CURRENT.toException();
             }
-            return answerResult(retried.get(), questions, studentStat(student));
+            return answerResult(retried.get(), questions, studentStat(student), xpConfig);
         }
         if (round.getStatus() != MinigameRoundStatus.IN_PROGRESS) {
             throw ErrorCode.MINIGAME_ROUND_CLOSED.toException();
@@ -135,7 +140,7 @@ public class MinigameRoundService {
         LocalDateTime now = now();
         boolean correct = MinigameQuestions.isCorrect(question.getGameType(), request.getAnswer(),
                 question.getExpectedAnswer());
-        short xp = XpCalculator.answerXp(question.getGameType(), measuredSeconds(question.getIssuedAt(), now), correct);
+        short xp = XpCalculator.answerXp(xpConfig, question.getGameType(), measuredSeconds(question.getIssuedAt(), now), correct);
         question.setAnswer(request.getAnswer().trim());
         question.setCorrect(correct);
         question.setXpEarned(xp);
@@ -153,7 +158,7 @@ public class MinigameRoundService {
         // Atomic statements: a concurrent reward (flashcards, speaking, IPA) is never overwritten.
         xpLedgerService.award(student.getId(), xp);
         studentStatRepository.recordActivityDay(student.getId(), LocalDate.now(AppTimeZone.ZONE));
-        return answerResult(question, questions, studentStat(student));
+        return answerResult(question, questions, studentStat(student), xpConfig);
     }
 
     /** Closes a fully answered round: score, the word's review schedule, learning event. Repeating it is harmless. */
@@ -220,12 +225,11 @@ public class MinigameRoundService {
     }
 
     private static AnswerResultResponse answerResult(MinigameRoundQuestion question,
-            List<MinigameRoundQuestion> questions, StudentStat stat) {
+            List<MinigameRoundQuestion> questions, StudentStat stat, MinigameXpConfig xpConfig) {
         boolean correct = Boolean.TRUE.equals(question.getCorrect());
         return AnswerResultResponse.builder()
                 .answered(QuestionResponse.from(question))
-                .speedBonus(correct && measuredSeconds(question.getIssuedAt(), question.getAnsweredAt())
-                        <= FAST_ANSWER_SECONDS)
+                .speedBonus(correct && xpConfig.earnsSpeedBonus(measuredSeconds(question.getIssuedAt(), question.getAnsweredAt())))
                 .totalXp(stat.getTotalXp())
                 .currentStreak(StreakCalculator.activeStreakShort(stat))
                 .nextQuestion(questions.stream()

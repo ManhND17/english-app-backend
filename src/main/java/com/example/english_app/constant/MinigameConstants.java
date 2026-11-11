@@ -29,7 +29,7 @@ public final class MinigameConstants {
     public static final String MISSING_AUDIO = "AUDIO";
     public static final String MISSING_EXAMPLE_SENTENCE = "EXAMPLE_SENTENCE";
 
-    // ── XP per correct answer ──
+    // ── XP per correct answer: defaults only; admins override them through MinigameXpConfig ──
     public static final int XP_MATCHING_FLASH = 10;
     public static final int XP_LISTEN_CHOOSE = 10;
     public static final int XP_WORD_SCRAMBLE = 15;

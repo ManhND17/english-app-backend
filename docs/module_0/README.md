@@ -173,7 +173,7 @@ Settings chỉ hợp lệ sau khi roadmap `READY`:
 }
 ```
 
-`dailyGoalXp` nhận `10`, `20`, `30` hoặc `50`; `reminderTime` có thể bỏ qua.
+`dailyGoalXp` phải thuộc `dailyGoalOptions` của `GET /onboarding/status` (mặc định `10`, `20`, `30`, `50`; admin có thể đổi); `reminderTime` có thể bỏ qua.
 `POST /onboarding/complete` là idempotent và đồng bộ `users.onboarding_completed`.
 
 ## 7. Mã lỗi Flutter cần xử lý

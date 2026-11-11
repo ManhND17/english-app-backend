@@ -1,5 +1,6 @@
 package com.example.english_app.service.ipa;
 
+import com.example.english_app.service.systemsetting.DefaultSystemSettings;
 import com.example.english_app.dto.response.PronunciationScoreResult;
 import com.example.english_app.dto.response.ipa.PronunciationResultResponse;
 import com.example.english_app.entity.ipa.IpaExampleWord;
@@ -75,7 +76,8 @@ class IpaPronunciationServiceImplTest {
                 userRepository,
                 studentStatRepository,
                 eventPublisher,
-                learningActivityEvents
+                learningActivityEvents,
+                DefaultSystemSettings.defaults()
         );
         pronunciationService = new IpaPronunciationServiceImpl(
                 audioAssessmentPort,
