@@ -134,7 +134,7 @@ class LeaderboardLoadPostgresIntegrationTest {
         properties.setEnabled(true);
         Clock clock = Clock.fixed(MONDAY.atStartOfDay(AppTimeZone.ZONE).plusMinutes(5).toInstant(), AppTimeZone.ZONE);
         LeagueService league = new LeagueService(leagueStore, jobRuns, userRepository, outbox, new LeagueMessages(),
-                properties, clock);
+                properties, com.example.english_app.service.league.LeagueTestSupport.weekConfigsFrom(properties), clock);
 
         LeagueService.RunResult result = timed("weekly league job (settle + place + notify) for 100k students",
                 () -> league.runDaily(MONDAY), 300_000);

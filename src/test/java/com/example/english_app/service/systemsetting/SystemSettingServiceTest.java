@@ -1,5 +1,6 @@
 package com.example.english_app.service.systemsetting;
 
+import com.example.english_app.config.LeagueProperties;
 import com.example.english_app.config.SystemSettingProperties;
 import com.example.english_app.dto.response.systemsetting.SystemSettingResponse;
 import com.example.english_app.entity.enums.SettingAuditAction;
@@ -12,6 +13,7 @@ import com.example.english_app.repository.systemsetting.SystemSettingAuditReposi
 import com.example.english_app.repository.systemsetting.SystemSettingRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.systemsetting.config.DailyGoalConfig;
+import com.example.english_app.service.systemsetting.config.LeagueConfig;
 import com.example.english_app.service.systemsetting.config.MinigameXpConfig;
 import com.example.english_app.service.systemsetting.config.ReviewXpConfig;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -22,6 +24,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -29,10 +33,12 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -48,6 +54,10 @@ class SystemSettingServiceTest {
     private final SystemSettingAuditRepository audits = mock(SystemSettingAuditRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final SystemSettingProperties properties = new SystemSettingProperties();
+    private final LeagueProperties leagueProperties = new LeagueProperties();
+    private final SettingChangeHook hook = mock(SettingChangeHook.class);
+    @SuppressWarnings("unchecked")
+    private final ObjectProvider<SettingChangeHook> hooks = mock(ObjectProvider.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-11T03:00:00Z"), ZoneOffset.UTC);
     private ValidatorFactory validatorFactory;
     private SystemSettingService service;
@@ -55,6 +65,7 @@ class SystemSettingServiceTest {
     @BeforeEach
     void setUp() {
         validatorFactory = Validation.buildDefaultValidatorFactory();
+        when(hooks.orderedStream()).thenAnswer(call -> Stream.of(hook));
         service = newService();
         when(users.findAllById(any())).thenReturn(List.of(User.builder().id(ADMIN_ID).fullName("Admin A").build()));
     }
@@ -65,7 +76,8 @@ class SystemSettingServiceTest {
     }
 
     private SystemSettingService newService() {
-        return new SystemSettingService(settings, audits, users, mapper, validatorFactory.getValidator(), properties, clock);
+        return new SystemSettingService(settings, audits, users, mapper, validatorFactory.getValidator(), properties,
+                leagueProperties, hooks, clock);
     }
 
     private SystemSetting row(SettingGroup group, String json, int version) {
@@ -273,6 +285,54 @@ class SystemSettingServiceTest {
                 .containsExactly(java.util.Arrays.stream(SettingGroup.values()).map(Enum::name).toArray(String[]::new));
         assertThat(all).filteredOn(SystemSettingResponse::isCustomized).extracting(SystemSettingResponse::getGroup)
                 .containsExactly("DAILY_GOAL");
+    }
+
+    @Test
+    void theLeagueDefaultFollowsTheDeploymentsLeagueProperties() {
+        leagueProperties.setCohortSize(20);
+        leagueProperties.setPromoteCount(4);
+        leagueProperties.setDemoteCount(2);
+        leagueProperties.setMinXpToPromote(50);
+        when(settings.findById("LEAGUE")).thenReturn(Optional.empty());
+        when(settings.findAll()).thenReturn(List.of());
+
+        assertThat(service.get(LeagueConfig.class)).isEqualTo(new LeagueConfig(20, 4, 2, 50));
+        SystemSettingResponse league = service.list().stream().filter(r -> r.getGroup().equals("LEAGUE")).findFirst().orElseThrow();
+        assertThat(league.getDefaultValue().get("cohortSize").asInt()).isEqualTo(20);
+        assertThat(league.isCustomized()).isFalse();
+    }
+
+    @Test
+    void hooksRunBeforeTheChangeIsWritten() throws Exception {
+        when(settings.findForUpdate("LEAGUE")).thenReturn(Optional.empty());
+
+        service.update(SettingGroup.LEAGUE,
+                json("{\"cohortSize\":20,\"promoteCount\":4,\"demoteCount\":2,\"minXpToPromote\":50}"), 0, ADMIN_ID);
+
+        InOrder order = inOrder(hook, settings);
+        order.verify(hook).beforeChange(SettingGroup.LEAGUE);
+        order.verify(settings).saveAndFlush(any());
+    }
+
+    @Test
+    void hooksRunBeforeAResetToo() {
+        when(settings.findForUpdate("LEAGUE")).thenReturn(Optional.of(row(SettingGroup.LEAGUE,
+                "{\"cohortSize\":20,\"promoteCount\":4,\"demoteCount\":2,\"minXpToPromote\":50}", 1)));
+
+        service.reset(SettingGroup.LEAGUE, ADMIN_ID);
+
+        InOrder order = inOrder(hook, settings);
+        order.verify(hook).beforeChange(SettingGroup.LEAGUE);
+        order.verify(settings).delete(any());
+    }
+
+    @Test
+    void hooksDoNotRunForAnInvalidValue() throws Exception {
+        assertThatThrownBy(() -> service.update(SettingGroup.LEAGUE,
+                json("{\"cohortSize\":10,\"promoteCount\":8,\"demoteCount\":3,\"minXpToPromote\":50}"), 0, ADMIN_ID))
+                .isInstanceOfSatisfying(AppException.class, e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SETTING_INVALID));
+
+        verify(hook, never()).beforeChange(any());
     }
 
     @Test

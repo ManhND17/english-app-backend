@@ -51,7 +51,7 @@ class LeagueServiceTest {
     private final LeagueProperties properties = new LeagueProperties();
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-11T03:00:00Z"), AppTimeZone.ZONE);
     private final LeagueService service = new LeagueService(store, jobRunStore, userRepository, outbox,
-            new LeagueMessages(), properties, clock);
+            new LeagueMessages(), properties, LeagueTestSupport.weekConfigsFrom(properties), clock);
 
     @BeforeEach
     void setUp() {

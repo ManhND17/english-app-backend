@@ -1,5 +1,6 @@
 package com.example.english_app.service.systemsetting;
 
+import com.example.english_app.config.LeagueProperties;
 import com.example.english_app.config.SystemSettingProperties;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.systemsetting.SystemSettingAuditResponse;
@@ -12,6 +13,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.systemsetting.SystemSettingAuditRepository;
 import com.example.english_app.repository.systemsetting.SystemSettingRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.systemsetting.config.LeagueConfig;
 import com.example.english_app.service.systemsetting.config.SettingValue;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -20,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -62,12 +65,15 @@ public class SystemSettingService {
     private final ObjectMapper strictMapper;
     private final Validator validator;
     private final SystemSettingProperties properties;
+    private final LeagueProperties leagueProperties;
+    private final ObjectProvider<SettingChangeHook> hooks;
     private final Clock clock;
     private final Map<SettingGroup, Cached> cache = new ConcurrentHashMap<>();
 
     public SystemSettingService(SystemSettingRepository settings, SystemSettingAuditRepository audits,
                                 UserRepository users, ObjectMapper objectMapper, Validator validator,
-                                SystemSettingProperties properties, Clock clock) {
+                                SystemSettingProperties properties, LeagueProperties leagueProperties,
+                                ObjectProvider<SettingChangeHook> hooks, Clock clock) {
         this.settings = settings;
         this.audits = audits;
         this.users = users;
@@ -78,11 +84,23 @@ public class SystemSettingService {
                 .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT);
         this.validator = validator;
         this.properties = properties;
+        this.leagueProperties = leagueProperties;
+        this.hooks = hooks;
         this.clock = clock;
     }
 
     public SettingGroup requireGroup(String name) {
         return SettingGroup.parse(name).orElseThrow(ErrorCode.SETTING_GROUP_NOT_FOUND::toException);
+    }
+
+    /** The league default is the deployment's own {@code league.*} properties, which an environment may override. */
+    public SettingValue defaultOf(SettingGroup group) {
+        return group == SettingGroup.LEAGUE ? LeagueConfig.from(leagueProperties) : group.defaultValue();
+    }
+
+    // Resolved per call: a hook may depend on this service, so it cannot be injected eagerly.
+    private void runBeforeChangeHooks(SettingGroup group) {
+        hooks.orderedStream().forEach(hook -> hook.beforeChange(group));
     }
 
     /** The value in effect: what an admin saved, else the default. Cached briefly per instance. */
@@ -96,7 +114,7 @@ public class SystemSettingService {
         }
         SettingValue value = settings.findById(group.name())
                 .map(row -> readStored(group, row))
-                .orElse(group.defaultValue());
+                .orElse(defaultOf(group));
         if (ttlNanos > 0) {
             cache.put(group, new Cached(value, now));
         }
@@ -117,13 +135,14 @@ public class SystemSettingService {
     @Transactional
     public SystemSettingResponse update(SettingGroup group, JsonNode rawValue, int expectedVersion, Long adminId) {
         SettingValue newValue = parseAndValidate(group, rawValue);
+        runBeforeChangeHooks(group);
 
         Optional<SystemSetting> locked = settings.findForUpdate(group.name());
         int currentVersion = locked.map(SystemSetting::getVersion).orElse(0);
         if (currentVersion != expectedVersion) {
             throw ErrorCode.SETTING_VERSION_CONFLICT.toException();
         }
-        SettingValue oldValue = locked.map(row -> readStored(group, row)).orElse(group.defaultValue());
+        SettingValue oldValue = locked.map(row -> readStored(group, row)).orElse(defaultOf(group));
         if (Objects.equals(oldValue, newValue)) {
             return toResponse(group, locked, userNames(locked.map(SystemSetting::getUpdatedBy).stream().toList()));
         }
@@ -148,11 +167,12 @@ public class SystemSettingService {
     /** Back to the defaults in code. Resetting a group that was never customized does nothing. */
     @Transactional
     public SystemSettingResponse reset(SettingGroup group, Long adminId) {
+        runBeforeChangeHooks(group);
         Optional<SystemSetting> locked = settings.findForUpdate(group.name());
         if (locked.isPresent()) {
             SettingValue oldValue = readStored(group, locked.get());
             settings.delete(locked.get());
-            audit(group, SettingAuditAction.RESET, oldValue, group.defaultValue(), adminId, LocalDateTime.now(clock));
+            audit(group, SettingAuditAction.RESET, oldValue, defaultOf(group), adminId, LocalDateTime.now(clock));
             evictAfterCommit(group);
         }
         return toResponse(group, Optional.empty(), Map.of());
@@ -207,7 +227,7 @@ public class SystemSettingService {
             return strictMapper.readValue(row.getValue(), group.type());
         } catch (JsonProcessingException unreadable) {
             log.error("Stored setting {} is unreadable, using the default", group, unreadable);
-            return group.defaultValue();
+            return defaultOf(group);
         }
     }
 
@@ -237,12 +257,12 @@ public class SystemSettingService {
     }
 
     private SystemSettingResponse toResponse(SettingGroup group, Optional<SystemSetting> row, Map<Long, String> names) {
-        SettingValue value = row.map(r -> readStored(group, r)).orElse(group.defaultValue());
+        SettingValue value = row.map(r -> readStored(group, r)).orElse(defaultOf(group));
         Long updatedBy = row.map(SystemSetting::getUpdatedBy).orElse(null);
         return SystemSettingResponse.builder()
                 .group(group.name())
                 .value(objectMapper.valueToTree(value))
-                .defaultValue(objectMapper.valueToTree(group.defaultValue()))
+                .defaultValue(objectMapper.valueToTree(defaultOf(group)))
                 .customized(row.isPresent())
                 .version(row.map(SystemSetting::getVersion).orElse(0))
                 .updatedById(updatedBy)

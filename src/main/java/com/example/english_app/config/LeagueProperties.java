@@ -5,7 +5,10 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
-/** Weekly league settings; the whole feature is off until {@code league.enabled=true}. */
+/**
+ * Weekly league settings; the whole feature is off until {@code league.enabled=true}. The cohort and promotion values
+ * are only the defaults: once an admin saves league rules (system settings) those apply, from the next week.
+ */
 @Getter
 @Setter
 @Component

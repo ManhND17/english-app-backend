@@ -30,7 +30,7 @@ class SettingConfigValidationTest {
     @Test
     void everyDefaultIsValid() {
         for (SettingValue value : List.of(MinigameXpConfig.DEFAULT, ReviewXpConfig.DEFAULT, PronunciationXpConfig.DEFAULT,
-                SpeakingXpConfig.DEFAULT, DailyGoalConfig.DEFAULT)) {
+                SpeakingXpConfig.DEFAULT, DailyGoalConfig.DEFAULT, LeagueConfig.DEFAULT)) {
             assertThat(validator.validate(value)).as(value.toString()).isEmpty();
         }
     }
@@ -103,5 +103,26 @@ class SettingConfigValidationTest {
         assertThat(validator.validate(new DailyGoalConfig(List.of(30, 20, 10)))).isNotEmpty();
         assertThat(validator.validate(new DailyGoalConfig(List.of(4, 20)))).isNotEmpty();
         assertThat(validator.validate(new DailyGoalConfig(List.of(20, 501)))).isNotEmpty();
+    }
+
+    @Test
+    void leagueRejectsOutOfRangeValues() {
+        assertThat(validator.validate(new LeagueConfig(4, 1, 0, 0))).isNotEmpty();
+        assertThat(validator.validate(new LeagueConfig(101, 10, 5, 10))).isNotEmpty();
+        assertThat(validator.validate(new LeagueConfig(30, 0, 5, 10))).isNotEmpty();
+        assertThat(validator.validate(new LeagueConfig(30, 10, -1, 10))).isNotEmpty();
+        assertThat(validator.validate(new LeagueConfig(30, 10, 5, 10001))).isNotEmpty();
+    }
+
+    @Test
+    void leaguePromotionsAndDemotionsMustFitInTheCohort() {
+        assertThat(validator.validate(new LeagueConfig(10, 5, 5, 10))).hasSize(1);
+        assertThat(validator.validate(new LeagueConfig(10, 5, 4, 10))).isEmpty();
+    }
+
+    @Test
+    void leagueAcceptsTheBoundaries() {
+        assertThat(validator.validate(new LeagueConfig(5, 1, 0, 0))).isEmpty();
+        assertThat(validator.validate(new LeagueConfig(100, 50, 49, 10000))).isEmpty();
     }
 }

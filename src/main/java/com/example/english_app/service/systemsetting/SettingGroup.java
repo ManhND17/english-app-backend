@@ -1,6 +1,7 @@
 package com.example.english_app.service.systemsetting;
 
 import com.example.english_app.service.systemsetting.config.DailyGoalConfig;
+import com.example.english_app.service.systemsetting.config.LeagueConfig;
 import com.example.english_app.service.systemsetting.config.MinigameXpConfig;
 import com.example.english_app.service.systemsetting.config.PronunciationXpConfig;
 import com.example.english_app.service.systemsetting.config.ReviewXpConfig;
@@ -15,7 +16,8 @@ public enum SettingGroup {
     REVIEW_XP(ReviewXpConfig.class, ReviewXpConfig.DEFAULT),
     PRONUNCIATION_XP(PronunciationXpConfig.class, PronunciationXpConfig.DEFAULT),
     SPEAKING_XP(SpeakingXpConfig.class, SpeakingXpConfig.DEFAULT),
-    DAILY_GOAL(DailyGoalConfig.class, DailyGoalConfig.DEFAULT);
+    DAILY_GOAL(DailyGoalConfig.class, DailyGoalConfig.DEFAULT),
+    LEAGUE(LeagueConfig.class, LeagueConfig.DEFAULT);
 
     private final Class<? extends SettingValue> type;
     private final SettingValue defaultValue;

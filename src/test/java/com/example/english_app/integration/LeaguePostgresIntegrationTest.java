@@ -92,7 +92,8 @@ class LeaguePostgresIntegrationTest {
         LeagueProperties properties = new LeagueProperties();
         properties.setEnabled(true);
         Clock clock = Clock.fixed(MONDAY.atStartOfDay(AppTimeZone.ZONE).plusMinutes(5).toInstant(), AppTimeZone.ZONE);
-        return new LeagueService(store, jobRuns, userRepository, outbox, new LeagueMessages(), properties, clock);
+        return new LeagueService(store, jobRuns, userRepository, outbox, new LeagueMessages(), properties,
+                com.example.english_app.service.league.LeagueTestSupport.weekConfigsFrom(properties), clock);
     }
 
     private Long student(boolean visible) {
