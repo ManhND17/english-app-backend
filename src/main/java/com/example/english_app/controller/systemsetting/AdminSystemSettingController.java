@@ -7,7 +7,9 @@ import com.example.english_app.dto.response.systemsetting.SystemSettingAuditResp
 import com.example.english_app.dto.response.systemsetting.SystemSettingResponse;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.dto.response.systemsetting.AlgorithmParametersResponse;
 import com.example.english_app.service.systemsetting.SettingGroup;
+import com.example.english_app.service.systemsetting.AlgorithmParametersService;
 import com.example.english_app.service.systemsetting.SystemSettingService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,12 +40,19 @@ import java.util.List;
 public class AdminSystemSettingController {
 
     private final SystemSettingService systemSettingService;
+    private final AlgorithmParametersService algorithmParametersService;
     private final UserRepository userRepository;
 
     @Operation(summary = "Danh sách các nhóm cấu hình, giá trị hiện tại và giá trị mặc định")
     @GetMapping
     public ResponseEntity<ApiResponse<List<SystemSettingResponse>>> list() {
         return ResponseEntity.ok(ApiResponse.success(systemSettingService.list()));
+    }
+
+    @Operation(summary = "Tham số thuật toán học (SM-2, placement, adaptive): chỉ xem, không chỉnh sửa được")
+    @GetMapping("/algorithms")
+    public ResponseEntity<ApiResponse<AlgorithmParametersResponse>> algorithms() {
+        return ResponseEntity.ok(ApiResponse.success(algorithmParametersService.parameters()));
     }
 
     @Operation(summary = "Lịch sử thay đổi cấu hình, lọc theo nhóm (tuỳ chọn)")
