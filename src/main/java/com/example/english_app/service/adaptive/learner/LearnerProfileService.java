@@ -32,6 +32,9 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class LearnerProfileService {
 
+    /** How fast the "recent score" follows each new observation (an exponential moving average, independent of reliability). */
+    public static final double RECENT_SCORE_WEIGHT = 0.5;
+
     private static final String CEFR_SOURCE_PLACEMENT = "PLACEMENT";
     private static final String CEFR_SOURCE_FINAL_TEST = "FINAL_TEST";
 
@@ -132,7 +135,7 @@ public class LearnerProfileService {
                 : state.getRecentScore().doubleValue();
         double recent = state.getRecentScore() == null
                 ? observation.score()
-                : oldRecent + 0.5 * (observation.score() - oldRecent);
+                : oldRecent + RECENT_SCORE_WEIGHT * (observation.score() - oldRecent);
         double evidenceWeight = state.getEvidenceWeight().doubleValue() + observation.reliability();
 
         state.setMastery(decimal(mastery, 2));

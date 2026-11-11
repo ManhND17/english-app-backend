@@ -236,6 +236,11 @@ public enum ErrorCode {
     LEADERBOARD_NOTIFICATION_DISABLED(9472, "Thông báo xếp hạng đang tắt, chỉ có thể chạy thử (dry-run)", HttpStatus.CONFLICT),
     LEAGUE_DISABLED(9473, "Giải đấu chưa được bật", HttpStatus.NOT_FOUND),
 
+    // System settings
+    SETTING_GROUP_NOT_FOUND(9480, "Nhóm cấu hình không tồn tại", HttpStatus.NOT_FOUND),
+    SETTING_INVALID(9481, "Giá trị cấu hình không hợp lệ", HttpStatus.BAD_REQUEST),
+    SETTING_VERSION_CONFLICT(9482, "Cấu hình vừa được người khác thay đổi, vui lòng tải lại rồi thử lại", HttpStatus.CONFLICT),
+
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);
 

@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -45,6 +47,9 @@ public class OnboardingStatusResponse {
 
     private String placementCefrLevel;
     private Short dailyGoalXp;
+
+    /** Daily XP goals the learner may pick; configured by admins, so read it instead of hard-coding the list. */
+    private List<Integer> dailyGoalOptions;
     private boolean roadmapGenerated;
     private String roadmapStatus;
     private Long roadmapRetryAfterMs;

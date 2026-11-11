@@ -22,6 +22,9 @@ public class CatScoreCalculator {
             Skill.VOCABULARY, Skill.GRAMMAR, Skill.READING, Skill.LISTENING, Skill.PRONUNCIATION
     };
 
+    /** Every skill starts its estimate here; each correct answer moves it up one CEFR level, each wrong one down one. */
+    public static final CefrLevel START_LEVEL = CefrLevel.A2;
+
     private final PlacementResultFactory resultFactory;
 
     public Skill getTargetSkill(int answeredCount) {
@@ -36,7 +39,7 @@ public class CatScoreCalculator {
             case LISTENING -> session.getListeningCefrEstimate();
             case PRONUNCIATION -> session.getPronunciationCefrEstimate();
         };
-        return estimate != null ? estimate : CefrLevel.A2;
+        return estimate != null ? estimate : START_LEVEL;
     }
 
     public void setSkillEstimate(PlacementTestSession session, Skill skill, CefrLevel level) {

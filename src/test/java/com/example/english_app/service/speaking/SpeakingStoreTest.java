@@ -7,6 +7,10 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.service.gamification.XpLedgerService;
+import com.example.english_app.service.systemsetting.DefaultSystemSettings;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import com.example.english_app.service.systemsetting.config.SpeakingXpConfig;
 import com.example.english_app.repository.speaking.*;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,11 +41,14 @@ class SpeakingStoreTest {
     final SpeakingJobRepository jobs = mock(SpeakingJobRepository.class);
     final SpeakingRewardRepository rewards = mock(SpeakingRewardRepository.class);
     final StudentStatRepository stats = mock(StudentStatRepository.class);
+    final XpLedgerService xpLedger = mock(XpLedgerService.class);
     final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     final LearningActivityEvents learningActivityEvents = mock(LearningActivityEvents.class);
-    final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats,
+    final SystemSettingService settings = DefaultSystemSettings.defaults();
+    final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats, xpLedger,
             new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents,
-            mock(SpeakingTurnAudioSegmentRepository.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
+            mock(SpeakingTurnAudioSegmentRepository.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)),
+            settings);
     SpeakingSession session;
 
     @BeforeEach void setup() {
@@ -144,12 +151,12 @@ class SpeakingStoreTest {
         session.setStatus("EVALUATING");
         session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":10}");
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, SpeakingStore.CUSTOM_SCENARIO_XP)).thenReturn(1);
+        when(rewards.insertOnce(1L, 7L, SpeakingXpConfig.DEFAULT.xpFor(true, 0))).thenReturn(1);
 
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 100), null, null);
 
-        assertThat(session.getXpEarned()).isEqualTo(SpeakingStore.CUSTOM_SCENARIO_XP);
-        verify(stats).addXp(7L, SpeakingStore.CUSTOM_SCENARIO_XP);
+        assertThat(session.getXpEarned()).isEqualTo(SpeakingXpConfig.DEFAULT.xpFor(true, 0));
+        verify(xpLedger).award(7L, SpeakingXpConfig.DEFAULT.xpFor(true, 0));
     }
 
     @Test void endClosesInputWhileAcceptedTurnFinishesAndIsIdempotent() {
@@ -284,9 +291,36 @@ class SpeakingStoreTest {
         assertThat(session.getStatus()).isEqualTo("COMPLETED");
         assertThat(session.getTaskCompletionScore()).isEqualTo((short) 100);
         assertThat(session.getXpEarned()).isEqualTo((short) 30);
-        verify(stats, never()).addXp(anyLong(), anyInt());
+        verify(xpLedger, never()).award(anyLong(), anyInt());
         verify(stats, never()).recordActivityDay(anyLong(), any());
         verify(jobs).complete(11L);
+    }
+
+    @Test void completingReportAwardsTheXpConfiguredByAdmins() {
+        var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
+        session.setStatus("EVALUATING");
+        when(settings.get(SpeakingXpConfig.class)).thenReturn(new SpeakingXpConfig(40, 0, 0, 7));
+        when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
+        when(rewards.insertOnce(1L, 7L, (short) 40)).thenReturn(1);
+
+        store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 90), null, null);
+
+        assertThat(session.getXpEarned()).isEqualTo((short) 40);
+        verify(xpLedger).award(7L, 40);
+    }
+
+    @Test void aRepeatedReportKeepsTheXpAwardedBeforeTheAmountsChanged() {
+        var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
+        session.setStatus("EVALUATING");
+        session.setXpEarned((short) 30);
+        when(settings.get(SpeakingXpConfig.class)).thenReturn(new SpeakingXpConfig(40, 0, 0, 7));
+        when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
+        when(rewards.insertOnce(1L, 7L, (short) 40)).thenReturn(0);
+
+        store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 90), null, null);
+
+        assertThat(session.getXpEarned()).isEqualTo((short) 30);
+        verify(xpLedger, never()).award(anyLong(), anyInt());
     }
 
     @Test void completingReportCountsTheDayForTheStreak() {
@@ -295,7 +329,7 @@ class SpeakingStoreTest {
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
         when(rewards.insertOnce(1L, 7L, (short) 30)).thenReturn(1);
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
-        verify(stats).addXp(7L, 30);
+        verify(xpLedger).award(7L, 30);
         verify(stats).recordActivityDay(7L, LocalDate.now(AppTimeZone.ZONE));
         verify(learningActivityEvents).speakingSessionEvaluated(session);
     }

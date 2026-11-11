@@ -21,6 +21,8 @@ import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.question.PlacementTestSessionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.roadmap.RoadmapProgressService;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import com.example.english_app.service.systemsetting.config.DailyGoalConfig;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +48,7 @@ public class OnboardingLifecycleService {
     private final ObjectMapper objectMapper;
     private final RoadmapJobService roadmapJobService;
     private final RoadmapProgressService roadmapProgressService;
+    private final SystemSettingService systemSettings;
 
     private static final int STEP_GOAL_SURVEY = 1;
     private static final int STEP_PLACEMENT_TEST = 2;
@@ -149,6 +152,7 @@ public class OnboardingLifecycleService {
                 .userName(userName)
                 .placementCefrLevel(placementDone ? ob.getPlacementCefrLevel().name() : null)
                 .dailyGoalXp(ob.getDailyGoalXp())
+                .dailyGoalOptions(systemSettings.get(DailyGoalConfig.class).options())
                 .roadmapGenerated(roadmapDone)
                 .roadmapStatus(roadmapStatus != null ? roadmapStatus.name() : "NOT_STARTED")
                 .roadmapRetryAfterMs(isRoadmapInProgress(roadmapStatus) ? 1500L : null)
@@ -251,10 +255,6 @@ public class OnboardingLifecycleService {
     }
 
     public void saveSettings(Long userId, OnboardingSettingsRequest request) {
-        if (!request.isValidDailyGoalXp()) {
-            throw ErrorCode.INVALID_REQUEST.toException();
-        }
-
         User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         requireStudent(user);
@@ -268,6 +268,11 @@ public class OnboardingLifecycleService {
             if (sameSettings)
                 return;
             throw ErrorCode.ONBOARDING_ALREADY_COMPLETED.toException();
+        }
+        // Checked after the repeat case: a learner who saved a goal the admin has since removed can still resend it.
+        if (request.getDailyGoalXp() == null
+                || !systemSettings.get(DailyGoalConfig.class).options().contains(request.getDailyGoalXp().intValue())) {
+            throw ErrorCode.INVALID_REQUEST.toException();
         }
         if (isBlank(ob.getGoalSurveyJson())) {
             throw ErrorCode.GOAL_SURVEY_REQUIRED.toException();

@@ -1,6 +1,7 @@
 package com.example.english_app.service.league;
 
 import com.example.english_app.config.LeagueProperties;
+import com.example.english_app.service.systemsetting.config.LeagueConfig;
 import com.example.english_app.dto.response.league.LeagueLastResult;
 import com.example.english_app.dto.response.league.LeagueOverviewResponse;
 import com.example.english_app.dto.response.league.LeagueStandingEntry;
@@ -60,6 +61,7 @@ public class LeagueService {
     private final NotificationOutboxService outboxService;
     private final LeagueMessages messages;
     private final LeagueProperties properties;
+    private final LeagueWeekConfigService weekConfigs;
     private final Clock clock;
 
     @Value("${leaderboard.global.mask-names:true}")
@@ -76,27 +78,28 @@ public class LeagueService {
         LocalDate today = LocalDate.now(clock);
         LocalDate weekStart = weekStartOf(today);
         LocalDate weekEnd = weekStart.plusDays(6);
+        LeagueConfig rules = weekConfigs.forWeek(weekStart);
         LeagueTier tier = store.tierOf(userId);
         LeagueLastResult last = store.lastResult(userId, weekStart)
                 .map(r -> new LeagueLastResult(r.weekStart(), r.tier(), r.rank(), r.xp(), r.outcome())).orElse(null);
 
         if (!Boolean.TRUE.equals(user.getLeaderboardVisible()) || user.getRole() != Role.STUDENT) {
             return new MyLeagueResponse(true, false, tier, weekStart, weekEnd, weekStart.plusWeeks(1).atStartOfDay(),
-                    properties.getCohortSize(), null, 0, null, 0, 0, properties.getMinXpToPromote(), List.of(), last);
+                    rules.cohortSize(), null, 0, null, 0, 0, rules.minXpToPromote(), List.of(), last);
         }
 
         CohortRef cohort = store.cohortOf(userId, weekStart).orElse(null);
         if (cohort == null && store.weekXp(userId, weekStart, today) > 0) {
-            cohort = store.placeLateJoiner(userId, weekStart, tier, properties.getCohortSize());
+            cohort = store.placeLateJoiner(userId, weekStart, tier, rules.cohortSize());
         }
         if (cohort == null) {
             return new MyLeagueResponse(false, false, tier, weekStart, weekEnd, weekStart.plusWeeks(1).atStartOfDay(),
-                    properties.getCohortSize(), null, 0, null, 0, 0, properties.getMinXpToPromote(), List.of(), last);
+                    rules.cohortSize(), null, 0, null, 0, 0, rules.minXpToPromote(), List.of(), last);
         }
 
         List<RankedMember> ranked = store.rankedMembers(cohort.id(), weekStart, weekEnd);
-        List<Outcome> projected = LeagueSettlement.settle(cohort.tier(), toMembers(ranked), properties.getPromoteCount(),
-                properties.getDemoteCount(), properties.getMinXpToPromote());
+        List<Outcome> projected = LeagueSettlement.settle(cohort.tier(), toMembers(ranked), rules.promoteCount(),
+                rules.demoteCount(), rules.minXpToPromote());
         List<LeagueStandingEntry> standings = new ArrayList<>(ranked.size());
         LeagueStandingEntry mine = null;
         for (int i = 0; i < ranked.size(); i++) {
@@ -112,9 +115,9 @@ public class LeagueService {
         return new MyLeagueResponse(false, true, cohort.tier(), weekStart, weekEnd, weekStart.plusWeeks(1).atStartOfDay(),
                 ranked.size(), mine == null ? null : mine.rank(), mine == null ? 0 : mine.xp(),
                 mine == null ? null : mine.zone(),
-                LeagueSettlement.promoteSlots(cohort.tier(), ranked.size(), properties.getPromoteCount()),
-                LeagueSettlement.demoteSlots(cohort.tier(), ranked.size(), properties.getDemoteCount()),
-                properties.getMinXpToPromote(), standings, last);
+                LeagueSettlement.promoteSlots(cohort.tier(), ranked.size(), rules.promoteCount()),
+                LeagueSettlement.demoteSlots(cohort.tier(), ranked.size(), rules.demoteCount()),
+                rules.minXpToPromote(), standings, last);
     }
 
     @Transactional(readOnly = true)
@@ -122,8 +125,9 @@ public class LeagueService {
         LocalDate weekStart = weekStartOf(LocalDate.now(clock));
         List<LeagueOverviewResponse.TierStat> tiers = store.overview(weekStart).stream()
                 .map(t -> new LeagueOverviewResponse.TierStat(t.tier(), t.cohorts(), t.members())).toList();
+        LeagueConfig activeRules = weekConfigs.find(weekStart).orElse(null);
         return new LeagueOverviewResponse(weekStart, weekStart.plusDays(6),
-                tiers.stream().mapToInt(LeagueOverviewResponse.TierStat::members).sum(), tiers);
+                tiers.stream().mapToInt(LeagueOverviewResponse.TierStat::members).sum(), tiers, activeRules);
     }
 
     /** {@link #runDaily} with its outcome recorded in leaderboard_job_runs; never throws. */
@@ -147,6 +151,8 @@ public class LeagueService {
     /** Settles finished weeks, places the next one and tells students how last week ended. Idempotent. */
     public RunResult runDaily(LocalDate today) {
         LocalDate weekStart = weekStartOf(today);
+        // Fixes this week's rules from what is saved now, before anything below can read them: a later change applies from next week.
+        weekConfigs.forWeek(weekStart);
         int settled = 0;
         int failures = 0;
         for (CohortRef cohort : store.activeCohortsBefore(weekStart)) {
@@ -170,8 +176,10 @@ public class LeagueService {
 
     private boolean settle(CohortRef cohort) {
         List<RankedMember> ranked = store.rankedMembers(cohort.id(), cohort.weekStart(), cohort.weekStart().plusDays(6));
-        List<Outcome> outcomes = LeagueSettlement.settle(cohort.tier(), toMembers(ranked), properties.getPromoteCount(),
-                properties.getDemoteCount(), properties.getMinXpToPromote());
+        // The rules the week was played under, not whatever is saved now.
+        LeagueConfig rules = weekConfigs.forWeek(cohort.weekStart());
+        List<Outcome> outcomes = LeagueSettlement.settle(cohort.tier(), toMembers(ranked), rules.promoteCount(),
+                rules.demoteCount(), rules.minXpToPromote());
         return store.finalizeCohort(cohort.id(), outcomes);
     }
 
@@ -181,10 +189,11 @@ public class LeagueService {
         store.participantsOf(weekStart.minusWeeks(1)).stream()
                 .filter(p -> !existing.contains(p.userId()))
                 .forEach(p -> byTier.computeIfAbsent(p.tier(), t -> new ArrayList<>()).add(p.userId()));
+        int cohortSize = weekConfigs.forWeek(weekStart).cohortSize();
         int placed = 0;
         for (Map.Entry<LeagueTier, List<Long>> entry : byTier.entrySet()) {
             long seed = weekStart.toEpochDay() * 10 + entry.getKey().level();
-            for (List<Long> group : LeagueCohortPlanner.split(entry.getValue(), properties.getCohortSize(), seed)) {
+            for (List<Long> group : LeagueCohortPlanner.split(entry.getValue(), cohortSize, seed)) {
                 store.createCohort(weekStart, entry.getKey(), group);
                 placed += group.size();
             }
@@ -195,11 +204,11 @@ public class LeagueService {
     private int placeLateJoiners(LocalDate weekStart, LocalDate today) {
         List<Long> unplaced = store.unplacedWithXp(weekStart, weekStart, today);
         Map<Long, LeagueTier> tiers = store.tiersOf(unplaced);
+        int cohortSize = weekConfigs.forWeek(weekStart).cohortSize();
         int placed = 0;
         for (Long userId : unplaced) {
             try {
-                store.placeLateJoiner(userId, weekStart, tiers.getOrDefault(userId, LeagueTier.BRONZE),
-                        properties.getCohortSize());
+                store.placeLateJoiner(userId, weekStart, tiers.getOrDefault(userId, LeagueTier.BRONZE), cohortSize);
                 placed++;
             } catch (Exception exception) {
                 log.warn("League placement failed for user {}", userId, exception);

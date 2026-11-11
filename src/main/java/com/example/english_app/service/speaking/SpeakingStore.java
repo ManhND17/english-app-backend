@@ -36,6 +36,9 @@ import java.util.UUID;
 import java.util.stream.StreamSupport;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.gamification.XpLedgerService;
+import com.example.english_app.service.systemsetting.SystemSettingService;
+import com.example.english_app.service.systemsetting.config.SpeakingXpConfig;
 import java.io.ByteArrayOutputStream;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -55,13 +58,13 @@ public class SpeakingStore {
     private final SpeakingJobRepository jobs;
     private final SpeakingRewardRepository rewards;
     private final StudentStatRepository stats;
+    private final XpLedgerService xpLedger;
     private final SpeakingJson json;
     private final ApplicationEventPublisher publisher;
     private final LearningActivityEvents learningActivityEvents;
     private final SpeakingTurnAudioSegmentRepository segments;
     private final CourseContentAccess courseContentAccess;
-
-    static final short CUSTOM_SCENARIO_XP = 10;
+    private final SystemSettingService systemSettings;
 
     /** A turn whose recording held no speech: ignored by the conversation and the report; the learner speaks again. */
     public static final String SKIPPED = "SKIPPED";
@@ -568,16 +571,18 @@ public class SpeakingStore {
         s.setTaskCompletionScore((short) report.path("task_completion_score").asInt());
 
         // Learner-created scenarios can be made trivially easy, so they earn a flat, lower reward.
-        short xp = json.read(s.getScenarioSnapshotJson()).path("custom").asBoolean(false)
-                ? CUSTOM_SCENARIO_XP
-                : (short) (20 + Math.max(0, 10 - s.getHintUsedCount() * 2));
-        if (rewards.insertOnce(s.getId(), s.getStudent().getId(), xp) > 0) {
-            stats.addXp(s.getStudent().getId(), xp);
+        boolean custom = json.read(s.getScenarioSnapshotJson()).path("custom").asBoolean(false);
+        short xp = systemSettings.get(SpeakingXpConfig.class).xpFor(custom, s.getHintUsedCount());
+        boolean rewarded = rewards.insertOnce(s.getId(), s.getStudent().getId(), xp) > 0;
+        if (rewarded) {
+            // Through the ledger so the per-day XP behind the weekly leaderboard and leagues includes speaking.
+            xpLedger.award(s.getStudent().getId(), xp);
             // A completed speaking session is a learning day, like mini-games and vocabulary reviews.
             stats.recordActivityDay(s.getStudent().getId(), LocalDate.now(AppTimeZone.ZONE));
         }
 
-        s.setXpEarned(xp);
+        // A repeated report keeps what was awarded the first time, even if the admin changed the amounts since.
+        s.setXpEarned(rewarded || s.getXpEarned() == null ? Short.valueOf(xp) : s.getXpEarned());
         s.setStatus("COMPLETED");
         learningActivityEvents.speakingSessionEvaluated(s);
         done(j);
