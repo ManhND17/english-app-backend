@@ -4,7 +4,6 @@ import com.example.english_app.entity.chat.ChatConversation;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,28 +28,18 @@ class ChatAccessServiceTest {
     @Mock
     private PlanAccessService planAccessService;
 
-    @Mock
-    private CourseStudentRepository courseStudentRepository;
-
     @InjectMocks
     private ChatAccessService chatAccessService;
 
     private User student;
     private User teacher;
+    private User admin;
 
     @BeforeEach
     void setUp() {
-        student = User.builder()
-                .id(100L)
-                .email("student@test.com")
-                .role(Role.STUDENT)
-                .build();
-
-        teacher = User.builder()
-                .id(200L)
-                .email("teacher@test.com")
-                .role(Role.TEACHER)
-                .build();
+        student = User.builder().id(100L).email("student@test.com").role(Role.STUDENT).build();
+        teacher = User.builder().id(200L).email("teacher@test.com").role(Role.TEACHER).build();
+        admin = User.builder().id(300L).email("admin@test.com").role(Role.ADMIN).build();
     }
 
     @Test
@@ -58,7 +47,14 @@ class ChatAccessServiceTest {
     void canChat_NullIds_ReturnsFalse() {
         assertThat(chatAccessService.canChat(null, 200L)).isFalse();
         assertThat(chatAccessService.canChat(100L, null)).isFalse();
-        verifyNoInteractions(userRepository, planAccessService, courseStudentRepository);
+        verifyNoInteractions(userRepository, planAccessService);
+    }
+
+    @Test
+    @DisplayName("canChat: trả về false khi chat với chính mình")
+    void canChat_SameUser_ReturnsFalse() {
+        assertThat(chatAccessService.canChat(100L, 100L)).isFalse();
+        verifyNoInteractions(userRepository, planAccessService);
     }
 
     @Test
@@ -71,7 +67,7 @@ class ChatAccessServiceTest {
     }
 
     @Test
-    @DisplayName("canChat: trả về false khi sai role (ví dụ cả 2 là student)")
+    @DisplayName("canChat: trả về false khi sai cặp role (cả 2 là student)")
     void canChat_InvalidRoles_ReturnsFalse() {
         User otherStudent = User.builder().id(200L).role(Role.STUDENT).build();
         when(userRepository.findById(100L)).thenReturn(Optional.of(student));
@@ -81,67 +77,97 @@ class ChatAccessServiceTest {
     }
 
     @Test
-    @DisplayName("canChat: trả về false khi học viên chưa có gói PRO_MAX")
-    void canChat_StudentWithoutProMax_ReturnsFalse() {
+    @DisplayName("canChat teacher-student: false khi học viên chưa có gói PRO_MAX")
+    void canChat_TeacherStudentWithoutProMax_ReturnsFalse() {
         when(userRepository.findById(100L)).thenReturn(Optional.of(student));
         when(userRepository.findById(200L)).thenReturn(Optional.of(teacher));
         when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PREMIUM);
 
         assertThat(chatAccessService.canChat(100L, 200L)).isFalse();
-        verify(courseStudentRepository, never()).hasActiveProMaxEnrollmentWithTeacher(anyLong(), anyLong(), any());
     }
 
     @Test
-    @DisplayName("canChat: trả về false khi học viên có PRO_MAX nhưng không có lớp Pro Max đang học với giáo viên này")
-    void canChat_StudentWithProMax_NoEnrollment_ReturnsFalse() {
+    @DisplayName("canChat teacher-student: true khi học viên có PRO_MAX (không cần lớp học Pro Max)")
+    void canChat_TeacherStudentWithProMax_ReturnsTrue() {
         when(userRepository.findById(100L)).thenReturn(Optional.of(student));
         when(userRepository.findById(200L)).thenReturn(Optional.of(teacher));
         when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PRO_MAX);
-        when(courseStudentRepository.hasActiveProMaxEnrollmentWithTeacher(100L, 200L, PlanName.PRO_MAX)).thenReturn(false);
-
-        assertThat(chatAccessService.canChat(100L, 200L)).isFalse();
-    }
-
-    @Test
-    @DisplayName("canChat: trả về true khi thỏa mãn cả 3 điều kiện (role, Pro Max plan, và active Pro Max course)")
-    void canChat_AllConditionsMet_ReturnsTrue() {
-        when(userRepository.findById(100L)).thenReturn(Optional.of(student));
-        when(userRepository.findById(200L)).thenReturn(Optional.of(teacher));
-        when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PRO_MAX);
-        when(courseStudentRepository.hasActiveProMaxEnrollmentWithTeacher(100L, 200L, PlanName.PRO_MAX)).thenReturn(true);
 
         assertThat(chatAccessService.canChat(100L, 200L)).isTrue();
+        // Chiều ngược lại (teacher trước, student sau) cũng cho phép.
+        assertThat(chatAccessService.canChat(200L, 100L)).isTrue();
     }
 
     @Test
-    @DisplayName("cannotChatReason: phân biệt lý do PLAN_REQUIRED và NOT_ALLOWED")
-    void cannotChatReason_DistinguishesReasons() {
-        // Plan missing
-        when(userRepository.findById(100L)).thenReturn(Optional.of(student));
+    @DisplayName("canChat admin-teacher: luôn true, không cần gói")
+    void canChat_AdminTeacher_ReturnsTrue() {
+        when(userRepository.findById(300L)).thenReturn(Optional.of(admin));
         when(userRepository.findById(200L)).thenReturn(Optional.of(teacher));
+
+        assertThat(chatAccessService.canChat(300L, 200L)).isTrue();
+        verify(planAccessService, never()).currentPlan(anyLong());
+    }
+
+    @Test
+    @DisplayName("canChat admin-student: true khi học viên có PRO_MAX")
+    void canChat_AdminStudentWithProMax_ReturnsTrue() {
+        when(userRepository.findById(300L)).thenReturn(Optional.of(admin));
+        when(userRepository.findById(100L)).thenReturn(Optional.of(student));
+        when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PRO_MAX);
+
+        assertThat(chatAccessService.canChat(300L, 100L)).isTrue();
+    }
+
+    @Test
+    @DisplayName("canChat admin-student: false khi học viên chưa có PRO_MAX")
+    void canChat_AdminStudentWithoutProMax_ReturnsFalse() {
+        when(userRepository.findById(300L)).thenReturn(Optional.of(admin));
+        when(userRepository.findById(100L)).thenReturn(Optional.of(student));
         when(planAccessService.currentPlan(100L)).thenReturn(PlanName.BASIC);
 
+        assertThat(chatAccessService.canChat(300L, 100L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("canChat admin-admin: false")
+    void canChat_AdminAdmin_ReturnsFalse() {
+        User otherAdmin = User.builder().id(400L).role(Role.ADMIN).build();
+        when(userRepository.findById(300L)).thenReturn(Optional.of(admin));
+        when(userRepository.findById(400L)).thenReturn(Optional.of(otherAdmin));
+
+        assertThat(chatAccessService.canChat(300L, 400L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("cannotChatReason: phân biệt PLAN_REQUIRED, NOT_ALLOWED và null")
+    void cannotChatReason_DistinguishesReasons() {
+        when(userRepository.findById(100L)).thenReturn(Optional.of(student));
+        when(userRepository.findById(200L)).thenReturn(Optional.of(teacher));
+
+        // Thiếu gói -> PLAN_REQUIRED
+        when(planAccessService.currentPlan(100L)).thenReturn(PlanName.BASIC);
         assertThat(chatAccessService.cannotChatReason(100L, 200L)).isEqualTo("PLAN_REQUIRED");
 
-        // Plan ok but enrollment missing
+        // Có gói -> được phép -> null
         when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PRO_MAX);
-        when(courseStudentRepository.hasActiveProMaxEnrollmentWithTeacher(100L, 200L, PlanName.PRO_MAX)).thenReturn(false);
-
-        assertThat(chatAccessService.cannotChatReason(100L, 200L)).isEqualTo("NOT_ALLOWED");
-
-        // Allowed
-        when(courseStudentRepository.hasActiveProMaxEnrollmentWithTeacher(100L, 200L, PlanName.PRO_MAX)).thenReturn(true);
         assertThat(chatAccessService.cannotChatReason(100L, 200L)).isNull();
     }
 
     @Test
-    @DisplayName("isParticipant: chỉ chấp nhận student hoặc teacher của hội thoại")
+    @DisplayName("cannotChatReason: cặp role không hợp lệ -> NOT_ALLOWED")
+    void cannotChatReason_InvalidPair_ReturnsNotAllowed() {
+        User otherStudent = User.builder().id(200L).role(Role.STUDENT).build();
+        when(userRepository.findById(100L)).thenReturn(Optional.of(student));
+        when(userRepository.findById(200L)).thenReturn(Optional.of(otherStudent));
+
+        assertThat(chatAccessService.cannotChatReason(100L, 200L)).isEqualTo("NOT_ALLOWED");
+    }
+
+    @Test
+    @DisplayName("isParticipant: chỉ chấp nhận hai bên của hội thoại")
     void isParticipant_ChecksBothParties() {
         ChatConversation conversation = ChatConversation.builder()
-                .id(1L)
-                .student(student)
-                .teacher(teacher)
-                .build();
+                .id(1L).student(student).teacher(teacher).build();
 
         assertThat(chatAccessService.isParticipant(conversation, 100L)).isTrue();
         assertThat(chatAccessService.isParticipant(conversation, 200L)).isTrue();
@@ -153,10 +179,7 @@ class ChatAccessServiceTest {
     @DisplayName("getCounterpartId: trả về id của người đối diện")
     void getCounterpartId_ReturnsCounterpart() {
         ChatConversation conversation = ChatConversation.builder()
-                .id(1L)
-                .student(student)
-                .teacher(teacher)
-                .build();
+                .id(1L).student(student).teacher(teacher).build();
 
         assertThat(chatAccessService.getCounterpartId(conversation, 100L)).isEqualTo(200L);
         assertThat(chatAccessService.getCounterpartId(conversation, 200L)).isEqualTo(100L);

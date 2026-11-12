@@ -493,3 +493,4 @@ Khi người dùng **không mở app** hoặc **không có kết nối WebSocket
    - Chỉ gọi `markRead` khi tin nhắn mới nhất hiển thị trên màn hình có ID lớn hơn `lastReadMessageId` hiện tại của người dùng.
 3. **Upload ảnh đính kèm**:
    - Client upload ảnh lên Cloudinary qua API upload có sẵn của hệ thống trước (`/api/v1/upload/...`), lấy về URL `https://res.cloudinary.com/...` rồi mới truyền vào `attachmentUrl` của `SendMessageRequest`.
+

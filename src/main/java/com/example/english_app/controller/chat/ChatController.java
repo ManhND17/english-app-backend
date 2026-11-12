@@ -24,7 +24,7 @@ import java.util.List;
 @RequestMapping("/api/v1/chat")
 @RequiredArgsConstructor
 @Tag(name = "Chat", description = "Teacher - Student Pro Max Chat API")
-@PreAuthorize("hasAnyRole('STUDENT', 'TEACHER')")
+@PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
 public class ChatController {
 
     private final ChatService chatService;

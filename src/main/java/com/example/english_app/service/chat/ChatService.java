@@ -4,6 +4,7 @@ import com.example.english_app.dto.chat.*;
 import com.example.english_app.entity.chat.ChatConversation;
 import com.example.english_app.entity.chat.ChatMessage;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.event.chat.ChatMessageCreatedEvent;
@@ -13,6 +14,7 @@ import com.example.english_app.repository.chat.ChatConversationRepository;
 import com.example.english_app.repository.chat.ChatMessageRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -103,6 +105,34 @@ public class ChatService {
                         .conversationId(conversationId)
                         .build());
             }
+        } else if (currentUser.getRole() == Role.ADMIN) {
+            // Admin may chat with every teacher and every student currently holding Pro Max.
+            List<PlanName> proMaxPlans = PlanAccessService.plansCovering(PlanName.PRO_MAX);
+            List<User> targets = new ArrayList<>();
+            targets.addAll(userRepository.findActiveByRole(Role.TEACHER));
+            targets.addAll(userRepository.findActiveStudentsWithPlan(proMaxPlans, LocalDateTime.now()));
+
+            for (User target : targets) {
+                boolean canChat = chatAccessService.canChat(currentUserId, target.getId());
+                String reason = chatAccessService.cannotChatReason(currentUserId, target.getId());
+
+                // Admin always occupies the teacher slot, the counterpart the student slot.
+                Long conversationId = conversationRepository.findByStudentIdAndTeacherId(target.getId(), currentUserId)
+                        .map(ChatConversation::getId)
+                        .orElse(null);
+
+                contacts.add(ChatContactResponse.builder()
+                        .counterpartId(target.getId())
+                        .fullName(target.getFullName())
+                        .email(target.getEmail())
+                        .avatarUrl(target.getAvatarUrl())
+                        .role(target.getRole())
+                        .courseNames(List.of())
+                        .canChat(canChat)
+                        .cannotChatReason(reason)
+                        .conversationId(conversationId)
+                        .build());
+            }
         }
 
         return contacts;
@@ -115,36 +145,37 @@ public class ChatService {
         User counterpart = userRepository.findById(counterpartId)
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
 
-        Long studentId;
-        Long teacherId;
-        User student;
-        User teacher;
-
-        if (currentUser.getRole() == Role.STUDENT && counterpart.getRole() == Role.TEACHER) {
-            studentId = currentUser.getId();
-            teacherId = counterpart.getId();
-            student = currentUser;
-            teacher = counterpart;
-        } else if (currentUser.getRole() == Role.TEACHER && counterpart.getRole() == Role.STUDENT) {
-            studentId = counterpart.getId();
-            teacherId = currentUser.getId();
-            student = counterpart;
-            teacher = currentUser;
-        } else {
-            throw ErrorCode.CHAT_NOT_ALLOWED.toException();
-        }
-
         // Check permission to create conversation
-        if (!chatAccessService.canChat(studentId, teacherId)) {
-            String reason = chatAccessService.cannotChatReason(studentId, teacherId);
-            if ("PLAN_REQUIRED".equals(reason)) {
+        if (!chatAccessService.canChat(currentUserId, counterpartId)) {
+            String reason = chatAccessService.cannotChatReason(currentUserId, counterpartId);
+            if (ChatAccessService.REASON_PLAN_REQUIRED.equals(reason)) {
                 throw ErrorCode.CHAT_PLAN_REQUIRED.toException();
             }
             throw ErrorCode.CHAT_NOT_ALLOWED.toException();
         }
 
+        // Slot assignment (the entity has fixed student_id / teacher_id columns, used as two generic slots):
+        // an ADMIN always takes the teacher slot; otherwise the STUDENT takes the student slot and the TEACHER
+        // the teacher slot. This keeps the (student_id, teacher_id) pair deterministic so lookups stay idempotent.
+        final User student;
+        final User teacher;
+        if (currentUser.getRole() == Role.ADMIN) {
+            teacher = currentUser;
+            student = counterpart;
+        } else if (counterpart.getRole() == Role.ADMIN) {
+            teacher = counterpart;
+            student = currentUser;
+        } else if (currentUser.getRole() == Role.STUDENT) {
+            student = currentUser;
+            teacher = counterpart;
+        } else {
+            student = counterpart;
+            teacher = currentUser;
+        }
+
         // Idempotent find or create
-        ChatConversation conversation = conversationRepository.findByStudentIdAndTeacherId(studentId, teacherId)
+        ChatConversation conversation = conversationRepository
+                .findByStudentIdAndTeacherId(student.getId(), teacher.getId())
                 .orElseGet(() -> conversationRepository.save(ChatConversation.builder()
                         .student(student)
                         .teacher(teacher)

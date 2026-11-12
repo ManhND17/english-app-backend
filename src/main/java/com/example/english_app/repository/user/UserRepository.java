@@ -26,6 +26,22 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u.id FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
     List<Long> findActiveIdsByRole(@Param("role") Role role);
 
+    /** Active, non-deleted users of a role, ordered by name — for the admin chat contact list. */
+    @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL "
+            + "ORDER BY u.fullName")
+    List<User> findActiveByRole(@Param("role") Role role);
+
+    /** Active students holding one of the given plans right now — for the admin chat contact list. */
+    @Query("SELECT DISTINCT u FROM User u WHERE u.role = com.example.english_app.entity.enums.Role.STUDENT "
+            + "AND u.isActive = true AND u.deletedAt IS NULL "
+            + "AND EXISTS (SELECT 1 FROM UserSubscription us WHERE us.user.id = u.id "
+            + "    AND us.plan.name IN :plans "
+            + "    AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE "
+            + "    AND us.endDate > :now) "
+            + "ORDER BY u.fullName")
+    List<User> findActiveStudentsWithPlan(@Param("plans") Collection<PlanName> plans,
+            @Param("now") LocalDateTime now);
+
     @Query("SELECT COUNT(u) FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
     long countActiveByRole(@Param("role") Role role);
 
