@@ -28,12 +28,17 @@ public interface ChatConversationRepository extends JpaRepository<ChatConversati
     @Query("SELECT c FROM ChatConversation c WHERE c.id = :id")
     Optional<ChatConversation> findByIdWithUsers(@Param("id") Long id);
 
-    /** Conversations the user is a member of, most recent activity first. */
+    String VISIBLE_TO_USER = "EXISTS (SELECT 1 FROM ChatConversationMember m WHERE m.conversation = c "
+            + "AND m.user.id = :userId "
+            + "AND (m.clearedAt IS NULL OR COALESCE(c.lastMessage.id, 0) > m.clearedBeforeId))";
+
+    /**
+     * Conversations the user is a member of, most recent activity first. A conversation the user deleted stays
+     * out of the list until a message newer than the deletion arrives.
+     */
     @EntityGraph(attributePaths = {"student", "teacher", "lastMessage", "lastMessage.sender"})
-    @Query(value = "SELECT c FROM ChatConversation c "
-            + "WHERE EXISTS (SELECT 1 FROM ChatConversationMember m WHERE m.conversation = c AND m.user.id = :userId) "
-            + "ORDER BY c.lastMessageAt DESC NULLS LAST, c.id DESC",
-            countQuery = "SELECT COUNT(c) FROM ChatConversation c "
-            + "WHERE EXISTS (SELECT 1 FROM ChatConversationMember m WHERE m.conversation = c AND m.user.id = :userId)")
+    @Query(value = "SELECT c FROM ChatConversation c WHERE " + VISIBLE_TO_USER
+            + " ORDER BY c.lastMessageAt DESC NULLS LAST, c.id DESC",
+            countQuery = "SELECT COUNT(c) FROM ChatConversation c WHERE " + VISIBLE_TO_USER)
     Page<ChatConversation> findUserConversations(@Param("userId") Long userId, Pageable pageable);
 }

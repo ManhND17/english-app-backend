@@ -40,5 +40,7 @@ public class ChatConversationResponse {
 
     /** The current user's read pointer and every member's, for "seen" indicators. */
     private Long myLastReadId;
+    /** Messages up to this id were deleted from the current user's view ("Xóa đoạn chat"); 0 if never. */
+    private Long myClearedBeforeId;
     private List<ChatMemberResponse> members;
 }

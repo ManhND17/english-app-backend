@@ -41,6 +41,15 @@ public class ChatConversationMember {
     @Builder.Default
     private Long lastReadId = 0L;
 
+    /** Messages up to this id are hidden from this member after they deleted the chat. */
+    @Column(name = "cleared_before_id", nullable = false)
+    @Builder.Default
+    private Long clearedBeforeId = 0L;
+
+    /** Set when the member deleted the chat; null if they never did. */
+    @Column(name = "cleared_at")
+    private LocalDateTime clearedAt;
+
     @CreationTimestamp
     @Column(name = "joined_at", nullable = false, updatable = false)
     private LocalDateTime joinedAt;

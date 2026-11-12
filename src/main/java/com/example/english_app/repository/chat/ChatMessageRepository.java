@@ -22,12 +22,16 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     @Query("SELECT m FROM ChatMessage m WHERE m.id = :id")
     Optional<ChatMessage> findByIdWithDetails(@Param("id") Long id);
 
-    /** Newest-first window of messages strictly before {@code beforeId} (or the latest ones when null). */
+    /**
+     * Newest-first window of messages strictly before {@code beforeId} (or the latest ones when null), never at or
+     * below {@code minId} (the member's deleted history).
+     */
     @EntityGraph(attributePaths = {"sender", "replyTo", "replyTo.sender"})
-    @Query("SELECT m FROM ChatMessage m WHERE m.conversation.id = :conversationId "
+    @Query("SELECT m FROM ChatMessage m WHERE m.conversation.id = :conversationId AND m.id > :minId "
             + "AND (:beforeId IS NULL OR m.id < :beforeId) ORDER BY m.id DESC")
     List<ChatMessage> findHistoryBefore(@Param("conversationId") Long conversationId,
-                                        @Param("beforeId") Long beforeId, Pageable pageable);
+                                        @Param("beforeId") Long beforeId,
+                                        @Param("minId") Long minId, Pageable pageable);
 
     /** Oldest-first messages strictly after {@code afterId}. */
     @EntityGraph(attributePaths = {"sender", "replyTo", "replyTo.sender"})
@@ -37,14 +41,15 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
 
     /** Keyword search over text and attachment names, newest first. {@code pattern} is a lower-cased LIKE pattern. */
     @EntityGraph(attributePaths = {"sender"})
-    @Query("SELECT m FROM ChatMessage m WHERE m.conversation.id = :conversationId "
+    @Query("SELECT m FROM ChatMessage m WHERE m.conversation.id = :conversationId AND m.id > :minId "
             + "AND m.deletedAt IS NULL "
             + "AND m.kind = com.example.english_app.entity.enums.ChatMessageKind.USER "
             + "AND (LOWER(m.content) LIKE :pattern ESCAPE '\\' "
             + "     OR LOWER(COALESCE(m.attachmentName, '')) LIKE :pattern ESCAPE '\\') "
             + "ORDER BY m.id DESC")
     List<ChatMessage> search(@Param("conversationId") Long conversationId,
-                             @Param("pattern") String pattern, Pageable pageable);
+                             @Param("pattern") String pattern,
+                             @Param("minId") Long minId, Pageable pageable);
 
     @Query("SELECT MAX(m.id) FROM ChatMessage m WHERE m.conversation.id = :conversationId")
     Long findMaxId(@Param("conversationId") Long conversationId);
@@ -58,7 +63,8 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, Long> 
     /** Unread messages across every conversation the user belongs to. */
     @Query("SELECT COUNT(m) FROM ChatMessage m, ChatConversationMember mem "
             + "WHERE mem.user.id = :userId AND m.conversation.id = mem.conversation.id "
-            + "AND m.id > mem.lastReadId AND m.sender.id <> :userId AND m.deletedAt IS NULL "
+            + "AND m.id > mem.lastReadId AND m.id > mem.clearedBeforeId "
+            + "AND m.sender.id <> :userId AND m.deletedAt IS NULL "
             + "AND m.kind = com.example.english_app.entity.enums.ChatMessageKind.USER")
     long countTotalUnreadForUser(@Param("userId") Long userId);
 }

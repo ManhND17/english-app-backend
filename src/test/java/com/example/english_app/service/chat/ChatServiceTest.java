@@ -10,6 +10,7 @@ import com.example.english_app.entity.enums.ChatConversationType;
 import com.example.english_app.entity.enums.ChatMemberRole;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.event.chat.ChatConversationChangedEvent;
 import com.example.english_app.event.chat.ChatMessageCreatedEvent;
 import com.example.english_app.event.chat.ChatMessageUpdatedEvent;
 import com.example.english_app.event.chat.ChatReadEvent;
@@ -211,14 +212,15 @@ class ChatServiceTest {
     }
 
     @Test
-    @DisplayName("sendMessage: nhóm chat chỉ cần là thành viên, không kiểm tra gói")
-    void sendMessage_Group_SkipsPlanRule() {
+    @DisplayName("sendMessage: nhóm chat dùng quyền gửi trong nhóm, không dùng quy tắc cặp 1-1")
+    void sendMessage_Group_UsesGroupRule() {
         ChatConversation group = ChatConversation.builder().id(2L).type(ChatConversationType.GROUP).name("Lớp A").build();
         ChatConversationMember member = ChatConversationMember.builder()
                 .id(21L).conversation(group).user(student).role(ChatMemberRole.MEMBER).lastReadId(0L).build();
         when(messageRepository.findBySenderIdAndClientMessageId(eq(100L), any())).thenReturn(Optional.empty());
         when(conversationRepository.findWithLockById(2L)).thenReturn(Optional.of(group));
         when(memberRepository.findByConversationIdAndUserId(2L, 100L)).thenReturn(Optional.of(member));
+        when(chatAccessService.canSendInGroup(student)).thenReturn(true);
         when(rateLimiterService.tryAcquire(100L)).thenReturn(true);
         when(messageRepository.save(any(ChatMessage.class))).thenAnswer(inv -> {
             ChatMessage m = inv.getArgument(0);
@@ -234,6 +236,23 @@ class ChatServiceTest {
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().getRecipientIds()).containsExactlyInAnyOrder(200L, 300L);
         assertThat(captor.getValue().getConversationName()).isEqualTo("Lớp A");
+    }
+
+    @Test
+    @DisplayName("sendMessage: học viên hết Pro Max chỉ được xem trong nhóm -> CHAT_PLAN_REQUIRED")
+    void sendMessage_GroupStudentWithoutProMax_Throws() {
+        ChatConversation group = ChatConversation.builder().id(2L).type(ChatConversationType.GROUP).name("Lớp A").build();
+        ChatConversationMember member = ChatConversationMember.builder()
+                .id(21L).conversation(group).user(student).role(ChatMemberRole.MEMBER).lastReadId(0L).build();
+        when(messageRepository.findBySenderIdAndClientMessageId(eq(100L), any())).thenReturn(Optional.empty());
+        when(conversationRepository.findWithLockById(2L)).thenReturn(Optional.of(group));
+        when(memberRepository.findByConversationIdAndUserId(2L, 100L)).thenReturn(Optional.of(member));
+        when(chatAccessService.canSendInGroup(student)).thenReturn(false);
+
+        assertThatThrownBy(() -> chatService.sendMessage(100L, 2L, text("Chào cả lớp")))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CHAT_PLAN_REQUIRED);
+        verify(messageRepository, never()).save(any());
     }
 
     @Test
@@ -325,7 +344,7 @@ class ChatServiceTest {
     @DisplayName("getMessagesBefore: trả về thứ tự cũ -> mới")
     void getMessagesBefore_ReturnsAscending() {
         when(memberRepository.findByConversationIdAndUserId(1L, 100L)).thenReturn(Optional.of(studentMember));
-        when(messageRepository.findHistoryBefore(eq(1L), eq(null), any(Pageable.class)))
+        when(messageRepository.findHistoryBefore(eq(1L), eq(null), eq(0L), any(Pageable.class)))
                 .thenReturn(List.of(message(3L, teacher, "c"), message(2L, student, "b"), message(1L, teacher, "a")));
 
         List<ChatMessageResponse> result = chatService.getMessagesBefore(100L, 1L, null, 30);
@@ -333,15 +352,66 @@ class ChatServiceTest {
         assertThat(result).extracting(ChatMessageResponse::getId).containsExactly(1L, 2L, 3L);
     }
 
+    // ── clearConversation ("Xóa đoạn chat") ─────────────────────────────────
+
+    @Test
+    @DisplayName("clearConversation: ẩn tới tin mới nhất, giữ nguyên con trỏ đã đọc, chỉ báo cho chính người dùng")
+    void clearConversation_HidesHistoryForUserOnly() {
+        studentMember.setLastReadId(10L);
+        when(memberRepository.findByConversationIdAndUserId(1L, 100L)).thenReturn(Optional.of(studentMember));
+        when(messageRepository.findMaxId(1L)).thenReturn(42L);
+
+        chatService.clearConversation(100L, 1L);
+
+        assertThat(studentMember.getClearedBeforeId()).isEqualTo(42L);
+        assertThat(studentMember.getClearedAt()).isNotNull();
+        assertThat(studentMember.getLastReadId()).isEqualTo(10L);
+        verify(memberRepository).save(studentMember);
+        ArgumentCaptor<ChatConversationChangedEvent> captor = ArgumentCaptor.forClass(ChatConversationChangedEvent.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().getUserIds()).containsExactly(100L);
+    }
+
+    @Test
+    @DisplayName("clearConversation: hội thoại chưa có tin vẫn được đánh dấu đã xóa")
+    void clearConversation_EmptyConversation() {
+        when(memberRepository.findByConversationIdAndUserId(1L, 100L)).thenReturn(Optional.of(studentMember));
+        when(messageRepository.findMaxId(1L)).thenReturn(null);
+
+        chatService.clearConversation(100L, 1L);
+
+        assertThat(studentMember.getClearedBeforeId()).isZero();
+        assertThat(studentMember.getClearedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Sau khi xóa đoạn chat: lịch sử, lấy bù và nhảy tới tin đều không trả tin đã ẩn")
+    void clearedHistory_IsHiddenEverywhere() {
+        studentMember.setClearedBeforeId(42L);
+        when(memberRepository.findByConversationIdAndUserId(1L, 100L)).thenReturn(Optional.of(studentMember));
+        when(messageRepository.findHistoryBefore(eq(1L), eq(null), eq(42L), any(Pageable.class))).thenReturn(List.of());
+        when(messageRepository.findNewAfter(eq(1L), eq(42L), any(Pageable.class))).thenReturn(List.of());
+        when(messageRepository.findById(40L)).thenReturn(Optional.of(message(40L, teacher, "cũ")));
+
+        chatService.getMessagesBefore(100L, 1L, null, 30);
+        chatService.getMessagesAfter(100L, 1L, 5L, 30);
+
+        verify(messageRepository).findHistoryBefore(eq(1L), eq(null), eq(42L), any(Pageable.class));
+        verify(messageRepository).findNewAfter(eq(1L), eq(42L), any(Pageable.class));
+        assertThatThrownBy(() -> chatService.getMessagesAround(100L, 1L, 40L, 20))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CHAT_MESSAGE_NOT_FOUND);
+    }
+
     @Test
     @DisplayName("searchMessages: escape ký tự đặc biệt của LIKE và chuyển chữ thường")
     void searchMessages_EscapesPattern() {
         when(memberRepository.findByConversationIdAndUserId(1L, 100L)).thenReturn(Optional.of(studentMember));
-        when(messageRepository.search(eq(1L), any(), any(Pageable.class))).thenReturn(List.of());
+        when(messageRepository.search(eq(1L), any(), eq(0L), any(Pageable.class))).thenReturn(List.of());
 
         chatService.searchMessages(100L, 1L, "  50%_Bài ", 20);
 
-        verify(messageRepository).search(eq(1L), eq("%50\\%\\_bài%"), any(Pageable.class));
+        verify(messageRepository).search(eq(1L), eq("%50\\%\\_bài%"), eq(0L), any(Pageable.class));
     }
 
     @Test
@@ -350,7 +420,7 @@ class ChatServiceTest {
         when(memberRepository.findByConversationIdAndUserId(1L, 100L)).thenReturn(Optional.of(studentMember));
 
         assertThat(chatService.searchMessages(100L, 1L, "   ", 20)).isEmpty();
-        verify(messageRepository, never()).search(anyLong(), any(), any());
+        verify(messageRepository, never()).search(anyLong(), any(), anyLong(), any());
     }
 
     // ── markRead ────────────────────────────────────────────────────────────

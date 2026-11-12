@@ -11,6 +11,7 @@ import com.example.english_app.entity.enums.ChatMessageKind;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.event.chat.ChatConversationChangedEvent;
 import com.example.english_app.event.chat.ChatMessageCreatedEvent;
 import com.example.english_app.event.chat.ChatMessageUpdatedEvent;
 import com.example.english_app.event.chat.ChatReadEvent;
@@ -95,6 +96,7 @@ public class ChatService {
                         .conversationId(conversationId)
                         .build());
             }
+            contacts.addAll(adminContacts(currentUserId));
         } else if (currentUser.getRole() == Role.TEACHER) {
             List<User> students = courseStudentRepository.findActiveStudentsOfTeacher(currentUserId);
             for (User student : students) {
@@ -119,6 +121,7 @@ public class ChatService {
                         .conversationId(conversationId)
                         .build());
             }
+            contacts.addAll(adminContacts(currentUserId));
         } else if (currentUser.getRole() == Role.ADMIN) {
             // Admin may chat with every teacher and every student currently holding Pro Max.
             List<PlanName> proMaxPlans = PlanAccessService.plansCovering(PlanName.PRO_MAX);
@@ -150,6 +153,35 @@ public class ChatService {
         }
 
         return contacts;
+    }
+
+    @Transactional(readOnly = true)
+    public ChatAccessResponse getAccess(Long currentUserId) {
+        User user = userRepository.findById(currentUserId).orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
+        return chatAccessService.accessOf(user);
+    }
+
+    /** Every active admin, listed for teachers and students; a student without Pro Max sees them locked. */
+    private List<ChatContactResponse> adminContacts(Long currentUserId) {
+        List<ChatContactResponse> admins = new ArrayList<>();
+        for (User admin : userRepository.findActiveByRole(Role.ADMIN)) {
+            // An admin always takes the teacher slot of a direct conversation, the other person the student slot.
+            Long conversationId = conversationRepository.findByStudentIdAndTeacherId(currentUserId, admin.getId())
+                    .map(ChatConversation::getId)
+                    .orElse(null);
+            admins.add(ChatContactResponse.builder()
+                    .counterpartId(admin.getId())
+                    .fullName(admin.getFullName())
+                    .email(admin.getEmail())
+                    .avatarUrl(admin.getAvatarUrl())
+                    .role(admin.getRole())
+                    .courseNames(List.of())
+                    .canChat(chatAccessService.canChat(currentUserId, admin.getId()))
+                    .cannotChatReason(chatAccessService.cannotChatReason(currentUserId, admin.getId()))
+                    .conversationId(conversationId)
+                    .build());
+        }
+        return admins;
     }
 
     // ── Conversations ───────────────────────────────────────────────────────
@@ -224,34 +256,37 @@ public class ChatService {
 
     @Transactional(readOnly = true)
     public List<ChatMessageResponse> getMessagesBefore(Long currentUserId, Long conversationId, Long beforeId, int size) {
-        requireMember(conversationId, currentUserId);
+        ChatConversationMember member = requireMember(conversationId, currentUserId);
         int pageSize = Math.min(Math.max(1, size), pageSizeMax);
-        List<ChatMessage> messages = messageRepository.findHistoryBefore(conversationId, beforeId, PageRequest.of(0, pageSize));
+        List<ChatMessage> messages = messageRepository.findHistoryBefore(
+                conversationId, beforeId, member.getClearedBeforeId(), PageRequest.of(0, pageSize));
         // The query returns newest-first (the "latest N before cursor" window); the UI renders oldest-first.
         return toAscendingResponses(messages, currentUserId);
     }
 
     @Transactional(readOnly = true)
     public List<ChatMessageResponse> getMessagesAfter(Long currentUserId, Long conversationId, Long afterId, int size) {
-        requireMember(conversationId, currentUserId);
+        ChatConversationMember member = requireMember(conversationId, currentUserId);
         int pageSize = Math.min(Math.max(1, size), pageSizeMax);
-        List<ChatMessage> messages = messageRepository.findNewAfter(conversationId, afterId != null ? afterId : 0L, PageRequest.of(0, pageSize));
+        long from = Math.max(afterId != null ? afterId : 0L, member.getClearedBeforeId());
+        List<ChatMessage> messages = messageRepository.findNewAfter(conversationId, from, PageRequest.of(0, pageSize));
         return messages.stream().map(m -> assembler.toMessageResponse(m, currentUserId)).toList();
     }
 
     /** Messages surrounding {@code messageId}, oldest first, so the client can jump to an old message. */
     @Transactional(readOnly = true)
     public ChatMessageWindowResponse getMessagesAround(Long currentUserId, Long conversationId, Long messageId, int size) {
-        requireMember(conversationId, currentUserId);
+        ChatConversationMember member = requireMember(conversationId, currentUserId);
         ChatMessage target = messageRepository.findById(messageId)
                 .orElseThrow(ErrorCode.CHAT_MESSAGE_NOT_FOUND::toException);
-        if (!target.getConversation().getId().equals(conversationId)) {
+        if (!target.getConversation().getId().equals(conversationId) || messageId <= member.getClearedBeforeId()) {
             throw ErrorCode.CHAT_MESSAGE_NOT_FOUND.toException();
         }
 
         int half = Math.min(Math.max(1, size), WINDOW_HALF_MAX);
         // Up to `half` older messages plus the target itself; one extra row tells whether more exist.
-        List<ChatMessage> olderAndTarget = messageRepository.findHistoryBefore(conversationId, messageId + 1, PageRequest.of(0, half + 2));
+        List<ChatMessage> olderAndTarget = messageRepository.findHistoryBefore(
+                conversationId, messageId + 1, member.getClearedBeforeId(), PageRequest.of(0, half + 2));
         boolean hasMoreBefore = olderAndTarget.size() > half + 1;
         if (hasMoreBefore) {
             olderAndTarget = olderAndTarget.subList(0, half + 1);
@@ -275,7 +310,7 @@ public class ChatService {
     /** Keyword search inside one conversation (text and attachment names), newest first. */
     @Transactional(readOnly = true)
     public List<ChatMessageResponse> searchMessages(Long currentUserId, Long conversationId, String query, int size) {
-        requireMember(conversationId, currentUserId);
+        ChatConversationMember member = requireMember(conversationId, currentUserId);
         String keyword = query == null ? "" : query.trim();
         if (keyword.isEmpty()) {
             return List.of();
@@ -285,7 +320,7 @@ public class ChatService {
                 .replace("%", "\\%")
                 .replace("_", "\\_");
         int limit = Math.min(Math.max(1, size), SEARCH_MAX_RESULTS);
-        return messageRepository.search(conversationId, "%" + escaped + "%", PageRequest.of(0, limit)).stream()
+        return messageRepository.search(conversationId, "%" + escaped + "%", member.getClearedBeforeId(), PageRequest.of(0, limit)).stream()
                 .map(m -> assembler.toMessageResponse(m, currentUserId))
                 .toList();
     }
@@ -320,8 +355,8 @@ public class ChatService {
                 .orElseThrow(ErrorCode.CHAT_CONVERSATION_NOT_FOUND::toException);
         ChatConversationMember member = requireMember(conversationId, currentUserId);
 
-        // 4. Permission: direct chats keep the plan rule, group chats only need membership
-        requireCanSend(conversation);
+        // 4. Permission: direct chats follow the pairing rule, group chats need a member who may still write
+        requireCanSend(conversation, member.getUser());
 
         // 5. Rate limit
         if (!rateLimiterService.tryAcquire(currentUserId)) {
@@ -332,6 +367,7 @@ public class ChatService {
         if (request.getReplyToId() != null) {
             replyTo = messageRepository.findById(request.getReplyToId())
                     .filter(m -> m.getConversation().getId().equals(conversationId))
+                    .filter(m -> m.getId() > member.getClearedBeforeId())
                     .orElseThrow(ErrorCode.CHAT_MESSAGE_NOT_FOUND::toException);
         }
 
@@ -394,7 +430,7 @@ public class ChatService {
         if (content.length() > messageMaxLength) {
             throw ErrorCode.CHAT_MESSAGE_TOO_LONG.toException();
         }
-        requireCanSend(message.getConversation());
+        requireCanSend(message.getConversation(), message.getSender());
 
         if (!content.equals(message.getContent())) {
             message.setContent(content);
@@ -455,6 +491,25 @@ public class ChatService {
                 .build());
     }
 
+    /**
+     * Deletes the chat for the current user only: everything sent so far is hidden from them and the conversation
+     * leaves their list until a newer message arrives. Other members keep the full history, and the user's read
+     * pointer is left alone so nobody is shown a "seen" for messages that were never read.
+     */
+    @Transactional
+    public void clearConversation(Long currentUserId, Long conversationId) {
+        ChatConversationMember member = requireMember(conversationId, currentUserId);
+        Long maxId = messageRepository.findMaxId(conversationId);
+        member.setClearedBeforeId(maxId != null ? maxId : 0L);
+        member.setClearedAt(LocalDateTime.now());
+        memberRepository.save(member);
+        // Lets the user's other devices drop the conversation too.
+        eventPublisher.publishEvent(ChatConversationChangedEvent.builder()
+                .conversationId(conversationId)
+                .userIds(List.of(currentUserId))
+                .build());
+    }
+
     @Transactional(readOnly = true)
     public ChatUnreadCountResponse getTotalUnreadCount(Long currentUserId) {
         return new ChatUnreadCountResponse(messageRepository.countTotalUnreadForUser(currentUserId));
@@ -477,9 +532,12 @@ public class ChatService {
         return message;
     }
 
-    /** Direct chats follow the plan rule; a member of a group may always write. */
-    private void requireCanSend(ChatConversation conversation) {
+    /** Direct chats follow the pairing rule; in a group a student must still hold Pro Max to write. */
+    private void requireCanSend(ChatConversation conversation, User sender) {
         if (conversation.isGroup()) {
+            if (!chatAccessService.canSendInGroup(sender)) {
+                throw ErrorCode.CHAT_PLAN_REQUIRED.toException();
+            }
             return;
         }
         Long studentId = conversation.getStudent() != null ? conversation.getStudent().getId() : null;

@@ -7,6 +7,7 @@ import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.UserSubscription;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -73,6 +74,11 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
             + "AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE AND us.endDate > :now")
     LocalDateTime findLatestActiveEnd(@Param("userId") Long userId, @Param("plan") PlanName plan,
                                       @Param("now") LocalDateTime now);
+
+    /** Whether the user ever really took one of these plans (any status except an abandoned payment). */
+    @Query("SELECT COUNT(us) > 0 FROM UserSubscription us WHERE us.user.id = :userId AND us.plan.name IN :plans "
+            + "AND us.status <> com.example.english_app.entity.enums.SubscriptionStatus.PENDING_PAYMENT")
+    boolean existsTakenWithPlans(@Param("userId") Long userId, @Param("plans") Collection<PlanName> plans);
 
     /** Plans of the user's subscriptions in this status that have not ended yet. */
     @Query("SELECT DISTINCT us.plan.name FROM UserSubscription us " +

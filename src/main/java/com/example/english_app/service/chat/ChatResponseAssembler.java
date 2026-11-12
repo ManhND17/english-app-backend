@@ -38,7 +38,8 @@ public class ChatResponseAssembler {
                 .findFirst()
                 .orElse(null);
         long myLastReadId = me != null ? me.getLastReadId() : 0L;
-        long unreadCount = messageRepository.countUnread(conv.getId(), myLastReadId, currentUserId);
+        long myClearedBeforeId = me != null ? me.getClearedBeforeId() : 0L;
+        long unreadCount = messageRepository.countUnread(conv.getId(), Math.max(myLastReadId, myClearedBeforeId), currentUserId);
 
         ChatConversationResponse.ChatConversationResponseBuilder builder = ChatConversationResponse.builder()
                 .id(conv.getId())
@@ -47,12 +48,13 @@ public class ChatResponseAssembler {
                 .createdById(conv.getCreatedBy() != null ? conv.getCreatedBy().getId() : null)
                 .unreadCount(unreadCount)
                 .myLastReadId(myLastReadId)
+                .myClearedBeforeId(myClearedBeforeId)
                 .members(members.stream().map(this::toMemberResponse).toList());
 
         if (conv.isGroup()) {
             builder.name(groupDisplayName(conv, members))
                     .avatarUrl(conv.getAvatarUrl())
-                    .canSend(me != null);
+                    .canSend(me != null && chatAccessService.canSendInGroup(me.getUser()));
         } else {
             User counterpart = members.stream()
                     .map(ChatConversationMember::getUser)
@@ -72,7 +74,7 @@ public class ChatResponseAssembler {
         }
 
         ChatMessage last = conv.getLastMessage();
-        if (last != null) {
+        if (last != null && last.getId() > myClearedBeforeId) {
             builder.lastMessageId(last.getId())
                     .lastMessageSenderId(last.getSender() != null ? last.getSender().getId() : null)
                     .lastMessageContent(lastMessagePreview(last, conv.isGroup(), currentUserId))

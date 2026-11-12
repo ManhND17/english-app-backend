@@ -4,7 +4,9 @@ import com.example.english_app.entity.chat.ChatConversation;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.dto.chat.ChatAccessResponse;
 import com.example.english_app.repository.chat.ChatConversationMemberRepository;
+import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +33,9 @@ class ChatAccessServiceTest {
 
     @Mock
     private ChatConversationMemberRepository memberRepository;
+
+    @Mock
+    private UserSubscriptionRepository userSubscriptionRepository;
 
     @InjectMocks
     private ChatAccessService chatAccessService;
@@ -177,6 +182,48 @@ class ChatAccessServiceTest {
         assertThat(chatAccessService.isParticipant(conversation, 100L)).isTrue();
         assertThat(chatAccessService.isParticipant(conversation, 999L)).isFalse();
         assertThat(chatAccessService.isParticipant(null, 100L)).isFalse();
+    }
+
+    @Test
+    @DisplayName("canSendInGroup: GV/Admin luôn được; HV cần Pro Max")
+    void canSendInGroup_StudentNeedsProMax() {
+        assertThat(chatAccessService.canSendInGroup(teacher)).isTrue();
+        assertThat(chatAccessService.canSendInGroup(admin)).isTrue();
+
+        when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PRO_MAX);
+        assertThat(chatAccessService.canSendInGroup(student)).isTrue();
+
+        when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PREMIUM);
+        assertThat(chatAccessService.canSendInGroup(student)).isFalse();
+    }
+
+    @Test
+    @DisplayName("accessOf: HV có Pro Max đầy đủ, hết hạn chỉ xem, chưa từng có thì không có chat")
+    void accessOf_StudentByPlanHistory() {
+        when(planAccessService.currentPlan(100L)).thenReturn(PlanName.PRO_MAX);
+        ChatAccessResponse active = chatAccessService.accessOf(student);
+        assertThat(active.isCanAccess()).isTrue();
+        assertThat(active.isCanSend()).isTrue();
+
+        when(planAccessService.currentPlan(100L)).thenReturn(PlanName.BASIC);
+        when(userSubscriptionRepository.existsTakenWithPlans(eq(100L), anyCollection())).thenReturn(true);
+        ChatAccessResponse expired = chatAccessService.accessOf(student);
+        assertThat(expired.isCanAccess()).isTrue();
+        assertThat(expired.isCanSend()).isFalse();
+        assertThat(expired.getReason()).isEqualTo("PLAN_REQUIRED");
+
+        when(userSubscriptionRepository.existsTakenWithPlans(eq(100L), anyCollection())).thenReturn(false);
+        ChatAccessResponse never = chatAccessService.accessOf(student);
+        assertThat(never.isCanAccess()).isFalse();
+        assertThat(never.isCanSend()).isFalse();
+    }
+
+    @Test
+    @DisplayName("accessOf: giáo viên và quản trị viên luôn đầy đủ")
+    void accessOf_StaffAlwaysFull() {
+        assertThat(chatAccessService.accessOf(teacher).isCanSend()).isTrue();
+        assertThat(chatAccessService.accessOf(admin).isCanSend()).isTrue();
+        verifyNoInteractions(planAccessService, userSubscriptionRepository);
     }
 
     @Test

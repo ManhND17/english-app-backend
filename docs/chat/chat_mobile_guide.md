@@ -23,7 +23,9 @@
 | Cờ tin của mình | `isMine` | JSON trả về khóa **`mine`**, và giá trị tính theo người nhận request. Trong sự kiện WS giá trị này tính theo **người gửi** → client hãy tự so `senderId == currentUserId`. |
 | Lịch sử `GET .../messages` | Có lúc trả mới → cũ | Luôn trả **cũ → mới** (tăng dần theo `id`). |
 | Điều kiện chat 1-1 | Học viên phải học lớp Pro Max của giáo viên đó | Chỉ cần học viên có gói **Pro Max** còn hạn. Thêm quyền cho **Admin** (mục 1). |
-| Mới | — | Chat nhóm, trả lời, sửa, thu hồi, tìm kiếm, nhảy tới tin cũ, đính kèm nhiều loại tệp, sự kiện `chat.message.updated` và `chat.conversation.updated`. |
+| Mới | — | Chat nhóm, trả lời, sửa, thu hồi, tìm kiếm, nhảy tới tin cũ, đính kèm nhiều loại tệp, xóa đoạn chat phía mình, sự kiện `chat.message.updated` và `chat.conversation.updated`. |
+| Admin trong danh bạ | Không có | Giáo viên và học viên đều thấy toàn bộ admin trong danh bạ (học viên cần Pro Max để nhắn). |
+| Hiển thị chat cho học viên | Không quy định | Bắt buộc gọi `GET /chat/access` để ẩn/khóa chat (mục 1.4). |
 
 ---
 
@@ -47,14 +49,31 @@
 - Chỉ thêm được người mà người thêm có quyền chat 1-1 (bảng 1.1). Nhóm cần **ít nhất 3 người** (người tạo + 2), tối đa **100**.
 - Quản trị nhóm: đổi tên, thêm thành viên, xóa thành viên. Mọi thành viên: gửi tin, rời nhóm.
 - Quản trị nhóm cuối cùng rời đi → thành viên tham gia lâu nhất được chuyển làm quản trị.
-- Thành viên nhóm luôn gửi được tin (`canSend = true`), không áp điều kiện gói.
+- Giáo viên và admin luôn gửi được tin trong nhóm. Học viên chỉ gửi được khi **đang có Pro Max**; hết hạn thì chỉ xem (`canSend = false`, gửi bị chặn với `9451`).
 
 ### 1.3 Danh bạ (`GET /chat/contacts`)
 
-- Học viên: giáo viên các lớp đang học.
-- Giáo viên: học viên các lớp mình đang dạy (`canChat = true` với người có Pro Max).
+- Học viên: giáo viên các lớp đang học **và toàn bộ admin**. Học viên không có Pro Max vẫn thấy nhưng `canChat = false`, `cannotChatReason = PLAN_REQUIRED`.
+- Giáo viên: học viên các lớp mình đang dạy (`canChat = true` với người có Pro Max) **và toàn bộ admin** (luôn `canChat = true`).
 - Admin: toàn bộ giáo viên và học viên đang có Pro Max.
 - Danh bạ cũng là nguồn chọn thành viên khi tạo/thêm nhóm (chỉ lấy người có `canChat = true`).
+
+### 1.4 Hiển thị phần chat cho học viên (`GET /chat/access`)
+
+App phải gọi API này để quyết định có hiện mục Chat cho học viên hay không:
+
+```json
+{ "canAccess": true, "canSend": false, "reason": "PLAN_REQUIRED" }
+```
+
+| Học viên | `canAccess` | `canSend` | App làm gì |
+|---|---|---|---|
+| Đang có Pro Max | `true` | `true` | Hiện đầy đủ chat |
+| Từng có Pro Max, đã hết hạn | `true` | `false` | Hiện chat ở chế độ **chỉ xem**: xem danh sách và lịch sử, ẩn ô nhập, ẩn tạo/sửa/thu hồi/trả lời; hiện lời mời gia hạn |
+| Chưa từng có Pro Max | `false` | `false` | **Ẩn** mục Chat (hoặc chỉ hiện màn hình giới thiệu gói Pro Max) |
+
+- Giáo viên và admin luôn nhận `canAccess = canSend = true`.
+- Gọi lại khi mở app và sau khi mua/gia hạn gói. Server vẫn tự chặn gửi tin, nên giao diện chỉ là lớp hiển thị.
 
 ---
 
@@ -62,10 +81,12 @@
 
 | Endpoint | Method | Chức năng |
 |---|---|---|
+| `/chat/access` | GET | Quyền chat của người dùng hiện tại (mục 1.4) |
 | `/chat/contacts` | GET | Danh bạ có thể chat |
 | `/chat/conversations` | POST | Mở/tạo hội thoại 1-1 — body `{ counterpartId }` |
 | `/chat/conversations?page=0&size=20` | GET | Danh sách hội thoại (mới nhất trước) |
 | `/chat/conversations/{id}` | GET | Chi tiết hội thoại (kèm thành viên) |
+| `/chat/conversations/{id}` | DELETE | Xóa đoạn chat **ở phía mình** (mục 4.7) |
 | `/chat/conversations/{id}/messages?before=&after=&size=30` | GET | Lịch sử tin nhắn (cũ → mới) |
 | `/chat/conversations/{id}/messages` | POST | Gửi tin nhắn |
 | `/chat/conversations/{id}/messages/search?q=&size=30` | GET | Tìm tin theo từ khóa (mới → cũ, tối đa 50) |
@@ -126,6 +147,7 @@
   "unreadCount": 1,
   "canSend": true,
   "myLastReadId": 118,
+  "myClearedBeforeId": 0,
   "members": [
     { "userId": 15,  "fullName": "Cô Lan",         "email": "...", "avatarUrl": null, "role": "TEACHER", "memberRole": "ADMIN",  "lastReadId": 120 },
     { "userId": 102, "fullName": "Trần Thị Hồng",  "email": "...", "avatarUrl": null, "role": "STUDENT", "memberRole": "MEMBER", "lastReadId": 120 }
@@ -138,6 +160,7 @@
 - `lastMessageContent`: đã định dạng sẵn để hiển thị ở danh sách: `"Bạn: ..."` nếu là tin của mình, `"Tên: ..."` trong nhóm, `[Hình ảnh]` / `[Video]` / `[Tệp âm thanh]` / `[Tệp đính kèm]` với tin chỉ có tệp, `"Tin nhắn đã bị thu hồi"`, hoặc nội dung tin hệ thống.
 - `unreadCount`: số tin của người khác có `id > myLastReadId` (không tính tin đã thu hồi và tin hệ thống).
 - `members[].lastReadId`: con trỏ đã đọc của từng thành viên — dùng cho chỉ báo "đã xem" (mục 5).
+- `myClearedBeforeId`: các tin có `id` ≤ giá trị này đã bị người dùng hiện tại xóa khỏi phía mình (mục 4.7); `0` nếu chưa từng xóa.
 
 ### 3.3 `ChatMessageResponse`
 
@@ -259,6 +282,18 @@ DELETE /chat/groups/{id}/members/{memberId}                                     
 - Thành viên mới xem được lịch sử cũ nhưng lịch sử đó không tính là chưa đọc.
 - Bị xóa khỏi nhóm: các API của nhóm trả `9453` → đóng màn hình nhóm, quay về danh sách.
 
+### 4.7 Xóa đoạn chat (phía mình)
+
+`DELETE /chat/conversations/{id}` → `200`, `data = null`. Dùng được cho cả 1-1 và nhóm (với nhóm vẫn là thành viên).
+
+- Toàn bộ tin hiện có bị ẩn **chỉ với người xóa**; những người khác vẫn xem đầy đủ. Không hoàn tác được.
+- Hội thoại biến khỏi `GET /chat/conversations` của người xóa cho tới khi có tin mới; khi đó nó hiện lại và chỉ chứa các tin **sau** thời điểm xóa.
+- Lịch sử, lấy bù, tìm kiếm, nhảy tới tin và trả lời đều bỏ qua phần đã xóa (nhảy tới / trả lời tin đã xóa trả `9460`). Phần đã xóa không tính là chưa đọc.
+- Con trỏ đã đọc **không** đổi, nên người khác không thấy "đã xem" cho các tin người xóa chưa từng đọc.
+- Mở lại từ danh bạ (`POST /chat/conversations`) trả về đúng hội thoại cũ với lịch sử trống.
+- Server phát `chat.conversation.updated` cho các thiết bị khác của chính người xóa (mục 6.2).
+- Gợi ý UI: hỏi xác nhận trước khi xóa; xóa xong thì gỡ khỏi danh sách và đóng nếu đang mở.
+
 ---
 
 ## 5. Đã đọc & chỉ báo "đã xem"
@@ -295,7 +330,7 @@ Mọi frame có dạng:
 | `chat.message` | Người gửi (đồng bộ thiết bị khác) và mọi thành viên khác | `ChatMessageResponse` | Đang mở hội thoại đó → nối vào cuối (gộp với tin tạm cùng `clientMessageId`) và gọi `read` nếu không phải tin của mình. Nếu không → tăng `unreadCount`, cập nhật dòng xem trước, đưa hội thoại lên đầu. Hội thoại chưa có trong danh sách → tải lại danh sách. |
 | `chat.message.updated` | Mọi thành viên | `ChatMessageResponse` (đã sửa / đã thu hồi) | Thay tin cùng `id`; cập nhật trích dẫn và dòng xem trước nếu là tin cuối. |
 | `chat.read` | Các thành viên khác | `{ conversationId, readerId, lastReadMessageId }` | Cập nhật `members[readerId].lastReadId`. |
-| `chat.conversation.updated` | Mọi thành viên (kể cả người vừa bị xóa) | `{ conversationId }` | Tải lại danh sách hội thoại; nếu đang mở hội thoại đó → `GET /chat/conversations/{id}` (lỗi `9453` nghĩa là đã bị xóa khỏi nhóm) và lấy bù tin mới để thấy tin `SYSTEM`. |
+| `chat.conversation.updated` | Mọi thành viên (kể cả người vừa bị xóa); hoặc chỉ người dùng khi họ xóa đoạn chat ở thiết bị khác | `{ conversationId }` | Tải lại danh sách hội thoại; nếu đang mở hội thoại đó → `GET /chat/conversations/{id}`: lỗi `9453` nghĩa là đã bị xóa khỏi nhóm; `myClearedBeforeId` tăng nghĩa là đã xóa đoạn chat ở thiết bị khác → đóng màn hình; còn lại thì lấy bù tin mới để thấy tin `SYSTEM`. |
 | `system.ping` | Mọi phiên | `{}` | Trả `{"type":"pong"}`. |
 
 ---
@@ -314,7 +349,7 @@ Mọi frame có dạng:
 
 | HTTP | Code | Error Code | Ý nghĩa | Gợi ý UI |
 |---|---|---|---|---|
-| 403 | 9451 | `CHAT_PLAN_REQUIRED` | Học viên cần gói Pro Max | Mời nâng cấp gói |
+| 403 | 9451 | `CHAT_PLAN_REQUIRED` | Học viên cần gói Pro Max (kể cả khi gửi tin trong nhóm) | Mời nâng cấp/gia hạn gói |
 | 403 | 9452 | `CHAT_NOT_ALLOWED` | Cặp người dùng không được chat | Toast lỗi |
 | 404 | 9453 | `CHAT_CONVERSATION_NOT_FOUND` | Hội thoại không tồn tại hoặc không còn là thành viên | Quay về danh sách |
 | 400 | 9454 | `CHAT_MESSAGE_INVALID` | Tin rỗng | Chặn từ client |

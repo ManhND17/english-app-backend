@@ -36,6 +36,14 @@ public class ChatController {
     private final ChatAttachmentService chatAttachmentService;
     private final UserRepository userRepository;
 
+    @GetMapping("/access")
+    @Operation(summary = "Quyền chat của người dùng hiện tại", description = "Học viên chưa từng có Pro Max: không có chat; "
+            + "đã hết hạn Pro Max: chỉ xem lịch sử; đang có Pro Max, giáo viên, quản trị viên: đầy đủ.")
+    public ResponseEntity<ApiResponse<ChatAccessResponse>> getAccess(Authentication authentication) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatService.getAccess(userId)));
+    }
+
     @GetMapping("/conversations/{id}")
     @Operation(summary = "Chi tiết cuộc trò chuyện", description = "Gồm danh sách thành viên và con trỏ đã đọc của từng người.")
     public ResponseEntity<ApiResponse<ChatConversationResponse>> getConversation(
@@ -44,6 +52,18 @@ public class ChatController {
     ) {
         Long userId = extractUserId(authentication);
         return ResponseEntity.ok(ApiResponse.success(chatService.getConversation(userId, id)));
+    }
+
+    @DeleteMapping("/conversations/{id}")
+    @Operation(summary = "Xóa đoạn chat (phía mình)", description = "Ẩn toàn bộ tin nhắn hiện có với người dùng hiện tại; "
+            + "người khác vẫn xem được. Hội thoại hiện lại khi có tin nhắn mới.")
+    public ResponseEntity<ApiResponse<Void>> clearConversation(
+            Authentication authentication,
+            @PathVariable Long id
+    ) {
+        Long userId = extractUserId(authentication);
+        chatService.clearConversation(userId, id);
+        return ResponseEntity.ok(ApiResponse.success("Đã xóa đoạn chat"));
     }
 
     @GetMapping("/conversations/{id}/messages/search")
@@ -136,7 +156,9 @@ public class ChatController {
     }
 
     @GetMapping("/contacts")
-    @Operation(summary = "Danh sách danh bạ có thể chat", description = "Giáo viên thấy học viên Pro Max đang học; Học viên Pro Max thấy giáo viên các lớp mình đang học.")
+    @Operation(summary = "Danh sách danh bạ có thể chat", description = "Học viên: giáo viên các lớp đang học và quản trị viên; "
+            + "giáo viên: học viên các lớp mình dạy và quản trị viên; quản trị viên: giáo viên và học viên Pro Max. "
+            + "canChat cho biết có nhắn được không (học viên cần Pro Max).")
     public ResponseEntity<ApiResponse<List<ChatContactResponse>>> getContacts(Authentication authentication) {
         Long userId = extractUserId(authentication);
         List<ChatContactResponse> contacts = chatService.getContacts(userId);

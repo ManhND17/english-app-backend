@@ -4,7 +4,9 @@ import com.example.english_app.entity.chat.ChatConversation;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.dto.chat.ChatAccessResponse;
 import com.example.english_app.repository.chat.ChatConversationMemberRepository;
+import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +27,7 @@ public class ChatAccessService {
     private final UserRepository userRepository;
     private final PlanAccessService planAccessService;
     private final ChatConversationMemberRepository memberRepository;
+    private final UserSubscriptionRepository userSubscriptionRepository;
 
     /**
      * Whether two users may chat. Allowed pairings:
@@ -125,5 +128,35 @@ public class ChatAccessService {
     /** Only teachers and admins may create group chats. */
     public boolean canCreateGroup(User user) {
         return user != null && (user.getRole() == Role.TEACHER || user.getRole() == Role.ADMIN);
+    }
+
+    /** A student may write in a group only while holding Pro Max; teachers and admins always may. */
+    @Transactional(readOnly = true)
+    public boolean canSendInGroup(User user) {
+        if (user == null) {
+            return false;
+        }
+        return user.getRole() != Role.STUDENT || studentHasProMax(user.getId());
+    }
+
+    /**
+     * Teachers and admins always have chat. A student with Pro Max has full chat; one whose Pro Max ended may only
+     * read their history; one who never had Pro Max has no chat at all.
+     */
+    @Transactional(readOnly = true)
+    public ChatAccessResponse accessOf(User user) {
+        if (user.getRole() != Role.STUDENT) {
+            return ChatAccessResponse.builder().canAccess(true).canSend(true).build();
+        }
+        if (studentHasProMax(user.getId())) {
+            return ChatAccessResponse.builder().canAccess(true).canSend(true).build();
+        }
+        boolean hadProMax = userSubscriptionRepository.existsTakenWithPlans(
+                user.getId(), PlanAccessService.plansCovering(PlanName.PRO_MAX));
+        return ChatAccessResponse.builder()
+                .canAccess(hadProMax)
+                .canSend(false)
+                .reason(REASON_PLAN_REQUIRED)
+                .build();
     }
 }
