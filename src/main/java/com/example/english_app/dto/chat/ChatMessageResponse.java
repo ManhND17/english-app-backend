@@ -1,5 +1,6 @@
 package com.example.english_app.dto.chat;
 
+import com.example.english_app.entity.enums.ChatMessageKind;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,7 +26,12 @@ public class ChatMessageResponse {
     private String attachmentName;
     private String attachmentType;
     private Long attachmentSize;
+    /** USER or SYSTEM (group event note). */
+    private ChatMessageKind kind;
+    private ChatReplyPreview replyTo;
+    private LocalDateTime editedAt;
+    /** True once the sender recalled it; content and attachment are then empty. */
+    private boolean deleted;
     private LocalDateTime createdAt;
     private boolean isMine;
 }
-

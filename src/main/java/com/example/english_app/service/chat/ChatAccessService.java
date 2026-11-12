@@ -4,6 +4,7 @@ import com.example.english_app.entity.chat.ChatConversation;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.repository.chat.ChatConversationMemberRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class ChatAccessService {
 
     private final UserRepository userRepository;
     private final PlanAccessService planAccessService;
+    private final ChatConversationMemberRepository memberRepository;
 
     /**
      * Whether two users may chat. Allowed pairings:
@@ -114,17 +116,14 @@ public class ChatAccessService {
     }
 
     public boolean isParticipant(ChatConversation conversation, Long userId) {
-        if (conversation == null || userId == null) {
+        if (conversation == null || conversation.getId() == null || userId == null) {
             return false;
         }
-        return conversation.getStudent().getId().equals(userId)
-                || conversation.getTeacher().getId().equals(userId);
+        return memberRepository.existsByConversationIdAndUserId(conversation.getId(), userId);
     }
 
-    public Long getCounterpartId(ChatConversation conversation, Long currentUserId) {
-        if (conversation.getStudent().getId().equals(currentUserId)) {
-            return conversation.getTeacher().getId();
-        }
-        return conversation.getStudent().getId();
+    /** Only teachers and admins may create group chats. */
+    public boolean canCreateGroup(User user) {
+        return user != null && (user.getRole() == Role.TEACHER || user.getRole() == Role.ADMIN);
     }
 }

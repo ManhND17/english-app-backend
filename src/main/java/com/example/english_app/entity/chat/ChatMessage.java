@@ -1,5 +1,6 @@
 package com.example.english_app.entity.chat;
 
+import com.example.english_app.entity.enums.ChatMessageKind;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
 import lombok.*;
@@ -51,6 +52,23 @@ public class ChatMessage {
     /** File size in bytes. */
     @Column(name = "attachment_size")
     private Long attachmentSize;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "kind", nullable = false, length = 10)
+    @Builder.Default
+    private ChatMessageKind kind = ChatMessageKind.USER;
+
+    /** The message this one replies to, if any. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reply_to_id")
+    private ChatMessage replyTo;
+
+    @Column(name = "edited_at")
+    private LocalDateTime editedAt;
+
+    /** Set when the sender recalls the message; its content and attachment are cleared. */
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

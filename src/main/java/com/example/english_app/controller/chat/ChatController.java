@@ -20,19 +20,120 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import com.example.english_app.service.chat.ChatAttachmentService;
+import com.example.english_app.service.chat.ChatGroupService;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/chat")
 @RequiredArgsConstructor
-@Tag(name = "Chat", description = "Teacher - Student Pro Max Chat API")
+@Tag(name = "Chat", description = "Chat 1-1 và nhóm: tin nhắn, đính kèm, trả lời, sửa, thu hồi, tìm kiếm")
 @PreAuthorize("hasAnyRole('STUDENT', 'TEACHER', 'ADMIN')")
 public class ChatController {
 
     private final ChatService chatService;
+    private final ChatGroupService chatGroupService;
     private final ChatAttachmentService chatAttachmentService;
     private final UserRepository userRepository;
+
+    @GetMapping("/conversations/{id}")
+    @Operation(summary = "Chi tiết cuộc trò chuyện", description = "Gồm danh sách thành viên và con trỏ đã đọc của từng người.")
+    public ResponseEntity<ApiResponse<ChatConversationResponse>> getConversation(
+            Authentication authentication,
+            @PathVariable Long id
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatService.getConversation(userId, id)));
+    }
+
+    @GetMapping("/conversations/{id}/messages/search")
+    @Operation(summary = "Tìm tin nhắn theo từ khóa", description = "Tìm trong nội dung và tên tệp đính kèm, mới nhất trước.")
+    public ResponseEntity<ApiResponse<List<ChatMessageResponse>>> searchMessages(
+            Authentication authentication,
+            @PathVariable Long id,
+            @RequestParam("q") String query,
+            @RequestParam(defaultValue = "30") int size
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatService.searchMessages(userId, id, query, size)));
+    }
+
+    @GetMapping("/conversations/{id}/messages/around")
+    @Operation(summary = "Tin nhắn quanh một tin", description = "Dùng để nhảy tới kết quả tìm kiếm hoặc tin được trả lời.")
+    public ResponseEntity<ApiResponse<ChatMessageWindowResponse>> getMessagesAround(
+            Authentication authentication,
+            @PathVariable Long id,
+            @RequestParam Long messageId,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatService.getMessagesAround(userId, id, messageId, size)));
+    }
+
+    @PatchMapping("/messages/{messageId}")
+    @Operation(summary = "Sửa tin nhắn", description = "Chỉ người gửi được sửa nội dung tin nhắn của mình.")
+    public ResponseEntity<ApiResponse<ChatMessageResponse>> editMessage(
+            Authentication authentication,
+            @PathVariable Long messageId,
+            @Valid @RequestBody EditMessageRequest request
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatService.editMessage(userId, messageId, request.getContent())));
+    }
+
+    @DeleteMapping("/messages/{messageId}")
+    @Operation(summary = "Thu hồi tin nhắn", description = "Người gửi thu hồi tin nhắn với mọi người.")
+    public ResponseEntity<ApiResponse<ChatMessageResponse>> recallMessage(
+            Authentication authentication,
+            @PathVariable Long messageId
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatService.recallMessage(userId, messageId)));
+    }
+
+    @PostMapping("/groups")
+    @Operation(summary = "Tạo nhóm chat", description = "Giáo viên hoặc quản trị viên tạo nhóm, cần ít nhất 2 thành viên khác.")
+    public ResponseEntity<ApiResponse<ChatConversationResponse>> createGroup(
+            Authentication authentication,
+            @Valid @RequestBody CreateGroupRequest request
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(chatGroupService.createGroup(userId, request)));
+    }
+
+    @PatchMapping("/groups/{id}")
+    @Operation(summary = "Đổi tên nhóm", description = "Chỉ quản trị viên nhóm.")
+    public ResponseEntity<ApiResponse<ChatConversationResponse>> renameGroup(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody RenameGroupRequest request
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatGroupService.renameGroup(userId, id, request.getName())));
+    }
+
+    @PostMapping("/groups/{id}/members")
+    @Operation(summary = "Thêm thành viên vào nhóm", description = "Chỉ quản trị viên nhóm.")
+    public ResponseEntity<ApiResponse<ChatConversationResponse>> addMembers(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody AddMembersRequest request
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(chatGroupService.addMembers(userId, id, request.getMemberIds())));
+    }
+
+    @DeleteMapping("/groups/{id}/members/{memberId}")
+    @Operation(summary = "Xóa thành viên hoặc rời nhóm", description = "Quản trị viên xóa thành viên; memberId là chính mình thì rời nhóm.")
+    public ResponseEntity<ApiResponse<Void>> removeMember(
+            Authentication authentication,
+            @PathVariable Long id,
+            @PathVariable Long memberId
+    ) {
+        Long userId = extractUserId(authentication);
+        chatGroupService.removeMember(userId, id, memberId);
+        return ResponseEntity.ok(ApiResponse.success("Đã cập nhật thành viên nhóm"));
+    }
 
     @GetMapping("/contacts")
     @Operation(summary = "Danh sách danh bạ có thể chat", description = "Giáo viên thấy học viên Pro Max đang học; Học viên Pro Max thấy giáo viên các lớp mình đang học.")

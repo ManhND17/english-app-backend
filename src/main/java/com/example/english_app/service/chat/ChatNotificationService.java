@@ -20,7 +20,8 @@ public class ChatNotificationService {
     private final UserDeviceTokenRepository userDeviceTokenRepository;
     private final ObjectMapper objectMapper;
 
-    public void sendOfflinePush(Long recipientId, String senderName, String content, String attachmentUrl, Long conversationId) {
+    public void sendOfflinePush(Long recipientId, String senderName, String content, String attachmentUrl,
+                                String attachmentType, Long conversationId) {
         if (recipientId == null) {
             return;
         }
@@ -36,7 +37,7 @@ public class ChatNotificationService {
         if (content != null && !content.isBlank()) {
             body = content.length() > 100 ? content.substring(0, 97) + "..." : content;
         } else if (attachmentUrl != null && !attachmentUrl.isBlank()) {
-            body = "[Hình ảnh]";
+            body = ChatPreviewText.forAttachment(attachmentType);
         } else {
             body = "Bạn có tin nhắn mới";
         }

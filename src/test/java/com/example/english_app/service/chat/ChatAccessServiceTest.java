@@ -4,6 +4,7 @@ import com.example.english_app.entity.chat.ChatConversation;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.repository.chat.ChatConversationMemberRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,9 @@ class ChatAccessServiceTest {
 
     @Mock
     private PlanAccessService planAccessService;
+
+    @Mock
+    private ChatConversationMemberRepository memberRepository;
 
     @InjectMocks
     private ChatAccessService chatAccessService;
@@ -164,24 +168,23 @@ class ChatAccessServiceTest {
     }
 
     @Test
-    @DisplayName("isParticipant: chỉ chấp nhận hai bên của hội thoại")
-    void isParticipant_ChecksBothParties() {
-        ChatConversation conversation = ChatConversation.builder()
-                .id(1L).student(student).teacher(teacher).build();
+    @DisplayName("isParticipant: dựa trên bảng thành viên hội thoại")
+    void isParticipant_UsesMembership() {
+        ChatConversation conversation = ChatConversation.builder().id(1L).build();
+        when(memberRepository.existsByConversationIdAndUserId(1L, 100L)).thenReturn(true);
+        when(memberRepository.existsByConversationIdAndUserId(1L, 999L)).thenReturn(false);
 
         assertThat(chatAccessService.isParticipant(conversation, 100L)).isTrue();
-        assertThat(chatAccessService.isParticipant(conversation, 200L)).isTrue();
         assertThat(chatAccessService.isParticipant(conversation, 999L)).isFalse();
         assertThat(chatAccessService.isParticipant(null, 100L)).isFalse();
     }
 
     @Test
-    @DisplayName("getCounterpartId: trả về id của người đối diện")
-    void getCounterpartId_ReturnsCounterpart() {
-        ChatConversation conversation = ChatConversation.builder()
-                .id(1L).student(student).teacher(teacher).build();
-
-        assertThat(chatAccessService.getCounterpartId(conversation, 100L)).isEqualTo(200L);
-        assertThat(chatAccessService.getCounterpartId(conversation, 200L)).isEqualTo(100L);
+    @DisplayName("canCreateGroup: chỉ giáo viên và quản trị viên")
+    void canCreateGroup_OnlyTeacherAndAdmin() {
+        assertThat(chatAccessService.canCreateGroup(teacher)).isTrue();
+        assertThat(chatAccessService.canCreateGroup(admin)).isTrue();
+        assertThat(chatAccessService.canCreateGroup(student)).isFalse();
+        assertThat(chatAccessService.canCreateGroup(null)).isFalse();
     }
 }

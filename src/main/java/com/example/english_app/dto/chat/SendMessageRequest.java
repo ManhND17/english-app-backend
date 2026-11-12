@@ -26,5 +26,8 @@ public class SendMessageRequest {
     private String attachmentType;
 
     private Long attachmentSize;
+
+    /** Id of the message being replied to, in the same conversation. */
+    private Long replyToId;
 }
 

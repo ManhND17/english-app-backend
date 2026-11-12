@@ -2,14 +2,20 @@ package com.example.english_app.service.chat;
 
 import com.example.english_app.dto.chat.*;
 import com.example.english_app.entity.chat.ChatConversation;
+import com.example.english_app.entity.chat.ChatConversationMember;
 import com.example.english_app.entity.chat.ChatMessage;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.enums.ChatConversationType;
+import com.example.english_app.entity.enums.ChatMemberRole;
+import com.example.english_app.entity.enums.ChatMessageKind;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.event.chat.ChatMessageCreatedEvent;
+import com.example.english_app.event.chat.ChatMessageUpdatedEvent;
 import com.example.english_app.event.chat.ChatReadEvent;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.chat.ChatConversationMemberRepository;
 import com.example.english_app.repository.chat.ChatConversationRepository;
 import com.example.english_app.repository.chat.ChatMessageRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
@@ -27,18 +33,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class ChatService {
 
+    private static final int SEARCH_MAX_RESULTS = 50;
+    private static final int WINDOW_HALF_MAX = 50;
+
     private final ChatConversationRepository conversationRepository;
+    private final ChatConversationMemberRepository memberRepository;
     private final ChatMessageRepository messageRepository;
     private final CourseStudentRepository courseStudentRepository;
     private final UserRepository userRepository;
     private final ChatAccessService chatAccessService;
     private final ChatRateLimiterService rateLimiterService;
+    private final ChatResponseAssembler assembler;
     private final ApplicationEventPublisher eventPublisher;
 
     @Value("${chat.message-max-length:2000}")
@@ -49,6 +61,8 @@ public class ChatService {
 
     @Value("${chat.attachment-url-prefix:https://res.cloudinary.com/}")
     private String attachmentUrlPrefix;
+
+    // ── Contacts ────────────────────────────────────────────────────────────
 
     @Transactional(readOnly = true)
     public List<ChatContactResponse> getContacts(Long currentUserId) {
@@ -138,6 +152,8 @@ public class ChatService {
         return contacts;
     }
 
+    // ── Conversations ───────────────────────────────────────────────────────
+
     @Transactional
     public ChatConversationResponse getOrCreateConversation(Long currentUserId, Long counterpartId) {
         User currentUser = userRepository.findById(currentUserId)
@@ -145,7 +161,6 @@ public class ChatService {
         User counterpart = userRepository.findById(counterpartId)
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
 
-        // Check permission to create conversation
         if (!chatAccessService.canChat(currentUserId, counterpartId)) {
             String reason = chatAccessService.cannotChatReason(currentUserId, counterpartId);
             if (ChatAccessService.REASON_PLAN_REQUIRED.equals(reason)) {
@@ -154,9 +169,8 @@ public class ChatService {
             throw ErrorCode.CHAT_NOT_ALLOWED.toException();
         }
 
-        // Slot assignment (the entity has fixed student_id / teacher_id columns, used as two generic slots):
-        // an ADMIN always takes the teacher slot; otherwise the STUDENT takes the student slot and the TEACHER
-        // the teacher slot. This keeps the (student_id, teacher_id) pair deterministic so lookups stay idempotent.
+        // The direct pair lives in two fixed slots so it stays unique: an ADMIN always takes the teacher
+        // slot; otherwise the STUDENT takes the student slot and the TEACHER the teacher slot.
         final User student;
         final User teacher;
         if (currentUser.getRole() == Role.ADMIN) {
@@ -173,257 +187,337 @@ public class ChatService {
             teacher = currentUser;
         }
 
-        // Idempotent find or create
         ChatConversation conversation = conversationRepository
                 .findByStudentIdAndTeacherId(student.getId(), teacher.getId())
                 .orElseGet(() -> conversationRepository.save(ChatConversation.builder()
+                        .type(ChatConversationType.DIRECT)
                         .student(student)
                         .teacher(teacher)
-                        .studentLastReadId(0L)
-                        .teacherLastReadId(0L)
                         .build()));
+        ensureMember(conversation, student);
+        ensureMember(conversation, teacher);
 
-        return toConversationResponse(conversation, currentUserId);
+        return assembler.toConversationResponse(conversation, currentUserId);
     }
 
     @Transactional(readOnly = true)
     public Page<ChatConversationResponse> getConversations(Long currentUserId, Pageable pageable) {
         Page<ChatConversation> page = conversationRepository.findUserConversations(currentUserId, pageable);
-        return page.map(conv -> toConversationResponse(conv, currentUserId));
+        List<Long> ids = page.getContent().stream().map(ChatConversation::getId).toList();
+        Map<Long, List<ChatConversationMember>> membersByConversation = ids.isEmpty()
+                ? Map.of()
+                : memberRepository.findWithUserByConversationIdIn(ids).stream()
+                        .collect(Collectors.groupingBy(m -> m.getConversation().getId(), LinkedHashMap::new, Collectors.toList()));
+        return page.map(conv -> assembler.toConversationResponse(
+                conv, currentUserId, membersByConversation.getOrDefault(conv.getId(), List.of())));
     }
 
     @Transactional(readOnly = true)
-    public List<ChatMessageResponse> getMessagesBefore(Long currentUserId, Long conversationId, Long beforeId, int size) {
+    public ChatConversationResponse getConversation(Long currentUserId, Long conversationId) {
         ChatConversation conversation = conversationRepository.findByIdWithUsers(conversationId)
                 .orElseThrow(ErrorCode.CHAT_CONVERSATION_NOT_FOUND::toException);
+        requireMember(conversationId, currentUserId);
+        return assembler.toConversationResponse(conversation, currentUserId);
+    }
 
-        if (!chatAccessService.isParticipant(conversation, currentUserId)) {
-            throw ErrorCode.CHAT_CONVERSATION_NOT_FOUND.toException();
-        }
+    // ── Reading messages ────────────────────────────────────────────────────
 
+    @Transactional(readOnly = true)
+    public List<ChatMessageResponse> getMessagesBefore(Long currentUserId, Long conversationId, Long beforeId, int size) {
+        requireMember(conversationId, currentUserId);
         int pageSize = Math.min(Math.max(1, size), pageSizeMax);
         List<ChatMessage> messages = messageRepository.findHistoryBefore(conversationId, beforeId, PageRequest.of(0, pageSize));
-        // The query returns newest-first (for the "latest N before cursor" window); the UI renders
-        // oldest-first top-to-bottom, so return the batch in ascending order.
-        List<ChatMessageResponse> ordered = new ArrayList<>(messages.size());
-        for (int i = messages.size() - 1; i >= 0; i--) {
-            ordered.add(toMessageResponse(messages.get(i), currentUserId));
-        }
-        return ordered;
+        // The query returns newest-first (the "latest N before cursor" window); the UI renders oldest-first.
+        return toAscendingResponses(messages, currentUserId);
     }
 
     @Transactional(readOnly = true)
     public List<ChatMessageResponse> getMessagesAfter(Long currentUserId, Long conversationId, Long afterId, int size) {
-        ChatConversation conversation = conversationRepository.findByIdWithUsers(conversationId)
-                .orElseThrow(ErrorCode.CHAT_CONVERSATION_NOT_FOUND::toException);
-
-        if (!chatAccessService.isParticipant(conversation, currentUserId)) {
-            throw ErrorCode.CHAT_CONVERSATION_NOT_FOUND.toException();
-        }
-
+        requireMember(conversationId, currentUserId);
         int pageSize = Math.min(Math.max(1, size), pageSizeMax);
         List<ChatMessage> messages = messageRepository.findNewAfter(conversationId, afterId != null ? afterId : 0L, PageRequest.of(0, pageSize));
-        return messages.stream().map(m -> toMessageResponse(m, currentUserId)).toList();
+        return messages.stream().map(m -> assembler.toMessageResponse(m, currentUserId)).toList();
     }
+
+    /** Messages surrounding {@code messageId}, oldest first, so the client can jump to an old message. */
+    @Transactional(readOnly = true)
+    public ChatMessageWindowResponse getMessagesAround(Long currentUserId, Long conversationId, Long messageId, int size) {
+        requireMember(conversationId, currentUserId);
+        ChatMessage target = messageRepository.findById(messageId)
+                .orElseThrow(ErrorCode.CHAT_MESSAGE_NOT_FOUND::toException);
+        if (!target.getConversation().getId().equals(conversationId)) {
+            throw ErrorCode.CHAT_MESSAGE_NOT_FOUND.toException();
+        }
+
+        int half = Math.min(Math.max(1, size), WINDOW_HALF_MAX);
+        // Up to `half` older messages plus the target itself; one extra row tells whether more exist.
+        List<ChatMessage> olderAndTarget = messageRepository.findHistoryBefore(conversationId, messageId + 1, PageRequest.of(0, half + 2));
+        boolean hasMoreBefore = olderAndTarget.size() > half + 1;
+        if (hasMoreBefore) {
+            olderAndTarget = olderAndTarget.subList(0, half + 1);
+        }
+        List<ChatMessage> newer = messageRepository.findNewAfter(conversationId, messageId, PageRequest.of(0, half + 1));
+        boolean hasMoreAfter = newer.size() > half;
+        if (hasMoreAfter) {
+            newer = newer.subList(0, half);
+        }
+
+        List<ChatMessageResponse> window = new ArrayList<>(toAscendingResponses(olderAndTarget, currentUserId));
+        newer.forEach(m -> window.add(assembler.toMessageResponse(m, currentUserId)));
+
+        return ChatMessageWindowResponse.builder()
+                .messages(window)
+                .hasMoreBefore(hasMoreBefore)
+                .hasMoreAfter(hasMoreAfter)
+                .build();
+    }
+
+    /** Keyword search inside one conversation (text and attachment names), newest first. */
+    @Transactional(readOnly = true)
+    public List<ChatMessageResponse> searchMessages(Long currentUserId, Long conversationId, String query, int size) {
+        requireMember(conversationId, currentUserId);
+        String keyword = query == null ? "" : query.trim();
+        if (keyword.isEmpty()) {
+            return List.of();
+        }
+        String escaped = keyword.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+        int limit = Math.min(Math.max(1, size), SEARCH_MAX_RESULTS);
+        return messageRepository.search(conversationId, "%" + escaped + "%", PageRequest.of(0, limit)).stream()
+                .map(m -> assembler.toMessageResponse(m, currentUserId))
+                .toList();
+    }
+
+    // ── Sending and changing messages ───────────────────────────────────────
 
     @Transactional
     public ChatMessageResponse sendMessage(Long currentUserId, Long conversationId, SendMessageRequest request) {
-        // 1. Idempotency check: if clientMessageId already sent by this sender, return it directly
+        // 1. Idempotency: a retried clientMessageId returns the stored message.
         Optional<ChatMessage> existing = messageRepository.findBySenderIdAndClientMessageId(currentUserId, request.getClientMessageId());
         if (existing.isPresent()) {
-            return toMessageResponse(existing.get(), currentUserId);
+            return assembler.toMessageResponse(existing.get(), currentUserId);
         }
 
         // 2. Validate content & attachment
         String content = request.getContent() != null ? request.getContent().trim() : "";
         String attachmentUrl = request.getAttachmentUrl() != null ? request.getAttachmentUrl().trim() : null;
+        boolean hasAttachment = attachmentUrl != null && !attachmentUrl.isEmpty();
 
-        if (content.isEmpty() && (attachmentUrl == null || attachmentUrl.isEmpty())) {
+        if (content.isEmpty() && !hasAttachment) {
             throw ErrorCode.CHAT_MESSAGE_INVALID.toException();
         }
-
         if (content.length() > messageMaxLength) {
             throw ErrorCode.CHAT_MESSAGE_TOO_LONG.toException();
         }
-
-        if (attachmentUrl != null && !attachmentUrl.isEmpty() && !attachmentUrl.startsWith(attachmentUrlPrefix)) {
+        if (hasAttachment && !attachmentUrl.startsWith(attachmentUrlPrefix)) {
             throw ErrorCode.CHAT_ATTACHMENT_INVALID.toException();
         }
 
-        // 3. Lock conversation row
+        // 3. Lock the conversation row and check membership
         ChatConversation conversation = conversationRepository.findWithLockById(conversationId)
                 .orElseThrow(ErrorCode.CHAT_CONVERSATION_NOT_FOUND::toException);
+        ChatConversationMember member = requireMember(conversationId, currentUserId);
 
-        if (!chatAccessService.isParticipant(conversation, currentUserId)) {
-            throw ErrorCode.CHAT_CONVERSATION_NOT_FOUND.toException();
-        }
+        // 4. Permission: direct chats keep the plan rule, group chats only need membership
+        requireCanSend(conversation);
 
-        // 4. Permission check
-        Long studentId = conversation.getStudent().getId();
-        Long teacherId = conversation.getTeacher().getId();
-        if (!chatAccessService.canChat(studentId, teacherId)) {
-            String reason = chatAccessService.cannotChatReason(studentId, teacherId);
-            if ("PLAN_REQUIRED".equals(reason)) {
-                throw ErrorCode.CHAT_PLAN_REQUIRED.toException();
-            }
-            throw ErrorCode.CONVERSATION_READ_ONLY.toException();
-        }
-
-        // 5. Rate limit check
+        // 5. Rate limit
         if (!rateLimiterService.tryAcquire(currentUserId)) {
             throw ErrorCode.CHAT_RATE_LIMIT.toException();
         }
 
-        User sender = userRepository.findById(currentUserId)
-                .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
+        ChatMessage replyTo = null;
+        if (request.getReplyToId() != null) {
+            replyTo = messageRepository.findById(request.getReplyToId())
+                    .filter(m -> m.getConversation().getId().equals(conversationId))
+                    .orElseThrow(ErrorCode.CHAT_MESSAGE_NOT_FOUND::toException);
+        }
+
+        User sender = member.getUser();
 
         // 6. Save message
-        boolean hasAttachment = attachmentUrl != null && !attachmentUrl.isEmpty();
-        ChatMessage message = ChatMessage.builder()
+        ChatMessage message = messageRepository.save(ChatMessage.builder()
                 .conversation(conversation)
                 .sender(sender)
                 .clientMessageId(request.getClientMessageId())
                 .content(content)
-                .attachmentUrl(attachmentUrl)
+                .attachmentUrl(hasAttachment ? attachmentUrl : null)
                 .attachmentName(hasAttachment ? request.getAttachmentName() : null)
                 .attachmentType(hasAttachment ? request.getAttachmentType() : null)
                 .attachmentSize(hasAttachment ? request.getAttachmentSize() : null)
-                .build();
+                .kind(ChatMessageKind.USER)
+                .replyTo(replyTo)
+                .build());
 
-        message = messageRepository.save(message);
-
-        // 7. Update conversation last message & sender's read pointer
+        // 7. Update conversation and the sender's read pointer
         conversation.setLastMessage(message);
         conversation.setLastMessageAt(LocalDateTime.now());
-        if (currentUserId.equals(studentId)) {
-            conversation.setStudentLastReadId(message.getId());
-        } else {
-            conversation.setTeacherLastReadId(message.getId());
-        }
         conversationRepository.save(conversation);
+        member.setLastReadId(message.getId());
+        memberRepository.save(member);
 
-        ChatMessageResponse response = toMessageResponse(message, currentUserId);
-        Long recipientId = currentUserId.equals(studentId) ? teacherId : studentId;
+        ChatMessageResponse response = assembler.toMessageResponse(message, currentUserId);
+        List<Long> recipientIds = memberRepository.findUserIdsByConversationId(conversationId).stream()
+                .filter(id -> !id.equals(currentUserId))
+                .toList();
 
-        // 8. Publish transaction AFTER_COMMIT event for Realtime + FCM delivery
+        // 8. Delivered after commit (realtime + push)
         eventPublisher.publishEvent(ChatMessageCreatedEvent.builder()
                 .messageId(message.getId())
                 .conversationId(conversationId)
                 .senderId(currentUserId)
-                .recipientId(recipientId)
+                .recipientIds(recipientIds)
                 .senderName(sender.getFullName())
+                .conversationName(conversation.isGroup() ? conversation.getName() : null)
                 .content(content)
-                .attachmentUrl(attachmentUrl)
+                .attachmentUrl(message.getAttachmentUrl())
+                .attachmentType(message.getAttachmentType())
                 .messageResponse(response)
                 .build());
 
         return response;
     }
 
+    /** The sender edits the text of their own message. */
+    @Transactional
+    public ChatMessageResponse editMessage(Long currentUserId, Long messageId, String newContent) {
+        ChatMessage message = requireOwnMessage(currentUserId, messageId);
+        if (message.getDeletedAt() != null || message.getKind() != ChatMessageKind.USER) {
+            throw ErrorCode.CHAT_MESSAGE_NOT_EDITABLE.toException();
+        }
+        String content = newContent != null ? newContent.trim() : "";
+        if (content.isEmpty() && message.getAttachmentUrl() == null) {
+            throw ErrorCode.CHAT_MESSAGE_INVALID.toException();
+        }
+        if (content.length() > messageMaxLength) {
+            throw ErrorCode.CHAT_MESSAGE_TOO_LONG.toException();
+        }
+        requireCanSend(message.getConversation());
+
+        if (!content.equals(message.getContent())) {
+            message.setContent(content);
+            message.setEditedAt(LocalDateTime.now());
+            messageRepository.save(message);
+            publishUpdated(message, currentUserId);
+        }
+        return assembler.toMessageResponse(message, currentUserId);
+    }
+
+    /** The sender recalls their message for everyone: text and attachment are removed. */
+    @Transactional
+    public ChatMessageResponse recallMessage(Long currentUserId, Long messageId) {
+        ChatMessage message = requireOwnMessage(currentUserId, messageId);
+        if (message.getKind() != ChatMessageKind.USER) {
+            throw ErrorCode.CHAT_MESSAGE_NOT_EDITABLE.toException();
+        }
+        if (message.getDeletedAt() == null) {
+            message.setDeletedAt(LocalDateTime.now());
+            message.setContent("");
+            message.setAttachmentUrl(null);
+            message.setAttachmentName(null);
+            message.setAttachmentType(null);
+            message.setAttachmentSize(null);
+            messageRepository.save(message);
+            publishUpdated(message, currentUserId);
+        }
+        return assembler.toMessageResponse(message, currentUserId);
+    }
+
     @Transactional
     public void markRead(Long currentUserId, Long conversationId, Long lastReadMessageId) {
-        ChatConversation conversation = conversationRepository.findById(conversationId)
-                .orElseThrow(ErrorCode.CHAT_CONVERSATION_NOT_FOUND::toException);
-
-        if (!chatAccessService.isParticipant(conversation, currentUserId)) {
-            throw ErrorCode.CHAT_CONVERSATION_NOT_FOUND.toException();
+        ChatConversationMember member = requireMember(conversationId, currentUserId);
+        if (lastReadMessageId == null) {
+            return;
+        }
+        // Never move the pointer past the newest real message (guards against client-side temporary ids).
+        Long maxId = messageRepository.findMaxId(conversationId);
+        if (maxId == null) {
+            return;
+        }
+        long target = Math.min(lastReadMessageId, maxId);
+        if (target <= member.getLastReadId()) {
+            return;
         }
 
-        boolean updated = false;
-        boolean isStudent = conversation.getStudent().getId().equals(currentUserId);
-        Long otherUserId = isStudent ? conversation.getTeacher().getId() : conversation.getStudent().getId();
+        member.setLastReadId(target);
+        memberRepository.save(member);
 
-        if (isStudent) {
-            if (lastReadMessageId > conversation.getStudentLastReadId()) {
-                conversation.setStudentLastReadId(lastReadMessageId);
-                updated = true;
-            }
-        } else {
-            if (lastReadMessageId > conversation.getTeacherLastReadId()) {
-                conversation.setTeacherLastReadId(lastReadMessageId);
-                updated = true;
-            }
-        }
-
-        if (updated) {
-            conversationRepository.save(conversation);
-            eventPublisher.publishEvent(ChatReadEvent.builder()
-                    .conversationId(conversationId)
-                    .readerId(currentUserId)
-                    .otherUserId(otherUserId)
-                    .lastReadMessageId(lastReadMessageId)
-                    .build());
-        }
+        List<Long> otherUserIds = memberRepository.findUserIdsByConversationId(conversationId).stream()
+                .filter(id -> !id.equals(currentUserId))
+                .toList();
+        eventPublisher.publishEvent(ChatReadEvent.builder()
+                .conversationId(conversationId)
+                .readerId(currentUserId)
+                .otherUserIds(otherUserIds)
+                .lastReadMessageId(target)
+                .build());
     }
 
     @Transactional(readOnly = true)
     public ChatUnreadCountResponse getTotalUnreadCount(Long currentUserId) {
-        long count = messageRepository.countTotalUnreadForUser(currentUserId);
-        return new ChatUnreadCountResponse(count);
+        return new ChatUnreadCountResponse(messageRepository.countTotalUnreadForUser(currentUserId));
     }
 
-    private ChatConversationResponse toConversationResponse(ChatConversation conv, Long currentUserId) {
-        boolean isStudent = conv.getStudent().getId().equals(currentUserId);
-        User counterpart = isStudent ? conv.getTeacher() : conv.getStudent();
+    // ── Helpers ─────────────────────────────────────────────────────────────
 
-        Long lastReadId = isStudent ? conv.getStudentLastReadId() : conv.getTeacherLastReadId();
-        long unreadCount = messageRepository.countUnread(conv.getId(), lastReadId, currentUserId);
-        boolean canSend = chatAccessService.canChat(conv.getStudent().getId(), conv.getTeacher().getId());
+    private ChatConversationMember requireMember(Long conversationId, Long userId) {
+        return memberRepository.findByConversationIdAndUserId(conversationId, userId)
+                .orElseThrow(ErrorCode.CHAT_CONVERSATION_NOT_FOUND::toException);
+    }
 
-        String lastContent = null;
-        Long lastId = null;
-        if (conv.getLastMessage() != null) {
-            lastId = conv.getLastMessage().getId();
-            lastContent = conv.getLastMessage().getContent();
-            if ((lastContent == null || lastContent.isBlank()) && conv.getLastMessage().getAttachmentUrl() != null) {
-                lastContent = attachmentPreview(conv.getLastMessage().getAttachmentType());
+    private ChatMessage requireOwnMessage(Long currentUserId, Long messageId) {
+        ChatMessage message = messageRepository.findByIdWithDetails(messageId)
+                .orElseThrow(ErrorCode.CHAT_MESSAGE_NOT_FOUND::toException);
+        requireMember(message.getConversation().getId(), currentUserId);
+        if (!message.getSender().getId().equals(currentUserId)) {
+            throw ErrorCode.CHAT_MESSAGE_FORBIDDEN.toException();
+        }
+        return message;
+    }
+
+    /** Direct chats follow the plan rule; a member of a group may always write. */
+    private void requireCanSend(ChatConversation conversation) {
+        if (conversation.isGroup()) {
+            return;
+        }
+        Long studentId = conversation.getStudent() != null ? conversation.getStudent().getId() : null;
+        Long teacherId = conversation.getTeacher() != null ? conversation.getTeacher().getId() : null;
+        if (!chatAccessService.canChat(studentId, teacherId)) {
+            String reason = chatAccessService.cannotChatReason(studentId, teacherId);
+            if (ChatAccessService.REASON_PLAN_REQUIRED.equals(reason)) {
+                throw ErrorCode.CHAT_PLAN_REQUIRED.toException();
             }
+            throw ErrorCode.CONVERSATION_READ_ONLY.toException();
         }
-
-        return ChatConversationResponse.builder()
-                .id(conv.getId())
-                .counterpartId(counterpart.getId())
-                .counterpartName(counterpart.getFullName())
-                .counterpartEmail(counterpart.getEmail())
-                .counterpartAvatar(counterpart.getAvatarUrl())
-                .counterpartRole(counterpart.getRole())
-                .lastMessageId(lastId)
-                .lastMessageContent(lastContent)
-                .lastMessageAt(conv.getLastMessageAt())
-                .unreadCount(unreadCount)
-                .canSend(canSend)
-                .build();
     }
 
-    private ChatMessageResponse toMessageResponse(ChatMessage message, Long currentUserId) {
-        return ChatMessageResponse.builder()
-                .id(message.getId())
-                .conversationId(message.getConversation().getId())
-                .senderId(message.getSender().getId())
-                .senderName(message.getSender().getFullName())
-                .senderAvatar(message.getSender().getAvatarUrl())
-                .clientMessageId(message.getClientMessageId())
-                .content(message.getContent())
-                .attachmentUrl(message.getAttachmentUrl())
-                .attachmentName(message.getAttachmentName())
-                .attachmentType(message.getAttachmentType())
-                .attachmentSize(message.getAttachmentSize())
-                .createdAt(message.getCreatedAt())
-                .isMine(message.getSender().getId().equals(currentUserId))
-                .build();
+    private void ensureMember(ChatConversation conversation, User user) {
+        if (!memberRepository.existsByConversationIdAndUserId(conversation.getId(), user.getId())) {
+            memberRepository.save(ChatConversationMember.builder()
+                    .conversation(conversation)
+                    .user(user)
+                    .role(ChatMemberRole.MEMBER)
+                    .lastReadId(0L)
+                    .build());
+        }
     }
 
-    /** Short preview label for a conversation whose last message is an attachment with no text. */
-    private String attachmentPreview(String attachmentType) {
-        if (attachmentType == null) {
-            return "[Tệp đính kèm]";
+    private void publishUpdated(ChatMessage message, Long currentUserId) {
+        Long conversationId = message.getConversation().getId();
+        eventPublisher.publishEvent(ChatMessageUpdatedEvent.builder()
+                .conversationId(conversationId)
+                .memberIds(memberRepository.findUserIdsByConversationId(conversationId))
+                .messageResponse(assembler.toMessageResponse(message, currentUserId))
+                .build());
+    }
+
+    private List<ChatMessageResponse> toAscendingResponses(List<ChatMessage> newestFirst, Long currentUserId) {
+        List<ChatMessageResponse> ordered = new ArrayList<>(newestFirst.size());
+        for (int i = newestFirst.size() - 1; i >= 0; i--) {
+            ordered.add(assembler.toMessageResponse(newestFirst.get(i), currentUserId));
         }
-        return switch (attachmentType) {
-            case "IMAGE" -> "[Hình ảnh]";
-            case "VIDEO" -> "[Video]";
-            case "AUDIO" -> "[Tệp âm thanh]";
-            default -> "[Tệp đính kèm]";
-        };
+        return ordered;
     }
 }
-
