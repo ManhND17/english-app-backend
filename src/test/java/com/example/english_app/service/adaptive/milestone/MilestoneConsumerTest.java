@@ -101,7 +101,7 @@ class MilestoneConsumerTest {
         verify(store).insertIfAbsent(
                 eq(7L), eq(MilestoneType.ROADMAP_WEEK), eq("2:3"), any(), anyString(), any());
         verify(notifications).enqueue(
-                eq(7L), eq(NotificationType.SYSTEM), eq("Hoàn thành tuần 3"), anyString(),
+                eq(7L), eq(NotificationType.SYSTEM), eq("Hoàn thành chặng 3"), anyString(),
                 eq("milestone:7:ROADMAP_WEEK:2:3"));
         verify(profiles, never()).findById(any());
     }

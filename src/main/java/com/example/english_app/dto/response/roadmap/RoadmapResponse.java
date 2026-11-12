@@ -28,9 +28,9 @@ public class RoadmapResponse {
     /** Trình độ CEFR mục tiêu của lộ trình (thường là cấp độ hiện tại của học viên) */
     private String cefrLevel;
     
-    /** Tổng số tuần trong lộ trình */
+    /** Tổng số chặng trong lộ trình (tên field giữ nguyên cho mobile) */
     private int totalWeeks;
 
-    /** Danh sách các mốc học tập (từng tuần) */
+    /** Danh sách các chặng */
     private List<RoadmapMilestone> milestones;
 }
