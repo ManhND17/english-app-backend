@@ -11,8 +11,8 @@ import lombok.NoArgsConstructor;
 import java.util.List;
 
 /**
- * Một cột mốc (milestone) trong lộ trình học tập, thường tương ứng với 1 tuần
- * học.
+ * Một chặng của lộ trình. {@code weekNumber} là số thứ tự chặng (tên giữ lại để không phá API mobile),
+ * không phải tuần lịch; {@code title} chỉ là tên chủ đề, client tự ghép "Chặng N".
  */
 @Data
 @Builder

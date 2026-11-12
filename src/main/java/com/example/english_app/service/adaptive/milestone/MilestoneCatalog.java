@@ -27,8 +27,8 @@ public class MilestoneCatalog {
                 int week = candidate.payload().path("weekNumber").asInt();
                 yield Optional.of(new NotificationMessage(
                         200,
-                        "Hoàn thành tuần " + week,
-                        "Bạn đã xong tuần " + week + " của lộ trình. Tuần tiếp theo đã mở."));
+                        "Hoàn thành chặng " + week,
+                        "Bạn đã xong chặng " + week + " của lộ trình. Chặng tiếp theo đã mở."));
             }
             case ROADMAP -> Optional.of(new NotificationMessage(
                     300,

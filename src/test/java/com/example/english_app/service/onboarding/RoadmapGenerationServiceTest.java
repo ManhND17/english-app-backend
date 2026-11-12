@@ -96,6 +96,42 @@ class RoadmapGenerationServiceTest {
     }
 
     @Test
+    void stageTitleIsTheTopicNameAndDescriptionCoversPronunciationAddedLater() {
+        when(goalSurveyParser.parse("{}"))
+                .thenReturn(survey(LearningGoal.COMMUNICATION, List.of(LearnerSkill.SPEAKING)));
+        when(topicRepository.findForRoadmap(eq(CefrLevel.B1), any(), any())).thenReturn(List.of(topic));
+        when(contentSnapshotService.vocabularyModule(topic, CefrLevel.B1))
+                .thenReturn(Optional.of(module("VOCABULARY", "VOCABULARY:1", 1L)));
+        when(contentSnapshotService.speakingModule(topic, CefrLevel.B1))
+                .thenReturn(Optional.of(module("SPEAKING", "SPEAKING:1", 2L)));
+        when(contentSnapshotService.ipaModuleGroups(CefrLevel.B1)).thenReturn(List.of(ipaGroup("G1")));
+
+        RoadmapResponse result = service.generateRoadmap(CefrLevel.B1, "{}");
+
+        assertThat(result.getMilestones()).singleElement().satisfies(stage -> {
+            assertThat(stage.getTitle()).isEqualTo("Công việc");
+            assertThat(stage.getDescription()).isEqualTo(
+                    "Thành thạo từ vựng và giao tiếp trong chủ đề Công việc. Củng cố thêm phát âm.");
+        });
+    }
+
+    @Test
+    void pronunciationOnlyStageIsNamedAfterItsContentNotAnUnrelatedTopic() {
+        when(goalSurveyParser.parse("{}"))
+                .thenReturn(survey(LearningGoal.WORK, List.of(LearnerSkill.PRONUNCIATION)));
+        when(topicRepository.findForRoadmap(eq(CefrLevel.A1), any(), any())).thenReturn(List.of(topic));
+        when(contentSnapshotService.vocabularyModule(topic, CefrLevel.A1)).thenReturn(Optional.empty());
+        when(contentSnapshotService.ipaModuleGroups(CefrLevel.A1)).thenReturn(List.of(ipaGroup("G1")));
+
+        RoadmapResponse result = service.generateRoadmap(CefrLevel.A1, "{}");
+
+        assertThat(result.getMilestones()).singleElement().satisfies(stage -> {
+            assertThat(stage.getTitle()).isEqualTo("Nền tảng phát âm");
+            assertThat(stage.getDescription()).isEqualTo("Xây dựng nền tảng phát âm tiếng Anh");
+        });
+    }
+
+    @Test
     void dailyStudyBudgetDoesNotSplitWeeklyRoadmap() {
         when(goalSurveyParser.parse("{}"))
                 .thenReturn(new GoalSurveyParser.ParsedGoalSurvey(

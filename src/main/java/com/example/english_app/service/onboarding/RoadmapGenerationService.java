@@ -175,9 +175,7 @@ public class RoadmapGenerationService {
             if (!modules.isEmpty()) {
                 milestones.add(RoadmapMilestone.builder()
                         .weekNumber(week)
-                        .title("Tuần " + week + ": " + topic.getNameVi())
-                        .description("Hoàn thiện từ vựng và kỹ năng liên quan đến chủ đề "
-                                + topic.getNameVi())
+                        .title(topic.getNameVi())
                         .modules(modules)
                         .build());
                 week++;
@@ -186,11 +184,10 @@ public class RoadmapGenerationService {
 
         boolean includePronunciation = shouldIncludePronunciation(level, learningGoal, focusSkills);
         if (includePronunciation && milestones.isEmpty() && !topics.isEmpty()) {
-            Topic topic = topics.getFirst();
             milestones.add(RoadmapMilestone.builder()
                     .weekNumber(1)
-                    .title("Tuần 1: " + topic.getNameVi())
-                    .description("Xây dựng nền tảng phát âm tiếng Anh")
+                    .title(RoadmapMilestoneText.PRONUNCIATION_STAGE_TITLE)
+                    .description(RoadmapMilestoneText.PRONUNCIATION_STAGE_DESCRIPTION)
                     .modules(new ArrayList<>())
                     .build());
         }
@@ -199,6 +196,11 @@ public class RoadmapGenerationService {
         }
         milestones.removeIf(milestone ->
                 milestone.getModules() == null || milestone.getModules().isEmpty());
+        // Described only now: the pronunciation modules are spread over the stages by distributeIpaModules above.
+        milestones.stream()
+                .filter(milestone -> milestone.getDescription() == null)
+                .forEach(milestone -> milestone.setDescription(
+                        RoadmapMilestoneText.description(milestone.getTitle(), milestone.getModules())));
         return milestones;
     }
 
