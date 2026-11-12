@@ -22,6 +22,9 @@ public class ChatMessageResponse {
     private UUID clientMessageId;
     private String content;
     private String attachmentUrl;
+    private String attachmentName;
+    private String attachmentType;
+    private Long attachmentSize;
     private LocalDateTime createdAt;
     private boolean isMine;
 }

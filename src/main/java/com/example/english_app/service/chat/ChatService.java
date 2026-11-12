@@ -203,7 +203,13 @@ public class ChatService {
 
         int pageSize = Math.min(Math.max(1, size), pageSizeMax);
         List<ChatMessage> messages = messageRepository.findHistoryBefore(conversationId, beforeId, PageRequest.of(0, pageSize));
-        return messages.stream().map(m -> toMessageResponse(m, currentUserId)).toList();
+        // The query returns newest-first (for the "latest N before cursor" window); the UI renders
+        // oldest-first top-to-bottom, so return the batch in ascending order.
+        List<ChatMessageResponse> ordered = new ArrayList<>(messages.size());
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            ordered.add(toMessageResponse(messages.get(i), currentUserId));
+        }
+        return ordered;
     }
 
     @Transactional(readOnly = true)
@@ -272,12 +278,16 @@ public class ChatService {
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
 
         // 6. Save message
+        boolean hasAttachment = attachmentUrl != null && !attachmentUrl.isEmpty();
         ChatMessage message = ChatMessage.builder()
                 .conversation(conversation)
                 .sender(sender)
                 .clientMessageId(request.getClientMessageId())
                 .content(content)
                 .attachmentUrl(attachmentUrl)
+                .attachmentName(hasAttachment ? request.getAttachmentName() : null)
+                .attachmentType(hasAttachment ? request.getAttachmentType() : null)
+                .attachmentSize(hasAttachment ? request.getAttachmentSize() : null)
                 .build();
 
         message = messageRepository.save(message);
@@ -366,7 +376,7 @@ public class ChatService {
             lastId = conv.getLastMessage().getId();
             lastContent = conv.getLastMessage().getContent();
             if ((lastContent == null || lastContent.isBlank()) && conv.getLastMessage().getAttachmentUrl() != null) {
-                lastContent = "[Hình ảnh]";
+                lastContent = attachmentPreview(conv.getLastMessage().getAttachmentType());
             }
         }
 
@@ -395,9 +405,25 @@ public class ChatService {
                 .clientMessageId(message.getClientMessageId())
                 .content(message.getContent())
                 .attachmentUrl(message.getAttachmentUrl())
+                .attachmentName(message.getAttachmentName())
+                .attachmentType(message.getAttachmentType())
+                .attachmentSize(message.getAttachmentSize())
                 .createdAt(message.getCreatedAt())
                 .isMine(message.getSender().getId().equals(currentUserId))
                 .build();
+    }
+
+    /** Short preview label for a conversation whose last message is an attachment with no text. */
+    private String attachmentPreview(String attachmentType) {
+        if (attachmentType == null) {
+            return "[Tệp đính kèm]";
+        }
+        return switch (attachmentType) {
+            case "IMAGE" -> "[Hình ảnh]";
+            case "VIDEO" -> "[Video]";
+            case "AUDIO" -> "[Tệp âm thanh]";
+            default -> "[Tệp đính kèm]";
+        };
     }
 }
 

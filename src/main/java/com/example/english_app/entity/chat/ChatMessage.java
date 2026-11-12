@@ -40,6 +40,18 @@ public class ChatMessage {
     @Column(name = "attachment_url", length = 1000)
     private String attachmentUrl;
 
+    /** Original file name shown to the recipient. */
+    @Column(name = "attachment_name", length = 255)
+    private String attachmentName;
+
+    /** Coarse kind of the attachment: IMAGE, VIDEO, AUDIO or FILE. */
+    @Column(name = "attachment_type", length = 20)
+    private String attachmentType;
+
+    /** File size in bytes. */
+    @Column(name = "attachment_size")
+    private Long attachmentSize;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

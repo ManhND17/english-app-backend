@@ -12,11 +12,14 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import com.example.english_app.service.chat.ChatAttachmentService;
 
 import java.util.List;
 
@@ -28,6 +31,7 @@ import java.util.List;
 public class ChatController {
 
     private final ChatService chatService;
+    private final ChatAttachmentService chatAttachmentService;
     private final UserRepository userRepository;
 
     @GetMapping("/contacts")
@@ -102,6 +106,17 @@ public class ChatController {
         Long userId = extractUserId(authentication);
         chatService.markRead(userId, id, request.getLastReadMessageId());
         return ResponseEntity.ok(ApiResponse.success("Đánh dấu đã đọc thành công"));
+    }
+
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Tải tệp đính kèm cho chat", description = "Nhận multipart field `file`: ảnh, PDF, Word, Excel, PowerPoint, MP4 hoặc MP3 (tối đa 25MB). Trả về URL và metadata.")
+    public ResponseEntity<ApiResponse<ChatAttachmentResponse>> uploadAttachment(
+            Authentication authentication,
+            @RequestPart("file") MultipartFile file
+    ) {
+        Long userId = extractUserId(authentication);
+        ChatAttachmentResponse response = chatAttachmentService.upload(file, userId);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @GetMapping("/unread-count")
