@@ -4,7 +4,8 @@
 >
 > Quy ước chung như [mobile_api.md](mobile_api.md): base path `/api/v1`, `Authorization: Bearer <access-token>`, xử lý lỗi
 > theo `code`, `message` chỉ để hiển thị. Mọi API dưới đây cần tài khoản `STUDENT`.
-> Tài liệu liên quan: [notifications_mobile_guide.md](notifications_mobile_guide.md) (thông báo, `target`),
+> Tài liệu liên quan: [chat/chat_mobile_guide.md](chat/chat_mobile_guide.md) (Chat Giáo viên – Học viên Pro Max),
+> [notifications_mobile_guide.md](notifications_mobile_guide.md) (thông báo, `target`),
 > [LRG/skill_practice_mobile_guide.md](LRG/skill_practice_mobile_guide.md) (bài Đọc / Nghe / Ngữ pháp),
 > [module_4/minigame_assignment_business.md](module_4/minigame_assignment_business.md) (nghiệp vụ bài tập từ vựng).
 
