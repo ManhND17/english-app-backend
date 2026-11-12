@@ -1,4 +1,4 @@
-# Hướng dẫn tích hợp Chat Giáo viên – Học viên (Pro Max) cho Mobile & Web
+# Hướng dẫn tích hợp Chat cho Mobile & Web
 
 > **Tài liệu tham chiếu:**
 > - Thiết kế hệ thống: [teacher_student_chat_design.md](teacher_student_chat_design.md)
@@ -6,491 +6,327 @@
 > - Tích hợp thông báo & Push FCM: [notifications_mobile_guide.md](../notifications_mobile_guide.md)
 > - Nghiệp vụ lớp học: [classroom_mobile_guide.md](../classroom_mobile_guide.md)
 >
-> Base path: `/api/v1`  
-> Xác thực REST: `Authorization: Bearer <access-token>`  
-> Xác thực WebSocket: Single-use ticket qua query parameter `?ticket=<ticket>`
+> Base path: `/api/v1`
+> Xác thực REST: `Authorization: Bearer <access-token>`
+> Xác thực WebSocket: vé dùng một lần qua query `?ticket=<ticket>`
+> Mọi response REST bọc trong `{ "success", "message", "data" }`; các ví dụ dưới đây chỉ ghi phần `data`.
 
 ---
 
-## 1. Tổng quan kiến trúc & Nghiệp vụ
+## 0. Thay đổi so với bản trước (đọc trước nếu đã tích hợp)
 
-Tính năng Chat là **đặc quyền độc quyền dành cho học viên đăng ký gói `PRO_MAX`** và đang tham gia lớp học Pro Max của giáo viên phụ trách.
-
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          KIẾN TRÚC HYBRID                              │
-│                                                                        │
-│  [Mobile / Web Client]                                                 │
-│       │                                                                │
-│       ├── (1) Gửi tin, lấy danh bạ, lấy lịch sử (REST)                 │
-│       │        ──▶ POST/GET /api/v1/chat/... ──▶ Postgres DB           │
-│       │                                               │                │
-│       │                                       (sau transaction commit) │
-│       │                                               ▼                │
-│       │                                      Redis Pub/Sub             │
-│       │                                               │                │
-│       ├── (2) Nhận tin realtime khi App mở (WS)       ▼                │
-│       │        ◀── wss://.../api/v1/ws ◀── RealtimePublisher           │
-│       │                                                                │
-│       └── (3) Nhận thông báo khi App đóng (FCM)                        │
-│                ◀── FCM Push Notification ◀── ChatNotificationService   │
-└────────────────────────────────────────────────────────────────────────┘
-```
-
-### Nguyên tắc nghiệp vụ cốt lõi:
-1. **Kiểm tra quyền ở mọi thao tác (`ChatAccessService`)**:
-   - Học viên phải có gói `PRO_MAX` còn hạn.
-   - Học viên đang có trạng thái `ACTIVE` trong một lớp Pro Max đang hoạt động (`isActive = true`, chưa qua `endDate`) do giáo viên đó giảng dạy.
-2. **Một luồng hội thoại duy nhất cho mỗi cặp `(student, teacher)`**:
-   - Dù học viên học nhiều lớp của cùng một giáo viên, tin nhắn vẫn gom chung trong một luồng duy nhất (`chat_conversations`).
-3. **Chế độ chỉ đọc (`readOnly = true`)**:
-   - Khi khóa học Pro Max kết thúc hoặc học viên hết hạn gói/rời lớp, cuộc trò chuyện **chuyển sang chỉ đọc**.
-   - Học viên và giáo viên vẫn có thể xem lại toàn bộ lịch sử trò chuyện cũ, nhưng thao tác gửi tin nhắn mới sẽ bị chặn với mã lỗi `9457` (`CONVERSATION_READ_ONLY`).
-4. **Gửi tin nhắn qua REST, nhận tin qua WebSocket**:
-   - Gửi tin qua REST đảm bảo tính nhất quán (idempotency qua `clientMessageId`), khóa bi quan chống race-condition, kiểm tra rate limit (tối đa 20 tin/phút).
-   - WebSocket chỉ đóng vai trò đẩy sự kiện từ server về client (server-to-client). Nếu mất kết nối WebSocket, client vẫn gửi được tin qua REST và lấy bù tin nhắn khi kết nối lại.
-5. **Thông báo đẩy thông minh (FCM)**:
-   - Chỉ bắn FCM push khi người nhận **offline** (không có phiên WebSocket đang hoạt động).
-   - Gom nhóm thông báo bằng collapse key `chat-{conversationId}` và **không ghi vào hộp thư thông báo in-app** để tránh rác hộp thư.
+| Hạng mục | Trước | Hiện tại |
+|---|---|---|
+| Sự kiện WS `chat.message` | Tài liệu cũ ghi `data: { conversationId, message }` | `data` **chính là** `ChatMessageResponse` (đã có sẵn `conversationId`). Nên đọc cả hai dạng cho an toàn. |
+| Sự kiện WS `chat.read` | `data.userId` | `data.readerId` |
+| Trạng thái đã đọc | `isReadByCounterpart`, `studentLastReadId`, `teacherLastReadId` | Đã bỏ. Dùng `members[].lastReadId` trong `ChatConversationResponse` (mục 5). |
+| Cờ tin của mình | `isMine` | JSON trả về khóa **`mine`**, và giá trị tính theo người nhận request. Trong sự kiện WS giá trị này tính theo **người gửi** → client hãy tự so `senderId == currentUserId`. |
+| Lịch sử `GET .../messages` | Có lúc trả mới → cũ | Luôn trả **cũ → mới** (tăng dần theo `id`). |
+| Điều kiện chat 1-1 | Học viên phải học lớp Pro Max của giáo viên đó | Chỉ cần học viên có gói **Pro Max** còn hạn. Thêm quyền cho **Admin** (mục 1). |
+| Mới | — | Chat nhóm, trả lời, sửa, thu hồi, tìm kiếm, nhảy tới tin cũ, đính kèm nhiều loại tệp, sự kiện `chat.message.updated` và `chat.conversation.updated`. |
 
 ---
 
-## 2. Bảng tổng hợp API
+## 1. Quy tắc quyền
 
-| Endpoint | Method | Chức năng | Mô tả & Lưu ý |
-|---|---|---|---|
-| `/api/v1/chat/contacts` | `GET` | Lấy danh bạ chat | Học viên thấy danh sách GV các lớp Pro Max; GV thấy danh sách HV Pro Max đang học. |
-| `/api/v1/chat/conversations` | `POST` | Mở/Tạo hội thoại | Body `{ counterpartId }`. Idempotent: nếu đã có hội thoại thì trả về hội thoại hiện tại. |
-| `/api/v1/chat/conversations` | `GET` | Danh sách hội thoại | Phân trang `page`, `size`. Sắp xếp theo tin nhắn mới nhất giảm dần. |
-| `/api/v1/chat/conversations/{id}/messages` | `GET` | Lịch sử tin nhắn | Cursor pagination: `before` (lấy tin cũ hơn), `after` (lấy tin mới hơn), `size`. |
-| `/api/v1/chat/conversations/{id}/messages` | `POST` | Gửi tin nhắn | Body `{ clientMessageId, content, attachmentUrl }`. Rate limit 20 tin/phút. |
-| `/api/v1/chat/conversations/{id}/read` | `POST` | Đánh dấu đã đọc | Body `{ lastReadMessageId }`. Cập nhật con trỏ đọc của người dùng. |
-| `/api/v1/chat/unread-count` | `GET` | Tổng tin chưa đọc | Trả về tổng số tin nhắn chưa đọc của người dùng hiện tại (hiển thị badge). |
-| `/api/v1/realtime/ticket` | `POST` | Lấy vé WebSocket | Vé có hiệu lực 30s, dùng 1 lần để handshake kết nối WebSocket `/api/v1/ws`. |
+### 1.1 Chat 1-1 (`type = DIRECT`)
+
+| Cặp người dùng | Điều kiện |
+|---|---|
+| Giáo viên ↔ Học viên | Học viên có gói `PRO_MAX` còn hạn |
+| Admin ↔ Học viên | Học viên có gói `PRO_MAX` còn hạn |
+| Admin ↔ Giáo viên | Luôn được phép |
+| Các cặp khác (HV↔HV, GV↔GV, Admin↔Admin) | Không được phép |
+
+- Mỗi cặp người dùng chỉ có **một** hội thoại 1-1 (mở lại sẽ trả về hội thoại cũ).
+- Khi điều kiện không còn (ví dụ học viên hết gói), hội thoại chuyển **chỉ đọc**: `canSend = false`, gửi/sửa tin bị chặn với `9451` hoặc `9457`. Vẫn xem được lịch sử.
+
+### 1.2 Chat nhóm (`type = GROUP`)
+
+- Chỉ **Giáo viên** và **Admin** được tạo nhóm. Người tạo là quản trị nhóm (`memberRole = ADMIN`).
+- Chỉ thêm được người mà người thêm có quyền chat 1-1 (bảng 1.1). Nhóm cần **ít nhất 3 người** (người tạo + 2), tối đa **100**.
+- Quản trị nhóm: đổi tên, thêm thành viên, xóa thành viên. Mọi thành viên: gửi tin, rời nhóm.
+- Quản trị nhóm cuối cùng rời đi → thành viên tham gia lâu nhất được chuyển làm quản trị.
+- Thành viên nhóm luôn gửi được tin (`canSend = true`), không áp điều kiện gói.
+
+### 1.3 Danh bạ (`GET /chat/contacts`)
+
+- Học viên: giáo viên các lớp đang học.
+- Giáo viên: học viên các lớp mình đang dạy (`canChat = true` với người có Pro Max).
+- Admin: toàn bộ giáo viên và học viên đang có Pro Max.
+- Danh bạ cũng là nguồn chọn thành viên khi tạo/thêm nhóm (chỉ lấy người có `canChat = true`).
 
 ---
 
-## 3. Chi tiết Contract & DTO
+## 2. Bảng API
 
-### 3.1 Danh bạ chat (`GET /api/v1/chat/contacts`)
+| Endpoint | Method | Chức năng |
+|---|---|---|
+| `/chat/contacts` | GET | Danh bạ có thể chat |
+| `/chat/conversations` | POST | Mở/tạo hội thoại 1-1 — body `{ counterpartId }` |
+| `/chat/conversations?page=0&size=20` | GET | Danh sách hội thoại (mới nhất trước) |
+| `/chat/conversations/{id}` | GET | Chi tiết hội thoại (kèm thành viên) |
+| `/chat/conversations/{id}/messages?before=&after=&size=30` | GET | Lịch sử tin nhắn (cũ → mới) |
+| `/chat/conversations/{id}/messages` | POST | Gửi tin nhắn |
+| `/chat/conversations/{id}/messages/search?q=&size=30` | GET | Tìm tin theo từ khóa (mới → cũ, tối đa 50) |
+| `/chat/conversations/{id}/messages/around?messageId=&size=20` | GET | Các tin quanh một tin (nhảy tới tin cũ) |
+| `/chat/conversations/{id}/read` | POST | Đánh dấu đã đọc — body `{ lastReadMessageId }` |
+| `/chat/messages/{messageId}` | PATCH | Sửa tin của mình — body `{ content }` |
+| `/chat/messages/{messageId}` | DELETE | Thu hồi tin của mình với mọi người |
+| `/chat/upload` | POST | Tải tệp đính kèm (multipart, field `file`) |
+| `/chat/groups` | POST | Tạo nhóm — body `{ name, memberIds }` |
+| `/chat/groups/{id}` | PATCH | Đổi tên nhóm — body `{ name }` |
+| `/chat/groups/{id}/members` | POST | Thêm thành viên — body `{ memberIds }` |
+| `/chat/groups/{id}/members/{memberId}` | DELETE | Xóa thành viên; `memberId` = chính mình là rời nhóm |
+| `/chat/unread-count` | GET | Tổng tin chưa đọc (badge) |
+| `/realtime/ticket` | POST | Lấy vé WebSocket (hiệu lực 30 giây, dùng 1 lần) |
 
-Trả về danh sách những người mà người dùng hiện tại có thể nhắn tin.
+---
 
-**Response `200 OK`:**
+## 3. DTO
+
+### 3.1 `ChatContactResponse`
+
 ```json
 {
-  "success": true,
-  "message": "Thành công",
-  "data": [
-    {
-      "id": 15,
-      "fullName": "Thầy John Smith",
-      "email": "john.smith@example.com",
-      "avatarUrl": "https://res.cloudinary.com/demo/image/upload/avatar.jpg",
-      "role": "TEACHER",
-      "activeCourses": [
-        {
-          "id": 5,
-          "name": "Tiếng Anh Giao Tiếp Pro Max K01"
-        }
-      ],
-      "canChat": true,
-      "cannotChatReason": null
-    }
+  "counterpartId": 15,
+  "fullName": "Cô Lan",
+  "email": "lan@school.vn",
+  "avatarUrl": "https://res.cloudinary.com/...",
+  "role": "TEACHER",
+  "courseNames": ["IELTS 6.5 - Tối thứ 3"],
+  "canChat": true,
+  "cannotChatReason": null,
+  "conversationId": 1
+}
+```
+
+- `cannotChatReason`: `PLAN_REQUIRED` (học viên chưa có Pro Max) | `NOT_ALLOWED` (cặp vai trò không được chat) | `null`.
+- `conversationId`: id hội thoại 1-1 đã có với người này, `null` nếu chưa từng nhắn.
+
+### 3.2 `ChatConversationResponse`
+
+```json
+{
+  "id": 7,
+  "type": "GROUP",
+  "name": "Lớp IELTS 6.5 - Tối T3",
+  "avatarUrl": null,
+  "memberCount": 4,
+  "createdById": 15,
+  "counterpartId": null,
+  "counterpartName": null,
+  "counterpartEmail": null,
+  "counterpartAvatar": null,
+  "counterpartRole": null,
+  "lastMessageId": 120,
+  "lastMessageSenderId": 102,
+  "lastMessageContent": "Trần Thị Hồng: Em cảm ơn cô ạ",
+  "lastMessageAt": "2026-11-12T22:27:00",
+  "unreadCount": 1,
+  "canSend": true,
+  "myLastReadId": 118,
+  "members": [
+    { "userId": 15,  "fullName": "Cô Lan",         "email": "...", "avatarUrl": null, "role": "TEACHER", "memberRole": "ADMIN",  "lastReadId": 120 },
+    { "userId": 102, "fullName": "Trần Thị Hồng",  "email": "...", "avatarUrl": null, "role": "STUDENT", "memberRole": "MEMBER", "lastReadId": 120 }
   ]
 }
 ```
 
-> **Giải thích trường:**
-> - `canChat`: `true` nếu hiện tại được phép gửi tin nhắn; `false` nếu đã bị khóa (chỉ xem lại lịch sử).
-> - `cannotChatReason`: `PLAN_REQUIRED` (học viên chưa nâng cấp gói Pro Max) hoặc `NOT_ALLOWED` (không có lớp Pro Max đang hoạt động chung).
+- `name` / `avatarUrl`: tên và ảnh để hiển thị — tên nhóm, hoặc tên/ảnh người kia với hội thoại 1-1.
+- `counterpart*`: chỉ có ở hội thoại 1-1 (`null` với nhóm).
+- `lastMessageContent`: đã định dạng sẵn để hiển thị ở danh sách: `"Bạn: ..."` nếu là tin của mình, `"Tên: ..."` trong nhóm, `[Hình ảnh]` / `[Video]` / `[Tệp âm thanh]` / `[Tệp đính kèm]` với tin chỉ có tệp, `"Tin nhắn đã bị thu hồi"`, hoặc nội dung tin hệ thống.
+- `unreadCount`: số tin của người khác có `id > myLastReadId` (không tính tin đã thu hồi và tin hệ thống).
+- `members[].lastReadId`: con trỏ đã đọc của từng thành viên — dùng cho chỉ báo "đã xem" (mục 5).
 
----
+### 3.3 `ChatMessageResponse`
 
-### 3.2 Mở hoặc tạo hội thoại (`POST /api/v1/chat/conversations`)
-
-Dùng khi bấm vào một người trong danh bạ hoặc bấm nút "Nhắn tin cho giáo viên" từ màn hình chi tiết lớp học.
-
-**Request Body:**
 ```json
 {
-  "counterpartId": 15
-}
-```
-
-**Response `201 Created`:**
-```json
-{
-  "success": true,
-  "message": "Thành công",
-  "data": {
-    "id": 1,
-    "student": {
-      "id": 102,
-      "fullName": "Nguyễn Văn A",
-      "avatarUrl": "https://..."
-    },
-    "teacher": {
-      "id": 15,
-      "fullName": "Thầy John Smith",
-      "avatarUrl": "https://..."
-    },
-    "lastMessage": {
-      "id": 88,
-      "senderId": 15,
-      "content": "Chào em, bài tập tuần này em làm rất tốt!",
-      "createdAt": "2026-11-12T14:20:00"
-    },
-    "studentLastReadId": 88,
-    "teacherLastReadId": 88,
-    "lastMessageAt": "2026-11-12T14:20:00",
-    "readOnly": false,
-    "canChat": true,
-    "cannotChatReason": null,
-    "unreadCount": 0
-  }
-}
-```
-
----
-
-### 3.3 Danh sách cuộc trò chuyện (`GET /api/v1/chat/conversations?page=0&size=20`)
-
-**Response `200 OK` (`PageResponse<ChatConversationResponse>`):**
-```json
-{
-  "success": true,
-  "message": "Thành công",
-  "data": {
-    "currentPage": 0,
-    "pageSize": 20,
-    "totalPages": 1,
-    "totalElements": 1,
-    "content": [
-      {
-        "id": 1,
-        "student": { "id": 102, "fullName": "Nguyễn Văn A", "avatarUrl": "..." },
-        "teacher": { "id": 15, "fullName": "Thầy John Smith", "avatarUrl": "..." },
-        "lastMessage": {
-          "id": 88,
-          "senderId": 15,
-          "content": "Chào em...",
-          "createdAt": "2026-11-12T14:20:00"
-        },
-        "studentLastReadId": 88,
-        "teacherLastReadId": 85,
-        "lastMessageAt": "2026-11-12T14:20:00",
-        "readOnly": false,
-        "canChat": true,
-        "cannotChatReason": null,
-        "unreadCount": 2
-      }
-    ]
-  }
-}
-```
-
----
-
-### 3.4 Lấy lịch sử tin nhắn (`GET /api/v1/chat/conversations/{id}/messages`)
-
-Hỗ trợ lấy tin nhắn phân trang dạng cursor:
-- **Tải lịch sử ban đầu**: Gọi không truyền tham số `before`/`after` (hoặc chỉ truyền `size=30`) -> Trả về 30 tin nhắn mới nhất, sắp xếp theo thời gian tăng dần (`createdAt ASC`) để render trực tiếp từ trên xuống dưới màn hình.
-- **Cuộn lên để tải tin cũ hơn (Load earlier)**: Truyền `before={id_tin_nhắn_nhỏ_nhất_đang_hiển_thị}`.
-- **Lấy bù tin mới khi Reconnect WebSocket (Backfill)**: Truyền `after={id_tin_nhắn_lớn_nhất_đang_hiển_thị}`.
-
-**Response `200 OK` (`List<ChatMessageResponse>`):**
-```json
-{
-  "success": true,
-  "message": "Thành công",
-  "data": [
-    {
-      "id": 87,
-      "conversationId": 1,
-      "senderId": 102,
-      "senderName": "Nguyễn Văn A",
-      "senderAvatarUrl": "https://...",
-      "clientMessageId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
-      "content": "Thầy ơi cho em hỏi câu 3 bài tập tuần 2 với ạ.",
-      "attachmentUrl": null,
-      "createdAt": "2026-11-12T14:15:30",
-      "isMine": true,
-      "isReadByCounterpart": true
-    },
-    {
-      "id": 88,
-      "conversationId": 1,
-      "senderId": 15,
-      "senderName": "Thầy John Smith",
-      "senderAvatarUrl": "https://...",
-      "clientMessageId": "f9e8d7c6-b5a4-3210-fedc-ba9876543210",
-      "content": "Chào em, bài tập tuần này em làm rất tốt!",
-      "attachmentUrl": "https://res.cloudinary.com/demo/image/upload/solution.png",
-      "createdAt": "2026-11-12T14:20:00",
-      "isMine": false,
-      "isReadByCounterpart": false
-    }
-  ]
-}
-```
-
-> **Ghi chú về cờ tiện ích:**
-> - `isMine`: `true` nếu tin nhắn do chính user hiện tại gửi (tiện render bóng chat bên phải/trái).
-> - `isReadByCounterpart`: `true` nếu đối phương đã đọc qua tin nhắn này (dựa trên `lastReadId` của đối phương).
-
----
-
-### 3.5 Gửi tin nhắn (`POST /api/v1/chat/conversations/{id}/messages`)
-
-**Request Body:**
-```json
-{
-  "clientMessageId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
-  "content": "Dạ em hiểu rồi, em cảm ơn thầy ạ!",
-  "attachmentUrl": null
-}
-```
-
-**Ràng buộc validation:**
-- `clientMessageId`: Bắt buộc, định dạng UUID v4 do client tự tạo. Server dùng trường này để chống gửi đúp (idempotent). Nếu gửi lại cùng `clientMessageId`, server trả về tin nhắn đã lưu trước đó thay vì tạo mới.
-- `content`: Tối đa 2000 ký tự. Ít nhất một trong hai trường `content` hoặc `attachmentUrl` phải có nội dung.
-- `attachmentUrl`: Link ảnh/file đã upload lên Cloudinary (`https://res.cloudinary.com/...`).
-
-**Response `201 Created` (`ChatMessageResponse`):**
-```json
-{
-  "success": true,
-  "message": "Thành công",
-  "data": {
-    "id": 89,
-    "conversationId": 1,
+  "id": 121,
+  "conversationId": 7,
+  "senderId": 15,
+  "senderName": "Cô Lan",
+  "senderAvatar": null,
+  "clientMessageId": "a1b2c3d4-e5f6-4a8b-9c0d-1e2f3a4b5c6d",
+  "content": "Slide bài giảng đây",
+  "attachmentUrl": "https://res.cloudinary.com/.../raw/upload/...pptx",
+  "attachmentName": "Unit5_Vocabulary.pptx",
+  "attachmentType": "FILE",
+  "attachmentSize": 3400000,
+  "kind": "USER",
+  "replyTo": {
+    "id": 119,
     "senderId": 102,
-    "senderName": "Nguyễn Văn A",
-    "senderAvatarUrl": "https://...",
-    "clientMessageId": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
-    "content": "Dạ em hiểu rồi, em cảm ơn thầy ạ!",
-    "attachmentUrl": null,
-    "createdAt": "2026-11-12T14:22:15",
-    "isMine": true,
-    "isReadByCounterpart": false
-  }
+    "senderName": "Trần Thị Hồng",
+    "content": "Cô gửi slide giúp em với ạ",
+    "attachmentType": null,
+    "attachmentName": null,
+    "deleted": false
+  },
+  "editedAt": null,
+  "deleted": false,
+  "createdAt": "2026-11-12T22:28:10",
+  "mine": true
 }
 ```
 
----
+| Trường | Ý nghĩa |
+|---|---|
+| `kind` | `USER` (người viết) hoặc `SYSTEM` (ghi chú sự kiện nhóm: tạo nhóm, đổi tên, thêm/xóa/rời). Tin `SYSTEM` hiển thị căn giữa, không có thao tác. |
+| `attachmentType` | `IMAGE` \| `VIDEO` \| `AUDIO` \| `FILE` \| `null` |
+| `replyTo` | Bản xem trước tin được trả lời (nội dung cắt ≤ 140 ký tự). `deleted = true` nếu tin gốc đã bị thu hồi. |
+| `editedAt` | Khác `null` khi tin đã được sửa → hiển thị "Đã chỉnh sửa". |
+| `deleted` | `true` khi đã thu hồi: `content = ""`, các trường `attachment*` và `replyTo` = `null` → hiển thị "Tin nhắn đã bị thu hồi". |
+| `mine` | Xem mục 0 — nên tự tính `senderId == currentUserId`. |
 
-### 3.6 Đánh dấu đã đọc (`POST /api/v1/chat/conversations/{id}/read`)
+### 3.4 `ChatMessageWindowResponse` (nhảy tới tin cũ)
 
-Gọi khi người dùng mở màn hình chat hoặc cuộn tới tin nhắn mới. Con trỏ đọc chỉ tăng đơn điệu (gửi `lastReadMessageId` nhỏ hơn giá trị hiện tại sẽ bị bỏ qua).
-
-**Request Body:**
 ```json
-{
-  "lastReadMessageId": 89
-}
+{ "messages": [ /* ChatMessageResponse, cũ → mới, có chứa tin đích */ ], "hasMoreBefore": true, "hasMoreAfter": true }
 ```
 
-**Response `200 OK`:**
+### 3.5 `ChatAttachmentResponse` (kết quả `POST /chat/upload`)
+
 ```json
-{
-  "success": true,
-  "message": "Đánh dấu đã đọc thành công",
-  "data": null
-}
+{ "url": "https://res.cloudinary.com/...", "name": "Bai_tap_tuan_3.pdf", "type": "FILE", "size": 1258291 }
 ```
 
 ---
 
-### 3.7 Tổng tin chưa đọc (`GET /api/v1/chat/unread-count`)
+## 4. Luồng nghiệp vụ
 
-Dùng để hiển thị badge số lượng tin chưa đọc trên thanh điều hướng hoặc icon chat.
+### 4.1 Tải lịch sử & phân trang
 
-**Response `200 OK`:**
+- Mở hội thoại: `GET .../messages?size=30` → 30 tin mới nhất, **cũ → mới**, render từ trên xuống.
+- Cuộn lên: `before = id tin nhỏ nhất đang hiển thị`. Còn tin cũ nếu nhận đủ `size` bản ghi.
+- Lấy bù tin mới: `after = id tin lớn nhất đang hiển thị` (dùng sau khi reconnect, hoặc khi đang xem một "cửa sổ" cũ).
+- `size` tối đa 100.
+
+### 4.2 Gửi tin nhắn
+
 ```json
+POST /chat/conversations/{id}/messages
 {
-  "success": true,
-  "message": "Thành công",
-  "data": {
-    "unreadCount": 3
-  }
+  "clientMessageId": "uuid-v4-do-client-tạo",
+  "content": "Em cảm ơn cô ạ",
+  "attachmentUrl": null,
+  "attachmentName": null,
+  "attachmentType": null,
+  "attachmentSize": null,
+  "replyToId": 119
 }
 ```
 
----
+- `clientMessageId` bắt buộc; gửi lại cùng giá trị sẽ nhận lại tin đã lưu (chống gửi đúp khi mạng chập chờn).
+- Phải có `content` (≤ 2000 ký tự) hoặc `attachmentUrl`.
+- `attachmentUrl` phải là link Cloudinary lấy từ `POST /chat/upload`; gửi kèm `attachmentName/Type/Size` từ kết quả upload.
+- `replyToId`: tin cần trả lời, phải cùng hội thoại.
+- Giới hạn 20 tin/phút/người.
+- **Optimistic UI**: hiển thị tin tạm trạng thái "đang gửi" ngay; thành công thì thay bằng tin thật (khớp theo `clientMessageId`); lỗi thì cho "Thử lại" với **cùng** `clientMessageId`.
 
-## 4. Tích hợp WebSocket Realtime
+### 4.3 Đính kèm tệp
 
-WebSocket được dùng để nhận tin nhắn mới và cập nhật trạng thái "đã đọc" ngay lập tức mà không cần polling liên tục.
+1. `POST /chat/upload` (multipart, field `file`). Hỗ trợ: ảnh (jpg, jpeg, png, gif, webp, bmp), `pdf`, `doc`, `docx`, `xls`, `xlsx`, `ppt`, `pptx`, `mp4`, `mp3`. Tối đa **25 MB**/tệp.
+2. Gửi tin với thông tin từ bước 1.
+3. Nhiều tệp: mỗi tệp là **một tin**; nội dung chữ và `replyToId` đi kèm tệp đầu tiên.
+4. Hiển thị theo `attachmentType`: `IMAGE` ảnh (gửi riêng thì không cần khung bong bóng), `VIDEO` trình phát video, `AUDIO` trình phát âm thanh, `FILE` thẻ tệp (tên + dung lượng, chạm để mở/tải).
 
-### 4.1 Quy trình kết nối (Handshake qua Ticket)
+### 4.4 Sửa & thu hồi
 
-Do trình duyệt và thư viện WebSocket client không thể gửi header `Authorization: Bearer <token>` tiêu chuẩn khi kết nối WS, đồng thời không được đưa token bí mật lên query string (tránh lộ vào log hệ thống), hệ thống sử dụng cơ chế **One-time Ticket**:
+- Sửa: `PATCH /chat/messages/{id}` `{ "content": "..." }` — chỉ người gửi, tin `USER` chưa thu hồi; hội thoại 1-1 phải còn quyền gửi. Trả về tin đã sửa (`editedAt` được đặt).
+- Thu hồi: `DELETE /chat/messages/{id}` — chỉ người gửi, áp dụng với mọi người, gọi lại không lỗi. Trả về tin với `deleted = true`.
+- Server phát `chat.message.updated` cho mọi thành viên (mục 6.3). Nhớ cập nhật cả các tin đang **trích dẫn** tin bị sửa/thu hồi (`replyTo.id`).
 
-```
-Client                             Backend
-  │                                   │
-  │── (1) POST /api/v1/realtime/ticket ──▶ (Có Bearer JWT)
-  │◀── 200 { ticket, expiresIn: 30 } ──│ (Cấp vé 1 lần, TTL 30s)
-  │                                   │
-  │── (2) Mở WebSocket:               │
-  │   wss://host/api/v1/ws?ticket=... ─▶ (Thu hồi vé ngay, bind userId)
-  │◀── 101 Switching Protocols ───────│
-  │                                   │
-```
+### 4.5 Tìm kiếm & nhảy tới tin cũ
 
-**Chi tiết Bước 1:**
-- Gọi `POST /api/v1/realtime/ticket` (header `Authorization: Bearer <jwt>`).
-- Nhận response:
-  ```json
-  {
-    "success": true,
-    "data": {
-      "ticket": "9426fdf2-d273-455b-b997-15104d55b0a1",
-      "expiresInSeconds": 30
-    }
-  }
-  ```
+1. `GET .../messages/search?q=bài tập` → tin khớp nội dung hoặc tên tệp, mới → cũ (bỏ qua tin đã thu hồi và tin hệ thống). Nên debounce khi người dùng gõ.
+2. Chạm một kết quả (hoặc chạm vào phần trích dẫn của tin trả lời):
+   - Tin đã có trong danh sách đang hiển thị → cuộn tới và làm nổi bật.
+   - Chưa có → `GET .../messages/around?messageId=...` → thay danh sách bằng `messages`, cuộn tới tin đích.
+3. Khi `hasMoreAfter = true` (đang xem cửa sổ cũ): hiển thị nút "Về tin mới nhất"; tin mới đến qua WS **không** nối vào cuối mà chỉ tăng chưa đọc — khi người dùng về cuối thì tải lại trang mới nhất. Gửi tin trong trạng thái này: tải lại trang mới nhất trước rồi mới gửi.
 
-**Chi tiết Bước 2:**
-- Kết nối tới: `wss://<domain>/api/v1/ws?ticket=9426fdf2-d273-455b-b997-15104d55b0a1` (hoặc `ws://localhost:8080/api/v1/ws?ticket=...` khi dev local).
+### 4.6 Nhóm
 
----
-
-### 4.2 Giữ kết nối (Heartbeat & Ping/Pong)
-
-- Server duy trì ping/heartbeat định kỳ mỗi **25 giây**.
-- Client có thể phản hồi pong frame tiêu chuẩn (hoặc gửi message chuỗi text `"pong"`).
-- Khi kết nối còn sống, server tự động duy trì key trạng thái online trong Redis (`realtime:online:{userId}`) để bỏ qua push FCM.
-
----
-
-### 4.3 Định dạng sự kiện nhận từ Server
-
-Server gửi xuống các frame văn bản dạng JSON envelope:
-
-#### A. Sự kiện tin nhắn mới (`chat.message`)
-Được bắn khi đối phương vừa gửi một tin nhắn mới:
 ```json
-{
-  "eventId": "e93a6125-3b9e-4a6c-94d3-11bb9e54a0f1",
-  "type": "chat.message",
-  "sentAt": "2026-11-12T14:22:15",
-  "targetUserId": 102,
-  "data": {
-    "conversationId": 1,
-    "message": {
-      "id": 89,
-      "conversationId": 1,
-      "senderId": 15,
-      "senderName": "Thầy John Smith",
-      "senderAvatarUrl": "https://...",
-      "clientMessageId": "a1b2c3d4-...",
-      "content": "Dạ em hiểu rồi, em cảm ơn thầy ạ!",
-      "attachmentUrl": null,
-      "createdAt": "2026-11-12T14:22:15",
-      "isMine": false,
-      "isReadByCounterpart": false
-    }
-  }
-}
+POST /chat/groups            { "name": "Lớp IELTS 6.5 - Tối T3", "memberIds": [102, 103] }   → 201 ChatConversationResponse
+PATCH /chat/groups/{id}      { "name": "Tên mới" }                                            → ChatConversationResponse
+POST /chat/groups/{id}/members { "memberIds": [104] }                                         → ChatConversationResponse
+DELETE /chat/groups/{id}/members/{memberId}                                                   → 200, data = null
 ```
 
-> **Xử lý trên Client:**
-> 1. Kiểm tra `conversationId`. Nếu người dùng đang mở đúng màn hình cuộc trò chuyện này:
->    - Thêm tin nhắn vào danh sách tin nhắn hiển thị.
->    - Tự động gọi `POST /api/v1/chat/conversations/{id}/read` với `lastReadMessageId = message.id`.
-> 2. Nếu người dùng đang ở màn hình danh sách hội thoại hoặc màn hình khác:
->    - Tăng `unreadCount` của hội thoại tương ứng lên +1.
->    - Cập nhật dòng xem trước tin nhắn mới nhất (`lastMessage`).
+- Mỗi thay đổi tạo một tin `SYSTEM` trong nhóm và phát `chat.conversation.updated` (mục 6.4).
+- Thành viên mới xem được lịch sử cũ nhưng lịch sử đó không tính là chưa đọc.
+- Bị xóa khỏi nhóm: các API của nhóm trả `9453` → đóng màn hình nhóm, quay về danh sách.
 
-#### B. Sự kiện đối phương đã đọc (`chat.read`)
-Được bắn khi đối phương vừa mở xem tin nhắn:
+---
+
+## 5. Đã đọc & chỉ báo "đã xem"
+
+- Mở hội thoại / có tin mới khi đang mở: gọi `POST .../read` với `id` tin **thật** mới nhất đang hiển thị. Con trỏ chỉ tăng; giá trị lớn hơn tin mới nhất bị server cắt về tin mới nhất. Nên debounce khi cuộn nhanh.
+- Chỉ báo kiểu Messenger, tính từ `members` (trừ chính mình):
+  - Với mỗi thành viên, tìm tin mới nhất đang hiển thị có `id <= member.lastReadId`; đặt avatar nhỏ của họ dưới tin đó, **sát lề phải**.
+  - Bỏ qua nếu tin đó do chính thành viên ấy gửi (đã gửi thì hiển nhiên đã xem).
+  - Tin cuối cùng của hội thoại là của mình và chưa ai xem → hiện "Đã gửi".
+- Cập nhật `members[].lastReadId` khi nhận `chat.read` (mục 6.2).
+
+---
+
+## 6. WebSocket realtime
+
+### 6.1 Kết nối & giữ kết nối
+
+1. `POST /realtime/ticket` (Bearer) → `{ "ticket": "...", "expiresIn": 30 }`.
+2. Mở `wss://<host>/api/v1/ws?ticket=<ticket>` (dev: `ws://localhost:8080/api/v1/ws?...`). Vé bị hủy ngay khi dùng.
+3. Server gửi `{"type":"system.ping", ...}` mỗi ~25 giây → client trả lời text `{"type":"pong"}` để giữ trạng thái online (server chỉ bắn FCM khi người nhận offline).
+4. Mất kết nối: reconnect lùi dần 1s → 2s → 4s … tối đa 30s, mỗi lần lấy vé mới; sau khi nối lại gọi `GET .../messages?after=<id lớn nhất>` để lấy bù.
+5. Khuyến nghị thêm **polling dự phòng** (khoảng 4 giây gọi `after` cho hội thoại đang mở, ~12 giây làm mới danh sách hội thoại) cho môi trường chặn WebSocket. Gộp tin theo `id`/`clientMessageId` để không trùng.
+
+Mọi frame có dạng:
+
 ```json
-{
-  "eventId": "f120aa22-5401-447a-9db1-182379d71c45",
-  "type": "chat.read",
-  "sentAt": "2026-11-12T14:22:30",
-  "targetUserId": 102,
-  "data": {
-    "conversationId": 1,
-    "userId": 15,
-    "lastReadMessageId": 89
-  }
-}
+{ "eventId": "uuid", "type": "chat.message", "sentAt": "2026-11-12T15:22:15Z", "targetUserId": 102, "data": { } }
 ```
 
-> **Xử lý trên Client:**
-> - Cập nhật trạng thái tin nhắn trong danh sách hiển thị: Tất cả tin nhắn có `id <= lastReadMessageId` của chính mình chuyển sang trạng thái "Đã đọc" (`isReadByCounterpart = true`).
+### 6.2 Các sự kiện
+
+| `type` | Gửi tới | `data` | Client xử lý |
+|---|---|---|---|
+| `chat.message` | Người gửi (đồng bộ thiết bị khác) và mọi thành viên khác | `ChatMessageResponse` | Đang mở hội thoại đó → nối vào cuối (gộp với tin tạm cùng `clientMessageId`) và gọi `read` nếu không phải tin của mình. Nếu không → tăng `unreadCount`, cập nhật dòng xem trước, đưa hội thoại lên đầu. Hội thoại chưa có trong danh sách → tải lại danh sách. |
+| `chat.message.updated` | Mọi thành viên | `ChatMessageResponse` (đã sửa / đã thu hồi) | Thay tin cùng `id`; cập nhật trích dẫn và dòng xem trước nếu là tin cuối. |
+| `chat.read` | Các thành viên khác | `{ conversationId, readerId, lastReadMessageId }` | Cập nhật `members[readerId].lastReadId`. |
+| `chat.conversation.updated` | Mọi thành viên (kể cả người vừa bị xóa) | `{ conversationId }` | Tải lại danh sách hội thoại; nếu đang mở hội thoại đó → `GET /chat/conversations/{id}` (lỗi `9453` nghĩa là đã bị xóa khỏi nhóm) và lấy bù tin mới để thấy tin `SYSTEM`. |
+| `system.ping` | Mọi phiên | `{}` | Trả `{"type":"pong"}`. |
 
 ---
 
-### 4.4 Chiến lược Reconnect & Backfill (Bù tin nhắn khi mất mạng)
+## 7. Thông báo đẩy (FCM)
 
-Khi thiết bị tắt màn hình, chuyển mạng Wi-Fi/4G hoặc mất sóng, WebSocket sẽ bị ngắt. Client cần xử lý theo luồng:
-
-1. **Lắng nghe sự kiện `onClose` / `onError` của WebSocket.**
-2. **Thực hiện Exponential Backoff Reconnect:** Thử kết nối lại sau 1s, 2s, 4s, tối đa 30s.
-3. Mỗi lần kết nối lại:
-   - Gọi lại `POST /api/v1/realtime/ticket` để lấy ticket mới.
-   - Mở kết nối WebSocket mới.
-4. **Lấy bù tin nhắn bị lỡ (Backfill):**
-   - Nếu đang mở màn hình chat của cuộc trò chuyện `{id}`:
-     - Lấy ID tin nhắn mới nhất đang có trên màn hình (`lastKnownId`).
-     - Gọi `GET /api/v1/chat/conversations/{id}/messages?after={lastKnownId}`.
-     - Nối thêm các tin nhắn mới nhận được vào danh sách hiển thị.
+- Chỉ gửi khi người nhận **offline** (không có phiên WebSocket).
+- Tiêu đề: tên người gửi; trong nhóm là `"Tên người gửi • Tên nhóm"`.
+- Nội dung: chữ của tin (cắt ≤ 100 ký tự) hoặc `[Hình ảnh]` / `[Video]` / `[Tệp âm thanh]` / `[Tệp đính kèm]`.
+- Payload: `{ "route": "CHAT", "conversationId": "<id>" }` → chạm thông báo thì mở thẳng hội thoại đó.
+- Tin `SYSTEM` của nhóm không gửi push.
 
 ---
 
-## 5. Tích hợp Thông báo đẩy (FCM Push Notification)
+## 8. Mã lỗi
 
-Khi người dùng **không mở app** hoặc **không có kết nối WebSocket**, server tự động gửi thông báo đẩy qua Firebase Cloud Messaging (FCM).
-
-### Payload Data của FCM:
-```json
-{
-  "route": "CHAT",
-  "conversationId": "1",
-  "senderId": "15"
-}
-```
-
-### Cách xử lý trên Mobile Client:
-1. **Khi app đang ở background / bị kill**:
-   - Hệ điều hành hiển thị thông báo với tiêu đề là tên người gửi và nội dung tin nhắn.
-   - Do có `collapse_key = "chat-1"`, các tin nhắn mới từ cùng một cuộc trò chuyện sẽ tự động gom đè thông báo cũ trên khay thông báo, không gây tràn màn hình.
-2. **Khi người dùng chạm vào thông báo**:
-   - Đọc payload `route == "CHAT"` và lấy `conversationId`.
-   - Điều hướng trực tiếp người dùng vào màn hình Chat của cuộc trò chuyện đó (`conversationId: 1`).
-
----
-
-## 6. Danh mục Mã lỗi (Error Codes) & Xử lý UI
-
-| Mã HTTP | Mã code | Error Code | Ý nghĩa | Hành động trên Client / UI |
+| HTTP | Code | Error Code | Ý nghĩa | Gợi ý UI |
 |---|---|---|---|---|
-| `403` | `9451` | `CHAT_PLAN_REQUIRED` | Học viên chưa đăng ký gói Pro Max | Hiển thị modal/banner giới thiệu nâng cấp gói Pro Max (`route: SUBSCRIPTION`). |
-| `403` | `9452` | `CHAT_NOT_ALLOWED` | Không đủ điều kiện chat (sai role hoặc không học chung lớp) | Thông báo: "Bạn không có quyền nhắn tin với người dùng này". |
-| `404` | `9453` | `CHAT_CONVERSATION_NOT_FOUND` | Hội thoại không tồn tại hoặc user không phải thành viên | Báo lỗi và quay lại danh sách cuộc trò chuyện. |
-| `400` | `9454` | `CHAT_MESSAGE_INVALID` / `CHAT_MESSAGE_TOO_LONG` / `CHAT_ATTACHMENT_INVALID` | Tin nhắn rỗng, vượt quá 2000 ký tự hoặc URL ảnh sai | Validate chặn ngay tại client; nếu server báo về thì hiển thị toast lỗi cụ thể. |
-| `429` | `9455` | `CHAT_RATE_LIMIT` | Gửi quá nhanh (>20 tin/phút) | Hiển thị toast cảnh báo: "Bạn đang gửi tin nhắn quá nhanh, vui lòng chờ giây lát". |
-| `401` | `9456` | `REALTIME_TICKET_INVALID` | Vé WebSocket sai, hết hạn (>30s) hoặc đã dùng | Lấy lại vé mới qua `/api/v1/realtime/ticket` và thử lại kết nối. |
-| `403` | `9457` | `CONVERSATION_READ_ONLY` | Khóa học đã kết thúc, hội thoại chuyển sang chỉ đọc | **Khóa ô nhập liệu (disable input/send button)**, hiển thị dải thông báo màu xám: *"Khóa học đã kết thúc. Cuộc trò chuyện đã chuyển sang chế độ chỉ đọc."* |
-
----
-
-## 7. Khuyến nghị triển khai UI / UX (Best Practices)
-
-1. **Gửi tin nhắn lạc quan (Optimistic UI)**:
-   - Khi người dùng bấm nút Gửi:
-     - Tạo ngay một tin nhắn tạm trên UI với trạng thái `SENDING` (icon đồng hồ nhỏ / mờ nhẹ).
-     - Tạo `clientMessageId = uuidv4()`.
-     - Gọi `POST /api/v1/chat/conversations/{id}/messages`.
-     - Khi API thành công: Cập nhật tin nhắn với `id` thật từ server và đổi trạng thái thành `SENT`.
-     - Nếu lỗi (mất mạng): Đổi trạng thái thành `FAILED` kèm nút "Thử lại" (gửi lại đúng `clientMessageId` cũ để an toàn).
-2. **Quản lý con trỏ đọc (`markRead`)**:
-   - Sử dụng debounce (khoảng 500ms - 1s) khi người dùng đang cuộn nhanh để tránh spam API `POST /read`.
-   - Chỉ gọi `markRead` khi tin nhắn mới nhất hiển thị trên màn hình có ID lớn hơn `lastReadMessageId` hiện tại của người dùng.
-3. **Upload ảnh đính kèm**:
-   - Client upload ảnh lên Cloudinary qua API upload có sẵn của hệ thống trước (`/api/v1/upload/...`), lấy về URL `https://res.cloudinary.com/...` rồi mới truyền vào `attachmentUrl` của `SendMessageRequest`.
-
+| 403 | 9451 | `CHAT_PLAN_REQUIRED` | Học viên cần gói Pro Max | Mời nâng cấp gói |
+| 403 | 9452 | `CHAT_NOT_ALLOWED` | Cặp người dùng không được chat | Toast lỗi |
+| 404 | 9453 | `CHAT_CONVERSATION_NOT_FOUND` | Hội thoại không tồn tại hoặc không còn là thành viên | Quay về danh sách |
+| 400 | 9454 | `CHAT_MESSAGE_INVALID` | Tin rỗng | Chặn từ client |
+| 429 | 9455 | `CHAT_RATE_LIMIT` | Gửi quá 20 tin/phút | Toast "đang gửi quá nhanh" |
+| 401 | 9456 | `REALTIME_TICKET_INVALID` | Vé WS sai/hết hạn/đã dùng | Lấy vé mới rồi nối lại |
+| 403 | 9457 | `CONVERSATION_READ_ONLY` | Hội thoại 1-1 đang chỉ đọc | Khóa ô nhập, hiện dải thông báo |
+| 400 | 9458 | `CHAT_ATTACHMENT_INVALID` | Tệp sai định dạng, quá 25 MB, hoặc URL không phải Cloudinary | Hiện `message` của server |
+| 400 | 9459 | `CHAT_MESSAGE_TOO_LONG` | Nội dung quá 2000 ký tự | Chặn từ client |
+| 404 | 9460 | `CHAT_MESSAGE_NOT_FOUND` | Tin không tồn tại (hoặc tin trả lời ở hội thoại khác) | Toast lỗi |
+| 403 | 9461 | `CHAT_MESSAGE_FORBIDDEN` | Sửa/thu hồi tin của người khác | Ẩn thao tác với tin không phải của mình |
+| 400 | 9462 | `CHAT_MESSAGE_NOT_EDITABLE` | Tin đã thu hồi hoặc là tin hệ thống | Ẩn thao tác |
+| 403 | 9463 | `CHAT_GROUP_FORBIDDEN` | Không phải quản trị nhóm | Ẩn nút đổi tên/thêm/xóa |
+| 400 | 9464 | `CHAT_GROUP_INVALID` | Thiếu tên, ít hơn 3 người, quá 100 người, hoặc có người không được thêm | Hiện `message` của server |
+| 400 | 9465 | `CHAT_NOT_A_GROUP` | Gọi API nhóm với hội thoại 1-1 | — |
+| 403 | 9466 | `CHAT_GROUP_CREATE_FORBIDDEN` | Học viên tạo nhóm | Ẩn nút tạo nhóm với học viên |
