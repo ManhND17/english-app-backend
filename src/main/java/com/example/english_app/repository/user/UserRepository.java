@@ -62,12 +62,18 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT u FROM User u WHERE u.deletedAt IS NULL AND " +
             "(:role IS NULL OR u.role = :role) AND " +
+            "(:isActive IS NULL OR u.isActive = :isActive) AND " +
             "(:keyword IS NULL OR " +
             "CAST(u.id AS string) LIKE CONCAT('%', CAST(:keyword AS String), '%') OR " +
             "LOWER(u.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%')) OR " +
             "LOWER(u.email) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%')) OR " +
             "LOWER(u.phone) LIKE LOWER(CONCAT('%', CAST(:keyword AS String), '%')))")
-    Page<User> searchUsers(@Param("keyword") String keyword, @Param("role") Role role, Pageable pageable);
+    Page<User> searchUsers(@Param("keyword") String keyword, @Param("role") Role role,
+            @Param("isActive") Boolean isActive, Pageable pageable);
+
+    /** One row per (role, isActive) pair of non-deleted accounts: {role, isActive, count}. */
+    @Query("SELECT u.role, u.isActive, COUNT(u) FROM User u WHERE u.deletedAt IS NULL GROUP BY u.role, u.isActive")
+    List<Object[]> countByRoleAndActive();
 
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL AND " +
             "(:keyword IS NULL OR " +

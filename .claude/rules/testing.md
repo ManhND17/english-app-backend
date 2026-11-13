@@ -22,4 +22,4 @@ paths:
 | Response DTO mobile dùng | Contract test field quan trọng |
 
 - Chạy `./mvnw test -Dtest=<Class>` cho class liên quan trước khi báo hoàn thành; báo trung thực nếu không chạy được.
-- CI hiện build với `-DskipTests` — vì vậy test phải được chạy local trước khi push.
+- CI chạy `mvn verify` (test + Checkstyle) cho PR vào `main` và trước khi deploy; vẫn chạy test liên quan ở local trước khi push.

@@ -2,6 +2,7 @@ package com.example.english_app.service.user;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -13,6 +14,7 @@ import com.example.english_app.dto.request.UserCreateRequest;
 import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.dto.response.UserStatsResponse;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -31,6 +33,9 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class AdminUserService {
+    /** Columns the admin list may be sorted by; anything else would fail inside the JPQL query as a 500. */
+    private static final Set<String> SORTABLE_COLUMNS = Set.of("id", "fullName", "email", "createdAt");
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final CourseRepository courseRepository;
@@ -41,10 +46,61 @@ public class AdminUserService {
     private final NotificationService notificationService;
     private final StoredFileStore storedFileStore;
 
-    public PageResponse<UserResponse> getUsers(String keyword, Role role, Pageable pageable) {
-        Page<User> userPage = userRepository.searchUsers(keyword, role, pageable);
+    public PageResponse<UserResponse> getUsers(String keyword, Role role, Boolean isActive, Pageable pageable) {
+        for (var order : pageable.getSort()) {
+            if (!SORTABLE_COLUMNS.contains(order.getProperty())) {
+                throw ErrorCode.INVALID_REQUEST.toException();
+            }
+        }
+        String normalizedKeyword = keyword == null || keyword.isBlank() ? null : keyword.trim();
+        Page<User> userPage = userRepository.searchUsers(normalizedKeyword, role, isActive, pageable);
 
         return PageResponse.of(userPage.map(this::toUserResponse));
+    }
+
+    public UserStatsResponse getStats() {
+        long admins = 0;
+        long teachers = 0;
+        long students = 0;
+        long locked = 0;
+        for (Object[] row : userRepository.countByRoleAndActive()) {
+            Role role = (Role) row[0];
+            boolean active = Boolean.TRUE.equals(row[1]);
+            long count = ((Number) row[2]).longValue();
+            switch (role) {
+                case ADMIN -> admins += count;
+                case TEACHER -> teachers += count;
+                case STUDENT -> students += count;
+            }
+            if (!active) {
+                locked += count;
+            }
+        }
+        return UserStatsResponse.builder()
+                .total(admins + teachers + students)
+                .admins(admins)
+                .teachers(teachers)
+                .students(students)
+                .locked(locked)
+                .build();
+    }
+
+    @Transactional
+    public void resetPassword(Long id, String newPassword, Long actorId) {
+        if (actorId == null) {
+            throw ErrorCode.UNAUTHORIZED.toException();
+        }
+        if (id.equals(actorId)) {
+            throw ErrorCode.CANNOT_RESET_OWN_PASSWORD.toException();
+        }
+        User user = findActiveUserForUpdate(id);
+        if (AuthProvider.GOOGLE.equals(user.getProvider())) {
+            throw ErrorCode.GOOGLE_PASSWORD_RESET_NOT_ALLOWED.toException();
+        }
+        user.setPassword(passwordEncoder.encode(newPassword));
+        // Whoever knew the old password (or holds a session) is signed out.
+        user.revokeTokens();
+        userRepository.saveAndFlush(user);
     }
 
     @Transactional
@@ -112,10 +168,15 @@ public class AdminUserService {
         String previousAvatarUrl = user.getAvatarUrl();
 
         if (request.getFullName() != null) {
-            user.setFullName(request.getFullName());
+            String fullName = request.getFullName().trim();
+            if (fullName.length() < 2) {
+                throw ErrorCode.INVALID_REQUEST.toException();
+            }
+            user.setFullName(fullName);
         }
         if (request.getPhone() != null) {
-            user.setPhone(request.getPhone());
+            String phone = request.getPhone().trim();
+            user.setPhone(phone.isEmpty() ? null : phone);
         }
         if (request.getAvatarUrl() != null) {
             applyAvatarUpdate(user, request.getAvatarUrl(), actorId);
