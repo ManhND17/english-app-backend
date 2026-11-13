@@ -18,11 +18,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.example.english_app.dto.request.UserCreateRequest;
 import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.dto.response.UserStatsResponse;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -371,5 +375,137 @@ class AdminUserServiceTest {
 
         assertThat(response.getIsActive()).isFalse();
         assertThat(user.getTokenVersion()).isEqualTo(6);
+    }
+
+    @Test
+    void updateUserTrimsNameAndClearsBlankPhone() {
+        User user = User.builder().id(2L).role(Role.TEACHER).isActive(true).fullName("Old").phone("0912345678").build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
+        when(userRepository.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
+        updateRequest.setFullName("  New Name  ");
+        updateRequest.setPhone("");
+
+        UserResponse response = adminUserService.updateUser(2L, updateRequest, 1L);
+
+        assertThat(response.getFullName()).isEqualTo("New Name");
+        assertThat(response.getPhone()).isNull();
+    }
+
+    @Test
+    void updateUserRejectsNameThatIsTooShortAfterTrimming() {
+        User user = User.builder().id(2L).role(Role.TEACHER).isActive(true).fullName("Old").build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
+
+        UserUpdateRequest updateRequest = new UserUpdateRequest();
+        updateRequest.setFullName(" a ");
+
+        assertThatThrownBy(() -> adminUserService.updateUser(2L, updateRequest, 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_REQUEST);
+        assertThat(user.getFullName()).isEqualTo("Old");
+    }
+
+    @Test
+    void updateRequestValidationRejectsBlankNameAndBadPhoneButAllowsBlankPhone() {
+        Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+
+        UserUpdateRequest blankName = new UserUpdateRequest();
+        blankName.setFullName("   ");
+        assertThat(validator.validate(blankName)).isNotEmpty();
+
+        UserUpdateRequest badPhone = new UserUpdateRequest();
+        badPhone.setPhone("12345");
+        assertThat(validator.validate(badPhone)).isNotEmpty();
+
+        UserUpdateRequest clearPhone = new UserUpdateRequest();
+        clearPhone.setPhone("");
+        assertThat(validator.validate(clearPhone)).isEmpty();
+    }
+
+    @Test
+    void getUsersPassesStatusFilterAndTreatsBlankKeywordAsNone() {
+        PageRequest pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt"));
+        when(userRepository.searchUsers(null, Role.TEACHER, false, pageable)).thenReturn(Page.empty(pageable));
+
+        adminUserService.getUsers("   ", Role.TEACHER, false, pageable);
+
+        verify(userRepository).searchUsers(null, Role.TEACHER, false, pageable);
+    }
+
+    @Test
+    void getUsersRejectsUnknownSortColumn() {
+        PageRequest pageable = PageRequest.of(0, 10, Sort.by("password"));
+
+        assertThatThrownBy(() -> adminUserService.getUsers(null, null, null, pageable))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_REQUEST);
+        verify(userRepository, never()).searchUsers(any(), any(), any(), any());
+    }
+
+    @Test
+    void getStatsCountsRolesAndLockedAccounts() {
+        when(userRepository.countByRoleAndActive()).thenReturn(List.of(
+                new Object[] { Role.ADMIN, true, 2L },
+                new Object[] { Role.TEACHER, true, 5L },
+                new Object[] { Role.TEACHER, false, 1L },
+                new Object[] { Role.STUDENT, true, 40L },
+                new Object[] { Role.STUDENT, false, 3L }));
+
+        UserStatsResponse stats = adminUserService.getStats();
+
+        assertThat(stats.getTotal()).isEqualTo(51);
+        assertThat(stats.getAdmins()).isEqualTo(2);
+        assertThat(stats.getTeachers()).isEqualTo(6);
+        assertThat(stats.getStudents()).isEqualTo(43);
+        assertThat(stats.getLocked()).isEqualTo(4);
+    }
+
+    @Test
+    void resetPasswordEncodesNewPasswordAndRevokesTokens() {
+        User user = User.builder().id(2L).role(Role.STUDENT).isActive(true).provider(AuthProvider.LOCAL)
+                .password("old-hash").tokenVersion(3).build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("NewSecret1!")).thenReturn("new-hash");
+
+        adminUserService.resetPassword(2L, "NewSecret1!", 1L);
+
+        assertThat(user.getPassword()).isEqualTo("new-hash");
+        assertThat(user.getTokenVersion()).isEqualTo(4);
+        verify(userRepository).saveAndFlush(user);
+    }
+
+    @Test
+    void resetPasswordRejectsOwnAccount() {
+        assertThatThrownBy(() -> adminUserService.resetPassword(1L, "NewSecret1!", 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.CANNOT_RESET_OWN_PASSWORD);
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void resetPasswordRejectsGoogleAccount() {
+        User user = User.builder().id(2L).role(Role.STUDENT).isActive(true).provider(AuthProvider.GOOGLE).build();
+        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(user));
+
+        assertThatThrownBy(() -> adminUserService.resetPassword(2L, "NewSecret1!", 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.GOOGLE_PASSWORD_RESET_NOT_ALLOWED);
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void resetPasswordRejectsMissingAccount() {
+        when(userRepository.findByIdForUpdate(9L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> adminUserService.resetPassword(9L, "NewSecret1!", 1L))
+                .isInstanceOf(AppException.class)
+                .extracting(error -> ((AppException) error).getErrorCode())
+                .isEqualTo(ErrorCode.USER_NOT_FOUND);
     }
 }

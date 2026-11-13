@@ -35,6 +35,7 @@ public enum ErrorCode {
     CANNOT_LOCK_OWN_ACCOUNT(2008, "Không thể tự khóa tài khoản đang đăng nhập", HttpStatus.CONFLICT),
     CANNOT_DEMOTE_LAST_ADMIN(2009, "Không thể hạ quyền quản trị viên duy nhất đang hoạt động", HttpStatus.CONFLICT),
     CANNOT_DEACTIVATE_LAST_ADMIN(2010, "Không thể khóa quản trị viên duy nhất đang hoạt động", HttpStatus.CONFLICT),
+    CANNOT_RESET_OWN_PASSWORD(2011, "Không thể đặt lại mật khẩu của chính mình tại đây, hãy dùng chức năng đổi mật khẩu", HttpStatus.CONFLICT),
 
     // Permissions & Content Review
     PERMISSION_DENIED(2101, "Bạn không có quyền thực hiện hành động này", HttpStatus.FORBIDDEN),

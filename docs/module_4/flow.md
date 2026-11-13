@@ -185,8 +185,10 @@ sequenceDiagram
 ```
 
 ### 📦 Đặc tả API tương ứng (AdminUserController)
-- **`GET /api/v1/admin/users`**: Lấy danh sách toàn bộ User (Có phân trang, lọc theo `role`).
+- **`GET /api/v1/admin/users`**: Lấy danh sách User (phân trang; lọc `role`, `isActive`, `keyword` theo tên/email/SĐT/ID; `sort` chỉ nhận `id`, `fullName`, `email`, `createdAt`, sai cột trả 4001).
+- **`GET /api/v1/admin/users/stats`**: Số lượng toàn hệ thống `{ total, admins, teachers, students, locked }` (không tính tài khoản đã xóa).
 - **`POST /api/v1/admin/users`**: Tạo thủ công tài khoản (Thường dùng cấp tài khoản Teacher).
-- **`PUT /api/v1/admin/users/{id}`**: Sửa thông tin User.
+- **`PUT /api/v1/admin/users/{id}`**: Sửa thông tin User (tên được trim, tối thiểu 2 ký tự; `phone` rỗng = xóa số, bỏ trống = giữ nguyên).
+- **`POST /api/v1/admin/users/{id}/reset-password`**: Admin đặt mật khẩu mới `{ newPassword }` và thu hồi mọi phiên đăng nhập. Chặn tự đặt cho mình (2011) và tài khoản Google (3002).
 - **`PATCH /api/v1/admin/users/{id}/activate`**: Mở khóa tài khoản.
 - **`PATCH /api/v1/admin/users/{id}/deactivate`**: Khóa tài khoản.

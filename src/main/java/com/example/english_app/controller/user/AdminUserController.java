@@ -9,11 +9,13 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
+import com.example.english_app.dto.request.AdminResetPasswordRequest;
 import com.example.english_app.dto.request.UserCreateRequest;
 import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.UserResponse;
+import com.example.english_app.dto.response.UserStatsResponse;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
@@ -38,9 +40,28 @@ public class AdminUserController {
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> getUsers(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Role role,
+            @RequestParam(required = false) Boolean isActive,
             @PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok(
-                ApiResponse.success(adminUserService.getUsers(keyword, role, pageable)));
+                ApiResponse.success(adminUserService.getUsers(keyword, role, isActive, pageable)));
+    }
+
+    @Operation(summary = "Thống kê số lượng user theo vai trò và trạng thái")
+    @GetMapping("/stats")
+    public ResponseEntity<ApiResponse<UserStatsResponse>> getStats() {
+        return ResponseEntity.ok(ApiResponse.success(adminUserService.getStats()));
+    }
+
+    @Operation(summary = "Đặt lại mật khẩu cho user",
+            description = "Admin tự nhập mật khẩu mới và gửi cho người dùng; mọi phiên đăng nhập cũ bị thu hồi. "
+                    + "Chặn khi tự đặt cho mình (2011) hoặc tài khoản Google (3002)")
+    @PostMapping("/{id}/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(
+            @PathVariable Long id,
+            @Valid @RequestBody AdminResetPasswordRequest request,
+            Authentication authentication) {
+        adminUserService.resetPassword(id, request.getNewPassword(), getActorId(authentication));
+        return ResponseEntity.ok(ApiResponse.success(null));
     }
 
     @Operation(summary = "Tạo mới user")
