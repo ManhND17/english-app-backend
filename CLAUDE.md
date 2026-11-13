@@ -14,6 +14,7 @@ docker compose up -d postgres redis         # DB 5433, Redis 6379
 ./mvnw test                                  # toàn bộ test
 ./mvnw test -Dtest=TeacherCourseAuthorizationContractTest   # một class
 ./mvnw -q compile                            # kiểm tra biên dịch nhanh
+./mvnw checkstyle:check@comment-policy      # Checkstyle: TODO/FIXME, thụt lề comment (cũng chạy trong mvn verify)
 ```
 Swagger: `http://localhost:8080/swagger-ui.html`.
 
@@ -35,7 +36,11 @@ Swagger: `http://localhost:8080/swagger-ui.html`.
 - Thời gian nghiệp vụ theo `AppTimeZone` (Asia/Ho_Chi_Minh).
 - Không hardcode ngưỡng/URL/timeout/secret → `*Properties` + biến môi trường.
 - Message hiển thị cho người dùng: tiếng Việt. Tên định danh code, log, Javadoc: tiếng Anh.
-- Comment: chỉ giải thích **vì sao**, không lặp lại code, không Javadoc cho getter/DTO, không ghi lịch sử thay đổi (xem `.claude/rules/comments.md`).
+- Comment: **mặc định không viết**; chỉ giải thích vì sao hoặc cảnh báo bẫy, không bắt chước mật độ comment của code cũ (xem `.claude/rules/comments.md`).
+
+## Git
+- Commit message viết tiếng Anh, theo Conventional Commits: `feat|fix|refactor|test|docs|chore(scope): short description` (ví dụ `fix(auth): reject expired OTP`); mỗi commit một mục đích.
+- `main` là nhánh triển khai, chỉ merge qua PR khi CI xanh. Commit/push chỉ khi người dùng yêu cầu.
 
 ## Bí mật — KHÔNG đọc, in, commit
 `src/main/resources/firebase-adminsdk.json`, `application-local.yaml`, `application-prod.yaml`, `.env*`. `application.yaml` chỉ chứa `${ENV_VAR}`.

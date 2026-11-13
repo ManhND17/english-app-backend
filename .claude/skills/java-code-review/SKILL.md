@@ -34,7 +34,7 @@ Các quy tắc review bắt buộc
 - Ưu tiên phương thức ngắn, một trách nhiệm rõ ràng, đặt tên dễ hiểu, early return, luồng xử lý trực tiếp và xử lý lỗi minh bạch.
 - Tránh lồng điều kiện quá sâu, side effect khó nhận biết, lạm dụng Stream, one-liner khó đọc và comment thừa.
 - Khi refactor phải giữ nguyên hành vi quan sát được, trừ khi có yêu cầu thay đổi nghiệp vụ.
-- Comment thừa: Javadoc lặp lại tên method/field, comment mô tả lại dòng code, comment ghi lịch sử ("added for...", "fixed..."), block ngăn cách, code bị comment ra. Chỉ giữ comment giải thích lý do (xem .claude/rules/comments.md). Chỉ xét comment do diff thêm vào; không yêu cầu dọn comment cũ ngoài phạm vi.
+- Comment thừa: Javadoc lặp lại tên method/field, comment mô tả lại dòng code, comment ghi lịch sử ("added for...", "fixed..."), block ngăn cách, code bị comment ra. Chỉ giữ comment giải thích lý do (xem .claude/rules/comments.md). Chỉ xét comment do diff thêm vào; không yêu cầu dọn comment cũ ngoài phạm vi. Với mỗi comment mới tự hỏi "bỏ đi thì người đọc có mất thông tin không?"; nếu không thì yêu cầu xóa.
 6. Hiệu năng và khả năng mở rộng
 - Kiểm tra N+1 Query, số lượng truy vấn, index, phân trang, streaming, collection quá lớn trong RAM, cấp phát đối tượng không cần thiết, chi phí serialization và batch processing.
 - Review phạm vi transaction, lock contention, advisory lock key, deadlock, timeout, retry, connection pool và hành vi khi chạy nhiều node.
