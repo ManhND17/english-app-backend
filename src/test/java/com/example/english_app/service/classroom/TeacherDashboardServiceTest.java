@@ -5,6 +5,7 @@ import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskReason;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskStudent;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RiskSignal;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreBucket;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.SkillSummary;
@@ -230,6 +231,40 @@ class TeacherDashboardServiceTest {
         assertThat(distribution.to()).isEqualTo(day.minusDays(3));
         assertThat(distribution.submissions()).isEqualTo(2);
         assertThat(distribution.average()).isEqualTo(65);
+    }
+
+    @Test
+    void atRiskListsEveryReasonOfAStudentWorstFirstWithTheLastDayOfStudy() {
+        when(enrollments.findActiveInCourses(anyCollection())).thenReturn(List.of(enrollment(11L, "An", NOW.minusDays(60))));
+        when(plans.currentPlans(anyCollection())).thenReturn(Map.of());
+        LocalDate lastDay = NOW.toLocalDate().minusDays(9);
+        when(dailyActivity.findLastActiveDays(anyCollection())).thenReturn(List.of(new LastActiveDay(11L, lastDay)));
+        when(submissions.findGradedScores(anyCollection(), any())).thenReturn(List.of(
+                graded(11L, ModuleType.VOCABULARY, 30, NOW.minusDays(12)),
+                graded(11L, ModuleType.VOCABULARY, 40, NOW.minusDays(11))));
+
+        List<AtRiskStudent> flagged = service.atRiskStudents(TEACHER, 5, NOW);
+
+        assertThat(flagged).hasSize(1);
+        AtRiskStudent an = flagged.get(0);
+        assertThat(an.reason()).isEqualTo(AtRiskReason.INACTIVE);
+        assertThat(an.reasons()).extracting(RiskSignal::reason)
+                .containsExactly(AtRiskReason.INACTIVE, AtRiskReason.LOW_SCORE);
+        assertThat(an.reasons().get(1).value()).isEqualTo(35);
+        assertThat(an.reasons().get(1).courseName()).isEqualTo("IELTS 5.0");
+        assertThat(an.lastActiveOn()).isEqualTo(lastDay);
+    }
+
+    @Test
+    void aScopeNarrowsToOneOwnCourseAndIsEmptyForSomeoneElses() {
+        Course other = Course.builder().id(2L).name("TOEIC").build();
+        when(courses.findByTeacherIdOrderByIdAsc(TEACHER)).thenReturn(List.of(course, other));
+        when(enrollments.findActiveInCourses(List.of(2L))).thenReturn(List.of());
+
+        assertThat(service.scope(TEACHER, 2L).courseIds()).containsExactly(2L);
+        assertThat(service.scope(TEACHER, 99L).courseIds()).isEmpty();
+        assertThat(service.scope(TEACHER, null).courseIds()).containsExactly(1L, 2L);
+        verify(enrollments, never()).findActiveInCourses(List.of());
     }
 
     private CourseStudent enrollment(long studentId, String name, LocalDateTime joinedAt) {

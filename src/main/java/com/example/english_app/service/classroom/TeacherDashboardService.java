@@ -8,6 +8,7 @@ import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.FinalResult;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.PhonemeWeakness;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RiskSignal;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreBucket;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.SkillSummary;
@@ -90,13 +91,24 @@ public class TeacherDashboardService {
      * most panels start from, read once when the overview loads them all.
      */
     public record Scope(List<Course> courses, List<Long> courseIds, List<CourseStudent> activeEnrollments) {
-        Set<Long> activeStudentIds() {
+        public Set<Long> activeStudentIds() {
             return activeEnrollments.stream().map(cs -> cs.getStudent().getId()).collect(Collectors.toSet());
         }
     }
 
     public Scope scope(Long teacherId) {
+        return scope(teacherId, null);
+    }
+
+    /**
+     * Narrowed to one course when {@code courseId} is set; a course the teacher does not run gives an empty scope, so
+     * ids cannot be probed.
+     */
+    public Scope scope(Long teacherId, Long courseId) {
         List<Course> courses = courseRepository.findByTeacherIdOrderByIdAsc(teacherId);
+        if (courseId != null) {
+            courses = courses.stream().filter(course -> courseId.equals(course.getId())).toList();
+        }
         List<Long> courseIds = courses.stream().map(Course::getId).toList();
         return new Scope(courses, courseIds,
                 courseIds.isEmpty() ? List.of() : courseStudentRepository.findActiveInCourses(courseIds));
@@ -259,10 +271,25 @@ public class TeacherDashboardService {
     }
 
     /**
-     * Each flagged student once, with their worst reason (AtRiskReason order) and the course it is about;
-     * worst reasons first, then the larger value (more idle days, more late work, lower score).
+     * Each flagged student once, with every reason in every course and the worst of them (AtRiskReason order) up
+     * front; worst reasons first, then the larger value (more idle days, more late work, lower score).
      */
     private List<AtRiskStudent> atRiskStudents(Scope scope, int limit, LocalDateTime now) {
+        Map<Long, List<Flagged>> byStudent = flaggedEnrollments(scope, now).stream()
+                .collect(Collectors.groupingBy(flagged -> flagged.enrollment().getStudent().getId()));
+        return byStudent.values().stream()
+                .map(TeacherDashboardService::merge)
+                .sorted(RISK_ORDER)
+                .limit(clamp(limit))
+                .toList();
+    }
+
+    /** An active enrollment with the reasons it is flagged, and the student's last day of study (null: never). */
+    public record Flagged(CourseStudent enrollment, List<RiskSignal> signals, LocalDate lastActiveOn) {
+    }
+
+    /** Every active enrollment of the scope that has at least one reason to be flagged. */
+    public List<Flagged> flaggedEnrollments(Scope scope, LocalDateTime now) {
         List<Long> courseIds = scope.courseIds();
         List<CourseStudent> enrollments = scope.activeEnrollments();
         if (enrollments.isEmpty()) return List.of();
@@ -285,43 +312,66 @@ public class TeacherDashboardService {
                 .forEach(row -> late.merge(key(row.studentId(), row.courseId()), 1, Integer::sum));
         countMissed(courseIds, enrollments, windowFrom, now, late);
 
-        Map<Long, AtRiskStudent> worst = new HashMap<>();
+        List<Flagged> flagged = new ArrayList<>();
         for (CourseStudent enrollment : enrollments) {
-            AtRiskStudent flagged = flag(enrollment, today, lastActive, plans, scores, late);
-            if (flagged != null) worst.merge(flagged.studentId(), flagged, (a, b) -> RISK_ORDER.compare(a, b) <= 0 ? a : b);
+            List<RiskSignal> signals = signals(enrollment, today, lastActive, plans, scores, late);
+            if (!signals.isEmpty()) {
+                flagged.add(new Flagged(enrollment, signals, lastActive.get(enrollment.getStudent().getId())));
+            }
         }
-        return worst.values().stream().sorted(RISK_ORDER).limit(clamp(limit)).toList();
+        return flagged;
     }
 
+    private static final Comparator<RiskSignal> SIGNAL_ORDER = Comparator
+            .comparing(RiskSignal::reason)
+            .thenComparing(signal -> signal.reason() == AtRiskReason.LOW_SCORE
+                    ? signal.value() : -(signal.value() == null ? 0 : signal.value()));
+
     private static final Comparator<AtRiskStudent> RISK_ORDER = Comparator
-            .comparing(AtRiskStudent::reason)
-            .thenComparing(student -> student.reason() == AtRiskReason.LOW_SCORE
-                    ? student.value() : -(student.value() == null ? 0 : student.value()))
+            .comparing((AtRiskStudent student) -> student.reasons().get(0), SIGNAL_ORDER)
             .thenComparing(AtRiskStudent::fullName, Comparator.nullsLast(Comparator.naturalOrder()));
 
-    private AtRiskStudent flag(CourseStudent enrollment, LocalDate today, Map<Long, LocalDate> lastActive,
+    private static AtRiskStudent merge(List<Flagged> flagged) {
+        CourseStudent enrollment = flagged.get(0).enrollment();
+        List<RiskSignal> signals = flagged.stream().flatMap(f -> f.signals().stream()).sorted(SIGNAL_ORDER).toList();
+        RiskSignal worst = signals.get(0);
+        return new AtRiskStudent(enrollment.getStudent().getId(), enrollment.getStudent().getFullName(),
+                enrollment.getStudent().getAvatarUrl(), worst.courseId(), worst.courseName(), worst.reason(),
+                worst.value(), signals, flagged.get(0).lastActiveOn());
+    }
+
+    /**
+     * A plan that no longer covers the course is the only reason given, as the others follow from it; otherwise
+     * idleness, late or missed work and a low average are all reported.
+     */
+    private List<RiskSignal> signals(CourseStudent enrollment, LocalDate today, Map<Long, LocalDate> lastActive,
             Map<Long, PlanName> plans, Map<String, double[]> scores, Map<String, Integer> late) {
         Long studentId = enrollment.getStudent().getId();
         Course course = enrollment.getCourse();
         PlanName required = course.getRequiredPlan() == null ? PlanName.BASIC : course.getRequiredPlan();
         if (!plans.getOrDefault(studentId, PlanName.BASIC).covers(required)) {
-            return atRisk(enrollment, AtRiskReason.NO_PLAN, null);
+            return List.of(signal(course, AtRiskReason.NO_PLAN, null));
         }
+        List<RiskSignal> signals = new ArrayList<>();
         LocalDate since = lastActive.getOrDefault(studentId, enrollment.getJoinedAt().toLocalDate());
         long idle = ChronoUnit.DAYS.between(since, today);
         if (idle >= INACTIVE_DAYS) {
-            return atRisk(enrollment, AtRiskReason.INACTIVE, (int) idle);
+            signals.add(signal(course, AtRiskReason.INACTIVE, (int) idle));
         }
         String key = key(studentId, course.getId());
         int lateCount = late.getOrDefault(key, 0);
         if (lateCount >= LATE_THRESHOLD) {
-            return atRisk(enrollment, AtRiskReason.LATE_SUBMISSIONS, lateCount);
+            signals.add(signal(course, AtRiskReason.LATE_SUBMISSIONS, lateCount));
         }
         double[] score = scores.get(key);
         if (score != null && score[1] >= MIN_GRADED_FOR_LOW_SCORE && score[0] / score[1] < LOW_SCORE) {
-            return atRisk(enrollment, AtRiskReason.LOW_SCORE, (int) Math.round(score[0] / score[1]));
+            signals.add(signal(course, AtRiskReason.LOW_SCORE, (int) Math.round(score[0] / score[1])));
         }
-        return null;
+        return signals;
+    }
+
+    private static RiskSignal signal(Course course, AtRiskReason reason, Integer value) {
+        return new RiskSignal(reason, value, course.getId(), course.getName());
     }
 
     /** Adds to {@code late} the assignments past their deadline in the window that a student never submitted. */
@@ -379,10 +429,12 @@ public class TeacherDashboardService {
 
     /** The latest final assessments of the teacher's active students. */
     public List<FinalResult> recentFinalAssessments(Long teacherId, int limit) {
-        List<Long> courseIds = courseIds(teacherId);
-        if (courseIds.isEmpty()) return List.of();
+        return recentFinalAssessments(scope(teacherId), limit);
+    }
+
+    public List<FinalResult> recentFinalAssessments(Scope scope, int limit) {
         Map<Long, CourseStudent> byStudent = new HashMap<>();
-        courseStudentRepository.findActiveInCourses(courseIds).forEach(cs -> byStudent.putIfAbsent(cs.getStudent().getId(), cs));
+        scope.activeEnrollments().forEach(cs -> byStudent.putIfAbsent(cs.getStudent().getId(), cs));
         if (byStudent.isEmpty()) return List.of();
         return assessmentRepository.findByStudentIdInOrderByCompletedAtDesc(byStudent.keySet(), PageRequest.of(0, clamp(limit)))
                 .stream()
@@ -398,13 +450,16 @@ public class TeacherDashboardService {
     }
 
     public CommonMistakes commonMistakes(Long teacherId) {
-        return commonMistakes(teacherId, LocalDateTime.now());
+        return commonMistakes(scope(teacherId), LocalDateTime.now());
+    }
+
+    public CommonMistakes commonMistakes(Scope scope) {
+        return commonMistakes(scope, LocalDateTime.now());
     }
 
     /** The most missed words (all time) and the weakest sounds with enough practice (last 30 days). */
-    CommonMistakes commonMistakes(Long teacherId, LocalDateTime now) {
-        List<Long> courseIds = courseIds(teacherId);
-        Set<Long> students = courseIds.isEmpty() ? Set.of() : activeStudentIds(courseIds);
+    CommonMistakes commonMistakes(Scope scope, LocalDateTime now) {
+        Set<Long> students = scope.activeStudentIds();
         if (students.isEmpty()) return new CommonMistakes(List.of(), List.of());
         Pageable top = PageRequest.of(0, MISTAKES_LIMIT);
         List<WordMistake> words = vocabularyProgressRepository.findMostMissedWords(students, top).stream()
@@ -421,18 +476,6 @@ public class TeacherDashboardService {
 
     private List<Long> courseIds(Long teacherId) {
         return courseRepository.findByTeacherIdOrderByIdAsc(teacherId).stream().map(Course::getId).toList();
-    }
-
-    private Set<Long> activeStudentIds(List<Long> courseIds) {
-        return courseStudentRepository.findActiveInCourses(courseIds).stream()
-                .map(cs -> cs.getStudent().getId())
-                .collect(Collectors.toSet());
-    }
-
-    private static AtRiskStudent atRisk(CourseStudent enrollment, AtRiskReason reason, Integer value) {
-        return new AtRiskStudent(enrollment.getStudent().getId(), enrollment.getStudent().getFullName(),
-                enrollment.getStudent().getAvatarUrl(), enrollment.getCourse().getId(), enrollment.getCourse().getName(),
-                reason, value);
     }
 
     private static RecentActivity feed(ActivityType type, SubmissionEvent row) {

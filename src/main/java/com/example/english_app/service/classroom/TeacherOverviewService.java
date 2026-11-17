@@ -23,8 +23,8 @@ public class TeacherOverviewService {
     private final TeacherDashboardService dashboardService;
     private final TeacherCourseSummaryService courseSummaryService;
 
-    public Overview overview(Long teacherId, int activityDays, int atRiskLimit, int feedLimit) {
-        Scope scope = dashboardService.scope(teacherId);
+    public Overview overview(Long teacherId, Long courseId, int activityDays, int atRiskLimit, int feedLimit) {
+        Scope scope = dashboardService.scope(teacherId, courseId);
         List<String> failed = new ArrayList<>();
         return new Overview(
                 section("courses", () -> courseSummaryService.courseSummaries(scope), failed),
