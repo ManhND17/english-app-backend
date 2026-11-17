@@ -5,12 +5,15 @@ import com.example.english_app.dto.request.subscription.GrantSubscriptionRequest
 import com.example.english_app.dto.response.subscription.AdminSubscriptionResponse;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
+import com.example.english_app.entity.enums.StoreEnvironment;
+import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.entity.subscription.UserSubscription;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.subscription.PaymentTransactionRepository;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
@@ -23,6 +26,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -30,6 +34,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -46,8 +51,9 @@ class AdminSubscriptionServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final NotificationOutboxService outbox = mock(NotificationOutboxService.class);
     private final EnrollmentLifecycleService enrollmentLifecycle = mock(EnrollmentLifecycleService.class);
-    private final AdminSubscriptionService service =
-            new AdminSubscriptionService(subscriptions, plans, stores, payments, users, outbox, enrollmentLifecycle);
+    private final StudentDailyActivityRepository activity = mock(StudentDailyActivityRepository.class);
+    private final AdminSubscriptionService service = new AdminSubscriptionService(subscriptions, plans, stores,
+            payments, users, activity, outbox, enrollmentLifecycle);
 
     private final User learner = User.builder().id(7L).fullName("Lan").email("lan@example.com").role(Role.STUDENT).build();
     private final SubscriptionPlan premium = SubscriptionPlan.builder().id(2L).name(PlanName.PREMIUM)
@@ -108,14 +114,45 @@ class AdminSubscriptionServiceTest {
     void anActiveRowPastItsEndIsListedAsExpiredWithItsSource() {
         UserSubscription ended = running();
         ended.setEndDate(LocalDateTime.now().minusDays(1));
-        when(subscriptions.searchForAdmin(any(), any(), any(), any(), any()))
-                .thenReturn(new PageImpl<>(List.of(ended), PageRequest.of(0, 20), 1));
-        when(stores.findLinkedUserSubscriptionIds(List.of(5L))).thenReturn(List.of(5L));
+        when(subscriptions.searchForAdmin(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(),
+                any())).thenReturn(new PageImpl<>(List.of(ended), PageRequest.of(0, 20), 1));
+        when(stores.findListInfo(List.of(5L))).thenReturn(List.of(new StoreSubscriptionRepository.ListInfo(
+                5L, false, StoreSubscriptionState.CANCELED, StoreEnvironment.SANDBOX)));
+        LocalDate studied = LocalDate.now().minusDays(9);
+        when(activity.findLastActiveDays(List.of(7L)))
+                .thenReturn(List.of(new StudentDailyActivityRepository.LastActiveDay(7L, studied)));
 
-        AdminSubscriptionResponse row = service.list(null, null, null, PageRequest.of(0, 20)).getContent().getFirst();
+        AdminSubscriptionResponse row = service.list(filter(null), PageRequest.of(0, 20)).getContent().getFirst();
 
         assertThat(row.state()).isEqualTo("EXPIRED");
         assertThat(row.source()).isEqualTo("GOOGLE_PLAY");
+        assertThat(row.autoRenewing()).isFalse();
+        assertThat(row.storeState()).isEqualTo("CANCELED");
+        assertThat(row.sandbox()).isTrue();
+        assertThat(row.lastActiveOn()).isEqualTo(studied);
+    }
+
+    @Test
+    void anUnknownQuickFilterIsRefused() {
+        assertThatThrownBy(() -> service.list(filter("EVERYTHING"), PageRequest.of(0, 20)))
+                .isInstanceOf(AppException.class);
+    }
+
+    @Test
+    void theStartDaysBecomeAHalfOpenRangeAndTheQuickFilterIsPassedOn() {
+        when(subscriptions.searchForAdmin(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(),
+                any())).thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
+
+        service.list(new AdminSubscriptionService.Filter(" lan ", null, null, LocalDate.of(2026, 11, 1),
+                LocalDate.of(2026, 11, 30), "NO_RENEW", false), PageRequest.of(0, 20));
+
+        verify(subscriptions).searchForAdmin(eq("lan"), eq(null), eq(null), any(),
+                eq(LocalDate.of(2026, 11, 1).atStartOfDay()), eq(LocalDate.of(2026, 12, 1).atStartOfDay()),
+                eq(false), eq("NO_RENEW"), any(), any(), any());
+    }
+
+    private static AdminSubscriptionService.Filter filter(String flag) {
+        return new AdminSubscriptionService.Filter(null, null, null, null, null, flag, true);
     }
 
     private UserSubscription running() {

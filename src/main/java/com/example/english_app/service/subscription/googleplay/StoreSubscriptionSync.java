@@ -3,9 +3,11 @@ package com.example.english_app.service.subscription.googleplay;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.StoreEnvironment;
+import com.example.english_app.entity.enums.StoreOrderKind;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.StoreNotification;
+import com.example.english_app.entity.subscription.StoreOrder;
 import com.example.english_app.entity.subscription.StoreSubscription;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.entity.subscription.UserSubscription;
@@ -13,6 +15,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.subscription.StoreNotificationRepository;
+import com.example.english_app.repository.subscription.StoreOrderRepository;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
@@ -41,6 +44,7 @@ public class StoreSubscriptionSync {
 
     private final StoreSubscriptionRepository storeSubscriptionRepository;
     private final StoreNotificationRepository storeNotificationRepository;
+    private final StoreOrderRepository storeOrderRepository;
     private final UserSubscriptionRepository userSubscriptionRepository;
     private final SubscriptionPlanRepository planRepository;
     private final UserRepository userRepository;
@@ -95,8 +99,9 @@ public class StoreSubscriptionSync {
         boolean wasTokenActive = subscription.getUserSubscription() != null
                 && subscription.getUserSubscription().getStatus() == SubscriptionStatus.ACTIVE;
         var previousTokenPlan = subscription.getPlan() != null ? subscription.getPlan().getName() : null;
+        String previousOrderId = subscription.getLatestOrderId();
 
-        replaceLinkedToken(userId, purchase.linkedPurchaseToken());
+        SubscriptionPlan replacedPlan = replaceLinkedToken(userId, purchase.linkedPurchaseToken());
 
         StoreSubscriptionState state = revoked || subscription.getState() == StoreSubscriptionState.REVOKED
                 ? StoreSubscriptionState.REVOKED
@@ -113,6 +118,11 @@ public class StoreSubscriptionSync {
         syncEntitlement(subscription, toLocal(purchase.startTime()));
 
         StoreSubscription saved = storeSubscriptionRepository.save(subscription);
+        if (state == StoreSubscriptionState.REVOKED) {
+            markLatestOrderRefunded(saved);
+        } else if (state != StoreSubscriptionState.PENDING) {
+            recordOrder(saved, previousOrderId, replacedPlan);
+        }
         UserSubscription entitlement = saved.getUserSubscription();
         if (entitlement != null) {
             if (entitlement.getStatus() == SubscriptionStatus.ACTIVE
@@ -138,6 +148,7 @@ public class StoreSubscriptionSync {
         found.ifPresent(subscription -> {
             subscription.setState(StoreSubscriptionState.REVOKED);
             syncEntitlement(subscription, null);
+            markLatestOrderRefunded(subscription);
             enrollmentLifecycleService.cancelIneligiblePendingForStudent(subscription.getUser().getId());
             log.info("Google Play subscription revoked: userId={}, product={}",
                     subscription.getUser().getId(), subscription.getProductId());
@@ -163,21 +174,68 @@ public class StoreSubscriptionSync {
         }
     }
 
-    private void replaceLinkedToken(Long userId, String linkedPurchaseToken) {
+    /** Marks the token this purchase replaces as REPLACED and returns its plan, or null when there is none. */
+    private SubscriptionPlan replaceLinkedToken(Long userId, String linkedPurchaseToken) {
         if (linkedPurchaseToken == null) {
+            return null;
+        }
+        StoreSubscription old = storeSubscriptionRepository
+                .findByStoreAndStoreReferenceForUpdate(BillingStore.GOOGLE, linkedPurchaseToken)
+                .orElse(null);
+        if (old == null) {
+            return null;
+        }
+        if (!old.getUser().getId().equals(userId)) {
+            log.warn("Linked purchase token belongs to another user; not replaced: oldUserId={}, userId={}",
+                    old.getUser().getId(), userId);
+            return null;
+        }
+        if (old.getState() != StoreSubscriptionState.REPLACED) {
+            old.setState(StoreSubscriptionState.REPLACED);
+            syncEntitlement(old, null);
+        }
+        return old.getPlan();
+    }
+
+    /** One row per paid order id; the same purchase is synced many times (verify, notifications, reconcile). */
+    private void recordOrder(StoreSubscription subscription, String previousOrderId, SubscriptionPlan replacedPlan) {
+        String orderId = subscription.getLatestOrderId();
+        if (orderId == null || storeOrderRepository.existsByOrderId(orderId)) {
             return;
         }
-        storeSubscriptionRepository.findByStoreAndStoreReferenceForUpdate(BillingStore.GOOGLE, linkedPurchaseToken)
-                .filter(old -> old.getState() != StoreSubscriptionState.REPLACED)
-                .ifPresent(old -> {
-                    if (!old.getUser().getId().equals(userId)) {
-                        log.warn("Linked purchase token belongs to another user; not replaced: oldUserId={}, userId={}",
-                                old.getUser().getId(), userId);
-                        return;
-                    }
-                    old.setState(StoreSubscriptionState.REPLACED);
-                    syncEntitlement(old, null);
-                });
+        storeOrderRepository.save(StoreOrder.builder()
+                .storeSubscription(subscription)
+                .user(subscription.getUser())
+                .plan(subscription.getPlan())
+                .orderId(orderId)
+                .kind(orderKind(subscription.getPlan(), previousOrderId, replacedPlan))
+                .amount(subscription.getPlan().getPrice())
+                .environment(subscription.getEnvironment())
+                .purchasedAt(LocalDateTime.now())
+                .build());
+    }
+
+    static StoreOrderKind orderKind(SubscriptionPlan plan, String previousOrderId, SubscriptionPlan replacedPlan) {
+        if (previousOrderId != null) {
+            return StoreOrderKind.RENEWAL;
+        }
+        if (replacedPlan == null) {
+            return StoreOrderKind.NEW;
+        }
+        int byPrice = plan.getPrice().compareTo(replacedPlan.getPrice());
+        if (byPrice == 0) {
+            return StoreOrderKind.RENEWAL;
+        }
+        return byPrice > 0 ? StoreOrderKind.UPGRADE : StoreOrderKind.DOWNGRADE;
+    }
+
+    private void markLatestOrderRefunded(StoreSubscription subscription) {
+        if (subscription.getId() == null) {
+            return;
+        }
+        storeOrderRepository.findTopByStoreSubscriptionIdOrderByPurchasedAtDescIdDesc(subscription.getId())
+                .filter(order -> order.getRefundedAt() == null)
+                .ifPresent(order -> order.setRefundedAt(LocalDateTime.now()));
     }
 
     /** Mirrors the store state onto the subscription's user_subscriptions row, creating it on first sync. */

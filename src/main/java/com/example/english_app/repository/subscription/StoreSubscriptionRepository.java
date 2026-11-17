@@ -1,6 +1,8 @@
 package com.example.english_app.repository.subscription;
 
 import com.example.english_app.entity.enums.BillingStore;
+import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.subscription.StoreSubscription;
 import jakarta.persistence.LockModeType;
@@ -27,9 +29,33 @@ public interface StoreSubscriptionRepository extends JpaRepository<StoreSubscrip
 
     boolean existsByUserSubscriptionId(Long userSubscriptionId);
 
+    /** The store side of an entitlement in the admin list. */
+    record ListInfo(Long userSubscriptionId, Boolean autoRenewing, StoreSubscriptionState state,
+                    StoreEnvironment environment) {
+    }
+
     /** Of these entitlements, those granted by a store purchase. */
-    @Query("SELECT DISTINCT s.userSubscription.id FROM StoreSubscription s WHERE s.userSubscription.id IN :ids")
-    List<Long> findLinkedUserSubscriptionIds(@Param("ids") Collection<Long> userSubscriptionIds);
+    @Query("SELECT new com.example.english_app.repository.subscription.StoreSubscriptionRepository$ListInfo("
+            + "s.userSubscription.id, s.autoRenewing, s.state, s.environment) FROM StoreSubscription s "
+            + "WHERE s.userSubscription.id IN :ids")
+    List<ListInfo> findListInfo(@Param("ids") Collection<Long> userSubscriptionIds);
+
+    /**
+     * One store purchase for the admin's statistics. {@code startDate}/{@code endDate} are its entitlement's period:
+     * the end moves with every renewal and is cut short by a refund or a plan change.
+     */
+    record InsightRow(Long id, Long userId, PlanName plan, StoreSubscriptionState state, Boolean autoRenewing,
+                      Boolean acknowledged, LocalDateTime expiresAt, LocalDateTime startDate, LocalDateTime endDate,
+                      LocalDateTime createdAt) {
+    }
+
+    /** Every purchase that was paid at least once (not one still waiting for payment). */
+    @Query("SELECT new com.example.english_app.repository.subscription.StoreSubscriptionRepository$InsightRow("
+            + "s.id, s.user.id, s.plan.name, s.state, s.autoRenewing, s.acknowledged, s.expiresAt, "
+            + "us.startDate, us.endDate, s.createdAt) FROM StoreSubscription s LEFT JOIN s.userSubscription us "
+            + "WHERE s.environment IN :environments "
+            + "AND s.state <> com.example.english_app.entity.enums.StoreSubscriptionState.PENDING")
+    List<InsightRow> findForInsights(@Param("environments") Collection<StoreEnvironment> environments);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT s FROM StoreSubscription s WHERE s.store = :store AND s.storeReference = :reference")

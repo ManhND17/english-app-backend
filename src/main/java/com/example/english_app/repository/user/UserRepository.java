@@ -42,6 +42,11 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findActiveStudentsWithPlan(@Param("plans") Collection<PlanName> plans,
             @Param("now") LocalDateTime now);
 
+    /** Students who signed up in [from, to). */
+    @Query("SELECT u.id FROM User u WHERE u.role = com.example.english_app.entity.enums.Role.STUDENT "
+            + "AND u.createdAt >= :from AND u.createdAt < :to")
+    List<Long> findStudentIdsCreatedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     @Query("SELECT COUNT(u) FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
     long countActiveByRole(@Param("role") Role role);
 

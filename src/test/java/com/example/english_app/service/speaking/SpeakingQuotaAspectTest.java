@@ -4,6 +4,7 @@ import com.example.english_app.annotation.RateLimitedAi;
 import com.example.english_app.aspect.RateLimitAspect;
 import com.example.english_app.controller.speaking.SpeakingSessionController;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.repository.subscription.AiLimitHitStore;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;
 import com.example.english_app.service.subscription.AiPlanLimits;
@@ -26,7 +27,8 @@ class SpeakingQuotaAspectTest {
         var plans = mock(AiPlanLimits.class);
         var request = mock(HttpServletRequest.class);
         var identity = mock(SpeakingQuotaIdentity.class);
-        var aspect = new RateLimitAspect(limiter, users, plans, request, identity);
+        var aspect = new RateLimitAspect(limiter, users, plans, request, identity,
+                mock(AiLimitHitStore.class));
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("fake@example.test", "", List.of()));
         when(users.findByEmail("fake@example.test")).thenReturn(Optional.of(User.builder().id(7L).build()));

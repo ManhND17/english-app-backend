@@ -3,8 +3,10 @@ package com.example.english_app.service.subscription.googleplay;
 import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.StoreEnvironment;
+import com.example.english_app.entity.enums.StoreOrderKind;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
+import com.example.english_app.entity.subscription.StoreOrder;
 import com.example.english_app.entity.subscription.StoreSubscription;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.entity.subscription.UserSubscription;
@@ -12,6 +14,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.subscription.StoreNotificationRepository;
+import com.example.english_app.repository.subscription.StoreOrderRepository;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
@@ -37,6 +40,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,6 +54,8 @@ class StoreSubscriptionSyncTest {
     private StoreSubscriptionRepository storeSubscriptionRepository;
     @Mock
     private StoreNotificationRepository storeNotificationRepository;
+    @Mock
+    private StoreOrderRepository storeOrderRepository;
     @Mock
     private UserSubscriptionRepository userSubscriptionRepository;
     @Mock
@@ -171,6 +177,67 @@ class StoreSubscriptionSyncTest {
     }
 
     @Test
+    void aFirstPaidPurchaseIsRecordedAsANewOrderAtThePlanPrice() {
+        sync.applyGoogle(1L, TOKEN,
+                purchase("SUBSCRIPTION_STATE_ACTIVE", Instant.now().plus(30, ChronoUnit.DAYS), true, null), false);
+
+        StoreOrder order = savedOrder();
+        assertThat(order.getOrderId()).isEqualTo("GPA.1234");
+        assertThat(order.getKind()).isEqualTo(StoreOrderKind.NEW);
+        assertThat(order.getAmount()).isEqualByComparingTo(BigDecimal.TEN);
+        assertThat(order.getEnvironment()).isEqualTo(StoreEnvironment.PRODUCTION);
+    }
+
+    @Test
+    void aNewOrderIdOnAKnownTokenIsARenewalAndTheSameOneIsNotRecordedTwice() {
+        StoreSubscription known = StoreSubscription.builder().id(9L).user(user).plan(proMax).storeReference(TOKEN)
+                .latestOrderId("GPA.1234").state(StoreSubscriptionState.ACTIVE).build();
+        when(storeSubscriptionRepository.findByStoreAndStoreReferenceForUpdate(BillingStore.GOOGLE, TOKEN))
+                .thenReturn(Optional.of(known));
+        when(storeOrderRepository.existsByOrderId("GPA.1234")).thenReturn(true);
+
+        sync.applyGoogle(1L, TOKEN,
+                purchase("SUBSCRIPTION_STATE_ACTIVE", Instant.now().plus(30, ChronoUnit.DAYS), true, null), false);
+        verify(storeOrderRepository, never()).save(any());
+
+        sync.applyGoogle(1L, TOKEN, purchase("SUBSCRIPTION_STATE_ACTIVE", Instant.now().plus(60, ChronoUnit.DAYS),
+                true, null, "GPA.1234..0"), false);
+        assertThat(savedOrder().getKind()).isEqualTo(StoreOrderKind.RENEWAL);
+    }
+
+    @Test
+    void aPendingPurchaseIsNotAnOrder() {
+        sync.applyGoogle(1L, TOKEN, purchase("SUBSCRIPTION_STATE_PENDING", null, false, null), false);
+
+        verify(storeOrderRepository, never()).save(any());
+    }
+
+    @Test
+    void aRefundMarksTheLatestOrder() {
+        StoreSubscription known = StoreSubscription.builder().id(9L).user(user).plan(proMax).storeReference(TOKEN)
+                .state(StoreSubscriptionState.ACTIVE).expiresAt(LocalDateTime.now().plusDays(20)).build();
+        when(storeSubscriptionRepository.findByStoreAndStoreReferenceForUpdate(BillingStore.GOOGLE, TOKEN))
+                .thenReturn(Optional.of(known));
+        StoreOrder order = StoreOrder.builder().id(4L).orderId("GPA.1234").build();
+        when(storeOrderRepository.findTopByStoreSubscriptionIdOrderByPurchasedAtDescIdDesc(9L))
+                .thenReturn(Optional.of(order));
+
+        assertThat(sync.revokeGoogle(TOKEN)).isTrue();
+
+        assertThat(order.getRefundedAt()).isNotNull();
+    }
+
+    @Test
+    void aPlanChangeIsAnUpgradeOrADowngradeByPrice() {
+        SubscriptionPlan premium = SubscriptionPlan.builder().name(PlanName.PREMIUM).price(BigDecimal.ONE).build();
+
+        assertThat(StoreSubscriptionSync.orderKind(proMax, null, premium)).isEqualTo(StoreOrderKind.UPGRADE);
+        assertThat(StoreSubscriptionSync.orderKind(premium, null, proMax)).isEqualTo(StoreOrderKind.DOWNGRADE);
+        assertThat(StoreSubscriptionSync.orderKind(proMax, null, proMax)).isEqualTo(StoreOrderKind.RENEWAL);
+        assertThat(StoreSubscriptionSync.orderKind(proMax, "GPA.1", premium)).isEqualTo(StoreOrderKind.RENEWAL);
+    }
+
+    @Test
     void deletedAccountNeverRegainsAccess() {
         user.setDeletedAt(LocalDateTime.now().minusDays(1));
 
@@ -187,13 +254,24 @@ class StoreSubscriptionSyncTest {
         return captor.getValue();
     }
 
+    private StoreOrder savedOrder() {
+        ArgumentCaptor<StoreOrder> captor = ArgumentCaptor.forClass(StoreOrder.class);
+        verify(storeOrderRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
     private static GooglePlaySubscription purchase(String state, Instant expiry, boolean acknowledged,
                                                    String linkedToken) {
+        return purchase(state, expiry, acknowledged, linkedToken, "GPA.1234");
+    }
+
+    private static GooglePlaySubscription purchase(String state, Instant expiry, boolean acknowledged,
+                                                   String linkedToken, String orderId) {
         return new GooglePlaySubscription(
                 state,
                 acknowledged ? "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED" : "ACKNOWLEDGEMENT_STATE_PENDING",
                 linkedToken,
-                "GPA.1234",
+                orderId,
                 false,
                 null,
                 Instant.now(),

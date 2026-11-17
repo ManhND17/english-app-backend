@@ -34,6 +34,7 @@ import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.subscription.AiLimitHitStore;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.audio.IpaTtsService;
 import com.example.english_app.service.integration.AiRateLimiterService;
@@ -122,7 +123,8 @@ class IpaControllerTest {
                 userRepository,
                 planLimits,
                 mock(HttpServletRequest.class),
-                mock(SpeakingQuotaIdentity.class));
+                mock(SpeakingQuotaIdentity.class),
+                mock(AiLimitHitStore.class));
 
         User student = User.builder().id(42L).email("student@example.com").build();
         SecurityContextHolder.getContext().setAuthentication(
