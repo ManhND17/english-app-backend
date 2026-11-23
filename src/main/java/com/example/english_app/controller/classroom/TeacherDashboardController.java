@@ -72,7 +72,7 @@ public class TeacherDashboardController {
         return ResponseEntity.ok(ApiResponse.success(agendaService.agenda(scope(authentication, courseId))));
     }
 
-    @Operation(summary = "Tình hình từng lớp: học viên học trong 7 ngày, tỉ lệ nộp đúng hạn, hoàn thành kế hoạch tuần, "
+    @Operation(summary = "Tình hình từng khóa học: học viên học trong 7 ngày, tỉ lệ nộp đúng hạn, hoàn thành kế hoạch tuần, "
             + "dự live, điểm trung bình so với 30 ngày trước, số học viên cần chú ý")
     @GetMapping("/course-health")
     public ResponseEntity<ApiResponse<List<CourseHealth>>> courseHealth(
@@ -111,7 +111,7 @@ public class TeacherDashboardController {
     }
 
     @Operation(summary = "Học viên cần chú ý: hết gói, lâu không học, nộp trễ hoặc thiếu bài, điểm thấp",
-            description = "Mỗi học viên một dòng; reasons liệt kê mọi lý do ở mọi lớp (nặng nhất trước), "
+            description = "Mỗi học viên một dòng; reasons liệt kê mọi lý do ở mọi khóa học (nặng nhất trước), "
                     + "lastActiveOn là ngày học gần nhất.")
     @GetMapping("/at-risk-students")
     public ResponseEntity<ApiResponse<List<AtRiskStudent>>> atRiskStudents(
