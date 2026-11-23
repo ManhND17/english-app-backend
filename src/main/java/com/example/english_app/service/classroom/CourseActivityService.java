@@ -382,7 +382,7 @@ public class CourseActivityService {
                     ? String.format("%s - %s", conflict.getExactStartsAt().format(dtf), conflict.getExactEndsAt().format(dtf))
                     : "";
             throw new AppException(ErrorCode.CLASS_SCHEDULE_CONFLICT,
-                    String.format("Lớp học đã có buổi học trực tuyến '%s' (%s) trùng khung giờ này",
+                    String.format("Khóa học đã có buổi học trực tuyến '%s' (%s) trùng khung giờ này",
                             conflict.getTitle(), timeRange));
         }
 
@@ -398,9 +398,9 @@ public class CourseActivityService {
                         : "";
                 String courseName = conflict.getWeek() != null && conflict.getWeek().getCourse() != null
                         ? conflict.getWeek().getCourse().getName()
-                        : "lớp khác";
+                        : "khóa học khác";
                 throw new AppException(ErrorCode.TEACHER_SCHEDULE_CONFLICT,
-                        String.format("Giáo viên đã có lịch dạy buổi '%s' (Lớp %s: %s) trùng khung giờ này",
+                        String.format("Giáo viên đã có lịch dạy buổi '%s' (Khóa học %s: %s) trùng khung giờ này",
                                 conflict.getTitle(), courseName, timeRange));
             }
         }
@@ -427,7 +427,7 @@ public class CourseActivityService {
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm 'ngày' dd/MM/yyyy");
         String timeStr = newStartsAt != null ? newStartsAt.format(dtf) : "";
         String title = "Lịch học trực tuyến đã thay đổi";
-        String body = String.format("Buổi học '%s' lớp %s đã được dời sang %s.%s",
+        String body = String.format("Buổi học '%s' của khóa học %s đã được dời sang %s.%s",
                 act.getTitle(), course.getName(), timeStr,
                 reason != null && !reason.isBlank() ? " Lý do: " + reason.trim() : "");
 

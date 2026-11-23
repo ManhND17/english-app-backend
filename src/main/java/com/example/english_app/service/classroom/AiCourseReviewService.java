@@ -81,7 +81,7 @@ public class AiCourseReviewService {
         int activeDays = getInt(stats, "activeDays", 0);
 
         String prompt = String.format(
-                "Bạn là giáo viên tiếng Anh nhiệt huyết, chuyên môn cao. Hãy viết nhận xét định kỳ cho học viên '%s' trong lớp '%s', giai đoạn '%s'.\n" +
+                "Bạn là giáo viên tiếng Anh nhiệt huyết, chuyên môn cao. Hãy viết nhận xét định kỳ cho học viên '%s' trong khóa học '%s', giai đoạn '%s'.\n" +
                         "Dữ liệu học tập thực tế của học viên trong kỳ:\n" +
                         "- Tổng số bài tập được giao: %d\n" +
                         "- Số bài đã hoàn thành: %d (trong đó nộp trễ: %d bài, chưa làm: %d bài)\n" +

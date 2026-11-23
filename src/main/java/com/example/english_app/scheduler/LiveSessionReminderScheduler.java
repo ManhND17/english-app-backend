@@ -83,7 +83,7 @@ public class LiveSessionReminderScheduler {
 
         String timeStr = act.getLiveStartsAt().toString().substring(0, 5);
         String title = "Buổi học trực tuyến sắp bắt đầu!";
-        String body = String.format("Buổi học '%s' lớp %s sẽ bắt đầu lúc %s. Hãy chuẩn bị vào lớp nhé!",
+        String body = String.format("Buổi học '%s' của khóa học %s sẽ bắt đầu lúc %s. Hãy chuẩn bị vào học nhé!",
                 act.getTitle(), course.getName(), timeStr);
 
         for (CourseStudent cs : activeStudents) {

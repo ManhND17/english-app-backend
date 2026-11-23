@@ -83,8 +83,8 @@ public class EnrollmentCommandService {
         notificationOutboxService.enqueue(
                 studentId,
                 NotificationType.SYSTEM,
-                "Đã hủy yêu cầu vào lớp " + course.getName(),
-                "Bạn đã hủy yêu cầu tham gia lớp " + course.getName() + ". Lý do: " + reason + ".",
+                "Đã hủy yêu cầu vào khóa học " + course.getName(),
+                "Bạn đã hủy yêu cầu tham gia khóa học " + course.getName() + ". Lý do: " + reason + ".",
                 "enrollment-self-cancelled:" + saved.getId(),
                 NotificationOutboxService.target("AVAILABLE_COURSES", "courseId", course.getId()));
         return toResponse(saved, course, request.getStudent());
@@ -132,8 +132,8 @@ public class EnrollmentCommandService {
         notificationOutboxService.enqueue(
                 student.getId(),
                 NotificationType.SYSTEM,
-                "Yêu cầu vào lớp đã được duyệt",
-                "Bạn đã được duyệt tham gia lớp " + course.getName() + ". Vào lớp để bắt đầu học ngay.",
+                "Yêu cầu vào khóa học đã được duyệt",
+                "Bạn đã được duyệt tham gia khóa học " + course.getName() + ". Vào khóa học để bắt đầu học ngay.",
                 "enrollment-approved:" + saved.getId(),
                 NotificationOutboxService.target("COURSE", "courseId", courseId));
         lifecycleService.notifyTeacherStudentJoined(course, student, "req:" + saved.getId());
@@ -167,8 +167,8 @@ public class EnrollmentCommandService {
         notificationOutboxService.enqueue(
                 request.getStudent().getId(),
                 NotificationType.SYSTEM,
-                "Yêu cầu vào lớp chưa được duyệt",
-                "Yêu cầu tham gia lớp " + course.getName() + " đã bị từ chối. Lý do: " + note + ".",
+                "Yêu cầu vào khóa học chưa được duyệt",
+                "Yêu cầu tham gia khóa học " + course.getName() + " đã bị từ chối. Lý do: " + note + ".",
                 "enrollment-rejected:" + saved.getId(),
                 NotificationOutboxService.target("AVAILABLE_COURSES", "courseId", course.getId()));
         return toResponse(saved, course, request.getStudent());

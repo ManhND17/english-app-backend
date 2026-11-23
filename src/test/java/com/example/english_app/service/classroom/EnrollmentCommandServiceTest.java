@@ -218,7 +218,7 @@ class EnrollmentCommandServiceTest {
 
         assertThat(response.getStatus()).isEqualTo(EnrollmentRequestStatus.APPROVED);
         verify(notificationOutboxService).enqueue(eq(10L), eq(NotificationType.SYSTEM),
-                eq("Yêu cầu vào lớp đã được duyệt"), anyString(), eq("enrollment-approved:501"), any());
+                eq("Yêu cầu vào khóa học đã được duyệt"), anyString(), eq("enrollment-approved:501"), any());
         verify(lifecycleService).notifyTeacherStudentJoined(course, student, "req:501");
         verify(lifecycleService, never()).cancelPendingForCourse(any(), any(), anyString());
     }
@@ -292,7 +292,7 @@ class EnrollmentCommandServiceTest {
         assertThat(response.getDecisionNote()).isEqualTo("Trình độ chưa đạt");
         assertThat(response.getDecidedById()).isEqualTo(1L);
         verify(notificationOutboxService).enqueue(eq(10L), eq(NotificationType.SYSTEM),
-                eq("Yêu cầu vào lớp chưa được duyệt"), anyString(), eq("enrollment-rejected:505"), any());
+                eq("Yêu cầu vào khóa học chưa được duyệt"), anyString(), eq("enrollment-rejected:505"), any());
     }
 
     private EnrollmentRequest pendingRequest(Long id) {

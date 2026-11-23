@@ -21,7 +21,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/admin/reviews")
 @RequiredArgsConstructor
-@Tag(name = "Admin Course Reviews", description = "Giám sát nhận xét quá hạn của giáo viên các lớp Pro Max")
+@Tag(name = "Admin Course Reviews", description = "Giám sát nhận xét quá hạn của giáo viên các khóa học Pro Max")
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminCourseReviewController {
 
@@ -35,7 +35,7 @@ public class AdminCourseReviewController {
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
     }
 
-    @Operation(summary = "Xem danh sách nhận xét quá hạn của mọi lớp học",
+    @Operation(summary = "Xem danh sách nhận xét quá hạn của mọi khóa học",
             description = "Liệt kê các nhận xét chưa hoàn thành sau hạn 3 ngày kể từ khi kết thúc kỳ, kèm thông tin giáo viên phụ trách.")
     @GetMapping("/overdue")
     public ResponseEntity<ApiResponse<List<OverdueReviewSummaryResponse>>> getOverdueReviews() {

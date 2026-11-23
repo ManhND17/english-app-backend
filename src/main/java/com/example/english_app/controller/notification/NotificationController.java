@@ -92,7 +92,7 @@ public class NotificationController {
     @PostMapping("/announcements")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Gửi thông báo",
-            description = "audience COURSE (cần courseId): học viên đang học của lớp, giáo viên chỉ gửi lớp mình dạy. "
+            description = "audience COURSE (cần courseId): học viên đang học của khóa học, giáo viên chỉ gửi khóa học mình dạy. "
                     + "ALL_STUDENTS, ALL_TEACHERS, ALL_USERS: chỉ Admin.")
     public ResponseEntity<ApiResponse<AnnouncementResponse>> sendAnnouncement(
             @Valid @RequestBody AnnouncementRequest request) {
@@ -102,7 +102,7 @@ public class NotificationController {
 
     @GetMapping("/announcements/courses/{courseId}/assignments")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
-    @Operation(summary = "Bài tập của một lớp kèm số học viên chưa nộp, để chọn nhắc nộp")
+    @Operation(summary = "Bài tập của một khóa học kèm số học viên chưa nộp, để chọn nhắc nộp")
     public ResponseEntity<ApiResponse<List<AnnouncementResponse.ReminderAssignment>>> reminderAssignments(
             @PathVariable Long courseId) {
         return ResponseEntity.ok(ApiResponse.success(
@@ -111,7 +111,7 @@ public class NotificationController {
 
     @GetMapping("/announcements/assignments/{assignmentId}/pending-students")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
-    @Operation(summary = "Học viên chưa nộp một bài tập (giáo viên của lớp hoặc Admin)")
+    @Operation(summary = "Học viên chưa nộp một bài tập (giáo viên của khóa học hoặc Admin)")
     public ResponseEntity<ApiResponse<List<AnnouncementResponse.PendingStudent>>> pendingStudents(
             @PathVariable Long assignmentId) {
         return ResponseEntity.ok(ApiResponse.success(

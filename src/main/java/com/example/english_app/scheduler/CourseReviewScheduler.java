@@ -192,7 +192,7 @@ public class CourseReviewScheduler {
                         teacher.getId(),
                         NotificationType.SYSTEM,
                         "Khẩn cấp: Nhận xét quá hạn",
-                        String.format("Nhận xét %s cho học viên %s tại lớp %s đã quá hạn gửi (%s). Vui lòng gửi sớm nhất có thể.",
+                        String.format("Nhận xét %s cho học viên %s tại khóa học %s đã quá hạn gửi (%s). Vui lòng gửi sớm nhất có thể.",
                                 periodName, student.getFullName(), course.getName(), r.getDueAt().toLocalDate()),
                         "review-overdue-teacher:" + r.getId() + ":" + now.toLocalDate(),
                         NotificationOutboxService.target("COURSE", course.getId().toString())
@@ -206,7 +206,7 @@ public class CourseReviewScheduler {
                         adminId,
                         NotificationType.SYSTEM,
                         "Cảnh báo: Nhận xét Pro Max quá hạn",
-                        String.format("Giáo viên %s chưa hoàn thành nhận xét %s cho học viên %s (lớp %s). Hạn chót là %s.",
+                        String.format("Giáo viên %s chưa hoàn thành nhận xét %s cho học viên %s (khóa học %s). Hạn chót là %s.",
                                 teacherName, periodName, student.getFullName(), course.getName(), r.getDueAt().toLocalDate()),
                         "review-overdue-admin:" + r.getId() + ":" + adminId + ":" + now.toLocalDate(),
                         NotificationOutboxService.target("COURSE", course.getId().toString())
@@ -244,7 +244,7 @@ public class CourseReviewScheduler {
                     teacher.getId(),
                     NotificationType.SYSTEM,
                     "Nhắc nhở: Nhận xét định kỳ",
-                    String.format("Bạn còn %d ngày để hoàn thành nhận xét %s cho học viên %s tại lớp %s.",
+                    String.format("Bạn còn %d ngày để hoàn thành nhận xét %s cho học viên %s tại khóa học %s.",
                             daysLeft, periodName, r.getStudent().getFullName(), r.getCourse().getName()),
                     "review-reminder:" + r.getId() + ":" + today,
                     NotificationOutboxService.target("COURSE", r.getCourse().getId().toString())

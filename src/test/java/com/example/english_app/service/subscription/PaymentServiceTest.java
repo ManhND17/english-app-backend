@@ -196,7 +196,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    @DisplayName("IPN thành công kích hoạt gói và thông báo admin xem lớp gợi ý")
+    @DisplayName("IPN thành công kích hoạt gói và thông báo admin xem khóa học gợi ý")
     void processVnpayIpn_success_notifiesAdminsForCourseSuggestions() {
         transaction.setStatus(PaymentStatus.PENDING);
         subscription.setStatus(SubscriptionStatus.PENDING_PAYMENT);

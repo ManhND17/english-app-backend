@@ -130,7 +130,7 @@ public class TeachingMaterialService {
         TeachingMaterial savedMaterial = teachingMaterialRepository.save(material);
         if (course != null) {
             announcementService.notifyCourseStudents(course, NotificationType.NEW_MATERIAL, "Tài liệu mới",
-                    "Lớp " + course.getName() + " có tài liệu mới: " + savedMaterial.getTitle(),
+                    "Khóa học " + course.getName() + " có tài liệu mới: " + savedMaterial.getTitle(),
                     "material-created:" + savedMaterial.getId(),
                     NotificationOutboxService.target("MATERIAL", "courseId", course.getId(),
                             "materialId", savedMaterial.getId()));

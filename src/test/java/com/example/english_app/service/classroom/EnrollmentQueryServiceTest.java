@@ -189,7 +189,7 @@ class EnrollmentQueryServiceTest {
                 .course(c)
                 .student(student)
                 .status(EnrollmentRequestStatus.PENDING)
-                .message("Em muốn học lớp này")
+                .message("Em muốn học khóa học này")
                 .createdAt(LocalDateTime.now())
                 .build();
         when(enrollmentRequestRepository.filterForAdmin(EnrollmentRequestStatus.PENDING, 1L, PageRequest.of(0, 10)))

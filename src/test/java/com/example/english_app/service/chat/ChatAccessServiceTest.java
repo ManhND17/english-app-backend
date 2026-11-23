@@ -96,7 +96,7 @@ class ChatAccessServiceTest {
     }
 
     @Test
-    @DisplayName("canChat teacher-student: true khi học viên có PRO_MAX (không cần lớp học Pro Max)")
+    @DisplayName("canChat teacher-student: true khi học viên có PRO_MAX (không cần khóa học Pro Max)")
     void canChat_TeacherStudentWithProMax_ReturnsTrue() {
         when(userRepository.findById(100L)).thenReturn(Optional.of(student));
         when(userRepository.findById(200L)).thenReturn(Optional.of(teacher));

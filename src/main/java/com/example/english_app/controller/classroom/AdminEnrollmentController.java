@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/enrollment-requests")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
-@Tag(name = "Admin Enrollment", description = "Xét duyệt yêu cầu vào lớp của học viên")
+@Tag(name = "Admin Enrollment", description = "Xét duyệt yêu cầu vào khóa học của học viên")
 public class AdminEnrollmentController {
 
     private final EnrollmentQueryService enrollmentQueryService;
@@ -46,7 +46,7 @@ public class AdminEnrollmentController {
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
     }
 
-    @Operation(summary = "Danh sách yêu cầu vào lớp chờ xét duyệt (hoặc lịch sử)")
+    @Operation(summary = "Danh sách yêu cầu vào khóa học chờ xét duyệt (hoặc lịch sử)")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<EnrollmentRequestResponse>>> listRequests(
             @RequestParam(required = false) EnrollmentRequestStatus status,
@@ -56,14 +56,14 @@ public class AdminEnrollmentController {
                 enrollmentQueryService.listRequestsForAdmin(status, courseId, pageable)));
     }
 
-    @Operation(summary = "Phê duyệt yêu cầu vào lớp")
+    @Operation(summary = "Phê duyệt yêu cầu vào khóa học")
     @PostMapping("/{requestId}/approve")
     public ResponseEntity<ApiResponse<EnrollmentRequestResponse>> approveRequest(@PathVariable Long requestId) {
         return ResponseEntity.ok(ApiResponse.success(
                 enrollmentCommandService.approveRequest(requestId, getCurrentAdminId())));
     }
 
-    @Operation(summary = "Từ chối yêu cầu vào lớp (bắt buộc nhập lý do)")
+    @Operation(summary = "Từ chối yêu cầu vào khóa học (bắt buộc nhập lý do)")
     @PostMapping("/{requestId}/reject")
     public ResponseEntity<ApiResponse<EnrollmentRequestResponse>> rejectRequest(
             @PathVariable Long requestId,

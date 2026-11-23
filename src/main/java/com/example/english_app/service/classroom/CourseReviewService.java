@@ -159,7 +159,7 @@ public class CourseReviewService {
                 saved.getStudent().getId(),
                 NotificationType.TEACHER_COMMENT,
                 "Giáo viên đã gửi nhận xét " + periodLabel,
-                "Giáo viên " + actor.getFullName() + " đã gửi nhận xét đánh giá cho bạn tại lớp " + course.getName() + ".",
+                "Giáo viên " + actor.getFullName() + " đã gửi nhận xét đánh giá cho bạn tại khóa học " + course.getName() + ".",
                 "course-review-published:" + saved.getId(),
                 NotificationOutboxService.target("COURSE", course.getId().toString())
         );

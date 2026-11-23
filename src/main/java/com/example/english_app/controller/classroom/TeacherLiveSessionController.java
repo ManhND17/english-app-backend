@@ -48,7 +48,7 @@ public class TeacherLiveSessionController {
     }
 
     @Operation(summary = "Lấy danh sách điểm danh buổi học trực tuyến",
-            description = "Xem toàn bộ học viên của lớp, thời gian vào phòng, số phút học và trạng thái chuyên cần.")
+            description = "Xem toàn bộ học viên của khóa học, thời gian vào phòng, số phút học và trạng thái chuyên cần.")
     @GetMapping("/{courseId}/activities/{activityId}/attendances")
     public ResponseEntity<ApiResponse<LiveAttendanceResponse>> getAttendances(
             @PathVariable Long courseId,

@@ -46,7 +46,7 @@ public class ClassSyllabusCandidateSource implements TodayPlanCandidateSource {
             snapshot.set("vocabularyIds", ids);
             candidates.add(new TodayPlanCandidate(
                     TodayPlanItemType.VOCABULARY_TOPIC,
-                    "Từ mới theo lớp: " + course.getName(),
+                    "Từ mới theo khóa học: " + course.getName(),
                     LearnerSkill.VOCABULARY,
                     objectMapper.createObjectNode().put("topicId", first.getTopic().getId()),
                     objectMapper.createObjectNode().put("route", "VOCABULARY_TOPIC")

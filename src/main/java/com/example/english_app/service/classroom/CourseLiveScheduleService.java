@@ -73,7 +73,7 @@ public class CourseLiveScheduleService {
                     courseId, startsAt, endsAt, null);
             if (!classConflicts.isEmpty()) {
                 skippedCount++;
-                messages.add(String.format("Tuần %d: Bị trùng với buổi học '%s' cùng ngày trong lớp",
+                messages.add(String.format("Tuần %d: Bị trùng với buổi học '%s' cùng ngày trong khóa học",
                         week.getWeekNumber(), classConflicts.get(0).getTitle()));
                 continue;
             }
@@ -84,7 +84,7 @@ public class CourseLiveScheduleService {
                         course.getTeacher().getId(), courseId, startsAt, endsAt, null);
                 if (!teacherConflicts.isEmpty()) {
                     skippedCount++;
-                    messages.add(String.format("Tuần %d: Giáo viên bị trùng ca dạy ở lớp '%s'",
+                    messages.add(String.format("Tuần %d: Giáo viên bị trùng ca dạy ở khóa học '%s'",
                             week.getWeekNumber(), teacherConflicts.get(0).getWeek().getCourse().getName()));
                     continue;
                 }

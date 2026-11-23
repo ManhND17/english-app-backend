@@ -29,7 +29,7 @@ public class AdminCourseController {
     private final CourseService courseService;
     private final EnrollmentQueryService enrollmentQueryService;
 
-    @Operation(summary = "Gợi ý lớp học phù hợp cho học viên (sau khi mua gói hoặc cần xếp lớp)")
+    @Operation(summary = "Gợi ý khóa học phù hợp cho học viên (sau khi mua gói hoặc cần ghi danh)")
     @GetMapping("/suggestions")
     public ResponseEntity<ApiResponse<AdminCourseSuggestionsResponse>> getCourseSuggestions(
             @RequestParam Long studentId) {

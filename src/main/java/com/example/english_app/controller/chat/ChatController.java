@@ -156,8 +156,8 @@ public class ChatController {
     }
 
     @GetMapping("/contacts")
-    @Operation(summary = "Danh sách danh bạ có thể chat", description = "Học viên: giáo viên các lớp đang học và quản trị viên; "
-            + "giáo viên: học viên các lớp mình dạy và quản trị viên; quản trị viên: giáo viên và học viên Pro Max. "
+    @Operation(summary = "Danh sách danh bạ có thể chat", description = "Học viên: giáo viên các khóa học đang học và quản trị viên; "
+            + "giáo viên: học viên các khóa học mình dạy và quản trị viên; quản trị viên: giáo viên và học viên Pro Max. "
             + "canChat cho biết có nhắn được không (học viên cần Pro Max).")
     public ResponseEntity<ApiResponse<List<ChatContactResponse>>> getContacts(Authentication authentication) {
         Long userId = extractUserId(authentication);

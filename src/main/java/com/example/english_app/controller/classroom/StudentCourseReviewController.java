@@ -22,7 +22,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/student/courses")
 @RequiredArgsConstructor
-@Tag(name = "Student Course Reviews", description = "Xem nhận xét định kỳ từ giáo viên cho học viên lớp Pro Max")
+@Tag(name = "Student Course Reviews", description = "Xem nhận xét định kỳ từ giáo viên cho học viên khóa học Pro Max")
 @PreAuthorize("hasRole('STUDENT')")
 public class StudentCourseReviewController {
 
@@ -37,7 +37,7 @@ public class StudentCourseReviewController {
     }
 
     @Operation(summary = "Xem danh sách nhận xét định kỳ đã gửi của khóa học",
-            description = "Chỉ trả về các nhận xét đã được giáo viên chính thức xuất bản (PUBLISHED). Cựu học viên lớp đã kết thúc vẫn có thể xem lại.")
+            description = "Chỉ trả về các nhận xét đã được giáo viên chính thức xuất bản (PUBLISHED). Cựu học viên khóa học đã kết thúc vẫn có thể xem lại.")
     @GetMapping("/{courseId}/reviews")
     public ResponseEntity<ApiResponse<List<CourseReviewResponse>>> getMyReviews(@PathVariable Long courseId) {
         return ResponseEntity.ok(ApiResponse.success(

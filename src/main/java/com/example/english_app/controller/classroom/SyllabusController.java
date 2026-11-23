@@ -45,7 +45,7 @@ public class SyllabusController {
         return userRepository.findByEmail(email).orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
     }
 
-    @Operation(summary = "Lấy danh sách giáo trình của lớp")
+    @Operation(summary = "Lấy danh sách giáo trình của khóa học")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<SyllabusItemResponse>>> getSyllabus(
             @PathVariable Long courseId,
@@ -57,7 +57,7 @@ public class SyllabusController {
                         getCurrentUser().getId(), courseId, keyword, weekNumber, pageable)));
     }
 
-    @Operation(summary = "Số liệu giáo trình của lớp", description = "Số bài học và tuần cao nhất; không theo bộ lọc của danh sách.")
+    @Operation(summary = "Số liệu giáo trình của khóa học", description = "Số bài học và tuần cao nhất; không theo bộ lọc của danh sách.")
     @GetMapping("/summary")
     public ResponseEntity<ApiResponse<SyllabusSummaryResponse>> getSyllabusSummary(@PathVariable Long courseId) {
         return ResponseEntity.ok(ApiResponse.success(syllabusService.summary(getCurrentUser().getId(), courseId)));

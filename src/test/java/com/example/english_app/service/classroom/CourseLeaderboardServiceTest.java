@@ -85,7 +85,7 @@ class CourseLeaderboardServiceTest {
     }
 
     @Test
-    @DisplayName("Bảng xếp hạng rỗng khi lớp chưa có học viên nào ACTIVE")
+    @DisplayName("Bảng xếp hạng rỗng khi khóa học chưa có học viên nào ACTIVE")
     void testGetLeaderboard_NoActiveStudents() {
         when(courseRepository.findById(100L)).thenReturn(Optional.of(course));
         when(courseStudentRepository.findByCourseIdAndStatus(100L, ClassStudentStatus.ACTIVE)).thenReturn(List.of());

@@ -154,7 +154,7 @@ class EnrollmentControllerContractTest {
 
         mvc.perform(post("/api/v1/student/courses/20/enrollment-requests")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"message\":\"Xin vào lớp\"}"))
+                        .content("{\"message\":\"Xin vào khóa học\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(501))
                 .andExpect(jsonPath("$.data.status").value("PENDING"));
