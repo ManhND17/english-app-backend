@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/student/enrollment-requests")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('STUDENT')")
-@Tag(name = "Student Enrollment", description = "Yêu cầu tham gia lớp học của học viên")
+@Tag(name = "Student Enrollment", description = "Yêu cầu tham gia khóa học của học viên")
 public class StudentEnrollmentController {
 
     private final EnrollmentQueryService enrollmentQueryService;
@@ -42,7 +42,7 @@ public class StudentEnrollmentController {
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
     }
 
-    @Operation(summary = "Danh sách yêu cầu tham gia lớp học của tôi")
+    @Operation(summary = "Danh sách yêu cầu tham gia khóa học của tôi")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<EnrollmentRequestResponse>>> listMyRequests(
             @RequestParam(required = false) EnrollmentRequestStatus status,
@@ -52,7 +52,7 @@ public class StudentEnrollmentController {
                 enrollmentQueryService.listRequestsForStudent(student.getId(), status, pageable)));
     }
 
-    @Operation(summary = "Hủy yêu cầu tham gia lớp học đang chờ duyệt")
+    @Operation(summary = "Hủy yêu cầu tham gia khóa học đang chờ duyệt")
     @DeleteMapping("/{requestId}")
     public ResponseEntity<ApiResponse<EnrollmentRequestResponse>> cancelRequest(@PathVariable Long requestId) {
         User student = getCurrentStudent();

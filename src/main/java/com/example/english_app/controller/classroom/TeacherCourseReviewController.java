@@ -22,7 +22,7 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@Tag(name = "Teacher Course Reviews", description = "Quản lý nhận xét định kỳ học viên lớp Pro Max")
+@Tag(name = "Teacher Course Reviews", description = "Quản lý nhận xét định kỳ học viên khóa học Pro Max")
 public class TeacherCourseReviewController {
 
     private final CourseReviewService courseReviewService;

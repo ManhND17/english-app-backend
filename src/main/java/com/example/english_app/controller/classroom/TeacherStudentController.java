@@ -49,7 +49,7 @@ import java.time.LocalDate;
 @RequestMapping("/api/v1/teacher/students")
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
-@Tag(name = "Teacher Students", description = "Số liệu học tập chung của học viên trong lớp của giáo viên")
+@Tag(name = "Teacher Students", description = "Số liệu học tập chung của học viên trong khóa học của giáo viên")
 public class TeacherStudentController {
 
     private final TeacherStudentProgressService progressService;
@@ -62,8 +62,8 @@ public class TeacherStudentController {
     private final UserRepository userRepository;
 
     @Operation(summary = "Tiến bộ, streak, CEFR, lộ trình của học viên",
-            description = "Chỉ giáo viên có học viên đang ACTIVE trong một lớp của mình, hoặc Admin. "
-                    + "Không trả bài tập và điểm; những dữ liệu đó xem theo từng lớp. range: 7d, 30d (mặc định), 90d.")
+            description = "Chỉ giáo viên có học viên đang ACTIVE trong một khóa học của mình, hoặc Admin. "
+                    + "Không trả bài tập và điểm; những dữ liệu đó xem theo từng khóa học. range: 7d, 30d (mặc định), 90d.")
     @GetMapping("/{studentId}/progress")
     public ResponseEntity<ApiResponse<TeacherStudentProgressResponse>> progress(
             @PathVariable Long studentId,
@@ -77,11 +77,11 @@ public class TeacherStudentController {
                 .body(ApiResponse.success(progressService.getProgress(actorId, studentId, range)));
     }
 
-    @Operation(summary = "Nhật ký học tập của học viên trong các lớp của giáo viên",
+    @Operation(summary = "Nhật ký học tập của học viên trong các khóa học của giáo viên",
             description = "Ôn flashcard, mini-game, phát âm, luyện nói AI, bài luyện kỹ năng, bài kiểm tra đầu vào và cuối khóa; "
                     + "bài tập đã nộp và đã chấm, mốc đạt được; mới nhất trước. Lọc tùy chọn: courseId, studentId, "
                     + "type (tên LearningEventType, ASSIGNMENT_SUBMITTED hoặc MILESTONE), from/to (yyyy-MM-dd, "
-                    + "mặc định 7 ngày gần nhất, tối đa 1 năm). Lớp hoặc học viên ngoài phạm vi trả trang rỗng. Admin xem mọi lớp.")
+                    + "mặc định 7 ngày gần nhất, tối đa 1 năm). Khóa học hoặc học viên ngoài phạm vi trả trang rỗng. Admin xem mọi khóa học.")
     @GetMapping("/learning-log")
     public ResponseEntity<ApiResponse<PageResponse<LearningLogEntryResponse>>> learningLog(
             @RequestParam(required = false) Long courseId,

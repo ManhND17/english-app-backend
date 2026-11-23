@@ -40,8 +40,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class EnrollmentLifecycleService {
 
-    public static final String REASON_COURSE_FULL = "Lớp đã đủ học viên";
-    public static final String REASON_PLAN_LOST = "Gói tài khoản hiện tại không còn đủ điều kiện tham gia lớp này";
+    public static final String REASON_COURSE_FULL = "Khóa học đã đủ học viên";
+    public static final String REASON_PLAN_LOST = "Gói tài khoản hiện tại không còn đủ điều kiện tham gia khóa học này";
     public static final String REASON_COURSE_CLOSED = "Khóa học đã đóng đăng ký hoặc kết thúc";
 
     private final EnrollmentRequestRepository enrollmentRequestRepository;
@@ -70,13 +70,13 @@ public class EnrollmentLifecycleService {
         String body;
         String keyPrefix;
         if (pendingCount <= 1) {
-            title = "Có yêu cầu vào lớp mới";
+            title = "Có yêu cầu vào khóa học mới";
             body = "Học viên " + request.getStudent().getFullName()
-                    + " vừa gửi yêu cầu tham gia lớp " + course.getName() + ".";
+                    + " vừa gửi yêu cầu tham gia khóa học " + course.getName() + ".";
             keyPrefix = "enrollment-new:req:" + request.getId();
         } else {
-            title = "Lớp " + course.getName() + " có yêu cầu vào lớp mới";
-            body = "Lớp " + course.getName() + " hiện có " + pendingCount + " yêu cầu tham gia đang chờ duyệt.";
+            title = "Khóa học " + course.getName() + " có yêu cầu tham gia mới";
+            body = "Khóa học " + course.getName() + " hiện có " + pendingCount + " yêu cầu tham gia đang chờ duyệt.";
             keyPrefix = "enrollment-new-batch:" + course.getId() + ":" + today;
         }
 
@@ -103,8 +103,8 @@ public class EnrollmentLifecycleService {
         notificationOutboxService.enqueue(
                 teacherId,
                 NotificationType.SYSTEM,
-                "Lớp có học viên mới",
-                "Học viên " + student.getFullName() + " vừa tham gia lớp " + course.getName() + ".",
+                "Khóa học có học viên mới",
+                "Học viên " + student.getFullName() + " vừa tham gia khóa học " + course.getName() + ".",
                 "course-student-joined:" + course.getId() + ":" + student.getId() + ":" + keySuffix,
                 NotificationOutboxService.target("COURSE", "courseId", course.getId()));
     }
@@ -124,7 +124,7 @@ public class EnrollmentLifecycleService {
         ObjectNode target = NotificationOutboxService.target("COURSE_SUGGESTIONS", "studentId", user.getId());
         String title = "Học viên vừa kích hoạt gói " + planLabel;
         String body = "Học viên " + user.getFullName() + " (" + user.getEmail()
-                + ") vừa kích hoạt gói " + planLabel + ". Nhấn để xem các lớp gợi ý phù hợp.";
+                + ") vừa kích hoạt gói " + planLabel + ". Nhấn để xem các khóa học gợi ý phù hợp.";
         for (Long adminId : adminIds) {
             notificationOutboxService.enqueue(
                     adminId,
@@ -144,7 +144,7 @@ public class EnrollmentLifecycleService {
                     User actor = actorId == null ? null : userRepository.findById(actorId).orElse(null);
                     req.setStatus(EnrollmentRequestStatus.APPROVED);
                     req.setDecidedBy(actor);
-                    req.setDecisionNote("Được quản trị viên thêm trực tiếp vào lớp");
+                    req.setDecisionNote("Được quản trị viên thêm trực tiếp vào khóa học");
                     req.setDecidedAt(LocalDateTime.now(AppTimeZone.ZONE));
                     enrollmentRequestRepository.save(req);
                 });
@@ -179,8 +179,8 @@ public class EnrollmentLifecycleService {
         notificationOutboxService.enqueue(
                 req.getStudent().getId(),
                 NotificationType.SYSTEM,
-                "Yêu cầu vào lớp được chuyển vào danh sách chờ",
-                "Lớp " + course.getName() + " hiện đã đủ học viên. Yêu cầu của bạn đã được chuyển vào danh sách chờ (Waitlist) thay vì hủy.",
+                "Yêu cầu vào khóa học được chuyển vào danh sách chờ",
+                "Khóa học " + course.getName() + " hiện đã đủ học viên. Yêu cầu của bạn đã được chuyển vào danh sách chờ (Waitlist) thay vì hủy.",
                 "enrollment-waitlisted:" + req.getId(),
                 NotificationOutboxService.target("AVAILABLE_COURSES", "courseId", course.getId()));
     }
@@ -362,8 +362,8 @@ public class EnrollmentLifecycleService {
             Long courseId = entry.getKey();
             List<EnrollmentRequest> reqs = entry.getValue();
             Course course = reqs.get(0).getCourse();
-            String title = "Nhắc duyệt yêu cầu vào lớp " + course.getName();
-            String body = "Lớp " + course.getName() + " đang có " + reqs.size()
+            String title = "Nhắc duyệt yêu cầu vào khóa học " + course.getName();
+            String body = "Khóa học " + course.getName() + " đang có " + reqs.size()
                     + " yêu cầu tham gia chờ duyệt quá " + days + " ngày.";
             ObjectNode target = NotificationOutboxService.target("ENROLLMENT_REQUESTS", "courseId", courseId);
             for (Long adminId : adminIds) {
@@ -383,8 +383,8 @@ public class EnrollmentLifecycleService {
         notificationOutboxService.enqueue(
                 req.getStudent().getId(),
                 NotificationType.SYSTEM,
-                "Yêu cầu tham gia lớp đã được hủy",
-                "Yêu cầu tham gia lớp " + course.getName() + " đã tự động hủy. Lý do: " + reason + ".",
+                "Yêu cầu tham gia khóa học đã được hủy",
+                "Yêu cầu tham gia khóa học " + course.getName() + " đã tự động hủy. Lý do: " + reason + ".",
                 "enrollment-cancelled:" + req.getId(),
                 NotificationOutboxService.target("AVAILABLE_COURSES", "courseId", course.getId()));
     }

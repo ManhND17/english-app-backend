@@ -111,7 +111,7 @@ class EnrollmentLifecycleServiceTest {
         when(enrollmentRequestRepository.countByCourseIdAndStatus(21L, EnrollmentRequestStatus.PENDING)).thenReturn(1L);
         service.notifyNewPendingRequestToAdmins(premiumCourse, req);
         verify(notificationOutboxService).enqueue(eq(1L), eq(NotificationType.SYSTEM),
-                eq("Có yêu cầu vào lớp mới"), anyString(), eq("enrollment-new:req:101:admin:1"), any());
+                eq("Có yêu cầu vào khóa học mới"), anyString(), eq("enrollment-new:req:101:admin:1"), any());
 
         when(enrollmentRequestRepository.countByCourseIdAndStatus(21L, EnrollmentRequestStatus.PENDING)).thenReturn(4L);
         service.notifyNewPendingRequestToAdmins(premiumCourse, req);

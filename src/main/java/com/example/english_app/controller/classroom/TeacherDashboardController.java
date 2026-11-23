@@ -39,7 +39,7 @@ public class TeacherDashboardController {
     private final TeacherDashboardService dashboardService;
     private final TeacherOverviewService overviewService;
 
-    @Operation(summary = "Toàn bộ số liệu khi mở trang tổng quan: lớp học (kèm bài tập và thống kê nộp), nộp bài theo "
+    @Operation(summary = "Toàn bộ số liệu khi mở trang tổng quan: khóa học (kèm bài tập và thống kê nộp), nộp bài theo "
             + "ngày, năng lực theo kỹ năng, học viên cần chú ý, hoạt động gần đây",
             description = "Phần nào lỗi trả danh sách rỗng và có tên trong failedSections; các phần khác vẫn trả về. "
                     + "Phân bố điểm có bộ lọc riêng nên vẫn gọi /score-distribution.")
@@ -66,9 +66,9 @@ public class TeacherDashboardController {
         return ResponseEntity.ok(ApiResponse.success(dashboardService.skillSummary(userId(authentication))));
     }
 
-    @Operation(summary = "Phân bố điểm bài đã chấm (5 khoảng) trong một khoảng ngày, cả các lớp hoặc một lớp",
+    @Operation(summary = "Phân bố điểm bài đã chấm (5 khoảng) trong một khoảng ngày, cả các khóa học hoặc một khóa học",
             description = "courseId, from, to (yyyy-MM-dd) đều tùy chọn; mặc định 30 ngày gần nhất, tối đa 1 năm. "
-                    + "Lớp không do giáo viên phụ trách trả các khoảng rỗng.")
+                    + "Khóa học không do giáo viên phụ trách trả các khoảng rỗng.")
     @GetMapping("/score-distribution")
     public ResponseEntity<ApiResponse<ScoreDistribution>> scoreDistribution(
             Authentication authentication,
@@ -86,21 +86,21 @@ public class TeacherDashboardController {
         return ResponseEntity.ok(ApiResponse.success(dashboardService.atRiskStudents(userId(authentication), limit)));
     }
 
-    @Operation(summary = "Hoạt động gần đây: nộp bài, chấm bài, vào lớp, tài liệu mới")
+    @Operation(summary = "Hoạt động gần đây: nộp bài, chấm bài, vào khóa học, tài liệu mới")
     @GetMapping("/recent-activity")
     public ResponseEntity<ApiResponse<List<RecentActivity>>> recentActivity(
             Authentication authentication, @RequestParam(defaultValue = "8") int limit) {
         return ResponseEntity.ok(ApiResponse.success(dashboardService.recentActivity(userId(authentication), limit)));
     }
 
-    @Operation(summary = "Kết quả kiểm tra cuối khóa gần đây của học viên trong lớp")
+    @Operation(summary = "Kết quả kiểm tra cuối khóa gần đây của học viên trong khóa học")
     @GetMapping("/final-assessments")
     public ResponseEntity<ApiResponse<List<FinalResult>>> finalAssessments(
             Authentication authentication, @RequestParam(defaultValue = "5") int limit) {
         return ResponseEntity.ok(ApiResponse.success(dashboardService.recentFinalAssessments(userId(authentication), limit)));
     }
 
-    @Operation(summary = "Từ vựng hay sai nhất và âm phát âm yếu nhất của học viên trong lớp")
+    @Operation(summary = "Từ vựng hay sai nhất và âm phát âm yếu nhất của học viên trong khóa học")
     @GetMapping("/common-mistakes")
     public ResponseEntity<ApiResponse<CommonMistakes>> commonMistakes(Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.success(dashboardService.commonMistakes(userId(authentication))));

@@ -56,7 +56,7 @@ public class StudentCourseController {
                 ApiResponse.success(courseStudentService.getCoursesByStudent(student.getId(), pageable)));
     }
 
-    @Operation(summary = "Danh sách lớp học phù hợp để xin tham gia",
+    @Operation(summary = "Danh sách khóa học phù hợp để xin tham gia",
             description = "Lọc theo gói hiện tại, trình độ CEFR (±1 bậc), trạng thái mở đăng ký hoặc đang học trong hạn, "
                     + "trả kèm số chỗ trống và trạng thái yêu cầu của học viên.")
     @GetMapping("/available")
@@ -80,7 +80,7 @@ public class StudentCourseController {
         return ResponseEntity.ok(ApiResponse.success(courseCatalogService.getCatalog(student.getId(), bounded)));
     }
 
-    @Operation(summary = "Gửi yêu cầu xin tham gia lớp học")
+    @Operation(summary = "Gửi yêu cầu xin tham gia khóa học")
     @PostMapping("/{courseId}/enrollment-requests")
     public ResponseEntity<ApiResponse<EnrollmentRequestResponse>> requestEnrollment(
             @PathVariable Long courseId,
@@ -90,9 +90,9 @@ public class StudentCourseController {
                 enrollmentCommandService.createRequest(student.getId(), courseId, request)));
     }
 
-    @Operation(summary = "Xem một lớp tôi đang học",
-            description = "Cùng dữ liệu với một phần tử của danh sách; dùng khi mở lớp từ thông báo (route COURSE). "
-                    + "9001 lớp không tồn tại, 9007 không (còn) trong lớp, 9008 lớp ngừng hoạt động, 9013 gói không đủ.")
+    @Operation(summary = "Xem một khóa học tôi đang học",
+            description = "Cùng dữ liệu với một phần tử của danh sách; dùng khi mở khóa học từ thông báo (route COURSE). "
+                    + "9001 khóa học không tồn tại, 9007 không (còn) trong khóa học, 9008 khóa học ngừng hoạt động, 9013 gói không đủ.")
     @GetMapping("/{courseId}")
     public ResponseEntity<ApiResponse<CourseResponse>> getMyCourse(@PathVariable Long courseId) {
         User student = getCurrentStudent();

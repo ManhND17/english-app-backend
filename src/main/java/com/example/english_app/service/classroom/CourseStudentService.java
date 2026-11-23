@@ -104,8 +104,8 @@ public class CourseStudentService {
         String studentKey = reactivating
                 ? "course-rejoined:" + saved.getId() + ":" + now.toEpochSecond(ZoneOffset.UTC)
                 : "course-joined:" + saved.getId();
-        notificationOutboxService.enqueue(student.getId(), NotificationType.SYSTEM, "Bạn đã được thêm vào lớp",
-                "Bạn đã được thêm vào lớp " + course.getName() + ". Vào lớp để xem bài tập và tài liệu.",
+        notificationOutboxService.enqueue(student.getId(), NotificationType.SYSTEM, "Bạn đã được thêm vào khóa học",
+                "Bạn đã được thêm vào khóa học " + course.getName() + ". Vào khóa học để xem bài tập và tài liệu.",
                 studentKey, NotificationOutboxService.target("COURSE", "courseId", course.getId()));
         enrollmentLifecycleService.completePendingOnDirectAdd(courseId, student.getId(), actorId);
         enrollmentLifecycleService.notifyTeacherStudentJoined(course, student, "direct:" + saved.getId());

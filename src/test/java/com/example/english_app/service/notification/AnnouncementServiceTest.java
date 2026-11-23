@@ -85,17 +85,17 @@ class AnnouncementServiceTest {
     @Test
     void teacherAnnouncesToTheActiveStudentsOfTheirCourse() {
         AnnouncementResponse sent = service.send(2L,
-                new AnnouncementRequest(Announcement.Audience.COURSE, 5L, " Nghỉ học thứ Sáu ", "Lớp nghỉ 1 buổi."));
+                new AnnouncementRequest(Announcement.Audience.COURSE, 5L, " Nghỉ học thứ Sáu ", "Khóa học nghỉ 1 buổi."));
 
         assertThat(sent.recipientCount()).isEqualTo(2);
         assertThat(sent.kind()).isEqualTo(Announcement.Kind.ANNOUNCEMENT);
         assertThat(sent.courseName()).isEqualTo("IELTS A2");
         verify(courseAccessService).requireTeacherOrAdmin(2L, course);
         verify(outboxService).enqueue(eq(10L), eq(NotificationType.ANNOUNCEMENT), eq("Nghỉ học thứ Sáu"),
-                eq("Lớp nghỉ 1 buổi."), eq("announcement:99:10"), argThat(target -> "COURSE".equals(target.path("route").asText())
+                eq("Khóa học nghỉ 1 buổi."), eq("announcement:99:10"), argThat(target -> "COURSE".equals(target.path("route").asText())
                         && target.path("courseId").asLong() == 5L));
         verify(outboxService).enqueue(eq(11L), eq(NotificationType.ANNOUNCEMENT), eq("Nghỉ học thứ Sáu"),
-                eq("Lớp nghỉ 1 buổi."), eq("announcement:99:11"), any());
+                eq("Khóa học nghỉ 1 buổi."), eq("announcement:99:11"), any());
     }
 
     @Test

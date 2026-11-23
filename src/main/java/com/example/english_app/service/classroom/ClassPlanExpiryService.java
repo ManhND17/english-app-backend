@@ -56,8 +56,8 @@ public class ClassPlanExpiryService {
 
     private void notifyRemoved(CourseStudent enrollment) {
         notificationOutboxService.enqueue(enrollment.getStudent().getId(), NotificationType.SYSTEM,
-                "Tạm rời lớp " + enrollment.getCourse().getName(),
-                "Gói hiện tại của bạn không còn bao gồm lớp " + enrollment.getCourse().getName()
+                "Tạm rời khóa học " + enrollment.getCourse().getName(),
+                "Gói hiện tại của bạn không còn bao gồm khóa học " + enrollment.getCourse().getName()
                         + ". Gia hạn hoặc nâng cấp gói để tiếp tục học.",
                 "class-plan-expired:" + enrollment.getId() + ":" + LocalDate.now(),
                 NotificationOutboxService.target("SUBSCRIPTION"));

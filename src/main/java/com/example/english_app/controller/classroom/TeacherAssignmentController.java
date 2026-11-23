@@ -94,7 +94,7 @@ public class TeacherAssignmentController {
         return ResponseEntity.ok(ApiResponse.success(null));
     }
 
-    @Operation(summary = "Số liệu bài tập của lớp", description = "Tổng bài, còn hạn, chờ chấm, tỷ lệ nộp; không theo bộ lọc của danh sách.")
+    @Operation(summary = "Số liệu bài tập của khóa học", description = "Tổng bài, còn hạn, chờ chấm, tỷ lệ nộp; không theo bộ lọc của danh sách.")
     @GetMapping("/summary")
     public ResponseEntity<ApiResponse<AssignmentSummaryResponse>> getSummary(@PathVariable Long courseId) {
         return ResponseEntity.ok(ApiResponse.success(assignmentService.summaryForTeacher(getCurrentTeacher().getId(), courseId)));

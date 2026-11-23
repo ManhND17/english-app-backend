@@ -214,7 +214,7 @@ class ChatServiceTest {
     @Test
     @DisplayName("sendMessage: nhóm chat dùng quyền gửi trong nhóm, không dùng quy tắc cặp 1-1")
     void sendMessage_Group_UsesGroupRule() {
-        ChatConversation group = ChatConversation.builder().id(2L).type(ChatConversationType.GROUP).name("Lớp A").build();
+        ChatConversation group = ChatConversation.builder().id(2L).type(ChatConversationType.GROUP).name("Khóa học A").build();
         ChatConversationMember member = ChatConversationMember.builder()
                 .id(21L).conversation(group).user(student).role(ChatMemberRole.MEMBER).lastReadId(0L).build();
         when(messageRepository.findBySenderIdAndClientMessageId(eq(100L), any())).thenReturn(Optional.empty());
@@ -229,19 +229,19 @@ class ChatServiceTest {
         });
         when(memberRepository.findUserIdsByConversationId(2L)).thenReturn(List.of(100L, 200L, 300L));
 
-        chatService.sendMessage(100L, 2L, text("Chào cả lớp"));
+        chatService.sendMessage(100L, 2L, text("Chào cả khóa học"));
 
         verify(chatAccessService, never()).canChat(anyLong(), anyLong());
         ArgumentCaptor<ChatMessageCreatedEvent> captor = ArgumentCaptor.forClass(ChatMessageCreatedEvent.class);
         verify(eventPublisher).publishEvent(captor.capture());
         assertThat(captor.getValue().getRecipientIds()).containsExactlyInAnyOrder(200L, 300L);
-        assertThat(captor.getValue().getConversationName()).isEqualTo("Lớp A");
+        assertThat(captor.getValue().getConversationName()).isEqualTo("Khóa học A");
     }
 
     @Test
     @DisplayName("sendMessage: học viên hết Pro Max chỉ được xem trong nhóm -> CHAT_PLAN_REQUIRED")
     void sendMessage_GroupStudentWithoutProMax_Throws() {
-        ChatConversation group = ChatConversation.builder().id(2L).type(ChatConversationType.GROUP).name("Lớp A").build();
+        ChatConversation group = ChatConversation.builder().id(2L).type(ChatConversationType.GROUP).name("Khóa học A").build();
         ChatConversationMember member = ChatConversationMember.builder()
                 .id(21L).conversation(group).user(student).role(ChatMemberRole.MEMBER).lastReadId(0L).build();
         when(messageRepository.findBySenderIdAndClientMessageId(eq(100L), any())).thenReturn(Optional.empty());
@@ -249,7 +249,7 @@ class ChatServiceTest {
         when(memberRepository.findByConversationIdAndUserId(2L, 100L)).thenReturn(Optional.of(member));
         when(chatAccessService.canSendInGroup(student)).thenReturn(false);
 
-        assertThatThrownBy(() -> chatService.sendMessage(100L, 2L, text("Chào cả lớp")))
+        assertThatThrownBy(() -> chatService.sendMessage(100L, 2L, text("Chào cả khóa học")))
                 .isInstanceOf(AppException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CHAT_PLAN_REQUIRED);
         verify(messageRepository, never()).save(any());

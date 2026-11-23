@@ -52,7 +52,7 @@ class ClassPlanExpiryServiceTest {
 
         service.removeStudentsWithoutPlan();
 
-        verify(notifications).enqueue(eq(7L), any(), eq("Tạm rời lớp IELTS 6.5"), any(),
+        verify(notifications).enqueue(eq(7L), any(), eq("Tạm rời khóa học IELTS 6.5"), any(),
                 argThat(key -> key.startsWith("class-plan-expired:30:")), any());
     }
 }

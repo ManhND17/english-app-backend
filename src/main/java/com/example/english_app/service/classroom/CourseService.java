@@ -57,7 +57,7 @@ public class CourseService {
     @Transactional
     public CourseResponse createCourse(CourseRequest request) {
         if (request.getRequiredPlan() == PlanName.BASIC) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Loại lớp chỉ nhận PREMIUM hoặc PRO_MAX");
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Loại khóa học chỉ nhận PREMIUM hoặc PRO_MAX");
         }
         User teacher = userRepository.findById(request.getTeacherId())
                 .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
@@ -99,7 +99,7 @@ public class CourseService {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         if (request.getRequiredPlan() == PlanName.BASIC) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Loại lớp chỉ nhận PREMIUM hoặc PRO_MAX");
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Loại khóa học chỉ nhận PREMIUM hoặc PRO_MAX");
         }
 
         if (request.getName() != null)

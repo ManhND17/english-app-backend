@@ -59,7 +59,7 @@ public class EnrollmentQueryService {
         User student = userRepository.findById(studentId)
                 .orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
         if (student.getRole() != Role.STUDENT || student.getDeletedAt() != null) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ gợi ý lớp học cho tài khoản học viên");
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Chỉ gợi ý khóa học cho tài khoản học viên");
         }
         PlanName studentPlan = planAccessService.currentPlan(studentId);
         CefrLevel studentCefr = eligibilityService.resolveStudentCefr(studentId);
