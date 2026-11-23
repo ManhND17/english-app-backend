@@ -32,6 +32,11 @@ public interface CourseReviewRepository extends JpaRepository<CourseReview, Long
 
     List<CourseReview> findByCourseIdAndStatusIn(Long courseId, Collection<CourseReviewStatus> statuses);
 
+    @Query("SELECT COUNT(r) FROM CourseReview r WHERE r.course.id IN :courseIds AND r.status IN :statuses "
+            + "AND r.dueAt < :before")
+    long countByCourseIdsAndStatusInDueBefore(@Param("courseIds") Collection<Long> courseIds,
+            @Param("statuses") Collection<CourseReviewStatus> statuses, @Param("before") LocalDateTime before);
+
     @Query("SELECT r FROM CourseReview r WHERE r.status IN :statuses AND r.dueAt < :now AND r.overdueNotifiedAt IS NULL")
     List<CourseReview> findOverdueUnnotifiedReviews(
             @Param("statuses") Collection<CourseReviewStatus> statuses,

@@ -8,14 +8,17 @@ import com.example.english_app.dto.response.subscription.AdminSubscriptionSummar
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
+import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.entity.subscription.UserSubscription;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.subscription.PaymentTransactionRepository;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
+import com.example.english_app.repository.subscription.StoreSubscriptionRepository.ListInfo;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
@@ -29,6 +32,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
@@ -36,6 +40,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * The admin's view of learners' paid plans: the subscription list and counters, plans granted by hand, and
@@ -46,7 +52,14 @@ import java.util.Set;
 public class AdminSubscriptionService {
 
     static final int ENDING_SOON_DAYS = 7;
+    /** A paying learner with no study for this many days is worth a reminder. */
+    static final int INACTIVE_DAYS = 7;
     public static final Set<String> STATES = Set.of("ACTIVE", "EXPIRED", "CANCELLED", "PENDING_PAYMENT");
+    /** Quick filters behind the admin's "to do" counters; see {@link UserSubscriptionRepository#ADMIN_FILTER}. */
+    public static final Set<String> FLAGS = Set.of("NO_RENEW", "PAYMENT_ISSUE", "UNACKNOWLEDGED", "ADMIN_ENDING",
+            "INACTIVE");
+    private static final LocalDateTime NO_START = LocalDateTime.of(1970, 1, 1, 0, 0);
+    private static final LocalDateTime NO_END = LocalDateTime.of(9999, 1, 1, 0, 0);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final UserSubscriptionRepository subscriptionRepository;
@@ -54,27 +67,59 @@ public class AdminSubscriptionService {
     private final StoreSubscriptionRepository storeSubscriptionRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final UserRepository userRepository;
+    private final StudentDailyActivityRepository activityRepository;
     private final NotificationOutboxService notificationOutboxService;
     private final EnrollmentLifecycleService enrollmentLifecycleService;
 
+    /**
+     * The admin list's filters.
+     *
+     * @param from           first day a listed subscription may start, null = no limit
+     * @param to             last day a listed subscription may start, null = no limit
+     * @param flag           one of {@link #FLAGS}, null = no quick filter
+     * @param includeSandbox also list license-tester purchases
+     */
+    public record Filter(String keyword, PlanName plan, String state, LocalDate from, LocalDate to, String flag,
+                         boolean includeSandbox) {
+    }
+
     @Transactional(readOnly = true)
-    public PageResponse<AdminSubscriptionResponse> list(String keyword, PlanName plan, String state, Pageable pageable) {
-        if (state != null && !STATES.contains(state)) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Trạng thái không hợp lệ: " + state);
+    public PageResponse<AdminSubscriptionResponse> list(Filter filter, Pageable pageable) {
+        if (filter.state() != null && !STATES.contains(filter.state())) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Trạng thái không hợp lệ: " + filter.state());
+        }
+        if (filter.flag() != null && !FLAGS.contains(filter.flag())) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Bộ lọc không hợp lệ: " + filter.flag());
+        }
+        if (filter.from() != null && filter.to() != null && filter.from().isAfter(filter.to())) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, "Ngày bắt đầu phải trước ngày kết thúc");
         }
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         LocalDateTime now = now();
-        Page<UserSubscription> page = subscriptionRepository.searchForAdmin(
-                keyword == null || keyword.isBlank() ? null : keyword.trim(), plan, state, now, newestFirst);
+        String keyword = filter.keyword() == null || filter.keyword().isBlank() ? null : filter.keyword().trim();
+        Page<UserSubscription> page = subscriptionRepository.searchForAdmin(keyword, filter.plan(), filter.state(), now,
+                filter.from() != null ? filter.from().atStartOfDay() : NO_START,
+                filter.to() != null ? filter.to().plusDays(1).atStartOfDay() : NO_END,
+                filter.includeSandbox(), filter.flag(), now.plusDays(ENDING_SOON_DAYS),
+                now.toLocalDate().minusDays(INACTIVE_DAYS - 1L), newestFirst);
+
         List<Long> ids = page.getContent().stream().map(UserSubscription::getId).toList();
-        Set<Long> fromStore = ids.isEmpty() ? Set.of()
-                : new HashSet<>(storeSubscriptionRepository.findLinkedUserSubscriptionIds(ids));
+        Map<Long, ListInfo> fromStore = ids.isEmpty() ? Map.of()
+                : storeSubscriptionRepository.findListInfo(ids).stream()
+                        .collect(Collectors.toMap(ListInfo::userSubscriptionId, Function.identity(), (a, b) -> a));
         Set<Long> paid = ids.isEmpty() ? Set.of()
                 : new HashSet<>(paymentTransactionRepository.findPaidSubscriptionIds(ids));
-        return PageResponse.of(page.map(subscription -> toResponse(subscription, now,
-                fromStore.contains(subscription.getId()) ? "GOOGLE_PLAY"
-                        : paid.contains(subscription.getId()) ? "VNPAY" : "ADMIN")));
+        List<Long> learnerIds = page.getContent().stream().map(row -> row.getUser().getId()).distinct().toList();
+        Map<Long, LocalDate> lastActive = learnerIds.isEmpty() ? Map.of()
+                : activityRepository.findLastActiveDays(learnerIds).stream()
+                        .collect(Collectors.toMap(StudentDailyActivityRepository.LastActiveDay::studentId,
+                                StudentDailyActivityRepository.LastActiveDay::day, (a, b) -> a));
+        return PageResponse.of(page.map(subscription -> {
+            ListInfo store = fromStore.get(subscription.getId());
+            String source = store != null ? "GOOGLE_PLAY" : paid.contains(subscription.getId()) ? "VNPAY" : "ADMIN";
+            return toResponse(subscription, now, source, store, lastActive.get(subscription.getUser().getId()));
+        }));
     }
 
     @Transactional(readOnly = true)
@@ -129,7 +174,7 @@ public class AdminSubscriptionService {
                 "subscription-granted:" + saved.getId(), NotificationOutboxService.target("SUBSCRIPTION"));
         enrollmentLifecycleService.notifyAdminsPlanActivated(
                 learner, plan.getName(), "admin:" + saved.getId());
-        return toResponse(saved, now, "ADMIN");
+        return toResponse(saved, now, "ADMIN", null, null);
     }
 
     /**
@@ -157,7 +202,7 @@ public class AdminSubscriptionService {
                 "subscription-cancelled:" + id, NotificationOutboxService.target("SUBSCRIPTION"));
         enrollmentLifecycleService.cancelIneligiblePendingForStudent(subscription.getUser().getId());
         return toResponse(subscription, now, paymentTransactionRepository.findPaidSubscriptionIds(List.of(id)).isEmpty()
-                ? "ADMIN" : "VNPAY");
+                ? "ADMIN" : "VNPAY", null, null);
     }
 
     /** ACTIVE only while running; an ACTIVE row past its end date is EXPIRED (no job rewrites those). */
@@ -168,7 +213,8 @@ public class AdminSubscriptionService {
         return subscription.getStatus().name();
     }
 
-    private static AdminSubscriptionResponse toResponse(UserSubscription subscription, LocalDateTime now, String source) {
+    private static AdminSubscriptionResponse toResponse(UserSubscription subscription, LocalDateTime now, String source,
+                                                        ListInfo store, LocalDate lastActiveOn) {
         User user = subscription.getUser();
         return AdminSubscriptionResponse.builder()
                 .id(subscription.getId())
@@ -181,6 +227,10 @@ public class AdminSubscriptionService {
                 .startDate(subscription.getStartDate())
                 .endDate(subscription.getEndDate())
                 .createdAt(subscription.getCreatedAt())
+                .autoRenewing(store != null ? store.autoRenewing() : null)
+                .storeState(store != null ? store.state().name() : null)
+                .sandbox(store != null && store.environment() == StoreEnvironment.SANDBOX)
+                .lastActiveOn(lastActiveOn)
                 .build();
     }
 

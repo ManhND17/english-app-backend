@@ -2,15 +2,20 @@ package com.example.english_app.controller.classroom;
 
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ActivityDay;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.Agenda;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.AtRiskStudent;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CommonMistakes;
+import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.CourseHealth;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.FinalResult;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.Overview;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.RecentActivity;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.classroom.TeacherDashboardResponses.SkillSummary;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.classroom.TeacherAgendaService;
+import com.example.english_app.service.classroom.TeacherCourseHealthService;
 import com.example.english_app.service.classroom.TeacherDashboardService;
+import com.example.english_app.service.classroom.TeacherDashboardService.Scope;
 import com.example.english_app.service.classroom.TeacherOverviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,7 +33,10 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.List;
 
-/** The teacher overview's insight panels, over the courses the signed-in teacher runs. */
+/**
+ * The teacher overview's insight panels, over the courses the signed-in teacher runs or, with {@code courseId}, over
+ * one of them (a course they do not run gives empty panels).
+ */
 @RestController
 @RequestMapping("/api/v1/teacher/dashboard")
 @RequiredArgsConstructor
@@ -38,6 +46,8 @@ public class TeacherDashboardController {
 
     private final TeacherDashboardService dashboardService;
     private final TeacherOverviewService overviewService;
+    private final TeacherAgendaService agendaService;
+    private final TeacherCourseHealthService courseHealthService;
 
     @Operation(summary = "Toàn bộ số liệu khi mở trang tổng quan: khóa học (kèm bài tập và thống kê nộp), nộp bài theo "
             + "ngày, năng lực theo kỹ năng, học viên cần chú ý, hoạt động gần đây",
@@ -46,24 +56,45 @@ public class TeacherDashboardController {
     @GetMapping("/overview")
     public ResponseEntity<ApiResponse<Overview>> overview(
             Authentication authentication,
+            @RequestParam(required = false) Long courseId,
             @RequestParam(defaultValue = "14") int days,
             @RequestParam(defaultValue = "5") int atRiskLimit,
             @RequestParam(defaultValue = "8") int feedLimit) {
         return ResponseEntity.ok(ApiResponse.success(
-                overviewService.overview(userId(authentication), days, atRiskLimit, feedLimit)));
+                overviewService.overview(userId(authentication), courseId, days, atRiskLimit, feedLimit)));
+    }
+
+    @Operation(summary = "Việc cần làm: bài chờ chấm (số nộp trễ), yêu cầu gia hạn chờ duyệt, nhận xét định kỳ quá hạn "
+            + "và sắp đến hạn (7 ngày), buổi live hôm nay, hạn nộp và buổi live 7 ngày tới")
+    @GetMapping("/agenda")
+    public ResponseEntity<ApiResponse<Agenda>> agenda(
+            Authentication authentication, @RequestParam(required = false) Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(agendaService.agenda(scope(authentication, courseId))));
+    }
+
+    @Operation(summary = "Tình hình từng khóa học: học viên học trong 7 ngày, tỉ lệ nộp đúng hạn, hoàn thành kế hoạch tuần, "
+            + "dự live, điểm trung bình so với 30 ngày trước, số học viên cần chú ý")
+    @GetMapping("/course-health")
+    public ResponseEntity<ApiResponse<List<CourseHealth>>> courseHealth(
+            Authentication authentication, @RequestParam(required = false) Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(courseHealthService.courseHealth(scope(authentication, courseId))));
     }
 
     @Operation(summary = "Bài nộp, bài được chấm, số học viên có học và số phút học theo ngày (tối đa 60 ngày)")
     @GetMapping("/submission-activity")
     public ResponseEntity<ApiResponse<List<ActivityDay>>> submissionActivity(
-            Authentication authentication, @RequestParam(defaultValue = "14") int days) {
-        return ResponseEntity.ok(ApiResponse.success(dashboardService.submissionActivity(userId(authentication), days)));
+            Authentication authentication,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(defaultValue = "14") int days) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dashboardService.submissionActivity(scope(authentication, courseId), days)));
     }
 
     @Operation(summary = "Điểm trung bình theo loại bài, 30 ngày gần nhất so với 30 ngày trước đó")
     @GetMapping("/skill-summary")
-    public ResponseEntity<ApiResponse<List<SkillSummary>>> skillSummary(Authentication authentication) {
-        return ResponseEntity.ok(ApiResponse.success(dashboardService.skillSummary(userId(authentication))));
+    public ResponseEntity<ApiResponse<List<SkillSummary>>> skillSummary(
+            Authentication authentication, @RequestParam(required = false) Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(dashboardService.skillSummary(scope(authentication, courseId))));
     }
 
     @Operation(summary = "Phân bố điểm bài đã chấm (5 khoảng) trong một khoảng ngày, cả các khóa học hoặc một khóa học",
@@ -79,31 +110,47 @@ public class TeacherDashboardController {
                 dashboardService.scoreDistribution(userId(authentication), courseId, from, to)));
     }
 
-    @Operation(summary = "Học viên cần chú ý: hết gói, lâu không học, nộp trễ hoặc thiếu bài, điểm thấp")
+    @Operation(summary = "Học viên cần chú ý: hết gói, lâu không học, nộp trễ hoặc thiếu bài, điểm thấp",
+            description = "Mỗi học viên một dòng; reasons liệt kê mọi lý do ở mọi khóa học (nặng nhất trước), "
+                    + "lastActiveOn là ngày học gần nhất.")
     @GetMapping("/at-risk-students")
     public ResponseEntity<ApiResponse<List<AtRiskStudent>>> atRiskStudents(
-            Authentication authentication, @RequestParam(defaultValue = "5") int limit) {
-        return ResponseEntity.ok(ApiResponse.success(dashboardService.atRiskStudents(userId(authentication), limit)));
+            Authentication authentication,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(defaultValue = "5") int limit) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dashboardService.atRiskStudents(scope(authentication, courseId), limit)));
     }
 
     @Operation(summary = "Hoạt động gần đây: nộp bài, chấm bài, vào khóa học, tài liệu mới")
     @GetMapping("/recent-activity")
     public ResponseEntity<ApiResponse<List<RecentActivity>>> recentActivity(
-            Authentication authentication, @RequestParam(defaultValue = "8") int limit) {
-        return ResponseEntity.ok(ApiResponse.success(dashboardService.recentActivity(userId(authentication), limit)));
+            Authentication authentication,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(defaultValue = "8") int limit) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dashboardService.recentActivity(scope(authentication, courseId), limit)));
     }
 
     @Operation(summary = "Kết quả kiểm tra cuối khóa gần đây của học viên trong khóa học")
     @GetMapping("/final-assessments")
     public ResponseEntity<ApiResponse<List<FinalResult>>> finalAssessments(
-            Authentication authentication, @RequestParam(defaultValue = "5") int limit) {
-        return ResponseEntity.ok(ApiResponse.success(dashboardService.recentFinalAssessments(userId(authentication), limit)));
+            Authentication authentication,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(defaultValue = "5") int limit) {
+        return ResponseEntity.ok(ApiResponse.success(
+                dashboardService.recentFinalAssessments(scope(authentication, courseId), limit)));
     }
 
     @Operation(summary = "Từ vựng hay sai nhất và âm phát âm yếu nhất của học viên trong khóa học")
     @GetMapping("/common-mistakes")
-    public ResponseEntity<ApiResponse<CommonMistakes>> commonMistakes(Authentication authentication) {
-        return ResponseEntity.ok(ApiResponse.success(dashboardService.commonMistakes(userId(authentication))));
+    public ResponseEntity<ApiResponse<CommonMistakes>> commonMistakes(
+            Authentication authentication, @RequestParam(required = false) Long courseId) {
+        return ResponseEntity.ok(ApiResponse.success(dashboardService.commonMistakes(scope(authentication, courseId))));
+    }
+
+    private Scope scope(Authentication authentication, Long courseId) {
+        return dashboardService.scope(userId(authentication), courseId);
     }
 
     private Long userId(Authentication authentication) {

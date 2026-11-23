@@ -177,6 +177,28 @@ public interface AssignmentSubmissionRepository extends JpaRepository<Assignment
             + "ORDER BY s.commentedAt DESC")
     List<SubmissionEvent> findRecentTeacherGraded(@Param("courseIds") Collection<Long> courseIds, Pageable pageable);
 
+    /** Ungraded submissions (SUBMITTED, LATE) of students still active in their course, counted per status. */
+    record StatusCount(AssignmentSubmissionStatus status, Long total) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$StatusCount("
+            + "s.status, COUNT(s)) FROM AssignmentSubmission s WHERE s.assignment.course.id IN :courseIds "
+            + "AND s.status IN (com.example.english_app.entity.enums.AssignmentSubmissionStatus.SUBMITTED, "
+            + "com.example.english_app.entity.enums.AssignmentSubmissionStatus.LATE) "
+            + "AND EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course.id = s.assignment.course.id "
+            + "AND cs.student.id = s.student.id AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE) "
+            + "GROUP BY s.status")
+    List<StatusCount> countUngradedByStatus(@Param("courseIds") Collection<Long> courseIds);
+
+    /** When each student submitted each of some assignments. */
+    record SubmissionTime(Long assignmentId, Long studentId, LocalDateTime submittedAt) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.AssignmentSubmissionRepository$SubmissionTime("
+            + "s.assignment.id, s.student.id, s.submittedAt) FROM AssignmentSubmission s "
+            + "WHERE s.assignment.id IN :assignmentIds")
+    List<SubmissionTime> findSubmissionTimes(@Param("assignmentIds") Collection<Long> assignmentIds);
+
     /** Submissions of some students to some courses in [from, to), newest first: the teachers' learning log. */
     @EntityGraph(attributePaths = {"assignment", "assignment.course"})
     @Query(value = "SELECT s FROM AssignmentSubmission s WHERE s.student.id IN :studentIds "

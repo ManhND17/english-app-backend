@@ -6,6 +6,7 @@ import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.UserSubscription;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -28,7 +29,38 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
             + "OR (:state = 'EXPIRED' AND (us.status = com.example.english_app.entity.enums.SubscriptionStatus.EXPIRED "
             + "    OR (us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE AND us.endDate <= :now))) "
             + "OR (:state = 'CANCELLED' AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.CANCELLED) "
-            + "OR (:state = 'PENDING_PAYMENT' AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.PENDING_PAYMENT))";
+            + "OR (:state = 'PENDING_PAYMENT' AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.PENDING_PAYMENT)) "
+            + "AND us.startDate >= :from AND us.startDate < :to "
+            + "AND (:includeSandbox = true OR NOT EXISTS (SELECT s.id FROM StoreSubscription s "
+            + "    WHERE s.userSubscription = us "
+            + "    AND s.environment = com.example.english_app.entity.enums.StoreEnvironment.SANDBOX)) "
+            + "AND (:flag IS NULL "
+            + "OR (:flag = 'NO_RENEW' AND us.endDate > :now AND EXISTS (SELECT s.id FROM StoreSubscription s "
+            + "    WHERE s.userSubscription = us AND s.autoRenewing = false AND s.state IN ("
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.ACTIVE, "
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.IN_GRACE_PERIOD, "
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.CANCELED))) "
+            + "OR (:flag = 'PAYMENT_ISSUE' AND EXISTS (SELECT s.id FROM StoreSubscription s "
+            + "    WHERE s.userSubscription = us AND s.state IN ("
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.IN_GRACE_PERIOD, "
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.ON_HOLD))) "
+            + "OR (:flag = 'UNACKNOWLEDGED' AND EXISTS (SELECT s.id FROM StoreSubscription s "
+            + "    WHERE s.userSubscription = us AND s.acknowledged = false AND s.state IN ("
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.ACTIVE, "
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.IN_GRACE_PERIOD, "
+            + "    com.example.english_app.entity.enums.StoreSubscriptionState.CANCELED))) "
+            + "OR (:flag = 'ADMIN_ENDING' "
+            + "    AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE "
+            + "    AND us.endDate > :now AND us.endDate <= :endingBefore "
+            + "    AND NOT EXISTS (SELECT s.id FROM StoreSubscription s WHERE s.userSubscription = us) "
+            + "    AND NOT EXISTS (SELECT p.id FROM PaymentTransaction p WHERE p.subscription = us "
+            + "        AND p.status = com.example.english_app.entity.enums.PaymentStatus.SUCCESS)) "
+            + "OR (:flag = 'INACTIVE' "
+            + "    AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE "
+            + "    AND us.endDate > :now "
+            + "    AND EXISTS (SELECT s.id FROM StoreSubscription s WHERE s.userSubscription = us) "
+            + "    AND NOT EXISTS (SELECT a.id FROM StudentDailyActivity a WHERE a.studentId = u.id "
+            + "        AND a.activityCount > 0 AND a.activityDate >= :activeSince)))";
 
     /**
      * Subscriptions for the admin list, newest first. {@code state} is what the subscription means today: ACTIVE =
@@ -38,7 +70,26 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
             countQuery = "SELECT COUNT(us) FROM UserSubscription us JOIN us.user u JOIN us.plan p " + ADMIN_FILTER)
     Page<UserSubscription> searchForAdmin(@Param("keyword") String keyword, @Param("plan") PlanName plan,
                                           @Param("state") String state, @Param("now") LocalDateTime now,
+                                          @Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                          @Param("includeSandbox") boolean includeSandbox,
+                                          @Param("flag") String flag,
+                                          @Param("endingBefore") LocalDateTime endingBefore,
+                                          @Param("activeSince") LocalDate activeSince,
                                           Pageable pageable);
+
+    /** A plan granted by hand: neither a store purchase nor an online payment (paid or abandoned). */
+    record GrantRow(Long id, Long userId, PlanName plan, LocalDateTime startDate, LocalDateTime endDate,
+                    SubscriptionStatus status, LocalDateTime createdAt) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.subscription.UserSubscriptionRepository$GrantRow("
+            + "us.id, us.user.id, us.plan.name, us.startDate, us.endDate, us.status, us.createdAt) "
+            + "FROM UserSubscription us "
+            + "WHERE us.status <> com.example.english_app.entity.enums.SubscriptionStatus.PENDING_PAYMENT "
+            + "AND NOT EXISTS (SELECT s.id FROM StoreSubscription s WHERE s.userSubscription = us) "
+            + "AND NOT EXISTS (SELECT p.id FROM PaymentTransaction p WHERE p.subscription = us "
+            + "    AND p.status = com.example.english_app.entity.enums.PaymentStatus.SUCCESS)")
+    List<GrantRow> findAdminGrants();
 
 
 

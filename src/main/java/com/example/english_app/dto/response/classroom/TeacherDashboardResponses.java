@@ -2,6 +2,7 @@ package com.example.english_app.dto.response.classroom;
 
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.CourseAssessmentStatus;
+import com.example.english_app.entity.enums.CourseLiveStatus;
 import com.example.english_app.entity.enums.ModuleType;
 
 import java.time.LocalDate;
@@ -34,8 +35,16 @@ public final class TeacherDashboardResponses {
         LOW_SCORE
     }
 
+    /** One reason a student is flagged, in one of the teacher's courses. */
+    public record RiskSignal(AtRiskReason reason, Integer value, Long courseId, String courseName) {
+    }
+
+    /**
+     * A flagged student once: {@code reason}, {@code value} and the course are the worst of {@code reasons}, which
+     * lists every reason in every course, worst first. {@code lastActiveOn} is null when they never studied.
+     */
     public record AtRiskStudent(Long studentId, String fullName, String avatarUrl, Long courseId, String courseName,
-            AtRiskReason reason, Integer value) {
+            AtRiskReason reason, Integer value, List<RiskSignal> reasons, LocalDate lastActiveOn) {
     }
 
     public enum ActivityType { SUBMITTED, GRADED, ENROLLED, MATERIAL_UPLOADED }
@@ -78,6 +87,38 @@ public final class TeacherDashboardResponses {
     /** One course the teacher runs: enrollments (all and active), its assignments with stats, ungraded submissions. */
     public record CourseSummary(CourseResponse course, long totalStudents, long activeStudents,
             List<AssignmentResponse> assignments, long pendingGrading) {
+    }
+
+    public enum AgendaItemType { DEADLINE, LIVE_SESSION }
+
+    /**
+     * A deadline (refId = assignment; {@code done}/{@code total}: active students who submitted / all active students)
+     * or a live session (refId = week activity; duration, meeting link and status). {@code at} is the deadline or the
+     * start.
+     */
+    public record AgendaItem(AgendaItemType type, Long refId, Long courseId, String courseName, String title,
+            LocalDateTime at, Integer durationMinutes, String meetingUrl, CourseLiveStatus liveStatus, Long done,
+            Long total) {
+    }
+
+    /**
+     * What the teacher has to do: ungraded submissions (and how many of them are late), extension requests waiting,
+     * periodic reviews not published that are overdue or due in 7 days, today's live sessions and the deadlines and
+     * live sessions of the next 7 days, soonest first.
+     */
+    public record Agenda(long pendingGrading, long pendingLate, long pendingExtensions, long reviewsOverdue,
+            long reviewsDueSoon, List<AgendaItem> liveToday, List<AgendaItem> upcoming) {
+    }
+
+    /**
+     * How one course is going. Rates are whole percents, null when there is nothing to measure: on time = submissions
+     * by the deadline over what was due in 30 days; week plan = submitted activities of the current week that have
+     * started; live attendance = presences over live sessions held in 30 days. Scores are the last 30 days and the 30
+     * before; {@code atRisk} counts the course's flagged students.
+     */
+    public record CourseHealth(Long courseId, String courseName, long students, long activeLast7Days,
+            Integer onTimeRate, Integer weekPlanRate, Integer liveAttendanceRate, Integer averageScore,
+            Integer previousAverage, long atRisk) {
     }
 
     /**

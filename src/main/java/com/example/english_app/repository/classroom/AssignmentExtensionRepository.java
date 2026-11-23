@@ -52,5 +52,9 @@ public interface AssignmentExtensionRepository extends JpaRepository<AssignmentE
     @Query("SELECT COUNT(ae) FROM AssignmentExtension ae WHERE ae.assignment.course.id = :courseId "
             + "AND ae.status = com.example.english_app.entity.enums.AssignmentExtensionStatus.REQUESTED")
     long countPendingByCourseId(@Param("courseId") Long courseId);
+
+    @Query("SELECT COUNT(ae) FROM AssignmentExtension ae WHERE ae.assignment.course.id IN :courseIds "
+            + "AND ae.status = com.example.english_app.entity.enums.AssignmentExtensionStatus.REQUESTED")
+    long countPendingByCourseIds(@Param("courseIds") Collection<Long> courseIds);
 }
 

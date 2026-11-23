@@ -8,9 +8,11 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
 import com.example.english_app.annotation.RateLimitedAi;
+import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.subscription.AiLimitHitStore;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;
 import com.example.english_app.service.speaking.SpeakingQuotaIdentity;
@@ -31,6 +33,7 @@ public class RateLimitAspect {
     private final AiPlanLimits planLimits;
     private final HttpServletRequest request;
     private final SpeakingQuotaIdentity speakingQuota;
+    private final AiLimitHitStore limitHitStore;
 
     @Before("@annotation(rateLimitedAi)")
     public void checkRateLimit(JoinPoint joinPoint, RateLimitedAi rateLimitedAi) {
@@ -63,7 +66,17 @@ public class RateLimitAspect {
 
         if (!isAllowed) {
             log.warn("User {} exceeded AI quota limit of {}", email, limit);
+            recordLimitHit(user.getId());
             throw new AppException(ErrorCode.QUOTA_EXCEEDED);
+        }
+    }
+
+    /** Only feeds the admin's statistics, so a failure here must not change the learner's answer. */
+    private void recordLimitHit(Long userId) {
+        try {
+            limitHitStore.record(userId, AppTimeZone.now().toLocalDate());
+        } catch (RuntimeException e) {
+            log.warn("Could not record AI limit hit: userId={}", userId, e);
         }
     }
 }

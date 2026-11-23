@@ -46,6 +46,16 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
             + "com.example.english_app.entity.enums.CourseStatus.IN_PROGRESS)")
     List<Course> findEligibleForEnrollmentWithTeacher();
 
+    /** Courses open to learners (enrolling or running), per required plan; a null plan is a Premium course. */
+    record PlanCourses(PlanName plan, Long total) {
+    }
+
+    @Query("SELECT new com.example.english_app.repository.classroom.CourseRepository$PlanCourses("
+            + "c.requiredPlan, COUNT(c)) FROM Course c WHERE c.isActive = true "
+            + "AND c.status IN (com.example.english_app.entity.enums.CourseStatus.ENROLLING, "
+            + "com.example.english_app.entity.enums.CourseStatus.IN_PROGRESS) GROUP BY c.requiredPlan")
+    List<PlanCourses> countOpenByRequiredPlan();
+
     /**
      * Moves courses forward along DRAFT → ENROLLING → IN_PROGRESS → ENDED by their dates, never backward (a status
      * the admin set by hand stays unless a later date says it should move on).

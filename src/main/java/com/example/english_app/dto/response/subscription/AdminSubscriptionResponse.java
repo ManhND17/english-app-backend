@@ -4,13 +4,18 @@ import com.example.english_app.entity.enums.PlanName;
 import lombok.Builder;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
  * One subscription in the admin list.
  *
  * @param state  what it means today: ACTIVE (running), EXPIRED (ended), CANCELLED or PENDING_PAYMENT
- * @param source who granted it: GOOGLE_PLAY (store purchase), VNPAY (payment) or ADMIN (granted by hand)
+ * @param source       who granted it: GOOGLE_PLAY (store purchase), VNPAY (older online payment) or ADMIN
+ * @param autoRenewing Google Play only: whether the store will renew it; null for other sources
+ * @param storeState   Google Play only: the store's own state, e.g. IN_GRACE_PERIOD when a renewal payment failed
+ * @param sandbox      a license-tester purchase that was not charged
+ * @param lastActiveOn the learner's last day of study, null if never
  */
 @Builder
 public record AdminSubscriptionResponse(
@@ -22,7 +27,11 @@ public record AdminSubscriptionResponse(
         String source,
         LocalDateTime startDate,
         LocalDateTime endDate,
-        LocalDateTime createdAt) {
+        LocalDateTime createdAt,
+        Boolean autoRenewing,
+        String storeState,
+        boolean sandbox,
+        LocalDate lastActiveOn) {
 
     public record Learner(Long id, String fullName, String email, String avatarUrl) {
     }

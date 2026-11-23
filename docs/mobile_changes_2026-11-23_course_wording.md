@@ -8,7 +8,7 @@
 | THAY ĐỔI NỘI DUNG | `message` của lỗi | Các message có chữ "lớp"/"lớp học" nay dùng "khóa học". **`code` và HTTP status giữ nguyên.** |
 | THAY ĐỔI NỘI DUNG | `title`/`body` của thông báo (FCM và `GET /notifications`) | Thông báo liên quan khóa học dùng "khóa học" thay cho "lớp". `type`, `route`, `data` giữ nguyên. |
 | THAY ĐỔI NỘI DUNG | `reason` của gợi ý Today Plan | "Từ mới theo lớp: …" → "Từ mới theo khóa học: …" |
-| THAY ĐỔI NỘI DUNG | `description` của gói cước (màn chọn gói) | "lớp" → "khóa học" (migration V126). Sửa luôn chỗ sai: Basic không tham gia được khóa học nào, Premium chỉ tham gia khóa học loại Premium (không có khóa học loại Basic). |
+| THAY ĐỔI NỘI DUNG | `description` của gói cước (màn chọn gói) | "lớp" → "khóa học" (migration V127). Sửa luôn chỗ sai: Basic không tham gia được khóa học nào, Premium chỉ tham gia khóa học loại Premium (không có khóa học loại Basic). |
 | THAY ĐỔI NỘI DUNG | Email chào mừng | Mục "Lớp học" → "Khóa học" |
 
 Không có endpoint, field, enum hay mã lỗi nào bị đổi. Không có thay đổi phá vỡ (breaking).

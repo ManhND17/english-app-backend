@@ -78,11 +78,13 @@ public class AccountDataPurgeService {
             "DELETE FROM leaderboard_snapshot_entries WHERE user_id = ?",
             "DELETE FROM leaderboard_exclusions WHERE user_id = ?",
             "DELETE FROM league_members WHERE user_id = ?",
-            "DELETE FROM league_user_tiers WHERE user_id = ?"
+            "DELETE FROM league_user_tiers WHERE user_id = ?",
+            "DELETE FROM ai_limit_hits WHERE user_id = ?"
     );
 
     private static final List<String> DELETE_ACCOUNT_RECORDS_SQL = List.of(
             "DELETE FROM payment_transactions WHERE user_id = ?",
+            "DELETE FROM store_orders WHERE user_id = ?",
             "DELETE FROM store_subscriptions WHERE user_id = ?",
             "DELETE FROM user_subscriptions WHERE user_id = ?",
             "DELETE FROM account_deletion_requests WHERE user_id = ?"
