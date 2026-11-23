@@ -1,0 +1,23 @@
+package com.example.english_app.config;
+
+import lombok.Getter;
+import lombok.Setter;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.stereotype.Component;
+
+@Getter
+@Setter
+@Component
+@ConfigurationProperties(prefix = "admin-dashboard")
+public class AdminDashboardProperties {
+
+    /** Course names returned with an alert so the admin sees which ones without opening the list. */
+    private int alertSampleSize = 3;
+    private int topTeachers = 5;
+    /** A placement CEFR × skill cell with fewer active questions than this cannot vary the test enough. */
+    private int sparseQuestionCell = 5;
+    /** A pending enrollment request older than this is overdue. */
+    private int enrollmentOverdueHours = 48;
+    private int statsDefaultDays = 30;
+    private int statsMaxDays = 366;
+}
