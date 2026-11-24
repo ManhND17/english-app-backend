@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.config.ClassroomProperties;
 import com.example.english_app.dto.request.classroom.CreateEnrollmentRequest;
@@ -57,6 +58,7 @@ class EnrollmentCommandServiceTest {
     @Mock private EnrollmentLifecycleService lifecycleService;
     @Mock private NotificationOutboxService notificationOutboxService;
     @Mock private PlanAccessService planAccessService;
+    @Mock private AdminAuditService adminAuditService;
     @Mock private LearnerProfileRepository learnerProfileRepository;
     @Mock private OnboardingRepository onboardingRepository;
 
@@ -85,7 +87,8 @@ class EnrollmentCommandServiceTest {
                 eligibilityService,
                 lifecycleService,
                 notificationOutboxService,
-                planAccessService);
+                planAccessService,
+                adminAuditService);
 
         LocalDate today = LocalDate.now(AppTimeZone.ZONE);
         admin = User.builder().id(1L).fullName("Admin").email("admin@example.com").role(Role.ADMIN).isActive(true).build();

@@ -12,6 +12,7 @@ import com.example.english_app.dto.request.classroom.CourseRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.classroom.CourseResponse;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.admin.AdminAuditService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -39,6 +41,7 @@ public class CourseService {
     private final CourseAccessService courseAccessService;
     private final ClassroomProperties classroomProperties;
     private final EnrollmentLifecycleService enrollmentLifecycleService;
+    private final AdminAuditService adminAuditService;
 
     /** One course for its teacher or an admin (course detail/edit pages). */
     public CourseResponse getCourse(Long actorId, Long id) {
@@ -87,7 +90,10 @@ public class CourseService {
                 .featuredOrder(Boolean.TRUE.equals(request.getIsFeatured()) ? request.getFeaturedOrder() : null)
                 .build();
 
-        return classroomMapper.toCourseResponse(courseRepository.save(course));
+        Course saved = courseRepository.save(course);
+        adminAuditService.record(AdminAuditAction.COURSE_CREATED, saved.getId(), saved.getName(),
+                "GV #" + teacher.getId() + " · " + saved.getStatus());
+        return classroomMapper.toCourseResponse(saved);
     }
 
     private static String blankToNull(String value) {
@@ -149,6 +155,8 @@ public class CourseService {
         }
         Course saved = courseRepository.save(course);
         cancelPendingIfCourseNoLongerEligible(saved);
+        adminAuditService.record(AdminAuditAction.COURSE_UPDATED, saved.getId(), saved.getName(),
+                request.getTeacherId() != null ? "GV #" + saved.getTeacher().getId() : null);
         return classroomMapper.toCourseResponse(saved);
     }
 
@@ -166,9 +174,12 @@ public class CourseService {
     public CourseResponse updateStatus(Long id, CourseStatus status) {
         Course course = courseRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
+        CourseStatus previous = course.getStatus();
         course.setStatus(status);
         Course saved = courseRepository.save(course);
         cancelPendingIfCourseNoLongerEligible(saved);
+        adminAuditService.record(AdminAuditAction.COURSE_STATUS_CHANGED, saved.getId(), saved.getName(),
+                previous + " → " + status);
         return classroomMapper.toCourseResponse(saved);
     }
 
@@ -179,7 +190,9 @@ public class CourseService {
 
         course.setIsActive(true);
 
-        return classroomMapper.toCourseResponse(courseRepository.save(course));
+        Course saved = courseRepository.save(course);
+        adminAuditService.record(AdminAuditAction.COURSE_ACTIVATED, saved.getId(), saved.getName(), null);
+        return classroomMapper.toCourseResponse(saved);
     }
 
     @Transactional
@@ -193,6 +206,7 @@ public class CourseService {
         Course saved = courseRepository.save(course);
         enrollmentLifecycleService.cancelPendingForCourse(
                 saved, null, EnrollmentLifecycleService.REASON_COURSE_CLOSED);
+        adminAuditService.record(AdminAuditAction.COURSE_DEACTIVATED, saved.getId(), saved.getName(), null);
         return classroomMapper.toCourseResponse(saved);
     }
 
@@ -228,6 +242,7 @@ public class CourseService {
             throw ErrorCode.CLASSROOM_RESOURCE_IN_USE.toException();
         }
         courseRepository.delete(course);
+        adminAuditService.record(AdminAuditAction.COURSE_DELETED, id, course.getName(), null);
     }
 
     public PageResponse<CourseResponse> getAllCourses(Pageable pageable) {

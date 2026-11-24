@@ -16,6 +16,9 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import org.junit.jupiter.api.Test;
 import java.util.Optional;
+import com.example.english_app.entity.enums.AdminAuditAction;
+import com.example.english_app.service.admin.AdminAuditService;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -34,7 +37,8 @@ class CourseServiceTest {
                 mapper,
                 access,
                 new ClassroomProperties(),
-                lifecycleService);
+                lifecycleService,
+                mock(AdminAuditService.class));
     }
 
     @Test void courseWithDependentDataCannotBeDeleted() {
@@ -221,5 +225,18 @@ class CourseServiceTest {
         service.updateStatus(8L, CourseStatus.ENDED);
 
         verify(lifecycle).cancelPendingForCourse(course, null, EnrollmentLifecycleService.REASON_COURSE_CLOSED);
+    }
+
+    @Test void deletingACourseIsRecordedWithItsName() {
+        CourseRepository repository = mock(CourseRepository.class);
+        AdminAuditService audit = mock(AdminAuditService.class);
+        CourseService service = new CourseService(mock(UserRepository.class), repository,
+                mock(CourseStudentRepository.class), mock(ClassroomMapper.class), mock(CourseAccessService.class),
+                new ClassroomProperties(), mock(EnrollmentLifecycleService.class), audit);
+        when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(Course.builder().id(1L).name("IELTS").build()));
+
+        service.deleteCourse(1L);
+
+        verify(audit).record(AdminAuditAction.COURSE_DELETED, 1L, "IELTS", null);
     }
 }

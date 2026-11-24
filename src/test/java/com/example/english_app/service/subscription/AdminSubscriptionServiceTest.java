@@ -19,6 +19,7 @@ import com.example.english_app.repository.subscription.StoreSubscriptionReposito
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.service.classroom.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import org.junit.jupiter.api.Test;
@@ -52,8 +53,9 @@ class AdminSubscriptionServiceTest {
     private final NotificationOutboxService outbox = mock(NotificationOutboxService.class);
     private final EnrollmentLifecycleService enrollmentLifecycle = mock(EnrollmentLifecycleService.class);
     private final StudentDailyActivityRepository activity = mock(StudentDailyActivityRepository.class);
+    private final AdminAuditService audit = mock(AdminAuditService.class);
     private final AdminSubscriptionService service = new AdminSubscriptionService(subscriptions, plans, stores,
-            payments, users, activity, outbox, enrollmentLifecycle);
+            payments, users, activity, outbox, enrollmentLifecycle, audit);
 
     private final User learner = User.builder().id(7L).fullName("Lan").email("lan@example.com").role(Role.STUDENT).build();
     private final SubscriptionPlan premium = SubscriptionPlan.builder().id(2L).name(PlanName.PREMIUM)

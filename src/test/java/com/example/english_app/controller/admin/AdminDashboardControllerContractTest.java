@@ -14,4 +14,12 @@ class AdminDashboardControllerContractTest {
         assertThat(annotation).isNotNull();
         assertThat(annotation.value()).isEqualTo("hasRole('ADMIN')");
     }
+
+    @Test
+    void auditLogIsRestrictedToAdmins() {
+        PreAuthorize annotation = AdminAuditLogController.class.getAnnotation(PreAuthorize.class);
+
+        assertThat(annotation).isNotNull();
+        assertThat(annotation.value()).isEqualTo("hasRole('ADMIN')");
+    }
 }
