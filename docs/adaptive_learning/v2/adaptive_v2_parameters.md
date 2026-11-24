@@ -138,7 +138,25 @@ Thang 0–100. Dự đoán: v += q·Δt (Δt = số ngày không luyện). Cập
 
 ---
 
-## 6. Tài liệu tham khảo
+## 6. Kiểm chứng bằng dữ liệu (API quản trị, `ADMIN`)
+
+| API | Kiểm tra | Cách làm |
+|---|---|---|
+| `GET /api/v1/admin/adaptive/model-evaluation?from&to` | Elo, Kalman (nhóm C ở mục 3, 4) | Chạy lại lịch sử theo thời gian: 80% cũ để cập nhật, 20% mới nhất để kiểm tra; trước mỗi câu trả lời hoặc điểm ở phần kiểm tra, lấy dự đoán của mô hình rồi so với thực tế |
+| `GET /api/v1/admin/adaptive/review-calibration?from&to` | Ngưỡng chấm mức (mục 2), độ khớp của FSRS | Tỉ lệ nhớ ở lần ôn kế tiếp theo mức `HARD`/`GOOD`/`EASY`; độ nhớ FSRS dự đoán so với tỉ lệ nhớ thật theo từng khoảng |
+
+| Mô hình | Thước đo | Mốc so sánh | Lưới tìm tham số |
+|---|---|---|---|
+| Elo | Log-loss (chọn theo cái này), RMSE, AUC, độ chính xác | Tỉ lệ đúng của câu hỏi; tỉ lệ đúng của học viên (làm trơn về tỉ lệ chung, trọng số 2 câu) | α học viên ∈ {87, 120, 150, 174, 200, 250} × β ∈ {0; 0,02; 0,05; 0,1}; α câu hỏi giữ tỉ lệ α câu hỏi / α học viên đang cấu hình |
+| Kalman | MAE, RMSE (chọn theo RMSE), theo điểm 0–100 | Trung bình trượt cũ (α = 0,2); điểm lần trước | q ∈ {0; 0,25; 0,5; 1; 2; 4; 8} |
+| Kalman – sai số đo r | Ước lượng = ½ trung bình bình phương chênh lệch giữa hai điểm liên tiếp **cùng ngày** của một học viên | So với `pronunciation-noise` / `speaking-noise` đang cấu hình | |
+| Mức chấm ôn từ | Tỉ lệ nhớ lần sau: `HARD` 75–85%, `GOOD` 85–95%, `EASY` ≥ 95% | | `HARD` > 90% → đề xuất `slow-factor` + 0,5; `EASY` < 90% → `fast-factor` − 0,1 |
+
+- Dưới 30 câu (hoặc điểm, lượt ôn) ở phần kiểm tra thì trả `NOT_ENOUGH_DATA`: vẫn có số nhưng chưa dùng để chọn tham số.
+- Mỗi lần đọc tối đa 200.000 dòng mới nhất. Elo lấy năng lực khởi đầu theo CEFR **hiện tại** của học viên (không lưu CEFR theo thời gian) — xấp xỉ, ghi rõ khi đưa vào báo cáo.
+- Tham số tốt hơn thì đổi qua biến môi trường (`ADAPTIVE_ELO_*`, `ADAPTIVE_KALMAN_*`, `ADAPTIVE_REVIEW_*`), không sửa code.
+
+## 7. Tài liệu tham khảo
 
 - Ye, J. et al. *FSRS – Free Spaced Repetition Scheduler*. Wiki "The Algorithm" (FSRS-4.5, FSRS-5, FSRS-6) và `py-fsrs`, `fsrs-rs` (open-spaced-repetition, MIT).
 - Elo, A. (1978). *The Rating of Chessplayers, Past and Present*.

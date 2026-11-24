@@ -675,10 +675,10 @@ Sự kiện WebSocket mới: `today-plan.explained` `{ planDate, items: [{ id, e
 
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
-| GET | `/admin/adaptive/review-calibration` | Tỉ lệ nhớ lần sau theo mức suy ra (mục 2.6) |
+| GET | `/admin/adaptive/review-calibration?from&to` | Tỉ lệ nhớ lần sau theo mức suy ra (mục 2.6), kèm đề xuất chỉnh ngưỡng và bảng độ khớp của FSRS — **đã làm** |
 | GET | `/admin/adaptive/recommendation-metrics?from&to` | Chỉ số mục 4.6 theo `algorithm_version` (nhóm A/B) |
 | GET | `/admin/adaptive/recommendation-offline-eval?algorithm&from&to` | Đánh giá lại thuật toán bằng dữ liệu cũ (inverse propensity scoring) |
-| GET | `/admin/adaptive/model-evaluation` | Kết quả kiểm chứng Elo và Kalman (mục 3.5): log-loss, RMSE, AUC, so với mốc, tham số được chọn |
+| GET | `/admin/adaptive/model-evaluation?from&to` | Kết quả kiểm chứng Elo và Kalman (mục 3.5): log-loss, RMSE, AUC, so với mốc, tham số được chọn — **đã làm**, tính khi gọi (chưa có job hằng tuần); chi tiết ở [adaptive_v2_parameters.md](adaptive_v2_parameters.md) §6 |
 
 Ghi changelog mobile (`docs/mobile/changelog/mobile_changes_YYYY-MM-DD.md`) cho mọi thay đổi ở 8.1, 8.2.
 
