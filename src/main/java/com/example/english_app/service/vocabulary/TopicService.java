@@ -1,5 +1,7 @@
 package com.example.english_app.service.vocabulary;
 
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.dto.request.TopicRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.TopicResponse;
@@ -99,6 +101,7 @@ public class TopicService {
         return toResponse(topic, vCount, mCount);
     }
 
+    @AdminAudited(action = AdminAuditAction.TOPIC_CREATED, targetId = "#result.id", targetLabel = "#result.nameVi", detail = "#result.nameEn")
     public TopicResponse create(TopicRequest request) {
         if (topicRepository.existsByNameEn(request.getNameEn())
                 || topicRepository.existsByNameVi(request.getNameVi())) {
@@ -114,6 +117,7 @@ public class TopicService {
         return toResponse(topicRepository.save(topic), 0L, null);
     }
 
+    @AdminAudited(action = AdminAuditAction.TOPIC_UPDATED, targetId = "#topicId", targetLabel = "#result.nameVi", detail = "#result.nameEn")
     public TopicResponse update(Short topicId, TopicRequest request) {
         Topic topic = topicRepository.findById(topicId)
                 .orElseThrow(() -> ErrorCode.TOPIC_NOT_FOUND.toException());
@@ -141,6 +145,7 @@ public class TopicService {
         return toResponse(topicRepository.save(topic), vCount, null);
     }
 
+    @AdminAudited(action = AdminAuditAction.TOPIC_DELETED, targetId = "#id")
     public void delete(Short id) {
         Topic topic = topicRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.TOPIC_NOT_FOUND.toException());

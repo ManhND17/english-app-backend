@@ -37,7 +37,15 @@ public class AdminAuditService {
      */
     @Transactional
     public void record(AdminAuditAction action, Long targetId, String targetLabel, String detail) {
-        store.insert(currentActorId(), action, targetId,
+        recordForActor(currentActorId(), action, targetId, targetLabel, detail);
+    }
+
+    /**
+     * Records an action for an explicit actor id (used when the SecurityContext is not populated yet, such as login).
+     */
+    @Transactional
+    public void recordForActor(Long actorId, AdminAuditAction action, Long targetId, String targetLabel, String detail) {
+        store.insert(actorId, action, targetId,
                 action.target() == AdminAuditTarget.USER ? null : targetLabel, detail, LocalDateTime.now(clock));
     }
 

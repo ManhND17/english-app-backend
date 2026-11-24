@@ -14,10 +14,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @RestController
 @RequiredArgsConstructor
@@ -34,10 +37,12 @@ public class LeaderboardController {
     public ResponseEntity<ApiResponse<GlobalLeaderboardResponse>> getGlobal(
             @RequestParam(defaultValue = "XP") LeaderboardMetric metric,
             @RequestParam(defaultValue = "WEEKLY") LeaderboardPeriod period,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "50") int limit,
             @RequestParam(defaultValue = "3") int around) {
         return ResponseEntity.ok(ApiResponse.success(
-                leaderboardService.getLeaderboard(currentUserId(), metric, period, limit, around)));
+                leaderboardService.getLeaderboard(currentUserId(), metric, period, from, to, limit, around)));
     }
 
     @Operation(summary = "Tóm tắt hạng của tôi trong tuần (XP và thời gian học)")

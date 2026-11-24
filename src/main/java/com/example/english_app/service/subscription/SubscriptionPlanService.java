@@ -2,6 +2,8 @@ package com.example.english_app.service.subscription;
 
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.dto.request.SubscriptionPlanRequest;
 import com.example.english_app.dto.response.SubscriptionPlanResponse;
 import com.example.english_app.entity.enums.PlanName;
@@ -37,6 +39,7 @@ public class SubscriptionPlanService {
     }
 
     @Transactional
+    @AdminAudited(action = AdminAuditAction.PLAN_CREATED, targetId = "#result.id", targetLabel = "#result.name.name()", detail = "'Giá ' + #result.price + ' · ' + #result.durationDays + ' ngày'")
     public SubscriptionPlanResponse createPlan(SubscriptionPlanRequest request) {
         if (subscriptionPlanRepository.findByName(request.getName()).isPresent()) {
             throw new AppException(ErrorCode.PLAN_ALREADY_EXISTS);
@@ -56,6 +59,7 @@ public class SubscriptionPlanService {
     }
 
     @Transactional
+    @AdminAudited(action = AdminAuditAction.PLAN_UPDATED, targetId = "#id", targetLabel = "#result.name.name()", detail = "'Giá ' + #result.price + ' · ' + #result.durationDays + ' ngày'")
     public SubscriptionPlanResponse updatePlan(Long id, SubscriptionPlanRequest request) {
         SubscriptionPlan plan = subscriptionPlanRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PLAN_NOT_FOUND));
@@ -89,6 +93,7 @@ public class SubscriptionPlanService {
     }
 
     @Transactional
+    @AdminAudited(action = AdminAuditAction.PLAN_DELETED, targetId = "#id")
     public void deletePlan(Long id) {
         SubscriptionPlan plan = subscriptionPlanRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PLAN_NOT_FOUND));

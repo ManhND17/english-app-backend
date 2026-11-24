@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -23,6 +24,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -40,23 +42,28 @@ public class AdminLeaderboardController {
     public ResponseEntity<ApiResponse<AdminLeaderboardPageResponse>> global(
             @RequestParam(defaultValue = "XP") LeaderboardMetric metric,
             @RequestParam(defaultValue = "WEEKLY") LeaderboardPeriod period,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(service.page(metric, period, q, page, size)));
+        return ResponseEntity.ok(ApiResponse.success(service.page(metric, period, from, to, q, page, size)));
     }
 
     @Operation(summary = "Xuất bảng xếp hạng toàn hệ thống ra CSV")
     @GetMapping("/global/export")
     public ResponseEntity<byte[]> export(
             @RequestParam(defaultValue = "XP") LeaderboardMetric metric,
-            @RequestParam(defaultValue = "WEEKLY") LeaderboardPeriod period) {
-        String filename = "leaderboard-" + metric.name().toLowerCase() + "-" + period.name().toLowerCase() + ".csv";
+            @RequestParam(defaultValue = "WEEKLY") LeaderboardPeriod period,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        String suffix = (from != null && to != null) ? (from + "-to-" + to) : period.name().toLowerCase();
+        String filename = "leaderboard-" + metric.name().toLowerCase() + "-" + suffix + ".csv";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(filename, StandardCharsets.UTF_8).build().toString())
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
-                .body(service.exportCsv(metric, period).getBytes(StandardCharsets.UTF_8));
+                .body(service.exportCsv(metric, period, from, to).getBytes(StandardCharsets.UTF_8));
     }
 
     @Operation(summary = "Danh sách tài khoản bị loại khỏi bảng xếp hạng")

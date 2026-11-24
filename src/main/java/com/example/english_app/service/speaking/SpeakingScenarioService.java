@@ -2,6 +2,8 @@ package com.example.english_app.service.speaking;
 
 import com.example.english_app.entity.enums.CefrLevel;
 
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.dto.request.SpeakingScenarioRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.SpeakingScenarioResponse;
@@ -66,6 +68,7 @@ public class SpeakingScenarioService {
         return visibleResponse(scenario);
     }
 
+    @AdminAudited(action = AdminAuditAction.SPEAKING_SCENARIO_CREATED, targetId = "#result.id", targetLabel = "#result.titleVi", detail = "#result.titleEn")
     public SpeakingScenarioResponse create(SpeakingScenarioRequest request) {
         validate(request);
         if (speakingScenarioRepository.existsByTitleViAndOwnerIdIsNull(request.getTitleVi())
@@ -98,6 +101,7 @@ public class SpeakingScenarioService {
         return speakingMapper.toScenarioResponse(scenario);
     }
 
+    @AdminAudited(action = AdminAuditAction.SPEAKING_SCENARIO_UPDATED, targetId = "#id", targetLabel = "#result.titleVi", detail = "#result.titleEn")
     public SpeakingScenarioResponse update(Integer id, SpeakingScenarioRequest request) {
         validate(request);
         SpeakingScenario scenario = speakingScenarioRepository.findByIdAndOwnerIdIsNull(id)
@@ -141,6 +145,7 @@ public class SpeakingScenarioService {
      * SCENARIO_IN_USE and the scenario should be deactivated instead. Learner-created scenarios are deleted by their
      * owner (soft delete); admins can only deactivate them.
      */
+    @AdminAudited(action = AdminAuditAction.SPEAKING_SCENARIO_DELETED, targetId = "#id")
     public void delete(Integer id) {
         SpeakingScenario scenario = speakingScenarioRepository.findByIdAndOwnerIdIsNull(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());

@@ -1,6 +1,7 @@
 package com.example.english_app.service.leaderboard;
 
 import com.example.english_app.entity.enums.LeaderboardPeriod;
+import com.example.english_app.exception.ErrorCode;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -25,5 +26,21 @@ public record LeaderboardWindow(LocalDate start, LocalDate end, LocalDateTime re
             }
             case ALL_TIME -> new LeaderboardWindow(ALL_TIME_START, today, null);
         };
+    }
+
+    public static LeaderboardWindow resolve(LeaderboardPeriod period, LocalDate from, LocalDate to, LocalDate today) {
+        if (from == null && to == null) {
+            return of(period, today);
+        }
+        if (from == null || to == null) {
+            throw ErrorCode.INVALID_REQUEST.toException("Cần chọn đủ ngày bắt đầu và ngày kết thúc");
+        }
+        if (from.isAfter(to)) {
+            throw ErrorCode.INVALID_REQUEST.toException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc");
+        }
+        if (to.isAfter(today)) {
+            throw ErrorCode.INVALID_REQUEST.toException("Không chọn ngày trong tương lai");
+        }
+        return new LeaderboardWindow(from, to, null);
     }
 }
