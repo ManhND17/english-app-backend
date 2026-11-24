@@ -110,13 +110,31 @@ adaptive:
     # Longest generated roadmap, in weeks (one topic per week).
     max-weeks: ${ADAPTIVE_ROADMAP_MAX_WEEKS:12}
   learner:
-    alpha: ${ADAPTIVE_LEARNER_ALPHA:0.2}
     placement-confidence: ${ADAPTIVE_LEARNER_PLACEMENT_CONFIDENCE:0.3}
     final-test-confidence: ${ADAPTIVE_LEARNER_FINAL_TEST_CONFIDENCE:0.8}
-    vocabulary-review-reliability: ${ADAPTIVE_LEARNER_VOCABULARY_RELIABILITY:0.3}
-    pronunciation-reliability: ${ADAPTIVE_LEARNER_PRONUNCIATION_RELIABILITY:0.6}
-    speaking-reliability: ${ADAPTIVE_LEARNER_SPEAKING_RELIABILITY:1.0}
-    skill-exercise-reliability: ${ADAPTIVE_LEARNER_SKILL_EXERCISE_RELIABILITY:0.8}
+  # Memory of words (FSRS-5); weights default to the published FSRS-5 parameters (AdaptiveFsrsProperties).
+  fsrs:
+    desired-retention: ${ADAPTIVE_FSRS_DESIRED_RETENTION:0.9}
+    maximum-interval-days: ${ADAPTIVE_FSRS_MAXIMUM_INTERVAL_DAYS:3650}
+  # Elo ability of grammar/reading/listening; K(n) = alpha / (1 + beta * answers), in Elo points.
+  elo:
+    student-alpha: ${ADAPTIVE_ELO_STUDENT_ALPHA:174}
+    student-beta: ${ADAPTIVE_ELO_STUDENT_BETA:0.05}
+    item-alpha: ${ADAPTIVE_ELO_ITEM_ALPHA:87}
+    item-beta: ${ADAPTIVE_ELO_ITEM_BETA:0.05}
+  # Kalman filter of pronunciation/speaking mastery (variances on the 0-100 scale).
+  kalman:
+    initial-variance: ${ADAPTIVE_KALMAN_INITIAL_VARIANCE:400}
+    process-noise-per-day: ${ADAPTIVE_KALMAN_PROCESS_NOISE:1.0}
+    pronunciation-noise: ${ADAPTIVE_KALMAN_PRONUNCIATION_NOISE:100}
+    speaking-noise: ${ADAPTIVE_KALMAN_SPEAKING_NOISE:144}
+  # Server-graded vocabulary review and word levels.
+  review:
+    session-words: ${ADAPTIVE_REVIEW_SESSION_WORDS:12}
+    low-recall: ${ADAPTIVE_REVIEW_LOW_RECALL:0.5}
+    high-recall: ${ADAPTIVE_REVIEW_HIGH_RECALL:0.8}
+    slow-factor: ${ADAPTIVE_REVIEW_SLOW_FACTOR:2.0}
+    fast-factor: ${ADAPTIVE_REVIEW_FAST_FACTOR:0.7}
   study-time:
     max-seconds-per-activity: ${ADAPTIVE_STUDY_TIME_MAX_SECONDS:900}
     vocabulary-reviewed-seconds: ${ADAPTIVE_STUDY_TIME_VOCABULARY_SECONDS:10}

@@ -3,6 +3,7 @@ package com.example.english_app.entity.adaptive;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.LearnerEvidenceSource;
 import com.example.english_app.entity.enums.LearnerSkill;
+import com.example.english_app.entity.enums.MasteryModel;
 import com.example.english_app.entity.enums.MasteryTrend;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -83,6 +84,15 @@ public class LearnerSkillState {
 
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
+
+    @Builder.Default
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private MasteryModel model = MasteryModel.EWMA;
+
+    /** Kalman variance of the mastery estimate (pronunciation, speaking). */
+    @Column(name = "estimate_variance", precision = 10, scale = 2)
+    private BigDecimal estimateVariance;
 
     @Version
     @Column(nullable = false)

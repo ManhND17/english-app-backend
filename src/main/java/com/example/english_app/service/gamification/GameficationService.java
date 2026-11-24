@@ -1,6 +1,7 @@
 package com.example.english_app.service.gamification;
 
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
+import com.example.english_app.service.adaptive.model.WordMemory;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -85,6 +86,7 @@ public class GameficationService {
     private final CourseContentAccess courseContentAccess;
     private final XpLedgerService xpLedgerService;
     private final SystemSettingService systemSettings;
+    private final WordMemory wordMemory;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .registerModule(new JavaTimeModule());
@@ -131,8 +133,7 @@ public class GameficationService {
 
         LearningStatus previousStatus = progress.getStatus();
 
-        // Áp dụng SM-2 với 4-mức rating
-        SpacedRepetition.apply(progress, SpacedRepetition.quality(request.getRating()), now());
+        wordMemory.review(progress, request.getRating(), WordMemory.Evidence.NONE, now());
         studentVocabularyProgressRepository.save(progress);
         // attemptId is the idempotency key of this review, so a retried request maps to the same event.
         learningActivityEvents.vocabularyReviewed(user.getId(), request.getAttemptId(), vocab.getId(),
@@ -151,7 +152,7 @@ public class GameficationService {
                 .previousStatus(previousStatus)
                 .newStatus(progress.getStatus())
                 .nextReviewAt(progress.getNextReviewAt())
-                .intervalDays(progress.getIntervalDays())
+                .intervalDays(wordMemory.intervalDays(progress))
                 .xpEarned(xpEarned)
                 .totalXp(stat.getTotalXp())
                 .currentStreak(StreakCalculator.activeStreakShort(stat))
@@ -224,7 +225,7 @@ public class GameficationService {
         List<Object[]> statusCounts = studentVocabularyProgressRepository
                 .countByStudentIdGroupByStatus(studentId);
 
-        long newCount = 0, learningCount = 0, reviewingCount = 0, masteredCount = 0;
+        long newCount = 0, learningCount = 0, reviewingCount = 0, masteredCount = 0, proficientCount = 0;
         for (Object[] row : statusCounts) {
             LearningStatus status = (LearningStatus) row[0];
             long count = (long) row[1];
@@ -233,9 +234,12 @@ public class GameficationService {
                 case LEARNING -> learningCount = count;
                 case REVIEWING-> reviewingCount = count;
                 case MASTERED -> masteredCount = count;
+                case PROFICIENT -> proficientCount = count;
             }
         }
 
+        // masteredCount keeps counting proficient words, which are mastered too, so older apps show the same total.
+        masteredCount += proficientCount;
         long total = newCount + learningCount + reviewingCount + masteredCount;
         long dueTodayCount = studentVocabularyProgressRepository.countDueReviews(studentId, now);
 
@@ -245,6 +249,7 @@ public class GameficationService {
                 .learningCount(learningCount)
                 .reviewingCount(reviewingCount)
                 .masteredCount(masteredCount)
+                .proficientCount(proficientCount)
                 .dueTodayCount(dueTodayCount)
                 .build();
     }

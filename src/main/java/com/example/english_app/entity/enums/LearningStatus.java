@@ -4,5 +4,7 @@ public enum LearningStatus {
     NEW,
     LEARNING,
     REVIEWING,
-    MASTERED
+    MASTERED,
+    /** Mastered, remembered for 90+ days and used correctly in context (adaptive v2 §2.7). */
+    PROFICIENT
 }

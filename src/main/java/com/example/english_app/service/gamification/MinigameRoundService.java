@@ -7,7 +7,9 @@ import com.example.english_app.dto.response.AnswerResultResponse;
 import com.example.english_app.dto.response.MinigameRoundResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.QuestionResponse;
+import com.example.english_app.entity.enums.GameType;
 import com.example.english_app.entity.enums.LearningStatus;
+import com.example.english_app.entity.enums.ReviewRating;
 import com.example.english_app.entity.enums.MinigameRoundStatus;
 import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
@@ -23,6 +25,7 @@ import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
+import com.example.english_app.service.adaptive.model.WordMemory;
 import com.example.english_app.util.StreakCalculator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -65,6 +68,7 @@ public class MinigameRoundService {
     private final CourseContentAccess courseContentAccess;
     private final XpLedgerService xpLedgerService;
     private final SystemSettingService systemSettings;
+    private final WordMemory wordMemory;
 
     /** Starts a round of the word, or returns the student's open round of it so it can be continued. */
     @Transactional
@@ -194,12 +198,20 @@ public class MinigameRoundService {
                         .build());
         progress.setCorrectCount((short) (progress.getCorrectCount() + correct));
         progress.setIncorrectCount((short) (progress.getIncorrectCount() + QUESTIONS_PER_ROUND - correct));
-        SpacedRepetition.apply(progress, SpacedRepetition.qualityFromCorrectCount(correct),
+        boolean filledSentence = questions.stream().anyMatch(question ->
+                question.getGameType() == GameType.FILL_CONTEXT && Boolean.TRUE.equals(question.getCorrect()));
+        wordMemory.review(progress, roundRating(correct), new WordMemory.Evidence(filledSentence, filledSentence),
                 LocalDateTime.now(AppTimeZone.ZONE).truncatedTo(ChronoUnit.MICROS));
         progressRepository.save(progress);
 
         learningActivityEvents.minigameRoundCompleted(round);
         return completed(round, questions, student);
+    }
+
+    /** All four right: Good (choice answers never prove Easy); one wrong: Hard; more: Again. */
+    static ReviewRating roundRating(int correct) {
+        if (correct >= QUESTIONS_PER_ROUND) return ReviewRating.GOOD;
+        return correct == QUESTIONS_PER_ROUND - 1 ? ReviewRating.HARD : ReviewRating.AGAIN;
     }
 
     /** The round with its answered questions and the one to play now. */

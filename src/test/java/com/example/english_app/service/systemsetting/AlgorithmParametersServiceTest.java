@@ -1,5 +1,9 @@
 package com.example.english_app.service.systemsetting;
 
+import com.example.english_app.config.AdaptiveEloProperties;
+import com.example.english_app.config.AdaptiveFsrsProperties;
+import com.example.english_app.config.AdaptiveKalmanProperties;
+import com.example.english_app.config.AdaptiveReviewProperties;
 import com.example.english_app.config.AdaptiveLearnerProperties;
 import com.example.english_app.config.AdaptiveRecommendationProperties;
 import com.example.english_app.dto.response.systemsetting.AlgorithmParametersResponse;
@@ -21,7 +25,9 @@ class AlgorithmParametersServiceTest {
     private final AdaptiveLearnerProperties learner = new AdaptiveLearnerProperties();
     private final AdaptiveRecommendationProperties recommendation = new AdaptiveRecommendationProperties();
     private final CatSessionService cat = mock(CatSessionService.class);
-    private final AlgorithmParametersService service = new AlgorithmParametersService(learner, recommendation, cat);
+    private final AdaptiveEloProperties elo = new AdaptiveEloProperties();
+    private final AlgorithmParametersService service = new AlgorithmParametersService(learner, recommendation,
+            new AdaptiveFsrsProperties(), new AdaptiveReviewProperties(), elo, new AdaptiveKalmanProperties(), cat);
 
     AlgorithmParametersServiceTest() {
         when(cat.maxQuestions(TestPurpose.PLACEMENT)).thenReturn(25);
@@ -29,24 +35,16 @@ class AlgorithmParametersServiceTest {
     }
 
     @Test
-    void sm2ReflectsTheReviewSchedule() {
-        var sm2 = service.parameters().sm2();
+    void fsrsReflectsTheMemoryModel() {
+        var fsrs = service.parameters().fsrs();
 
-        assertThat(sm2.initialEasiness()).isEqualTo(2.5);
-        assertThat(sm2.minEasiness()).isEqualTo(1.3);
-        assertThat(sm2.rememberedQuality()).isEqualTo(3);
-        assertThat(sm2.firstIntervalDays()).isEqualTo(1);
-        assertThat(sm2.secondIntervalDays()).isEqualTo(6);
-        assertThat(sm2.masteredRepetitions()).isEqualTo(3);
-        assertThat(sm2.masteredMinQuality()).isEqualTo(4);
-        assertThat(sm2.qualityByRating()).containsExactly(
-                org.assertj.core.api.Assertions.entry("AGAIN", 0), org.assertj.core.api.Assertions.entry("HARD", 1),
-                org.assertj.core.api.Assertions.entry("FAIR", 3), org.assertj.core.api.Assertions.entry("GOOD", 4),
-                org.assertj.core.api.Assertions.entry("EASY", 5));
-        assertThat(sm2.qualityByCorrectAnswersInRound()).containsExactly(
-                org.assertj.core.api.Assertions.entry(0, 0), org.assertj.core.api.Assertions.entry(1, 1),
-                org.assertj.core.api.Assertions.entry(2, 3), org.assertj.core.api.Assertions.entry(3, 4),
-                org.assertj.core.api.Assertions.entry(4, 5));
+        assertThat(fsrs.desiredRetention()).isEqualTo(0.9);
+        assertThat(fsrs.weights()).hasSize(19);
+        assertThat(fsrs.gradeByRating()).containsExactly(
+                org.assertj.core.api.Assertions.entry("AGAIN", 1), org.assertj.core.api.Assertions.entry("HARD", 2),
+                org.assertj.core.api.Assertions.entry("FAIR", 3), org.assertj.core.api.Assertions.entry("GOOD", 3),
+                org.assertj.core.api.Assertions.entry("EASY", 4));
+        assertThat(service.parameters().vocabularyReview().masteredStabilityDays()).isEqualTo(21);
     }
 
     @Test
@@ -63,17 +61,15 @@ class AlgorithmParametersServiceTest {
 
     @Test
     void learnerFollowsTheConfiguredValues() {
-        learner.setAlpha(0.35);
-        learner.setSpeakingReliability(0.9);
+        elo.setStudentAlpha(150);
 
         var result = service.parameters().learner();
 
-        assertThat(result.alpha()).isEqualTo(0.35);
-        assertThat(result.recentScoreWeight()).isEqualTo(0.5);
+        assertThat(result.eloStudentAlpha()).isEqualTo(150);
+        assertThat(result.eloCefrAnchors()).containsExactly(800.0, 950.0, 1100.0, 1250.0, 1400.0, 1550.0);
+        assertThat(result.kalmanInitialVariance()).isEqualTo(400);
         assertThat(result.placementConfidence()).isEqualTo(0.3);
         assertThat(result.finalTestConfidence()).isEqualTo(0.8);
-        assertThat(result.reliabilityBySource()).containsEntry("SPEAKING", 0.9).containsEntry("VOCABULARY_REVIEW", 0.3)
-                .containsEntry("PRONUNCIATION", 0.6).containsEntry("SKILL_EXERCISE", 0.8);
     }
 
     @Test
@@ -96,13 +92,14 @@ class AlgorithmParametersServiceTest {
     void jsonShapeIsWhatTheAdminPageReads() throws Exception {
         JsonNode json = new ObjectMapper().valueToTree(service.parameters());
 
-        assertThat(json.fieldNames()).toIterable().containsExactly("sm2", "placement", "learner", "recommendation");
-        assertThat(json.at("/sm2/initialEasiness").asDouble()).isEqualTo(2.5);
-        assertThat(json.at("/sm2/qualityByRating/EASY").asInt()).isEqualTo(5);
-        assertThat(json.at("/sm2/qualityByCorrectAnswersInRound/3").asInt()).isEqualTo(4);
+        assertThat(json.fieldNames()).toIterable()
+                .containsExactly("fsrs", "vocabularyReview", "placement", "learner", "recommendation");
+        assertThat(json.at("/fsrs/desiredRetention").asDouble()).isEqualTo(0.9);
+        assertThat(json.at("/fsrs/gradeByRating/EASY").asInt()).isEqualTo(4);
+        assertThat(json.at("/vocabularyReview/proficientStabilityDays").asInt()).isEqualTo(90);
         assertThat(json.at("/placement/skillOrder/0").asText()).isEqualTo("VOCABULARY");
         assertThat(json.at("/placement/startLevel").asText()).isEqualTo("A2");
-        assertThat(json.at("/learner/reliabilityBySource/SPEAKING").asDouble()).isEqualTo(1.0);
+        assertThat(json.at("/learner/kalmanSpeakingNoise").asDouble()).isEqualTo(144);
         assertThat(json.at("/recommendation/weights/dueUrgency").asDouble()).isEqualTo(0.35);
     }
 }

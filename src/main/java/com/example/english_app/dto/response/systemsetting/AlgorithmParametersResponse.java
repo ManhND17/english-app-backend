@@ -10,20 +10,30 @@ import java.util.Map;
  * Read-only view of the learning algorithms' parameters, taken from the values the code actually uses. They are
  * calibrated, so they are shown to admins but deliberately cannot be edited here.
  */
-public record AlgorithmParametersResponse(Sm2 sm2, Placement placement, Learner learner, Recommendation recommendation) {
+public record AlgorithmParametersResponse(Fsrs fsrs, VocabularyReview vocabularyReview, Placement placement,
+                                          Learner learner, Recommendation recommendation) {
 
-    /** Review schedule of a word. Quality is on the 0-5 SM-2 scale. */
-    public record Sm2(
-            double initialEasiness,
-            double minEasiness,
-            int maxQuality,
-            int rememberedQuality,
-            int firstIntervalDays,
-            int secondIntervalDays,
-            int masteredRepetitions,
-            int masteredMinQuality,
-            Map<String, Integer> qualityByRating,
-            Map<Integer, Integer> qualityByCorrectAnswersInRound) {
+    /** FSRS-5 memory model of a word: grades 1 Again, 2 Hard, 3 Good, 4 Easy. */
+    public record Fsrs(
+            double desiredRetention,
+            int maximumIntervalDays,
+            List<Double> weights,
+            Map<String, Integer> gradeByRating) {
+    }
+
+    /** Server-graded vocabulary review and word levels (stabilities in days). */
+    public record VocabularyReview(
+            int sessionWords,
+            double lowRecall,
+            double highRecall,
+            double slowFactor,
+            double fastFactor,
+            int learningStabilityDays,
+            int masteredStabilityDays,
+            int proficientStabilityDays,
+            int masteredSpacingDays,
+            int requiredTypedCorrect,
+            int requiredUsageCorrect) {
     }
 
     /** Adaptive placement and final test (CAT). */
@@ -35,13 +45,22 @@ public record AlgorithmParametersResponse(Sm2 sm2, Placement placement, Learner 
             int finalTestQuestions) {
     }
 
-    /** Mastery update: {@code mastery += alpha * reliability * (score - mastery)}. */
+    /**
+     * Skill mastery: Elo for grammar, reading and listening (K = alpha / (1 + beta × answers)); FSRS recall for
+     * vocabulary; Kalman filter for pronunciation and speaking.
+     */
     public record Learner(
-            double alpha,
-            double recentScoreWeight,
             double placementConfidence,
             double finalTestConfidence,
-            Map<String, Double> reliabilityBySource) {
+            double eloStudentAlpha,
+            double eloStudentBeta,
+            double eloItemAlpha,
+            double eloItemBeta,
+            List<Double> eloCefrAnchors,
+            double kalmanInitialVariance,
+            double kalmanProcessNoisePerDay,
+            double kalmanPronunciationNoise,
+            double kalmanSpeakingNoise) {
     }
 
     /** Daily plan: each candidate is scored by the weighted sum of its five factors. */
