@@ -158,7 +158,7 @@ public class MinigameQuestions {
     }
 
     /** Three other words whose spelling and meaning both differ from the target and from each other. */
-    private List<Vocabulary> distractors(Vocabulary word) {
+    public List<Vocabulary> distractors(Vocabulary word) {
         Set<String> usedWords = new HashSet<>(Set.of(normalize(word.getWord())));
         Set<String> usedMeanings = new HashSet<>(Set.of(normalize(word.getDefinitionVi())));
         List<Vocabulary> picked = new ArrayList<>();
@@ -186,7 +186,7 @@ public class MinigameQuestions {
     }
 
     /** Shuffles a word's letters; retries so the shuffle differs from the word whenever its letters allow it. */
-    private List<String> scramble(String token) {
+    public List<String> scramble(String token) {
         List<String> letters = token.codePoints().mapToObj(Character::toString).collect(Collectors.toList());
         boolean canDiffer = new HashSet<>(letters).size() > 1;
         for (int attempt = 0; attempt < SHUFFLE_ATTEMPTS; attempt++) {
@@ -197,7 +197,7 @@ public class MinigameQuestions {
     }
 
     /** Example sentences that contain the word (or an inflected form of it), with that occurrence blanked out. */
-    List<Blank> blanks(Vocabulary word) {
+    public List<Blank> blanks(Vocabulary word) {
         if (isBlank(word.getWord()) || isBlank(word.getExampleSentencesJson())) {
             return List.of();
         }
@@ -216,7 +216,7 @@ public class MinigameQuestions {
     }
 
     /** The word or a regular inflection of it, as a whole word: travel → travels, travelled, travelling. */
-    static Pattern wordPattern(String word) {
+    public static Pattern wordPattern(String word) {
         Set<String> forms = new LinkedHashSet<>(List.of(word));
         if (!word.contains(" ")) {
             String lower = word.toLowerCase(Locale.ROOT);
@@ -250,11 +250,11 @@ public class MinigameQuestions {
         }
     }
 
-    private static String audioUrl(Vocabulary word) {
+    public static String audioUrl(Vocabulary word) {
         if (!isBlank(word.getAudioUsUrl())) return word.getAudioUsUrl();
         return isBlank(word.getAudioUkUrl()) ? null : word.getAudioUkUrl();
     }
 
-    record Blank(String sentence, String translationVi, String answer) {
+    public record Blank(String sentence, String translationVi, String answer) {
     }
 }

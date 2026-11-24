@@ -159,7 +159,8 @@ public class TopicProgressService {
                         .done(count(items, item -> item.getStatus() == WordStatus.COMPLETED))
                         .total((long) items.size())
                         .replayNeeded(hasCutoff ? count(items, item -> item.getStatus() == WordStatus.REPLAY_NEEDED) : null)
-                        .mastered(count(items, item -> item.getLearningStatus() == LearningStatus.MASTERED))
+                        .mastered(count(items, item -> (item.getLearningStatus() == LearningStatus.MASTERED
+                                || item.getLearningStatus() == LearningStatus.PROFICIENT)))
                         .build())
                 .activeAssignments(List.of())
                 .nextVocabularyId(items.stream()

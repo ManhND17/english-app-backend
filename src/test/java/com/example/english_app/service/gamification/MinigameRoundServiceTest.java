@@ -1,5 +1,8 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.config.AdaptiveFsrsProperties;
+import com.example.english_app.config.AdaptiveReviewProperties;
+import com.example.english_app.service.adaptive.model.WordMemory;
 import com.example.english_app.service.systemsetting.DefaultSystemSettings;
 import com.example.english_app.service.systemsetting.SystemSettingService;
 import com.example.english_app.service.systemsetting.config.MinigameXpConfig;
@@ -75,7 +78,7 @@ class MinigameRoundServiceTest {
     private final MinigameRoundService service = new MinigameRoundService(roundRepository, questionRepository,
             vocabularyRepository, userRepository, statRepository, progressRepository, generator, topicProgressService,
             events, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger,
-            settings);
+            settings, new WordMemory(new AdaptiveFsrsProperties(), new AdaptiveReviewProperties()));
 
     private final User student = User.builder().id(7L).email("student@example.com").build();
     private final Topic topic = Topic.builder().id((short) 3).build();
@@ -281,9 +284,11 @@ class MinigameRoundServiceTest {
 
         assertThat(result.getStatus()).isEqualTo(MinigameRoundStatus.COMPLETED);
         assertThat(result.getScore()).isEqualTo((short) 75);
-        assertThat(result.getLearningStatus()).isEqualTo(LearningStatus.REVIEWING);
+        // Three of four right is Hard: a new word's first FSRS stability is short, so it stays in learning.
+        assertThat(result.getLearningStatus()).isEqualTo(LearningStatus.LEARNING);
         assertThat(result.getAnswered()).hasSize(4);
-        assertThat(progress.getIntervalDays()).isEqualTo(1);
+        assertThat(progress.getFsrsStability()).isNotNull();
+        assertThat(progress.getNextReviewAt()).isAfter(progress.getLastReviewAt());
         assertThat(progress.getCorrectCount()).isEqualTo((short) 3);
         assertThat(progress.getIncorrectCount()).isEqualTo((short) 1);
         assertThat(result.getTopic().getDone()).isEqualTo(6L);

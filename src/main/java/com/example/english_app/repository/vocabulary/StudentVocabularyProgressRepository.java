@@ -23,6 +23,21 @@ import com.example.english_app.entity.vocabulary.Vocabulary;
 @Repository
 public interface StudentVocabularyProgressRepository extends JpaRepository<StudentVocabularyProgress, Long> {
 
+    /** Number of words reviewed with FSRS and their average recall now (the FSRS forgetting curve, adaptive v2 §3.1). */
+    interface RecallSummary {
+        Long getWords();
+
+        Double getAverageRecall();
+    }
+
+    @Query(value = "SELECT COUNT(*) AS \"words\", "
+            + "AVG(POWER(1 + (19.0 / 81.0) * GREATEST(0, EXTRACT(EPOCH FROM (CAST(:now AS timestamp) - p.last_review_at)) "
+            + "/ 86400.0) / p.fsrs_stability, -0.5)) AS \"averageRecall\" "
+            + "FROM student_vocabulary_progress p "
+            + "WHERE p.student_id = :studentId AND p.fsrs_stability > 0 AND p.last_review_at IS NOT NULL",
+            nativeQuery = true)
+    RecallSummary summarizeRecall(@Param("studentId") Long studentId, @Param("now") LocalDateTime now);
+
     Optional<StudentVocabularyProgress> findByStudentIdAndVocabularyId(Long studentId, Long vocabularyId);
 
     Optional<StudentVocabularyProgress> findByIdAndStudentId(Long id, Long studentId);
@@ -153,20 +168,22 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
 
     // ─── Topic Progress Counts ───────────────────────────────────────────────
 
-    /** Đếm số từ MASTERED theo từng topicId cho danh sách topic */
+    /** Đếm số từ đã thuộc (MASTERED hoặc PROFICIENT) theo từng topicId cho danh sách topic */
     @Query("SELECT p.vocabulary.topic.id, COUNT(p) FROM StudentVocabularyProgress p " +
            "WHERE p.student.id = :studentId " +
-           "AND p.status = com.example.english_app.entity.enums.LearningStatus.MASTERED " +
+           "AND p.status IN (com.example.english_app.entity.enums.LearningStatus.MASTERED, "
+           + "com.example.english_app.entity.enums.LearningStatus.PROFICIENT) " +
            "AND p.vocabulary.topic.id IN :topicIds " +
            "GROUP BY p.vocabulary.topic.id")
     List<Object[]> countMasteredByStudentIdAndTopicIds(
             @Param("studentId") Long studentId,
             @Param("topicIds") List<Short> topicIds);
 
-    /** Đếm số từ MASTERED trong một topic cụ thể */
+    /** Đếm số từ đã thuộc (MASTERED hoặc PROFICIENT) trong một topic cụ thể */
     @Query("SELECT COUNT(p) FROM StudentVocabularyProgress p " +
            "WHERE p.student.id = :studentId " +
-           "AND p.status = com.example.english_app.entity.enums.LearningStatus.MASTERED " +
+           "AND p.status IN (com.example.english_app.entity.enums.LearningStatus.MASTERED, "
+           + "com.example.english_app.entity.enums.LearningStatus.PROFICIENT) " +
            "AND p.vocabulary.topic.id = :topicId")
     long countMasteredByStudentIdAndTopicId(
             @Param("studentId") Long studentId,
@@ -175,6 +192,8 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
     List<StudentVocabularyProgress> findByStudentIdAndVocabularyIdIn(Long studentId, Collection<Long> vocabularyIds);
 
     long countByStudentIdAndStatus(Long studentId, com.example.english_app.entity.enums.LearningStatus status);
+
+    long countByStudentIdAndStatusIn(Long studentId, Collection<com.example.english_app.entity.enums.LearningStatus> statuses);
 
     /** Words the student forgot most often, most forgotten first (end-of-roadmap report). */
     @Query("""

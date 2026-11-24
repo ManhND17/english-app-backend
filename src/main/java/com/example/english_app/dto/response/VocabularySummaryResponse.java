@@ -18,5 +18,7 @@ public class VocabularySummaryResponse {
     private long learningCount;
     private long reviewingCount;
     private long masteredCount;
+    /** Of the mastered words, those also remembered 90+ days and used correctly in context. */
+    private long proficientCount;
     private long dueTodayCount;
 }

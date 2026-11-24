@@ -1,5 +1,8 @@
 package com.example.english_app.service.gamification;
 
+import com.example.english_app.config.AdaptiveFsrsProperties;
+import com.example.english_app.config.AdaptiveReviewProperties;
+import com.example.english_app.service.adaptive.model.WordMemory;
 import com.example.english_app.service.systemsetting.DefaultSystemSettings;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.classroom.Course;
@@ -58,7 +61,7 @@ class GameficationServiceTest {
             progressRepository, vocabularyRepository, userRepository, courseStudentRepository, syllabusItemRepository,
             mock(IdempotencyKeyRepository.class), mock(VocabularyService.class), mock(LearningActivityEvents.class),
             studentDailyActivityRepository, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), xpLedger,
-            DefaultSystemSettings.defaults());
+            DefaultSystemSettings.defaults(), new WordMemory(new AdaptiveFsrsProperties(), new AdaptiveReviewProperties()));
 
     private final LocalDate today = LocalDate.now(AppTimeZone.ZONE);
 

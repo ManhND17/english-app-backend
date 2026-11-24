@@ -32,7 +32,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class LearnerProfileService {
 
-    /** How fast the "recent score" follows each new observation (an exponential moving average, independent of reliability). */
+    /** How fast the displayed "recent score" follows each new observation; mastery itself comes from the models. */
     public static final double RECENT_SCORE_WEIGHT = 0.5;
 
     private static final String CEFR_SOURCE_PLACEMENT = "PLACEMENT";
@@ -42,6 +42,7 @@ public class LearnerProfileService {
     private final LearnerSkillStateRepository skillRepository;
     private final OnboardingRepository onboardingRepository;
     private final AdaptiveLearnerProperties properties;
+    private final SkillMasteryModels models;
 
     @Transactional
     public LearnerProfile ensureProfile(Long studentId) {
@@ -123,27 +124,22 @@ public class LearnerProfileService {
                 .findByStudentIdAndSkill(event.getStudentId(), observation.skill())
                 .orElseGet(() -> newSkillState(event.getStudentId(), observation.skill(), now));
 
-        double oldMastery = state.getMastery() == null
-                ? observation.score()
-                : state.getMastery().doubleValue();
-        double mastery = state.getMastery() == null
-                ? observation.score()
-                : oldMastery + properties.getAlpha() * observation.reliability()
-                        * (observation.score() - oldMastery);
-        double oldRecent = state.getRecentScore() == null
-                ? observation.score()
-                : state.getRecentScore().doubleValue();
+        switch (event.getEventType()) {
+            case VOCAB_REVIEWED, VOCAB_ROUND_COMPLETED -> models.refreshVocabularyMastery(state, event.getOccurredAt());
+            case SKILL_EXERCISE_COMPLETED -> models.applyExerciseAttempt(state,
+                    Long.valueOf(event.getSourceReference()), event.getOccurredAt());
+            default -> models.applyScore(state, observation.score(), event.getOccurredAt());
+        }
         double recent = state.getRecentScore() == null
                 ? observation.score()
-                : oldRecent + RECENT_SCORE_WEIGHT * (observation.score() - oldRecent);
-        double evidenceWeight = state.getEvidenceWeight().doubleValue() + observation.reliability();
+                : state.getRecentScore().doubleValue()
+                        + RECENT_SCORE_WEIGHT * (observation.score() - state.getRecentScore().doubleValue());
+        double mastery = state.getMastery() == null ? recent : state.getMastery().doubleValue();
 
         state.setMastery(decimal(mastery, 2));
         state.setRecentScore(decimal(recent, 2));
-        state.setEvidenceWeight(scaled(evidenceWeight, 3));
         state.setEvidenceCount(state.getEvidenceCount() + 1);
-        state.setConfidence(decimal(1.0 - Math.exp(-evidenceWeight / 5.0), 3));
-        state.setTrend(trend(recent, mastery));
+        state.setTrend(trend(recent, mastery, SkillMasteryModels.standardDeviation(state)));
         state.setSource(LearnerEvidenceSource.PRACTICE);
         state.setLastPracticedAt(event.getOccurredAt());
         state.setUpdatedAt(now);
@@ -267,26 +263,11 @@ public class LearnerProfileService {
 
     private PracticeObservation observation(LearningEvent event) {
         return switch (event.getEventType()) {
-            case VOCAB_REVIEWED -> new PracticeObservation(
-                    LearnerSkill.VOCABULARY,
-                    vocabularyScore(event.getPayload()),
-                    properties.getVocabularyReviewReliability());
-            case VOCAB_ROUND_COMPLETED -> new PracticeObservation(
-                    LearnerSkill.VOCABULARY,
-                    requireScore(event),
-                    Math.min(1.0, event.getPayload().path("totalQuestions").asInt(10) / 10.0));
-            case PRONUNCIATION_PRACTICED -> new PracticeObservation(
-                    LearnerSkill.PRONUNCIATION,
-                    requireScore(event),
-                    properties.getPronunciationReliability());
-            case SPEAKING_SESSION_EVALUATED -> new PracticeObservation(
-                    LearnerSkill.SPEAKING,
-                    requireScore(event),
-                    properties.getSpeakingReliability());
-            case SKILL_EXERCISE_COMPLETED -> new PracticeObservation(
-                    requireSkill(event),
-                    requireScore(event),
-                    skillExerciseReliability(event.getPayload()));
+            case VOCAB_REVIEWED -> new PracticeObservation(LearnerSkill.VOCABULARY, vocabularyScore(event.getPayload()));
+            case VOCAB_ROUND_COMPLETED -> new PracticeObservation(LearnerSkill.VOCABULARY, requireScore(event));
+            case PRONUNCIATION_PRACTICED -> new PracticeObservation(LearnerSkill.PRONUNCIATION, requireScore(event));
+            case SPEAKING_SESSION_EVALUATED -> new PracticeObservation(LearnerSkill.SPEAKING, requireScore(event));
+            case SKILL_EXERCISE_COMPLETED -> new PracticeObservation(requireSkill(event), requireScore(event));
             default -> throw new IllegalArgumentException(
                     "Unsupported learner observation: " + event.getEventType());
         };
@@ -302,23 +283,6 @@ public class LearnerProfileService {
             case "EASY" -> 100;
             default -> throw new IllegalArgumentException("VOCAB_REVIEWED payload has invalid rating");
         };
-    }
-
-    private double skillExerciseReliability(JsonNode payload) {
-        if (payload == null || !payload.path("totalCount").canConvertToInt()) {
-            throw new IllegalArgumentException("SKILL_EXERCISE_COMPLETED payload is missing totalCount");
-        }
-        double reliability = properties.getSkillExerciseReliability()
-                * Math.min(1.0, payload.path("totalCount").intValue() / 8.0);
-        if (payload.path("repeatWithin24h").asBoolean(false)) {
-            reliability *= 0.5;
-        }
-        JsonNode listens = payload.path("listenCount");
-        JsonNode maxListens = payload.path("maxListens");
-        if (listens.canConvertToInt() && maxListens.canConvertToInt() && listens.intValue() > maxListens.intValue()) {
-            reliability *= 0.5;
-        }
-        return reliability;
     }
 
     private LearnerSkill requireSkill(LearningEvent event) {
@@ -341,10 +305,12 @@ public class LearnerProfileService {
         return -5.0 * Math.log(1.0 - clamped);
     }
 
-    private MasteryTrend trend(double recent, double mastery) {
+    /** Recent scores a standard deviation (Kalman) or 3 points (other models) away from mastery set the trend. */
+    private MasteryTrend trend(double recent, double mastery, double standardDeviation) {
+        double threshold = Math.max(3, standardDeviation);
         double difference = recent - mastery;
-        if (difference >= 3) return MasteryTrend.UP;
-        if (difference <= -3) return MasteryTrend.DOWN;
+        if (difference >= threshold) return MasteryTrend.UP;
+        if (difference <= -threshold) return MasteryTrend.DOWN;
         return MasteryTrend.STABLE;
     }
 
@@ -388,6 +354,6 @@ public class LearnerProfileService {
     private record PlacementSkill(Short score, CefrLevel cefr) {
     }
 
-    private record PracticeObservation(LearnerSkill skill, double score, double reliability) {
+    private record PracticeObservation(LearnerSkill skill, double score) {
     }
 }

@@ -149,7 +149,8 @@ public class ReportMetricsCollector {
         Map<LearnerSkill, ObjectNode> details = new EnumMap<>(LearnerSkill.class);
 
         ObjectNode vocabulary = objectMapper.createObjectNode()
-                .put("masteredWords", vocabularyProgressRepository.countByStudentIdAndStatus(studentId, LearningStatus.MASTERED));
+                .put("masteredWords", vocabularyProgressRepository.countByStudentIdAndStatusIn(studentId,
+                        List.of(LearningStatus.MASTERED, LearningStatus.PROFICIENT)));
         vocabularyProgressRepository.findMostForgottenWords(studentId, PageRequest.of(0, FORGOTTEN_WORDS))
                 .forEach(vocabulary.putArray("forgottenWords")::add);
         details.put(LearnerSkill.VOCABULARY, vocabulary);

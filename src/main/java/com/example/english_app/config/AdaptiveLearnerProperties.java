@@ -15,10 +15,6 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "adaptive.learner")
 public class AdaptiveLearnerProperties {
 
-    @DecimalMin("0.01")
-    @DecimalMax("1.0")
-    private double alpha = 0.2;
-
     @DecimalMin("0.0")
     @DecimalMax("1.0")
     private double placementConfidence = 0.3;
@@ -26,20 +22,4 @@ public class AdaptiveLearnerProperties {
     @DecimalMin("0.0")
     @DecimalMax("1.0")
     private double finalTestConfidence = 0.8;
-
-    @DecimalMin("0.0")
-    @DecimalMax("1.0")
-    private double vocabularyReviewReliability = 0.3;
-
-    @DecimalMin("0.0")
-    @DecimalMax("1.0")
-    private double pronunciationReliability = 0.6;
-
-    @DecimalMin("0.0")
-    @DecimalMax("1.0")
-    private double speakingReliability = 1.0;
-
-    @DecimalMin("0.0")
-    @DecimalMax("1.0")
-    private double skillExerciseReliability = 0.8;
 }

@@ -1,6 +1,19 @@
 package com.example.english_app.service.adaptive.learner;
 
+import com.example.english_app.config.AdaptiveEloProperties;
+import com.example.english_app.config.AdaptiveKalmanProperties;
 import com.example.english_app.config.AdaptiveLearnerProperties;
+import com.example.english_app.entity.adaptive.KnowledgeState;
+import com.example.english_app.entity.enums.MasteryModel;
+import com.example.english_app.entity.enums.PracticeSkill;
+import com.example.english_app.entity.practice.SkillExercise;
+import com.example.english_app.entity.practice.SkillExerciseAttemptAnswer;
+import com.example.english_app.entity.practice.SkillExerciseItem;
+import com.example.english_app.repository.adaptive.ItemDifficultyRepository;
+import com.example.english_app.repository.adaptive.KnowledgeStateRepository;
+import com.example.english_app.repository.practice.GrammarPointRepository;
+import com.example.english_app.repository.practice.SkillExerciseAttemptAnswerRepository;
+import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.LearnerSkillState;
 import com.example.english_app.entity.adaptive.LearningEvent;
@@ -28,7 +41,9 @@ import org.mockito.quality.Strictness;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,14 +62,31 @@ class LearnerProfileServiceTest {
     @Mock private LearnerProfileRepository profileRepository;
     @Mock private LearnerSkillStateRepository skillRepository;
     @Mock private OnboardingRepository onboardingRepository;
+    @Mock private KnowledgeStateRepository knowledgeRepository;
+    @Mock private ItemDifficultyRepository difficultyRepository;
+    @Mock private SkillExerciseAttemptAnswerRepository answerRepository;
+    @Mock private GrammarPointRepository grammarPointRepository;
+    @Mock private StudentVocabularyProgressRepository vocabularyProgressRepository;
 
     private LearnerProfileService service;
     private LearnerProfile profile;
 
     @BeforeEach
     void setUp() {
+        SkillMasteryModels models = new SkillMasteryModels(knowledgeRepository, difficultyRepository,
+                answerRepository, grammarPointRepository, vocabularyProgressRepository,
+                new AdaptiveEloProperties(), new AdaptiveKalmanProperties());
         service = new LearnerProfileService(profileRepository, skillRepository, onboardingRepository,
-                new AdaptiveLearnerProperties());
+                new AdaptiveLearnerProperties(), models);
+        Map<String, KnowledgeState> abilities = new HashMap<>();
+        when(knowledgeRepository.findByStudentIdAndKcTypeAndKcKey(any(), any(), any())).thenAnswer(call ->
+                Optional.ofNullable(abilities.get(call.getArgument(1) + ":" + call.getArgument(2))));
+        when(knowledgeRepository.save(any())).thenAnswer(call -> {
+            KnowledgeState ability = call.getArgument(0);
+            abilities.put(ability.getKcType() + ":" + ability.getKcKey(), ability);
+            return ability;
+        });
+        when(difficultyRepository.findById(any())).thenReturn(Optional.empty());
         profile = LearnerProfile.builder().studentId(STUDENT).profileVersion(3L).totalActivities(0)
                 .createdAt(LocalDateTime.now()).updatedAt(LocalDateTime.now()).build();
         when(profileRepository.findById(STUDENT)).thenReturn(Optional.of(profile));
@@ -62,16 +94,19 @@ class LearnerProfileServiceTest {
     }
 
     @Test
-    void practiceMovesMasteryByEmaAndRecentScoreFaster() {
+    void pronunciationScoresGoThroughTheKalmanFilter() {
         LearnerSkillState state = placementState(LearnerSkill.PRONUNCIATION, 50);
         stubState(state);
 
         service.applyPractice(event(LearningEventType.PRONUNCIATION_PRACTICED, (short) 90, null));
 
-        assertThat(state.getMastery()).isEqualByComparingTo("54.80");
+        // Gain 400 / (400 + 100) = 0.8 from the placement prior: 50 + 0.8 × 40 = 82, variance 80.
+        assertThat(state.getMastery()).isEqualByComparingTo("82.00");
+        assertThat(state.getEstimateVariance()).isEqualByComparingTo("80.00");
+        assertThat(state.getConfidence()).isEqualByComparingTo("0.800");
+        assertThat(state.getModel()).isEqualTo(MasteryModel.KALMAN);
         assertThat(state.getRecentScore()).isEqualByComparingTo("70.00");
-        assertThat(state.getConfidence()).isEqualByComparingTo("0.113");
-        assertThat(state.getTrend()).isEqualTo(MasteryTrend.UP);
+        assertThat(state.getTrend()).isEqualTo(MasteryTrend.DOWN);
         assertThat(state.getSource()).isEqualTo(LearnerEvidenceSource.PRACTICE);
         assertThat(state.getEvidenceCount()).isEqualTo(1);
         assertThat(profile.getProfileVersion()).isEqualTo(4L);
@@ -91,46 +126,39 @@ class LearnerProfileServiceTest {
     }
 
     @Test
-    void firstSkillExerciseStartsFromThePlacementScore() {
+    void readingAnswersMoveTheEloRatingAgainstQuestionsAtTheLearnersLevel() {
         LearnerSkillState reading = placementState(LearnerSkill.READING, 50);
+        reading.setCefrLevel(CefrLevel.B1);
         stubState(reading);
+        SkillExercise exercise = SkillExercise.builder().id(5L).skill(PracticeSkill.READING)
+                .cefrLevel(CefrLevel.B1).build();
+        when(answerRepository.findByIdAttemptId(31L)).thenReturn(List.of(
+                answer(exercise, 1L, true), answer(exercise, 2L, true), answer(exercise, 3L, false)));
 
-        service.applyPractice(skillExercise(LearnerSkill.READING, 90, exercisePayload(6, false)));
+        service.applyPractice(skillExercise(LearnerSkill.READING, 67, "31"));
 
-        assertThat(reading.getMastery()).isEqualByComparingTo("54.80");
+        assertThat(reading.getModel()).isEqualTo(MasteryModel.ELO);
+        assertThat(reading.getMastery()).isGreaterThan(new BigDecimal("50"));
+        assertThat(reading.getConfidence()).isEqualByComparingTo("0.130");
         assertThat(reading.getSource()).isEqualTo(LearnerEvidenceSource.PRACTICE);
     }
 
     @Test
-    void repeatWithinTheWindowWeighsHalf() {
-        LearnerSkillState grammar = placementState(LearnerSkill.GRAMMAR, 50);
-        stubState(grammar);
-
-        service.applyPractice(skillExercise(LearnerSkill.GRAMMAR, 90, exercisePayload(6, true)));
-
-        assertThat(grammar.getMastery()).isEqualByComparingTo("52.40");
-    }
-
-    @Test
-    void listeningPlayedTooOftenWeighsHalf() {
-        LearnerSkillState listening = placementState(LearnerSkill.LISTENING, 50);
-        stubState(listening);
-        ObjectNode payload = exercisePayload(8, false).put("listenCount", 3).put("maxListens", 2);
-
-        service.applyPractice(skillExercise(LearnerSkill.LISTENING, 90, payload));
-
-        assertThat(listening.getMastery()).isEqualByComparingTo("53.20");
-    }
-
-    @Test
-    void vocabularyReviewUsesTheRatingScale() {
+    void vocabularyMasteryIsTheAverageRecallOfReviewedWords() {
         LearnerSkillState state = placementState(LearnerSkill.VOCABULARY, 75);
         stubState(state);
+        StudentVocabularyProgressRepository.RecallSummary summary =
+                mock(StudentVocabularyProgressRepository.RecallSummary.class);
+        when(summary.getWords()).thenReturn(20L);
+        when(summary.getAverageRecall()).thenReturn(0.62);
+        when(vocabularyProgressRepository.summarizeRecall(any(), any())).thenReturn(summary);
         ObjectNode payload = new ObjectMapper().createObjectNode().put("rating", "AGAIN");
 
         service.applyPractice(event(LearningEventType.VOCAB_REVIEWED, null, payload));
 
-        assertThat(state.getMastery()).isEqualByComparingTo("70.50");
+        assertThat(state.getMastery()).isEqualByComparingTo("62.00");
+        assertThat(state.getConfidence()).isEqualByComparingTo("0.500");
+        assertThat(state.getModel()).isEqualTo(MasteryModel.FSRS);
         assertThat(state.getTrend()).isEqualTo(MasteryTrend.DOWN);
     }
 
@@ -259,13 +287,17 @@ class LearnerProfileServiceTest {
                 .trend(MasteryTrend.STABLE).updatedAt(LocalDateTime.now()).build();
     }
 
-    private ObjectNode exercisePayload(int totalCount, boolean repeat) {
-        return new ObjectMapper().createObjectNode().put("totalCount", totalCount).put("repeatWithin24h", repeat);
+    private static SkillExerciseAttemptAnswer answer(SkillExercise exercise, long itemId, boolean correct) {
+        return SkillExerciseAttemptAnswer.builder()
+                .item(SkillExerciseItem.builder().id(itemId).exercise(exercise).build())
+                .correct(correct)
+                .build();
     }
 
-    private LearningEvent skillExercise(LearnerSkill skill, int score, ObjectNode payload) {
-        LearningEvent event = event(LearningEventType.SKILL_EXERCISE_COMPLETED, (short) score, payload);
+    private LearningEvent skillExercise(LearnerSkill skill, int score, String attemptId) {
+        LearningEvent event = event(LearningEventType.SKILL_EXERCISE_COMPLETED, (short) score, null);
         event.setSkill(skill);
+        event.setSourceReference(attemptId);
         return event;
     }
 

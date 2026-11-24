@@ -1,5 +1,8 @@
 package com.example.english_app.entity.vocabulary;
 
+import com.example.english_app.entity.enums.FsrsState;
+import java.math.BigDecimal;
+
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
@@ -49,15 +52,36 @@ public class StudentVocabularyProgress {
     @Column(name = "last_practiced_at")
     private LocalDateTime lastPracticedAt;
 
-    @Column(name = "easiness_factor")
-    @Builder.Default
-    private Float easinessFactor = 2.5f;
+    /** FSRS stability in days: the time for recall to fall to 90%. */
+    @Column(name = "fsrs_stability", precision = 8, scale = 2)
+    private BigDecimal fsrsStability;
 
-    @Column(name = "interval_days")
-    @Builder.Default
-    private Integer intervalDays = 0;
+    @Column(name = "fsrs_difficulty", precision = 4, scale = 2)
+    private BigDecimal fsrsDifficulty;
 
-    @Column(name = "repetitions")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fsrs_state", length = 10)
+    private FsrsState fsrsState;
+
+    @Column(name = "last_review_at")
+    private LocalDateTime lastReviewAt;
+
+    /** Typed exercises answered right without a hint, counted only when 7+ days apart (MASTERED needs 2). */
+    @Column(name = "typed_correct_count", nullable = false)
     @Builder.Default
-    private Integer repetitions = 0;
+    private Short typedCorrectCount = 0;
+
+    @Column(name = "last_typed_correct_at")
+    private LocalDateTime lastTypedCorrectAt;
+
+    /** Usage exercises answered right without a hint, at most one a day (PROFICIENT needs 2). */
+    @Column(name = "usage_correct_count", nullable = false)
+    @Builder.Default
+    private Short usageCorrectCount = 0;
+
+    @Column(name = "last_usage_correct_at")
+    private LocalDateTime lastUsageCorrectAt;
+
+    @Column(name = "status_changed_at")
+    private LocalDateTime statusChangedAt;
 }
