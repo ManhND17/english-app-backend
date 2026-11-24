@@ -2,13 +2,9 @@ package com.example.english_app.integration;
 
 import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.entity.enums.AdminAuditTarget;
-import com.example.english_app.entity.enums.SystemQueue;
 import com.example.english_app.repository.admin.AdminAuditStore;
 import com.example.english_app.repository.admin.AdminAuditStore.Entry;
 import com.example.english_app.repository.admin.AdminAuditStore.Filter;
-import com.example.english_app.repository.admin.AdminHealthStore;
-import com.example.english_app.repository.admin.AdminHealthStore.PushCounts;
-import com.example.english_app.repository.admin.AdminHealthStore.QueueCounts;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,14 +22,14 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-/** The audit log and system health SQL against real PostgreSQL. */
+/** The audit log SQL against real PostgreSQL. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({AdminAuditStore.class, AdminHealthStore.class})
+@Import(AdminAuditStore.class)
 @EnabledIfEnvironmentVariable(
         named = "ONBOARDING_TEST_JDBC_URL",
         matches = "jdbc:postgresql://127\\.0\\.0\\.1:55440/postgres")
-class AdminAuditAndHealthPostgresIntegrationTest {
+class AdminAuditStorePostgresIntegrationTest {
 
     @DynamicPropertySource
     static void database(DynamicPropertyRegistry registry) {
@@ -49,7 +45,6 @@ class AdminAuditAndHealthPostgresIntegrationTest {
             LocalDateTime.of(2031, 1, 1, 0, 0), LocalDateTime.of(2032, 1, 1, 0, 0));
 
     @Autowired private AdminAuditStore audit;
-    @Autowired private AdminHealthStore health;
     @Autowired private JdbcTemplate jdbc;
 
     @Test
@@ -89,51 +84,6 @@ class AdminAuditAndHealthPostgresIntegrationTest {
                 ALL_2031.from(), ALL_2031.to()))).isEqualTo(1);
     }
 
-    @Test
-    void aWaitingJobOlderThanTheCutoffIsStuckAndDeadLettersCountAsFailed() {
-        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(30);
-        QueueCounts before = health.queue(SystemQueue.PRONUNCIATION_XP_RETRY, cutoff);
-        Long student = user("STUDENT", "IT Student");
-        failedJob(student, "PENDING", LocalDateTime.now().minusHours(2));
-        failedJob(student, "PENDING", LocalDateTime.now());
-        failedJob(student, "DEAD", LocalDateTime.now().minusDays(3));
-        failedJob(student, "PROCESSED", LocalDateTime.now().minusDays(3));
-
-        QueueCounts after = health.queue(SystemQueue.PRONUNCIATION_XP_RETRY, cutoff);
-
-        assertThat(after.waiting() - before.waiting()).isEqualTo(2);
-        assertThat(after.failed() - before.failed()).isEqualTo(1);
-        assertThat(after.stuck() - before.stuck()).isEqualTo(1);
-        assertThat(after.oldestWaiting()).isNotNull();
-    }
-
-    @Test
-    void everyQueueQueryRunsOnTheRealSchema() {
-        for (SystemQueue queue : SystemQueue.values()) {
-            assertThat(health.queue(queue, LocalDateTime.now())).as(queue.name()).isNotNull();
-        }
-    }
-
-    @Test
-    void pushCountsDeliveriesOfRecentNotificationsByStatus() {
-        LocalDateTime since = LocalDateTime.of(2031, 3, 1, 0, 0);
-        Long learner = user("STUDENT", "IT Push");
-        Long recent = outbox(learner, AT);
-        Long old = outbox(learner, LocalDateTime.of(2031, 2, 1, 0, 0));
-        delivery(recent, "SENT");
-        delivery(recent, "SENT");
-        delivery(recent, "INVALID");
-        delivery(recent, "PENDING");
-        delivery(old, "SENT");
-
-        PushCounts push = health.push(since);
-
-        assertThat(push.deliveries()).isEqualTo(4);
-        assertThat(push.sent()).isEqualTo(2);
-        assertThat(push.invalidTokens()).isEqualTo(1);
-        assertThat(push.pending()).isEqualTo(1);
-    }
-
     private Long user(String role, String name) {
         return jdbc.queryForObject("""
                 INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active,
@@ -141,26 +91,5 @@ class AdminAuditAndHealthPostgresIntegrationTest {
                 VALUES (?, 'x', ?, ?, 'LOCAL', 'vi', true, now(), now())
                 RETURNING id
                 """, Long.class, "it-audit-" + UUID.randomUUID() + "@example.test", name, role);
-    }
-
-    private void failedJob(Long student, String status, LocalDateTime createdAt) {
-        jdbc.update("""
-                INSERT INTO failed_jobs (student_id, payload_json, status, created_at)
-                VALUES (?, CAST('{}' AS jsonb), ?, ?)
-                """, student, status, createdAt);
-    }
-
-    private Long outbox(Long recipient, LocalDateTime createdAt) {
-        return jdbc.queryForObject("""
-                INSERT INTO notification_outbox (idempotency_key, recipient_id, notification_type, title, status,
-                    created_at)
-                VALUES (?, ?, 'SYSTEM', 'IT', 'SENT', ?)
-                RETURNING id
-                """, Long.class, UUID.randomUUID().toString(), recipient, createdAt);
-    }
-
-    private void delivery(Long outbox, String status) {
-        jdbc.update("INSERT INTO notification_push_deliveries (outbox_event_id, device_token, status) VALUES (?, ?, ?)",
-                outbox, UUID.randomUUID().toString(), status);
     }
 }

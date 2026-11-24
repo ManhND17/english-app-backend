@@ -7,6 +7,7 @@ import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse
 import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse.Content;
 import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse.Courses;
 import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse.EnrollmentRequests;
+import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse.Learners;
 import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse.PlacementMatrix;
 import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse.TeacherWorkload;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionSummaryResponse;
@@ -16,6 +17,7 @@ import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.Skill;
 import com.example.english_app.repository.admin.AdminDashboardStore;
+import com.example.english_app.repository.admin.AdminDashboardStore.ActiveLearners;
 import com.example.english_app.repository.admin.AdminDashboardStore.ContentCounts;
 import com.example.english_app.repository.admin.AdminDashboardStore.CourseStatusCount;
 import com.example.english_app.repository.admin.AdminDashboardStore.QuestionCell;
@@ -41,7 +43,6 @@ public class AdminDashboardService {
     private final AdminDashboardStore store;
     private final AdminUserService adminUserService;
     private final AdminSubscriptionService adminSubscriptionService;
-    private final AdminHealthService healthService;
     private final AdminDashboardProperties properties;
     private final Clock clock;
 
@@ -49,6 +50,10 @@ public class AdminDashboardService {
     public AdminDashboardOverviewResponse overview() {
         LocalDateTime now = LocalDateTime.now(clock);
         int sampleSize = Math.max(1, properties.getAlertSampleSize());
+        ActiveLearners active = store.activeLearners(now.toLocalDate());
+        Sample lowScoring = store.lowScoringExercises(
+                now.toLocalDate().minusDays(properties.getStatsDefaultDays() - 1L).atStartOfDay(), now,
+                Math.max(1, properties.getMinExerciseAttempts()), properties.getLowExerciseScore(), sampleSize);
 
         UserStatsResponse users = adminUserService.getStats();
         AdminSubscriptionSummaryResponse subscriptions = adminSubscriptionService.summary();
@@ -63,10 +68,12 @@ public class AdminDashboardService {
                 store.openCoursesWithUnavailableTeacher(sampleSize),
                 store.openCoursesWithoutSchedule(sampleSize),
                 enrollments, store.subscriptionsWithPaymentIssue(), subscriptions, matrix, counts,
-                healthService.stuckJobs());
+                store.stuckJobs(now.minusMinutes(properties.getStuckJobMinutes())),
+                lowScoring, properties.getLowExerciseScore(), properties.getStatsDefaultDays());
 
-        return new AdminDashboardOverviewResponse(now, users, courses, subscriptions, content(counts, matrix),
-                enrollments, alerts);
+        return new AdminDashboardOverviewResponse(now, users,
+                new Learners(active.day(), active.week(), active.month()), courses, subscriptions,
+                content(counts, matrix), enrollments, alerts);
     }
 
     private Courses courses() {
@@ -110,7 +117,8 @@ public class AdminDashboardService {
 
     static List<Alert> alerts(Sample teacherUnavailable, Sample unscheduled, EnrollmentRequests enrollments,
                               long paymentIssues, AdminSubscriptionSummaryResponse subscriptions,
-                              PlacementMatrix matrix, ContentCounts content, long stuckJobs) {
+                              PlacementMatrix matrix, ContentCounts content, long stuckJobs,
+                              Sample lowScoring, int lowScoreThreshold, int lowScoreDays) {
         List<Alert> alerts = new ArrayList<>();
         if (stuckJobs > 0) {
             alerts.add(new Alert(AdminAlertCode.BACKGROUND_JOBS_STUCK, AlertSeverity.CRITICAL, stuckJobs,
@@ -143,6 +151,11 @@ public class AdminDashboardService {
             alerts.add(new Alert(AdminAlertCode.PLACEMENT_MATRIX_GAPS, AlertSeverity.INFO, matrix.sparseCells(),
                     matrix.sparseCells() + " ô CEFR × kỹ năng của bài kiểm tra đầu vào có dưới "
                     + matrix.sparseThreshold() + " câu hỏi", List.of()));
+        }
+        if (lowScoring.total() > 0) {
+            alerts.add(new Alert(AdminAlertCode.EXERCISES_LOW_SCORE, AlertSeverity.WARNING, lowScoring.total(),
+                    lowScoring.total() + " bài luyện kỹ năng có điểm trung bình dưới " + lowScoreThreshold
+                    + " trong " + lowScoreDays + " ngày qua: nên rà soát đề và đáp án", lowScoring.names()));
         }
         if (unscheduled.total() > 0) {
             alerts.add(new Alert(AdminAlertCode.COURSE_UNSCHEDULED, AlertSeverity.INFO, unscheduled.total(),
