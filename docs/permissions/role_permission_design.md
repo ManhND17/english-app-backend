@@ -3,8 +3,8 @@
 > **Tài liệu đặc tả kỹ thuật Backend (Database + Security Architecture + API + Access Matrix)**
 > **Ngày cập nhật:** 07/11/2026 | **Phiên bản:** 2.0 (Chuẩn hóa toàn diện ma trận CRUD & Phê duyệt)
 > **Tài liệu liên quan mật thiết:**
-> - [weekly_course_design.md](../module_4/weekly_course_design.md): Quản lý khóa học theo tuần, lộ trình học, bài tập, chấm điểm, gia hạn và nhận xét định kỳ.
-> - [course_management_plan.md](../module_4/course_management_plan.md): Tái cấu trúc trang quản trị khóa học cho Admin và Giáo viên.
+> - [weekly_course_design.md](../classroom/weekly_course/weekly_course_design.md): Quản lý khóa học theo tuần, lộ trình học, bài tập, chấm điểm, gia hạn và nhận xét định kỳ.
+> - [course_management_plan.md](../classroom/course_management_plan.md): Tái cấu trúc trang quản trị khóa học cho Admin và Giáo viên.
 > - [teacher_student_chat_design.md](../chat/teacher_student_chat_design.md): Hệ thống chat và hỗ trợ giữa giáo viên và học viên lớp Pro Max.
 
 ---
@@ -484,7 +484,7 @@ Phân hệ phân quyền và kiểm duyệt dữ liệu sử dụng dải mã l�
 | **2106** | `TOKEN_REVOKED` | 401 Unauthorized | Phiên làm việc đã bị thu hồi do quyền của tài khoản vừa được Admin cập nhật (`token_version` tăng). | Tự động gọi API `/refresh-token` để lấy Access Token mới hoặc chuyển hướng về trang đăng nhập. |
 | **2107** | `CONTENT_REVIEW_REASON_REQUIRED` | 400 Bad Request | Từ chối duyệt học liệu nhưng không nhập lý do từ chối. | Yêu cầu người kiểm duyệt nhập lý do phản hồi cho tác giả. |
 
-*(Tham chiếu thêm các mã lỗi quản lý khóa học theo tuần từ `9401` đến `9412` trong [weekly_course_design.md](../module_4/weekly_course_design.md)).*
+*(Tham chiếu thêm các mã lỗi quản lý khóa học theo tuần từ `9401` đến `9412` trong [weekly_course_design.md](../classroom/weekly_course/weekly_course_design.md)).*
 
 ---
 

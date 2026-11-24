@@ -48,5 +48,5 @@ Swagger: `http://localhost:8080/swagger-ui.html`.
 ## Skills của repo
 - `new-endpoint` — thêm API end-to-end (DTO, service, controller, ErrorCode, test, changelog).
 - `flyway-migration` — tạo migration đúng chuẩn.
-- `mobile-api-changelog` — ghi `docs/mobile_changes_<date>.md` cho team Flutter.
+- `mobile-api-changelog` — ghi `docs/mobile/changelog/mobile_changes_<date>.md` cho team Flutter.
 - `java-code-review` — review code Java/Spring theo checklist dự án.

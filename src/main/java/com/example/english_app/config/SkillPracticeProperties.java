@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
-/** Rules of the reading, listening and grammar exercises (docs/LRG/skill_practice_design.md §12). */
+/** Rules of the reading, listening and grammar exercises (docs/skill_practice/skill_practice_design.md §12). */
 @Getter
 @Setter
 @Validated

@@ -30,4 +30,4 @@ paths:
 ## Tương thích ngược (mobile đã phát hành không update ngay được)
 - **Không** đổi tên/xóa field, đổi kiểu, đổi nghĩa field hoặc đổi URL đang được mobile dùng.
 - Chỉ **thêm** field (nullable/có default). Cần phá vỡ → endpoint mới hoặc version mới, giữ cái cũ đến khi mobile migrate.
-- Mọi thay đổi ảnh hưởng mobile → cập nhật `docs/mobile_changes_<yyyy-MM-dd>.md` (skill `mobile-api-changelog`).
+- Mọi thay đổi ảnh hưởng mobile → cập nhật `docs/mobile/changelog/mobile_changes_<yyyy-MM-dd>.md` (skill `mobile-api-changelog`).

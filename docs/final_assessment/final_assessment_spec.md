@@ -6,7 +6,7 @@
 | Ngày | 30/10/2026 (v0.3: 28/10/2026, v0.2: 24/10/2026) |
 | Thuộc | Module 0 (Onboarding, placement, lộ trình) và Module 5 (Học thích ứng) |
 | Trạng thái | Đang triển khai: phần bài kiểm tra, cập nhật năng lực & thông báo `FINAL_TEST` (PR A `#132`) đã merge vào `main`; phần báo cáo AI & tạo lộ trình tiếp theo (PR B) đang hoàn thiện |
-| Tài liệu liên quan | [final_assessment_design.md](final_assessment_design.md) (thiết kế kỹ thuật), [final_assessment_mobile_guide.md](final_assessment_mobile_guide.md) (hướng dẫn tích hợp Flutter), [module_0/README.md](../module_0/README.md) (placement, lộ trình), [module_5/adaptive_learning_design.md](../module_5/adaptive_learning_design.md) (learner model, event), [notifications_mobile_guide.md](../notifications_mobile_guide.md) (thông báo, `target`) |
+| Tài liệu liên quan | [final_assessment_design.md](final_assessment_design.md) (thiết kế kỹ thuật), [final_assessment_mobile_guide.md](final_assessment_mobile_guide.md) (hướng dẫn tích hợp Flutter), [../onboarding/onboarding_placement_roadmap.md](../onboarding/onboarding_placement_roadmap.md) (placement, lộ trình), [../adaptive_learning/adaptive_learning_design.md](../adaptive_learning/adaptive_learning_design.md) (learner model, event), [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md) (thông báo, `target`) |
 
 ---
 

@@ -58,7 +58,7 @@ import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.classroom.CourseContentAccess;
 
 /**
- * Reading, listening and grammar exercises for students (docs/LRG/skill_practice_design.md §4): browse the
+ * Reading, listening and grammar exercises for students (docs/skill_practice/skill_practice_design.md §4): browse the
  * published ones, start an attempt, submit it once for grading, look back at past attempts. Answers, explanations
  * and the listening transcript never leave the server before the attempt is submitted.
  */

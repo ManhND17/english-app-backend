@@ -2,9 +2,9 @@
 
 > **Tài liệu tham chiếu:**
 > - Thiết kế hệ thống: [teacher_student_chat_design.md](teacher_student_chat_design.md)
-> - Quy ước API chung: [mobile_api.md](../mobile_api.md)
-> - Tích hợp thông báo & Push FCM: [notifications_mobile_guide.md](../notifications_mobile_guide.md)
-> - Nghiệp vụ lớp học: [classroom_mobile_guide.md](../classroom_mobile_guide.md)
+> - Quy ước API chung: [mobile_api.md](../mobile/mobile_api.md)
+> - Tích hợp thông báo & Push FCM: [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md)
+> - Nghiệp vụ lớp học: [classroom_mobile_guide.md](../classroom/classroom_mobile_guide.md)
 >
 > Base path: `/api/v1`
 > Xác thực REST: `Authorization: Bearer <access-token>`

@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 
 /**
  * Reading, listening and grammar exercises for the skills the student is weak in or set as a goal
- * (docs/LRG/skill_practice_design.md §9.4). At most one per skill, so they never crowd out the rest of the plan.
+ * (docs/skill_practice/skill_practice_design.md §9.4). At most one per skill, so they never crowd out the rest of the plan.
  */
 @Component
 @RequiredArgsConstructor

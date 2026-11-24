@@ -52,7 +52,7 @@ public interface SkillExerciseRepository extends JpaRepository<SkillExercise, Lo
     /**
      * Published exercises of one skill and level the student has not submitted since {@code since}, best first:
      * on a topic of the current roadmap week ({@code roadmapTopicIds}, never empty), then on a grammar point the
-     * student has never practised, then the newest (docs/LRG/skill_practice_database.md §4).
+     * student has never practised, then the newest (docs/skill_practice/skill_practice_database.md §4).
      */
     @Query("select e from SkillExercise e left join e.topic t left join e.grammarPoint g " +
            "where e.skill = :skill and e.cefrLevel = :cefr " +

@@ -14,7 +14,7 @@ import static com.example.english_app.util.TextUtils.isBlank;
 import static com.example.english_app.util.TextUtils.normalize;
 
 /**
- * Grades the questions of a skill exercise against their stored answers (docs/LRG/skill_practice_design.md §6).
+ * Grades the questions of a skill exercise against their stored answers (docs/skill_practice/skill_practice_design.md §6).
  * Pure: no database and no AI, so a submission is graded the same way every time.
  */
 public final class ExerciseGrader {

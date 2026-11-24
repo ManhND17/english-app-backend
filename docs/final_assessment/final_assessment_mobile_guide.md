@@ -1,7 +1,7 @@
 # Kiểm tra cuối khóa · Hướng dẫn tích hợp Mobile (Flutter)
 
 > Bộ tài liệu: [Đặc tả](final_assessment_spec.md) · [Thiết kế](final_assessment_design.md) · [Kế hoạch](final_assessment_plan.md) · **Mobile** (tài liệu này)
-> Cập nhật 30/10/2026. Quy ước chung (base path `/api/v1`, `Authorization: Bearer <accessToken>`, vỏ `ApiResponse`, xử lý lỗi theo `code`) như [mobile_api.md](../mobile_api.md).
+> Cập nhật 30/10/2026. Quy ước chung (base path `/api/v1`, `Authorization: Bearer <accessToken>`, vỏ `ApiResponse`, xử lý lỗi theo `code`) như [mobile_api.md](../mobile/mobile_api.md).
 
 ---
 

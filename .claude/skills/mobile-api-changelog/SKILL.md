@@ -1,6 +1,6 @@
 ---
 name: mobile-api-changelog
-description: Viết tài liệu thay đổi API cho team mobile Flutter tại docs/mobile_changes_<yyyy-MM-dd>.md. Dùng sau khi thêm/sửa endpoint, DTO, enum, ErrorCode mà app mobile (role STUDENT hoặc endpoint dùng chung) sử dụng, hoặc khi người dùng yêu cầu "viết doc cho mobile", "changelog API".
+description: Viết tài liệu thay đổi API cho team mobile Flutter tại docs/mobile/changelog/mobile_changes_<yyyy-MM-dd>.md. Dùng sau khi thêm/sửa endpoint, DTO, enum, ErrorCode mà app mobile (role STUDENT hoặc endpoint dùng chung) sử dụng, hoặc khi người dùng yêu cầu "viết doc cho mobile", "changelog API".
 ---
 
 # Changelog API cho mobile
@@ -10,8 +10,8 @@ Người đọc: dev Flutter — không đọc code backend, cần biết chính
 ## Bước
 1. Xác định thay đổi: `git diff main...HEAD --stat` và `git diff` các file trong `controller/`, `dto/`, `entity/enums/`, `exception/ErrorCode.java`.
 2. Chỉ ghi những gì ảnh hưởng mobile (endpoint `STUDENT`, endpoint dùng chung như `/auth`, `/users/me`, notification, subscription). Bỏ qua endpoint chỉ dành cho admin/teacher.
-3. File: `docs/mobile_changes_<yyyy-MM-dd>.md` theo ngày hôm nay. Nếu đã tồn tại → bổ sung section, không ghi đè. Thay đổi lớn theo chủ đề có thể dùng hậu tố: `mobile_changes_<date>_<topic>.md`.
-4. Nếu thay đổi làm đổi hành vi đã mô tả trong `docs/mobile_api.md` hoặc các guide `docs/*_mobile_guide.md`, cập nhật luôn file đó.
+3. File: `docs/mobile/changelog/mobile_changes_<yyyy-MM-dd>.md` theo ngày hôm nay. Nếu đã tồn tại → bổ sung section, không ghi đè. Thay đổi lớn theo chủ đề có thể dùng hậu tố: `mobile_changes_<date>_<topic>.md`.
+4. Nếu thay đổi làm đổi hành vi đã mô tả trong `docs/mobile/mobile_api.md` hoặc các guide `docs/*_mobile_guide.md`, cập nhật luôn file đó.
 
 ## Mẫu
 ````markdown

@@ -1,11 +1,11 @@
 # Chat học sinh – giáo viên · Thiết kế
 
 > Phạm vi: Backend (DB + API + nền WebSocket dùng chung). Không mô tả giao diện mobile/web.
-> Liên quan: [pro_max.md](../module_4/pro_max.md) (gói lớp học), [notifications_mobile_guide.md](../notifications_mobile_guide.md) (FCM).
+> Liên quan: [course_plan_tiers.md](../classroom/course_plan_tiers.md) (gói lớp học), [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md) (FCM).
 > Các con số là giá trị mặc định của cấu hình, đổi được qua biến môi trường.
 
 **Đề xuất chốt (2026-11-07):**
-- Chat là quyền lợi của **lớp Pro Max** (quyền lợi đi theo loại lớp, xem [weekly_course_design.md](../module_4/weekly_course_design.md) mục 2): học viên của lớp Pro Max (bắt buộc có gói `PRO_MAX` còn hạn) chat với giáo viên của lớp đó.
+- Chat là quyền lợi của **lớp Pro Max** (quyền lợi đi theo loại lớp, xem [weekly_course_design.md](../classroom/weekly_course/weekly_course_design.md) mục 2): học viên của lớp Pro Max (bắt buộc có gói `PRO_MAX` còn hạn) chat với giáo viên của lớp đó.
 - Chỉ chat với giáo viên của một lớp đang hoạt động mà học sinh là thành viên `ACTIVE`.
 - REST là nguồn dữ liệu chính, WebSocket chỉ để đẩy sự kiện realtime, FCM để báo khi app đóng.
 
@@ -28,7 +28,7 @@ Mobile/Web ──REST──▶ ChatController ──▶ ChatService ──▶ Po
 **Nguyên tắc:**
 1. **Gửi tin qua REST, không gửi qua WebSocket.** Kiểm tra quyền, idempotency, lưu DB và mã lỗi đi theo đúng một đường giống các API khác. Mất WebSocket thì vẫn gửi được.
 2. **WebSocket chỉ đẩy sự kiện một chiều (server → client)** và là kênh "best-effort". Mỗi lần kết nối lại, client gọi `GET .../messages?after={lastId}` để lấy bù, nên không mất tin.
-3. **Kiểm tra quyền ở mỗi request**, giống [pro_max.md](../module_4/pro_max.md) mục 6: gói hết hạn thì request kế tiếp bị chặn, gia hạn thì mở lại ngay. Không cần job.
+3. **Kiểm tra quyền ở mỗi request**, giống [course_plan_tiers.md](../classroom/course_plan_tiers.md) mục 6: gói hết hạn thì request kế tiếp bị chặn, gia hạn thì mở lại ngay. Không cần job.
 4. **Một hội thoại cho mỗi cặp (học sinh, giáo viên)**, không tách theo lớp: học sinh học nhiều lớp của cùng giáo viên vẫn chỉ có một luồng chat.
 5. **Mất quyền thì hội thoại chuyển sang chỉ đọc**: lịch sử vẫn xem được, không gửi tin mới.
 6. **Nền WebSocket không biết gì về chat.** Nó chỉ có `sendToUser(userId, event)`, để các module khác (thông báo, lớp học, luyện nói) dùng lại.
