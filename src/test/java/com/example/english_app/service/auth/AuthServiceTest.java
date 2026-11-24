@@ -13,6 +13,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.security.oauth2.OAuth2ExchangeCodeService;
+import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.service.notification.NotificationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,7 @@ class AuthServiceTest {
     @Mock private OAuth2ExchangeCodeService exchangeCodeService;
     @Mock private NotificationService notificationService;
     @Mock private OtpService otpService;
+    @Mock private AdminAuditService adminAuditService;
 
     @InjectMocks private AuthService authService;
 
