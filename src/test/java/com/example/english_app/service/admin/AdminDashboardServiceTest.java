@@ -35,12 +35,13 @@ class AdminDashboardServiceTest {
     private static final ContentCounts READY = new ContentCounts(10, 10, 2, 0, 0, 4, 3, 3, 44, 1);
 
     private final AdminDashboardService service = new AdminDashboardService(mock(AdminDashboardStore.class),
-            mock(AdminUserService.class), mock(AdminSubscriptionService.class), new AdminDashboardProperties(),
+            mock(AdminUserService.class), mock(AdminSubscriptionService.class), mock(AdminHealthService.class),
+            new AdminDashboardProperties(),
             Clock.systemDefaultZone());
 
     @Test
     void noAlertsWhenEverythingIsInOrder() {
-        assertThat(AdminDashboardService.alerts(NONE, NONE, NO_REQUESTS, 0, NOTHING_ENDING, FULL_MATRIX, READY))
+        assertThat(AdminDashboardService.alerts(NONE, NONE, NO_REQUESTS, 0, NOTHING_ENDING, FULL_MATRIX, READY, 0))
                 .isEmpty();
     }
 
@@ -51,9 +52,10 @@ class AdminDashboardServiceTest {
                 new Sample(2, List.of("Giao tiếp A2")),
                 new EnrollmentRequests(9, 3, 48), 1,
                 new AdminSubscriptionSummaryResponse(5, Map.of(PlanName.PREMIUM, 5L), 2, 7, 1),
-                FULL_MATRIX, new ContentCounts(10, 8, 5, 1, 6, 4, 3, 3, 44, 1));
+                FULL_MATRIX, new ContentCounts(10, 8, 5, 1, 6, 4, 3, 3, 44, 1), 2);
 
         assertThat(alerts).extracting(Alert::code).containsExactly(
+                AdminAlertCode.BACKGROUND_JOBS_STUCK,
                 AdminAlertCode.COURSE_TEACHER_UNAVAILABLE,
                 AdminAlertCode.SUBSCRIPTION_PAYMENT_ISSUE,
                 AdminAlertCode.ENROLLMENT_REQUESTS_OVERDUE,
@@ -61,19 +63,20 @@ class AdminDashboardServiceTest {
                 AdminAlertCode.COURSE_UNSCHEDULED,
                 AdminAlertCode.TOPICS_WITHOUT_WORDS,
                 AdminAlertCode.EXERCISES_IN_DRAFT);
-        Alert first = alerts.getFirst();
+        assertThat(alerts.getFirst().count()).isEqualTo(2);
+        Alert first = alerts.get(1);
         assertThat(first.severity()).isEqualTo(AlertSeverity.CRITICAL);
         assertThat(first.count()).isEqualTo(4);
         assertThat(first.samples()).containsExactly("IELTS 6.5", "TOEIC 500");
-        assertThat(alerts.get(2).message()).contains("3 yêu cầu", "48 giờ");
+        assertThat(alerts.get(3).message()).contains("3 yêu cầu", "48 giờ");
     }
 
     @Test
     void anEmptyPlacementCellIsAWarningAndOnlySparseCellsAreInformation() {
         List<Alert> empty = AdminDashboardService.alerts(NONE, NONE, NO_REQUESTS, 0, NOTHING_ENDING,
-                new PlacementMatrix(30, 2, 4, 5, 100), READY);
+                new PlacementMatrix(30, 2, 4, 5, 100), READY, 0);
         List<Alert> sparse = AdminDashboardService.alerts(NONE, NONE, NO_REQUESTS, 0, NOTHING_ENDING,
-                new PlacementMatrix(30, 0, 4, 5, 100), READY);
+                new PlacementMatrix(30, 0, 4, 5, 100), READY, 0);
 
         assertThat(empty).singleElement().satisfies(alert -> {
             assertThat(alert.code()).isEqualTo(AdminAlertCode.PLACEMENT_MATRIX_GAPS);

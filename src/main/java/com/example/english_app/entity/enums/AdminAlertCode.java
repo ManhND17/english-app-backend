@@ -1,6 +1,7 @@
 package com.example.english_app.entity.enums;
 
 public enum AdminAlertCode {
+    BACKGROUND_JOBS_STUCK,
     COURSE_TEACHER_UNAVAILABLE,
     COURSE_UNSCHEDULED,
     ENROLLMENT_REQUESTS_OVERDUE,

@@ -27,4 +27,7 @@ public class AdminDashboardProperties {
     /** Fewer submitted attempts than this in the range are too few to judge an exercise. */
     private int minExerciseAttempts = 5;
     private int exerciseListSize = 5;
+    /** A job waiting or running longer than this is stuck: its worker is down or keeps failing. */
+    private int stuckJobMinutes = 30;
+    private int pushWindowDays = 7;
 }

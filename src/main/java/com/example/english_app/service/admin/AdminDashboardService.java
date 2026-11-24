@@ -41,6 +41,7 @@ public class AdminDashboardService {
     private final AdminDashboardStore store;
     private final AdminUserService adminUserService;
     private final AdminSubscriptionService adminSubscriptionService;
+    private final AdminHealthService healthService;
     private final AdminDashboardProperties properties;
     private final Clock clock;
 
@@ -61,7 +62,8 @@ public class AdminDashboardService {
         List<Alert> alerts = alerts(
                 store.openCoursesWithUnavailableTeacher(sampleSize),
                 store.openCoursesWithoutSchedule(sampleSize),
-                enrollments, store.subscriptionsWithPaymentIssue(), subscriptions, matrix, counts);
+                enrollments, store.subscriptionsWithPaymentIssue(), subscriptions, matrix, counts,
+                healthService.stuckJobs());
 
         return new AdminDashboardOverviewResponse(now, users, courses, subscriptions, content(counts, matrix),
                 enrollments, alerts);
@@ -108,8 +110,12 @@ public class AdminDashboardService {
 
     static List<Alert> alerts(Sample teacherUnavailable, Sample unscheduled, EnrollmentRequests enrollments,
                               long paymentIssues, AdminSubscriptionSummaryResponse subscriptions,
-                              PlacementMatrix matrix, ContentCounts content) {
+                              PlacementMatrix matrix, ContentCounts content, long stuckJobs) {
         List<Alert> alerts = new ArrayList<>();
+        if (stuckJobs > 0) {
+            alerts.add(new Alert(AdminAlertCode.BACKGROUND_JOBS_STUCK, AlertSeverity.CRITICAL, stuckJobs,
+                    stuckJobs + " việc chạy nền bị kẹt (lộ trình, thông báo, xóa tài khoản…)", List.of()));
+        }
         if (teacherUnavailable.total() > 0) {
             alerts.add(new Alert(AdminAlertCode.COURSE_TEACHER_UNAVAILABLE, AlertSeverity.CRITICAL,
                     teacherUnavailable.total(),

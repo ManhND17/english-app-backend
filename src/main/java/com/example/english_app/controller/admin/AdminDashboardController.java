@@ -5,10 +5,12 @@ import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse
 import com.example.english_app.dto.response.admin.AdminDashboardStatsResponse;
 import com.example.english_app.dto.response.admin.AdminEngagementResponse;
 import com.example.english_app.dto.response.admin.AdminLearningResponse;
+import com.example.english_app.dto.response.admin.AdminSystemHealthResponse;
 import com.example.english_app.entity.enums.StatsGranularity;
 import com.example.english_app.service.admin.AdminDashboardService;
 import com.example.english_app.service.admin.AdminDashboardStatsService;
 import com.example.english_app.service.admin.AdminEngagementService;
+import com.example.english_app.service.admin.AdminHealthService;
 import com.example.english_app.service.admin.AdminLearningService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,6 +36,7 @@ public class AdminDashboardController {
     private final AdminDashboardStatsService statsService;
     private final AdminEngagementService engagementService;
     private final AdminLearningService learningService;
+    private final AdminHealthService healthService;
 
     @Operation(summary = "Tổng quan hệ thống hiện tại: người dùng, khóa học, gói cước, học liệu và việc cần xử lý",
             description = "Mọi con số được đếm trên toàn bộ dữ liệu; alerts xếp theo mức độ nghiêm trọng")
@@ -71,5 +74,13 @@ public class AdminDashboardController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ResponseEntity.ok(ApiResponse.success(learningService.learning(from, to)));
+    }
+
+    @Operation(summary = "Tình trạng hàng đợi nền và gửi thông báo đẩy hiện tại",
+            description = "Mỗi hàng đợi: đang chờ, đang chạy, lỗi hẳn, bị kẹt (chờ hoặc chạy quá ngưỡng phút) và tuổi "
+                    + "của việc chờ lâu nhất; push: tỉ lệ gửi thành công của các thông báo tạo trong vài ngày gần đây")
+    @GetMapping("/system-health")
+    public ResponseEntity<ApiResponse<AdminSystemHealthResponse>> systemHealth() {
+        return ResponseEntity.ok(ApiResponse.success(healthService.health()));
     }
 }
