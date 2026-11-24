@@ -7,7 +7,6 @@ import com.example.english_app.dto.response.admin.AdminDashboardStatsResponse.Pl
 import com.example.english_app.dto.response.admin.AdminDashboardStatsResponse.Totals;
 import com.example.english_app.entity.enums.StatsGranularity;
 import com.example.english_app.exception.AppException;
-import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.admin.AdminDashboardStore;
 import com.example.english_app.repository.admin.AdminDashboardStore.CountPoint;
 import com.example.english_app.repository.admin.AdminDashboardStore.MoneyPoint;
@@ -23,7 +22,6 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -56,16 +54,10 @@ public class AdminDashboardStatsService {
      */
     @Transactional(readOnly = true)
     public AdminDashboardStatsResponse stats(LocalDate from, LocalDate to, StatsGranularity granularity) {
-        LocalDate end = to != null ? to : LocalDate.now(clock);
-        LocalDate start = from != null ? from : end.minusDays(properties.getStatsDefaultDays() - 1L);
-        if (start.isAfter(end)) {
-            throw new AppException(ErrorCode.INVALID_REQUEST, "Ngày bắt đầu phải trước ngày kết thúc");
-        }
-        long days = ChronoUnit.DAYS.between(start, end) + 1;
-        if (days > properties.getStatsMaxDays()) {
-            throw new AppException(ErrorCode.INVALID_REQUEST,
-                    "Chỉ xem được tối đa " + properties.getStatsMaxDays() + " ngày");
-        }
+        StatsRange range = StatsRange.resolve(from, to, LocalDate.now(clock), properties);
+        LocalDate start = range.from();
+        LocalDate end = range.to();
+        long days = range.days();
         StatsGranularity unit = granularity != null ? granularity : defaultGranularity(days);
         LocalDate previousTo = start.minusDays(1);
         LocalDate previousFrom = start.minusDays(days);
