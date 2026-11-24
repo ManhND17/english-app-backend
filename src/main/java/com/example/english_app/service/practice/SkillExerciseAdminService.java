@@ -1,6 +1,8 @@
 package com.example.english_app.service.practice;
 
 import com.example.english_app.dto.request.practice.SkillExerciseItemRequest;
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.dto.request.practice.SkillExerciseUpsertRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.practice.AdminSkillExerciseItemResponse;
@@ -81,6 +83,7 @@ public class SkillExerciseAdminService {
     }
 
     @Transactional
+    @AdminAudited(action = AdminAuditAction.SKILL_EXERCISE_CREATED, targetId = "#result.id()", targetLabel = "#result.title()", detail = "#result.skill() + ' · ' + #result.cefrLevel()")
     public AdminSkillExerciseResponse create(SkillExerciseUpsertRequest request) {
         return createDraft(request, ExerciseOrigin.MANUAL, editorAccess.currentUser());
     }
@@ -120,6 +123,7 @@ public class SkillExerciseAdminService {
      * preserving the immutable content that attempts and assignments reference.
      */
     @Transactional
+    @AdminAudited(action = AdminAuditAction.SKILL_EXERCISE_UPDATED, targetId = "#result.id()", targetLabel = "#result.title()", detail = "#result.skill() + ' · ' + #result.cefrLevel()")
     public AdminSkillExerciseResponse update(Long id, SkillExerciseUpsertRequest request) {
         SkillExercise current = findForUpdate(id);
         editorAccess.requireCanModify(current);
@@ -148,6 +152,7 @@ public class SkillExerciseAdminService {
     }
 
     @Transactional
+    @AdminAudited(action = AdminAuditAction.SKILL_EXERCISE_PUBLISHED, targetId = "#id", targetLabel = "#result.title()")
     public AdminSkillExerciseResponse publish(Long id) {
         SkillExercise draft = findForUpdate(id);
         if (draft.getStatus() != ExerciseStatus.DRAFT) {
@@ -183,6 +188,7 @@ public class SkillExerciseAdminService {
     }
 
     @Transactional
+    @AdminAudited(action = AdminAuditAction.SKILL_EXERCISE_ARCHIVED, targetId = "#id", targetLabel = "#result.title()")
     public AdminSkillExerciseResponse archive(Long id) {
         SkillExercise exercise = findForUpdate(id);
         if (exercise.getStatus() == ExerciseStatus.ARCHIVED) {
@@ -197,6 +203,7 @@ public class SkillExerciseAdminService {
     }
 
     @Transactional
+    @AdminAudited(action = AdminAuditAction.SKILL_EXERCISE_DELETED, targetId = "#id")
     public void delete(Long id) {
         SkillExercise exercise = findForUpdate(id);
         editorAccess.requireCanModify(exercise);

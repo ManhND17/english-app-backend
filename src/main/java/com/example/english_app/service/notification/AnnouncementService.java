@@ -1,5 +1,7 @@
 package com.example.english_app.service.notification;
 
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.dto.request.AnnouncementRequest;
 import com.example.english_app.dto.response.AnnouncementResponse;
 import com.example.english_app.config.AppTimeZone;
@@ -68,6 +70,7 @@ public class AnnouncementService {
 
     /** Teachers announce to a course they teach; admins also to every student, every teacher or everyone. */
     @Transactional
+    @AdminAudited(action = AdminAuditAction.ANNOUNCEMENT_SENT, targetId = "#result.id()", targetLabel = "#result.title()", detail = "#result.audience() + ' · ' + #result.recipientCount() + ' người nhận'")
     public AnnouncementResponse send(Long actorId, AnnouncementRequest request) {
         User sender = requireUser(actorId);
         Course course = null;

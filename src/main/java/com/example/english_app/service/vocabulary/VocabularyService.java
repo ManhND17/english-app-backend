@@ -1,5 +1,7 @@
 package com.example.english_app.service.vocabulary;
 
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.dto.request.VocabularyRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.VocabularyResponse;
@@ -83,6 +85,7 @@ public class VocabularyService {
         return PageResponse.of(vocabularies.map(v -> toResponse(v, studentId)));
     }
 
+    @AdminAudited(action = AdminAuditAction.VOCABULARY_CREATED, targetId = "#result.id", targetLabel = "#result.word", detail = "'CEFR ' + (#result.cefrLevel ?: '')")
     public VocabularyResponse create(VocabularyRequest request) {
         if (vocabularyRepository.existsByWord(request.getWord())) {
             throw ErrorCode.VOCABULARY_ALREADY_EXISTS.toException();
@@ -117,6 +120,7 @@ public class VocabularyService {
         return toResponse(vocabularyRepository.save(vocabulary), null);
     }
 
+    @AdminAudited(action = AdminAuditAction.VOCABULARY_UPDATED, targetId = "#id", targetLabel = "#result.word", detail = "'CEFR ' + (#result.cefrLevel ?: '')")
     public VocabularyResponse update(Long id, VocabularyRequest request) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
@@ -154,6 +158,7 @@ public class VocabularyService {
         return toResponse(vocabularyRepository.save(vocabulary), null);
     }
 
+    @AdminAudited(action = AdminAuditAction.VOCABULARY_DELETED, targetId = "#id")
     public void delete(Long id) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());

@@ -1,5 +1,8 @@
 package com.example.english_app.service.ipa;
 
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
+
 import com.example.english_app.dto.request.ipa.AdminExampleWordRequest;
 import com.example.english_app.dto.request.ipa.AdminMinimalPairRequest;
 import com.example.english_app.dto.request.ipa.AdminPhonemeUpdateRequest;
@@ -42,6 +45,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
     @Override
     @Transactional
     @CacheEvict(value = {"ipa_phonemes_v2", "ipa_phoneme_detail_v2"}, allEntries = true)
+    @AdminAudited(action = AdminAuditAction.IPA_PHONEME_UPDATED, targetId = "#id", targetLabel = "'/' + #result.symbol() + '/'", detail = "#result.nameVi()")
     public IpaPhonemeDetailResponse updatePhoneme(Short id, AdminPhonemeUpdateRequest request) {
         IpaPhoneme phoneme = ipaPhonemeRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PHONEME_NOT_FOUND));
@@ -64,6 +68,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
     @Override
     @Transactional
     @CacheEvict(value = {"ipa_phonemes_v2", "ipa_phoneme_detail_v2"}, allEntries = true)
+    @AdminAudited(action = AdminAuditAction.IPA_EXAMPLE_CREATED, targetId = "#result.id", targetLabel = "#result.word", detail = "'Âm #' + #phonemeId")
     public IpaExampleWordResponse addExampleWord(Short phonemeId, AdminExampleWordRequest request) {
         IpaPhoneme phoneme = ipaPhonemeRepository.findById(phonemeId)
                 .orElseThrow(() -> new AppException(ErrorCode.PHONEME_NOT_FOUND));
@@ -85,6 +90,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
     @Override
     @Transactional
     @CacheEvict(value = {"ipa_phonemes_v2", "ipa_phoneme_detail_v2"}, allEntries = true)
+    @AdminAudited(action = AdminAuditAction.IPA_EXAMPLE_UPDATED, targetId = "#wordId", targetLabel = "#result.word")
     public IpaExampleWordResponse updateExampleWord(Long wordId, AdminExampleWordRequest request) {
         IpaExampleWord word = exampleWordRepository.findById(wordId)
                 .orElseThrow(() -> new AppException(ErrorCode.EXAMPLE_WORD_NOT_FOUND));
@@ -103,6 +109,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
     @Override
     @Transactional
     @CacheEvict(value = {"ipa_phonemes_v2", "ipa_phoneme_detail_v2"}, allEntries = true)
+    @AdminAudited(action = AdminAuditAction.IPA_EXAMPLE_DELETED, targetId = "#wordId")
     public void deleteExampleWord(Long wordId) {
         if (!exampleWordRepository.existsById(wordId)) {
             throw new AppException(ErrorCode.EXAMPLE_WORD_NOT_FOUND);
@@ -114,6 +121,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.IPA_MINIMAL_PAIR_CREATED, targetId = "#result.id", targetLabel = "#result.title", detail = "#result.word1 + ' / ' + #result.word2")
     public IpaMinimalPairResponse createMinimalPair(AdminMinimalPairRequest request) {
         IpaPhoneme p1 = ipaPhonemeRepository.findById(request.getPhoneme1Id())
                 .orElseThrow(() -> new AppException(ErrorCode.PHONEME_NOT_FOUND));
@@ -140,6 +148,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.IPA_MINIMAL_PAIR_UPDATED, targetId = "#id", targetLabel = "#result.title", detail = "#result.word1 + ' / ' + #result.word2")
     public IpaMinimalPairResponse updateMinimalPair(Long id, AdminMinimalPairRequest request) {
         IpaMinimalPair pair = minimalPairRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.MINIMAL_PAIR_NOT_FOUND));
@@ -166,6 +175,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.IPA_MINIMAL_PAIR_DELETED, targetId = "#id")
     public void deleteMinimalPair(Long id) {
         if (!minimalPairRepository.existsById(id)) {
             throw new AppException(ErrorCode.MINIMAL_PAIR_NOT_FOUND);
@@ -177,6 +187,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.IPA_RULE_CREATED, targetId = "#result.id", targetLabel = "#result.titleVi")
     public PronunciationRuleDetailResponse createPronunciationRule(AdminPronunciationRuleRequest request) {
         IpaPronunciationRule rule = IpaPronunciationRule.builder()
                 .category(request.getCategory())
@@ -194,6 +205,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.IPA_RULE_UPDATED, targetId = "#id", targetLabel = "#result.titleVi")
     public PronunciationRuleDetailResponse updatePronunciationRule(Long id, AdminPronunciationRuleRequest request) {
         IpaPronunciationRule rule = ruleRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PRONUNCIATION_RULE_NOT_FOUND));
@@ -212,6 +224,7 @@ public class AdminIpaServiceImpl implements AdminIpaService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.IPA_RULE_DELETED, targetId = "#id")
     public void deletePronunciationRule(Long id) {
         if (!ruleRepository.existsById(id)) {
             throw new AppException(ErrorCode.PRONUNCIATION_RULE_NOT_FOUND);

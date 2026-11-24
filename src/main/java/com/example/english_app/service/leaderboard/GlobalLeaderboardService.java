@@ -53,12 +53,19 @@ public class GlobalLeaderboardService {
     @Transactional(readOnly = true)
     public GlobalLeaderboardResponse getLeaderboard(Long viewerId, LeaderboardMetric metric,
                                                     LeaderboardPeriod period, int limit, int radius) {
+        return getLeaderboard(viewerId, metric, period, null, null, limit, radius);
+    }
+
+    @Transactional(readOnly = true)
+    public GlobalLeaderboardResponse getLeaderboard(Long viewerId, LeaderboardMetric metric,
+                                                    LeaderboardPeriod period, LocalDate from, LocalDate to,
+                                                    int limit, int radius) {
         User viewer = requireViewer(viewerId);
         int safeLimit = Math.clamp(limit, 1, MAX_LIMIT);
         boolean student = viewer.getRole() == Role.STUDENT;
         int safeRadius = student ? Math.clamp(radius, 0, MAX_RADIUS) : 0;
 
-        LeaderboardWindow window = LeaderboardWindow.of(period, LocalDate.now(clock));
+        LeaderboardWindow window = LeaderboardWindow.resolve(period, from, to, LocalDate.now(clock));
         List<RankedRow> rows = leaderboardRepository.findRanked(
                 metric.name(), window.start(), window.end(), safeLimit, student ? viewerId : NO_VIEWER, safeRadius);
 

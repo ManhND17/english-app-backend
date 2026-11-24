@@ -1,8 +1,17 @@
 package com.example.english_app.entity.enums;
 
 public enum AdminAuditTarget {
+    AUTH,
     USER,
     SUBSCRIPTION,
+    SUBSCRIPTION_PLAN,
     COURSE,
-    ENROLLMENT_REQUEST
+    ENROLLMENT_REQUEST,
+    VOCABULARY,
+    TOPIC,
+    QUESTION,
+    SKILL_EXERCISE,
+    IPA,
+    SPEAKING_SCENARIO,
+    ANNOUNCEMENT
 }

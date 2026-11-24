@@ -1,6 +1,7 @@
 package com.example.english_app.service.leaderboard;
 
 import com.example.english_app.entity.enums.LeaderboardPeriod;
+import com.example.english_app.exception.AppException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @DisplayName("LeaderboardWindow Unit Tests")
 class LeaderboardWindowTest {
@@ -49,5 +51,32 @@ class LeaderboardWindowTest {
 
         assertEquals(LocalDateTime.of(2027, 1, 1, 0, 0), LeaderboardWindow.of(LeaderboardPeriod.DAILY, today).resetsAt());
         assertNull(LeaderboardWindow.of(LeaderboardPeriod.ALL_TIME, today).resetsAt());
+    }
+
+    @Test
+    @DisplayName("Khoảng ngày tùy chọn trả đúng ngày bắt đầu, kết thúc và không có mốc reset")
+    void resolve_customRange_returnsExactBounds() {
+        LocalDate today = LocalDate.of(2026, 11, 24);
+        LocalDate from = LocalDate.of(2025, 3, 1);
+        LocalDate to = LocalDate.of(2025, 3, 31);
+
+        LeaderboardWindow window = LeaderboardWindow.resolve(LeaderboardPeriod.WEEKLY, from, to, today);
+
+        assertEquals(from, window.start());
+        assertEquals(to, window.end());
+        assertNull(window.resetsAt());
+    }
+
+    @Test
+    @DisplayName("Khoảng ngày tùy chọn không hợp lệ sẽ báo lỗi 400")
+    void resolve_customRange_rejectsInvalidBounds() {
+        LocalDate today = LocalDate.of(2026, 11, 24);
+
+        assertThrows(AppException.class, () ->
+                LeaderboardWindow.resolve(LeaderboardPeriod.WEEKLY, LocalDate.of(2026, 11, 20), null, today));
+        assertThrows(AppException.class, () ->
+                LeaderboardWindow.resolve(LeaderboardPeriod.WEEKLY, LocalDate.of(2026, 11, 20), LocalDate.of(2026, 11, 10), today));
+        assertThrows(AppException.class, () ->
+                LeaderboardWindow.resolve(LeaderboardPeriod.WEEKLY, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 25), today));
     }
 }

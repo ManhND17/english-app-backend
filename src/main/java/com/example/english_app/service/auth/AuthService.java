@@ -6,12 +6,14 @@ import com.example.english_app.dto.request.OAuth2ExchangeRequest;
 import com.example.english_app.dto.request.RegisterRequest;
 import com.example.english_app.dto.response.AuthResponse;
 import com.example.english_app.dto.response.RegisterOtpResponse;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.security.oauth2.OAuth2ExchangeCodeService;
+import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.service.auth.OtpService.Purpose;
 import com.example.english_app.service.notification.NotificationService;
 import com.example.english_app.util.EmailUtils;
@@ -51,6 +53,7 @@ public class AuthService {
     private final OAuth2ExchangeCodeService oAuth2ExchangeCodeService;
     private final NotificationService notificationService;
     private final OtpService otpService;
+    private final AdminAuditService adminAuditService;
 
     /**
      * Sign-up, step 1: checks the details and emails a 6-digit code. No account yet: the details (password already
@@ -146,6 +149,7 @@ public class AuthService {
         String refreshToken = tokenService.generateRefreshToken(user);
 
         storeRefreshToken(user, refreshToken);
+        recordPortalLogin(user, "Email & mật khẩu");
 
         return buildAuthResponse(user, accessToken, refreshToken);
     }
@@ -163,8 +167,19 @@ public class AuthService {
         String refreshToken = tokenService.generateRefreshToken(user);
 
         storeRefreshToken(user, refreshToken);
+        recordPortalLogin(user, "Google OAuth2");
 
         return buildAuthResponse(user, accessToken, refreshToken);
+    }
+
+    private void recordPortalLogin(User user, String method) {
+        if (user.getRole() == Role.ADMIN) {
+            adminAuditService.recordForActor(user.getId(), AdminAuditAction.ADMIN_LOGIN, user.getId(),
+                    "Trang quản trị", "Đăng nhập trang quản trị (" + method + ")");
+        } else if (user.getRole() == Role.TEACHER) {
+            adminAuditService.recordForActor(user.getId(), AdminAuditAction.TEACHER_LOGIN, user.getId(),
+                    "Trang giáo viên", "Đăng nhập trang giáo viên (" + method + ")");
+        }
     }
 
     /**

@@ -62,9 +62,15 @@ public class AdminLeaderboardService {
 
     public AdminLeaderboardPageResponse page(LeaderboardMetric metric, LeaderboardPeriod period, String search,
                                              int page, int size) {
+        return page(metric, period, null, null, search, page, size);
+    }
+
+    public AdminLeaderboardPageResponse page(LeaderboardMetric metric, LeaderboardPeriod period,
+                                             LocalDate from, LocalDate to, String search,
+                                             int page, int size) {
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         int safePage = Math.max(page, 0);
-        LeaderboardWindow window = window(period);
+        LeaderboardWindow window = LeaderboardWindow.resolve(period, from, to, LocalDate.now(clock));
         List<RankedStudent> rows = store.page(metric.name(), window.start(), window.end(), normalize(search),
                 safeSize, safePage * safeSize);
         return new AdminLeaderboardPageResponse(metric, period, window.start(), window.end(), window.resetsAt(),
@@ -75,9 +81,14 @@ public class AdminLeaderboardService {
 
     /** UTF-8 with a BOM so Excel reads Vietnamese names correctly. */
     public String exportCsv(LeaderboardMetric metric, LeaderboardPeriod period) {
-        LeaderboardWindow window = window(period);
+        return exportCsv(metric, period, null, null);
+    }
+
+    /** UTF-8 with a BOM so Excel reads Vietnamese names correctly. */
+    public String exportCsv(LeaderboardMetric metric, LeaderboardPeriod period, LocalDate from, LocalDate to) {
+        LeaderboardWindow window = LeaderboardWindow.resolve(period, from, to, LocalDate.now(clock));
         List<RankedStudent> rows = store.page(metric.name(), window.start(), window.end(), "", MAX_EXPORT_ROWS, 0);
-        StringBuilder csv = new StringBuilder("﻿")
+        StringBuilder csv = new StringBuilder("\uFEFF")
                 .append("Hạng,Họ tên,Email,").append(metric == LeaderboardMetric.XP ? "XP" : "Phút học").append("\r\n");
         for (RankedStudent row : rows) {
             csv.append(row.rank()).append(',').append(CsvCell.escape(row.fullName())).append(',')

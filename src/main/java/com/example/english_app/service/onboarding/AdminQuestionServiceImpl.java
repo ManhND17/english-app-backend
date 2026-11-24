@@ -1,5 +1,8 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.audit.AdminAudited;
+import com.example.english_app.entity.enums.AdminAuditAction;
+
 import com.example.english_app.dto.request.AdminQuestionRequest;
 import com.example.english_app.dto.response.AdminQuestionResponse;
 import com.example.english_app.dto.response.PageResponse;
@@ -59,6 +62,7 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.QUESTION_CREATED, targetId = "#result.id", targetLabel = "#result.skill + ' · ' + #result.cefrLevel")
     public AdminQuestionResponse createQuestion(AdminQuestionRequest request) {
         validateSkillAndType(request.getSkill(), request.getQuestionType());
         NormalizedContent normalized = normalizeAndValidateContent(
@@ -86,6 +90,7 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.QUESTION_UPDATED, targetId = "#id", targetLabel = "#result.skill + ' · ' + #result.cefrLevel")
     public AdminQuestionResponse updateQuestion(Long id, AdminQuestionRequest request) {
         validateSkillAndType(request.getSkill(), request.getQuestionType());
         NormalizedContent normalized = normalizeAndValidateContent(
@@ -120,6 +125,7 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.QUESTION_DELETED, targetId = "#id")
     public void deleteQuestion(Long id) {
         Question question = findOrThrow(id);
         if (placementTestAnswerRepository.existsByQuestionId(id)) {
@@ -136,6 +142,7 @@ public class AdminQuestionServiceImpl implements AdminQuestionService {
 
     @Override
     @Transactional
+    @AdminAudited(action = AdminAuditAction.QUESTION_STATUS_CHANGED, targetId = "#id", detail = "#active ? 'Bật câu hỏi' : 'Tắt câu hỏi'")
     public AdminQuestionResponse toggleActive(Long id, boolean active) {
         Question q = findOrThrow(id);
         validateListeningActivation(q.getQuestionType(), active, q.getPlacementAudioUrl());
