@@ -22,4 +22,9 @@ public class AdminDashboardProperties {
     private int statsMaxDays = 366;
     /** Weekly sign-up cohorts shown in the retention table, and weeks followed after each sign-up week. */
     private int cohortWeeks = 8;
+    /** A published exercise averaging below this score (0-100) may be too hard or wrong. */
+    private int lowExerciseScore = 50;
+    /** Fewer submitted attempts than this in the range are too few to judge an exercise. */
+    private int minExerciseAttempts = 5;
+    private int exerciseListSize = 5;
 }

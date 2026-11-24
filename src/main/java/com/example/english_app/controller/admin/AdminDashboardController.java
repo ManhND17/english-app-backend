@@ -4,10 +4,12 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse;
 import com.example.english_app.dto.response.admin.AdminDashboardStatsResponse;
 import com.example.english_app.dto.response.admin.AdminEngagementResponse;
+import com.example.english_app.dto.response.admin.AdminLearningResponse;
 import com.example.english_app.entity.enums.StatsGranularity;
 import com.example.english_app.service.admin.AdminDashboardService;
 import com.example.english_app.service.admin.AdminDashboardStatsService;
 import com.example.english_app.service.admin.AdminEngagementService;
+import com.example.english_app.service.admin.AdminLearningService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +33,7 @@ public class AdminDashboardController {
     private final AdminDashboardService dashboardService;
     private final AdminDashboardStatsService statsService;
     private final AdminEngagementService engagementService;
+    private final AdminLearningService learningService;
 
     @Operation(summary = "Tổng quan hệ thống hiện tại: người dùng, khóa học, gói cước, học liệu và việc cần xử lý",
             description = "Mọi con số được đếm trên toàn bộ dữ liệu; alerts xếp theo mức độ nghiêm trọng")
@@ -58,5 +61,15 @@ public class AdminDashboardController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ResponseEntity.ok(ApiResponse.success(engagementService.engagement(from, to)));
+    }
+
+    @Operation(summary = "Kết quả học tập và chất lượng học liệu: kỹ năng, trình độ CEFR, lộ trình, luyện nói, bài luyện",
+            description = "from/to mặc định 30 ngày gần nhất (tối đa 366 ngày). Mức thành thạo, trình độ và % hoàn thành "
+                    + "lộ trình là hiện tại; hoạt động, phiên nói và lượt làm bài tính trong khoảng")
+    @GetMapping("/learning")
+    public ResponseEntity<ApiResponse<AdminLearningResponse>> learning(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(ApiResponse.success(learningService.learning(from, to)));
     }
 }
