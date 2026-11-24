@@ -3,6 +3,7 @@ package com.example.english_app.integration;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.StatsGranularity;
 import com.example.english_app.repository.admin.AdminDashboardStore;
+import com.example.english_app.repository.admin.AdminDashboardStore.ActiveLearners;
 import com.example.english_app.repository.admin.AdminDashboardStore.CountPoint;
 import com.example.english_app.repository.admin.AdminDashboardStore.MoneyPoint;
 import com.example.english_app.repository.admin.AdminDashboardStore.PlanRevenue;
@@ -183,6 +184,66 @@ class AdminDashboardStorePostgresIntegrationTest {
         assertThat(store.courseStatusCounts()).allSatisfy(row -> assertThat(row.total()).isPositive());
     }
 
+    @Test
+    void activeLearnersCountStudyDaysInTheDayWeekAndMonthEndingOnIt() {
+        Long today = user("STUDENT", true, MARCH);
+        Long thisWeek = user("STUDENT", true, MARCH);
+        Long thisMonth = user("STUDENT", true, MARCH);
+        Long xpOnly = user("STUDENT", true, MARCH);
+        LocalDate day = LocalDate.of(2031, 3, 31);
+        activity(today, day, 1);
+        activity(today, day.minusDays(1), 1);
+        activity(thisWeek, day.minusDays(6), 1);
+        activity(thisMonth, day.minusDays(29), 1);
+        activity(thisMonth, day.minusDays(30), 1);
+        activity(xpOnly, day, 0);
+
+        ActiveLearners learners = store.activeLearners(day);
+
+        assertThat(learners.day()).isEqualTo(1);
+        assertThat(learners.week()).isEqualTo(2);
+        assertThat(learners.month()).isEqualTo(3);
+    }
+
+    @Test
+    void lowScoringExercisesNeedEnoughAttemptsInTheRangeAndComeLowestFirst() {
+        Long hard = exercise("IT hard", "PUBLISHED");
+        Long harder = exercise("IT harder", "PUBLISHED");
+        Long easy = exercise("IT easy", "PUBLISHED");
+        Long rare = exercise("IT rare", "PUBLISHED");
+        Long draft = exercise("IT draft", "DRAFT");
+        LocalDateTime inRange = LocalDateTime.of(2031, 3, 10, 9, 0);
+        for (int i = 0; i < 5; i++) {
+            attempt(hard, 40, inRange);
+            attempt(harder, 20, inRange);
+            attempt(easy, 90, inRange);
+            attempt(draft, 10, inRange);
+            attempt(hard, 0, LocalDateTime.of(2031, 4, 2, 9, 0));
+        }
+        attempt(rare, 5, inRange);
+
+        Sample low = store.lowScoringExercises(MARCH, APRIL, 5, 50, 1);
+
+        assertThat(low.total()).isEqualTo(2);
+        assertThat(low.names()).containsExactly("IT harder");
+    }
+
+    @Test
+    void aJobWaitingOrRunningSinceBeforeTheCutoffIsStuckButAScheduledRetryIsNot() {
+        LocalDateTime cutoff = LocalDateTime.now().minusMinutes(30);
+        long before = store.stuckJobs(cutoff);
+        Long learner = user("STUDENT", true, MARCH);
+        failedJob(learner, "PENDING", LocalDateTime.now().minusHours(2));
+        failedJob(learner, "PENDING", LocalDateTime.now());
+        failedJob(learner, "DEAD", LocalDateTime.now().minusDays(3));
+        outbox(learner, "PENDING", LocalDateTime.now().minusHours(1), null);
+        outbox(learner, "PENDING", LocalDateTime.now().plusMinutes(10), null);
+        outbox(learner, "PROCESSING", LocalDateTime.now().minusHours(1), LocalDateTime.now().minusHours(1));
+        outbox(learner, "SENT", LocalDateTime.now().minusDays(1), null);
+
+        assertThat(store.stuckJobs(cutoff)).isEqualTo(before + 3);
+    }
+
     private Long user(String role, boolean active, LocalDateTime createdAt) {
         return jdbc.queryForObject("""
                 INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active,
@@ -238,5 +299,37 @@ class AdminDashboardStorePostgresIntegrationTest {
                 VALUES (?, ?, (SELECT id FROM subscription_plans WHERE name = ?), ?, 'NEW', ?, ?, ?, ?)
                 """, subscription, learner, plan, UUID.randomUUID().toString(), new BigDecimal(amount), environment,
                 purchasedAt, refundedAt);
+    }
+
+    private Long exercise(String title, String status) {
+        return jdbc.queryForObject("""
+                INSERT INTO skill_exercises (skill, cefr_level, topic_id, title, passage, status, origin,
+                    published_at, created_at, updated_at)
+                VALUES ('READING', 'A2', (SELECT MIN(id) FROM topics), ?, 'IT passage', ?, 'MANUAL', ?, now(), now())
+                RETURNING id
+                """, Long.class, title, status, "PUBLISHED".equals(status) ? MARCH : null);
+    }
+
+    private void attempt(Long exercise, int score, LocalDateTime submittedAt) {
+        jdbc.update("""
+                INSERT INTO skill_exercise_attempts (exercise_id, student_id, attempt_no, status, started_at,
+                    submitted_at, correct_count, total_count, score)
+                VALUES (?, ?, 1, 'SUBMITTED', ?, ?, 1, 4, ?)
+                """, exercise, user("STUDENT", true, MARCH), submittedAt, submittedAt, score);
+    }
+
+    private void failedJob(Long student, String status, LocalDateTime createdAt) {
+        jdbc.update("""
+                INSERT INTO failed_jobs (student_id, payload_json, status, created_at)
+                VALUES (?, CAST('{}' AS jsonb), ?, ?)
+                """, student, status, createdAt);
+    }
+
+    private void outbox(Long recipient, String status, LocalDateTime availableAt, LocalDateTime lockedAt) {
+        jdbc.update("""
+                INSERT INTO notification_outbox (idempotency_key, recipient_id, notification_type, title, status,
+                    available_at, locked_at)
+                VALUES (?, ?, 'SYSTEM', 'IT', ?, ?, ?)
+                """, UUID.randomUUID().toString(), recipient, status, availableAt, lockedAt);
     }
 }

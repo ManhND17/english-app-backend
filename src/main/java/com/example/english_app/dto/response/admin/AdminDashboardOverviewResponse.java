@@ -18,11 +18,16 @@ import java.util.Map;
 public record AdminDashboardOverviewResponse(
         LocalDateTime generatedAt,
         UserStatsResponse users,
+        Learners learners,
         Courses courses,
         AdminSubscriptionSummaryResponse subscriptions,
         Content content,
         EnrollmentRequests enrollmentRequests,
         List<Alert> alerts) {
+
+    /** Learners with at least one study session today, in the last 7 days and in the last 30 days. */
+    public record Learners(long today, long last7Days, long last30Days) {
+    }
 
     /**
      * @param active         courses switched on, whatever their status

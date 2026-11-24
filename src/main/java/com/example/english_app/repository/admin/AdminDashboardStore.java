@@ -44,6 +44,10 @@ public class AdminDashboardStore {
     public record QuestionCell(CefrLevel level, Skill skill, long active) {
     }
 
+    /** Distinct learners who studied on the day, in the 7 days and in the 30 days ending on it. */
+    public record ActiveLearners(long day, long week, long month) {
+    }
+
     public record SignupPoint(LocalDate bucket, long total, long students) {
     }
 
@@ -157,6 +161,63 @@ public class AdminDashboardStore {
                 """, new MapSqlParameterSource());
     }
 
+    /** A day with only an XP award is not a study day. */
+    public ActiveLearners activeLearners(LocalDate day) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(DISTINCT student_id) FILTER (WHERE activity_date = :day) AS day_learners,
+                       COUNT(DISTINCT student_id) FILTER (WHERE activity_date >= :weekFrom) AS week_learners,
+                       COUNT(DISTINCT student_id) AS month_learners
+                FROM student_daily_activity
+                WHERE activity_date >= :monthFrom AND activity_date <= :day AND activity_count > 0
+                """, new MapSqlParameterSource().addValue("day", day)
+                        .addValue("weekFrom", day.minusDays(6)).addValue("monthFrom", day.minusDays(29)),
+                (rs, i) -> new ActiveLearners(rs.getLong("day_learners"), rs.getLong("week_learners"),
+                        rs.getLong("month_learners")));
+    }
+
+    /**
+     * Published exercises with at least {@code minAttempts} submitted attempts in [from, to) averaging below
+     * {@code below}; names are titles, lowest average first.
+     */
+    public Sample lowScoringExercises(LocalDateTime from, LocalDateTime to, int minAttempts, int below, int limit) {
+        return sample("""
+                SELECT e.title AS name, COUNT(*) OVER () AS total
+                FROM skill_exercise_attempts a JOIN skill_exercises e ON e.id = a.exercise_id
+                WHERE e.status = 'PUBLISHED' AND a.status = 'SUBMITTED'
+                  AND a.submitted_at >= :from AND a.submitted_at < :to
+                GROUP BY e.id, e.title
+                HAVING COUNT(*) >= :minAttempts AND AVG(a.score) < :below
+                ORDER BY AVG(a.score), e.id
+                LIMIT :limit
+                """, range(from, to).addValue("minAttempts", minAttempts).addValue("below", below)
+                .addValue("limit", limit));
+    }
+
+    /**
+     * Background jobs waiting or running since before {@code before}: their worker is down or keeps failing. A job
+     * waiting for a retry scheduled later is not stuck.
+     */
+    public long stuckJobs(LocalDateTime before) {
+        return count("""
+                SELECT (SELECT COUNT(*) FROM learning_events
+                        WHERE (status = 'PENDING' AND next_retry_at < :before)
+                           OR (status = 'PROCESSING' AND processing_started_at < :before))
+                     + (SELECT COUNT(*) FROM roadmap_generation_jobs
+                        WHERE (status = 'PENDING' AND available_at < :before)
+                           OR (status = 'PROCESSING' AND locked_at < :before))
+                     + (SELECT COUNT(*) FROM notification_outbox
+                        WHERE (status = 'PENDING' AND available_at < :before)
+                           OR (status = 'PROCESSING' AND locked_at < :before))
+                     + (SELECT COUNT(*) FROM account_deletion_requests
+                        WHERE (status = 'PENDING' AND available_at < :before)
+                           OR (status = 'PROCESSING' AND locked_at < :before))
+                     + (SELECT COUNT(*) FROM speaking_jobs
+                        WHERE (status = 'PENDING' AND available_at < :before)
+                           OR (status = 'RUNNING' AND COALESCE(started_at, updated_at) < :before))
+                     + (SELECT COUNT(*) FROM failed_jobs WHERE status = 'PENDING' AND created_at < :before)
+                """, new MapSqlParameterSource("before", before));
+    }
+
     public List<SignupPoint> signupSeries(StatsGranularity granularity, LocalDateTime from, LocalDateTime to) {
         return jdbc.query("""
                 SELECT CAST(date_trunc(CAST(:unit AS text), created_at) AS date) AS bucket,
@@ -222,9 +283,13 @@ public class AdminDashboardStore {
     }
 
     private Sample sample(String sql, int limit) {
+        return sample(sql, new MapSqlParameterSource("limit", limit));
+    }
+
+    private Sample sample(String sql, MapSqlParameterSource params) {
         List<String> names = new ArrayList<>();
         long[] total = {0};
-        jdbc.query(sql, new MapSqlParameterSource("limit", limit), rs -> {
+        jdbc.query(sql, params, rs -> {
             names.add(rs.getString("name"));
             total[0] = rs.getLong("total");
         });
