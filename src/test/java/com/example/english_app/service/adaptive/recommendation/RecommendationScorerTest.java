@@ -63,6 +63,54 @@ class RecommendationScorerTest {
     }
 
     @Test
+    void aMasteredContentIsWorthNothingWhateverItsPriority() {
+        TodayPlanCandidate mastered = candidate(TodayPlanItemType.ROADMAP_MODULE, LearnerSkill.READING, 5, null,
+                new RecommendationFeatures(0, 1, null, null, true, true, null), 1L);
+
+        assertThat(scorer.breakdown(mastered).value()).isZero();
+    }
+
+    @Test
+    void anActivityNearTheEightyFivePercentRuleIsWorthMoreThanOneTooHard() {
+        TodayPlanCandidate fitting = candidate(TodayPlanItemType.SKILL_EXERCISE, LearnerSkill.GRAMMAR, 5, null,
+                new RecommendationFeatures(0.5, 1, 0.85, null, false, false, null), 1L);
+        TodayPlanCandidate tooHard = candidate(TodayPlanItemType.SKILL_EXERCISE, LearnerSkill.GRAMMAR, 5, null,
+                new RecommendationFeatures(0.8, 1, 0.2, null, false, false, null), 2L);
+
+        assertThat(scorer.breakdown(fitting).fit()).isEqualTo(1.0);
+        assertThat(scorer.breakdown(tooHard).fit()).isLessThan(0.01);
+        assertThat(scorer.score(fitting)).isGreaterThan(scorer.score(tooHard));
+    }
+
+    @Test
+    void practisedAnHourAgoWaitsAndGoalRoadmapAndDeadlineRaiseThePriority() {
+        TodayPlanCandidate recent = candidate(TodayPlanItemType.SKILL_EXERCISE, LearnerSkill.GRAMMAR, 5, null,
+                new RecommendationFeatures(0.5, 1, null, 1.0, false, false, null), 1L);
+        TodayPlanCandidate prioritised = candidate(TodayPlanItemType.ASSIGNMENT, LearnerSkill.GRAMMAR, 5, null,
+                new RecommendationFeatures(0.5, 1, null, null, true, true, 36.0), 2L);
+
+        assertThat(scorer.breakdown(recent).spacing()).isEqualTo(1.0 / 24);
+        assertThat(scorer.breakdown(prioritised).priority()).isEqualTo(1 + 1 + 1 + 0.5);
+        assertThat(scorer.breakdown(prioritised).density()).isEqualTo(0.5 * 3.5 / 5);
+    }
+
+    @Test
+    void aSecondItemOfTheSameSkillGivesWayToAnotherSkill() {
+        TodayPlanCandidate grammarA = candidate(TodayPlanItemType.SKILL_EXERCISE, LearnerSkill.GRAMMAR, 5, null,
+                new RecommendationFeatures(0.6, 1, null, null, false, false, null), 1L);
+        TodayPlanCandidate grammarB = candidate(TodayPlanItemType.ASSIGNMENT, LearnerSkill.GRAMMAR, 5, null,
+                new RecommendationFeatures(0.55, 1, null, null, false, false, null), 2L);
+        TodayPlanCandidate listening = candidate(TodayPlanItemType.ROADMAP_MODULE, LearnerSkill.LISTENING, 5, null,
+                new RecommendationFeatures(0.45, 1, null, null, false, false, null), 3L);
+        TodayPlanCandidate reading = candidate(TodayPlanItemType.VOCABULARY_TOPIC, LearnerSkill.READING, 5, null,
+                new RecommendationFeatures(0.4, 1, null, null, false, false, null), 4L);
+
+        // Without diversity: grammar A, grammar B (0.55), listening. With it, grammar B is worth 0.55 x 0.7 < 0.4.
+        assertThat(scorer.select(List.of(grammarA, grammarB, listening, reading), 15))
+                .containsExactly(grammarA, listening, reading);
+    }
+
+    @Test
     void duplicateTargetIsReturnedOnlyOnce() {
         TodayPlanCandidate lower = candidate(
                 TodayPlanItemType.PRONUNCIATION, LearnerSkill.PRONUNCIATION, 3,
@@ -79,9 +127,16 @@ class RecommendationScorerTest {
             LearnerSkill skill,
             int minutes,
             RecommendationPriority priority,
-            double urgency,
-            double weakness,
+            double unused,
+            double need,
             long targetId) {
+        return candidate(type, skill, minutes, priority,
+                new RecommendationFeatures(need, 1, null, null, false, false, null), targetId);
+    }
+
+    private TodayPlanCandidate candidate(TodayPlanItemType type, LearnerSkill skill, int minutes,
+                                         RecommendationPriority priority, RecommendationFeatures features,
+                                         long targetId) {
         return new TodayPlanCandidate(
                 type,
                 type.name(),
@@ -95,11 +150,7 @@ class RecommendationScorerTest {
                 0,
                 1,
                 objectMapper.createObjectNode(),
-                urgency,
-                weakness,
-                0,
-                0,
-                1,
+                features,
                 priority == null ? null : LocalDateTime.now().plusHours(1));
     }
 }

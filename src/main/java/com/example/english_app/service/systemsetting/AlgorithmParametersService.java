@@ -12,10 +12,12 @@ import com.example.english_app.dto.response.systemsetting.AlgorithmParametersRes
 import com.example.english_app.dto.response.systemsetting.AlgorithmParametersResponse.Placement;
 import com.example.english_app.dto.response.systemsetting.AlgorithmParametersResponse.Recommendation;
 import com.example.english_app.dto.response.systemsetting.AlgorithmParametersResponse.VocabularyReview;
-import com.example.english_app.dto.response.systemsetting.AlgorithmParametersResponse.Weights;
+import com.example.english_app.dto.response.systemsetting.AlgorithmParametersResponse.PriorityWeights;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ReviewRating;
 import com.example.english_app.entity.enums.TestPurpose;
+import com.example.english_app.entity.enums.TodayPlanItemType;
+import com.example.english_app.service.adaptive.recommendation.RecommendationLog;
 import com.example.english_app.service.adaptive.model.WordMemory;
 import com.example.english_app.service.assessment.CatScoreCalculator;
 import com.example.english_app.service.assessment.CatSessionService;
@@ -77,10 +79,16 @@ public class AlgorithmParametersService {
 
     private Recommendation recommendation() {
         AdaptiveRecommendationProperties p = recommendationProperties;
-        AdaptiveRecommendationProperties.Weights w = p.getWeights();
-        return new Recommendation(p.getRulesVersion(), p.getDefaultBudgetMinutes(), p.getWeakPhonemeThreshold(),
-                p.getAssignmentHorizonDays(), p.getMaxWeakPhonemes(), p.getRecentPracticeMinutes(),
-                p.getRefreshAfterMinutes(), p.getMaxOverdueAssignments(), p.getClassSyllabusWords(),
-                new Weights(w.getDueUrgency(), w.getWeakness(), w.getRoadmap(), w.getGoal(), w.getFreshness()));
+        AdaptiveRecommendationProperties.Priority w = p.getPriority();
+        Map<String, Double> effect = new LinkedHashMap<>();
+        for (TodayPlanItemType type : TodayPlanItemType.values()) {
+            effect.put(type.name(), p.getEffect().getOrDefault(type, 1.0));
+        }
+        return new Recommendation(p.getRulesVersion(), RecommendationLog.ALGORITHM_VERSION,
+                p.getDefaultBudgetMinutes(), p.getWeakPhonemeThreshold(), p.getAssignmentHorizonDays(),
+                p.getMaxWeakPhonemes(), p.getRecentPracticeMinutes(), p.getRefreshAfterMinutes(),
+                p.getMaxOverdueAssignments(), p.getClassSyllabusWords(), p.getTargetCorrect(), p.getFitWidth(),
+                p.getSpacingHours(), p.getDeadlineHours(), p.getDiversityFactor(),
+                new PriorityWeights(w.getGoal(), w.getRoadmap(), w.getDeadline()), effect);
     }
 }

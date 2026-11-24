@@ -294,6 +294,8 @@ Bảng kết quả bước 3–5 đưa vào báo cáo làm căn cứ cho mô hì
 
 Mục tiêu: **mọi thành phần của điểm gợi ý đều có cơ sở** — hoặc lấy từ một mô hình đã được nghiên cứu, hoặc xác định bằng một phương pháp có quy trình (AHP), hoặc học từ dữ liệu — không còn trọng số tự điền.
 
+> **Trạng thái triển khai (24/11/2026):** đã làm mục 4.2 (công thức v2 thay hẳn công thức cộng có trọng số, không chạy song song v1), 4.5 (`recommendation_events`, `propensity` = 1, phần thưởng), API `recommendation-metrics` và công cụ AHP `POST /admin/adaptive/ahp` (mục 4.4 tầng 2). Chưa làm: thử nghiệm A/B (không giữ v1), lời giải thích Gemini (B6), bộ mô phỏng (B8), bandit (B9). Phần D (điều chỉnh lộ trình theo tuần) để sau bản này.
+
 ### 4.1 Giữ nguyên
 
 Nguồn ứng viên (`CandidateSource`), ưu tiên cứng bài tập P0/P1, giới hạn đa dạng theo loại và kỹ năng, ghép theo ngân sách phút, giữ streak, plan lưu theo ngày (§6.1, §6.3, §6.4 thiết kế cũ).
@@ -676,7 +678,8 @@ Sự kiện WebSocket mới: `today-plan.explained` `{ planDate, items: [{ id, e
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
 | GET | `/admin/adaptive/review-calibration?from&to` | Tỉ lệ nhớ lần sau theo mức suy ra (mục 2.6), kèm đề xuất chỉnh ngưỡng và bảng độ khớp của FSRS — **đã làm** |
-| GET | `/admin/adaptive/recommendation-metrics?from&to` | Chỉ số mục 4.6 theo `algorithm_version` (nhóm A/B) |
+| GET | `/admin/adaptive/recommendation-metrics?from&to` | Chỉ số mục 4.6: tỉ lệ bắt đầu, hoàn thành, phần thưởng, mức tăng mastery theo loại; đường hoàn thành theo P dự đoán — **đã làm** |
+| POST | `/admin/adaptive/ahp` | Tính trọng số ưu tiên từ ma trận so sánh cặp của giáo viên (mục 4.4), trả CR và giá trị cấu hình — **đã làm** |
 | GET | `/admin/adaptive/recommendation-offline-eval?algorithm&from&to` | Đánh giá lại thuật toán bằng dữ liệu cũ (inverse propensity scoring) |
 | GET | `/admin/adaptive/model-evaluation?from&to` | Kết quả kiểm chứng Elo và Kalman (mục 3.5): log-loss, RMSE, AUC, so với mốc, tham số được chọn — **đã làm**, tính khi gọi (chưa có job hằng tuần); chi tiết ở [adaptive_v2_parameters.md](adaptive_v2_parameters.md) §6 |
 

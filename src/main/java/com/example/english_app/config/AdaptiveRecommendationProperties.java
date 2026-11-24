@@ -1,7 +1,9 @@
 package com.example.english_app.config;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.AssertTrue;
+import com.example.english_app.entity.enums.TodayPlanItemType;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -11,6 +13,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 @Getter
 @Setter
 @Validated
@@ -19,7 +24,7 @@ import org.springframework.validation.annotation.Validated;
 public class AdaptiveRecommendationProperties {
 
     @NotBlank
-    private String rulesVersion = "2026-10-21.1";
+    private String rulesVersion = "2026-11-24.1";
 
     @Min(5)
     @Max(120)
@@ -52,23 +57,52 @@ public class AdaptiveRecommendationProperties {
     @Min(1)
     private int classSyllabusWords = 10;
 
-    @Valid
-    private Weights weights = new Weights();
+    /** Probability of a right answer at which practice teaches most (Wilson et al., 2019). */
+    @DecimalMin("0.5")
+    @DecimalMax("1.0")
+    private double targetCorrect = 0.85;
 
-    @AssertTrue(message = "adaptive.recommendation.weights must sum to 1.0")
-    public boolean isWeightSumValid() {
-        double sum = weights.dueUrgency + weights.weakness + weights.roadmap
-                + weights.goal + weights.freshness;
-        return Math.abs(sum - 1.0) < 0.0001;
-    }
+    /** Width of the fit curve: an activity predicted at 70% or 100% right still keeps about 0.6 of its value. */
+    @DecimalMin("0.01")
+    private double fitWidth = 0.15;
+
+    /** The same knowledge component practised this recently is worth less (spacing = hours / this, at most 1). */
+    @DecimalMin("1.0")
+    private double spacingHours = 24;
+
+    /**
+     * Each item of a skill already in the plan multiplies the value of the next item of that skill by this: 1 keeps
+     * the pure value order, lower spreads the plan over more skills.
+     */
+    @DecimalMin("0.0")
+    @DecimalMax("1.0")
+    private double diversityFactor = 0.7;
+
+    /** An assignment due within this many hours gains priority, the closer the more. */
+    @DecimalMin("1.0")
+    private double deadlineHours = 72;
+
+    /**
+     * Priority weights relative to filling the learner's gap (need). Until teachers' AHP judgements are in, all four
+     * criteria count the same, which makes each weight 1.
+     */
+    @Valid
+    private Priority priority = new Priority();
+
+    /** Learning gain per activity type, measured from the recommendation log; a missing type counts as 1. */
+    private Map<TodayPlanItemType, Double> effect = new EnumMap<>(TodayPlanItemType.class);
 
     @Getter
     @Setter
-    public static class Weights {
-        private double dueUrgency = 0.35;
-        private double weakness = 0.25;
-        private double roadmap = 0.20;
-        private double goal = 0.10;
-        private double freshness = 0.10;
+    public static class Priority {
+
+        @DecimalMin("0.0")
+        private double goal = 1.0;
+
+        @DecimalMin("0.0")
+        private double roadmap = 1.0;
+
+        @DecimalMin("0.0")
+        private double deadline = 1.0;
     }
 }

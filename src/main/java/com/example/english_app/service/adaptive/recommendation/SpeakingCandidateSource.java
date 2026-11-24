@@ -32,7 +32,6 @@ public class SpeakingCandidateSource implements TodayPlanCandidateSource {
                 .map(LearnerSkillState::getMastery)
                 .filter(java.util.Objects::nonNull)
                 .anyMatch(value -> value.doubleValue() < 60);
-        if (!goalFocus && !weak) return List.of();
         if (context.roadmapProgress() == null || context.roadmapProgress().getCurrentWeek() == null) {
             return List.of();
         }
@@ -56,9 +55,8 @@ public class SpeakingCandidateSource implements TodayPlanCandidateSource {
         Integer scenarioId = scenarioIds.stream().filter(id -> !completed.contains(id)).findFirst().orElse(null);
         if (scenarioId == null) return List.of();
 
-        RecommendationReasonCode reason = weak
-                ? RecommendationReasonCode.WEAK_SKILL
-                : RecommendationReasonCode.GOAL_FOCUS;
+        RecommendationReasonCode reason = weak ? RecommendationReasonCode.WEAK_SKILL
+                : goalFocus ? RecommendationReasonCode.GOAL_FOCUS : RecommendationReasonCode.ROADMAP_NEXT;
         return List.of(new TodayPlanCandidate(
                 TodayPlanItemType.SPEAKING,
                 module.getTitle(),
@@ -73,11 +71,8 @@ public class SpeakingCandidateSource implements TodayPlanCandidateSource {
                 0,
                 1,
                 objectMapper.createObjectNode().put("scenarioId", scenarioId),
-                0,
-                CandidateSupport.weakness(context, LearnerSkill.SPEAKING),
-                1,
-                goalFocus ? 1 : 0,
-                1,
+                CandidateSupport.skillNeed(context, LearnerSkill.SPEAKING, true,
+                        CandidateSupport.hoursSinceSkillPractice(context, LearnerSkill.SPEAKING), null),
                 null));
     }
 }

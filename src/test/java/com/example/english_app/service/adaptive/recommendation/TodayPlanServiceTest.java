@@ -1,5 +1,6 @@
 package com.example.english_app.service.adaptive.recommendation;
 
+import com.example.english_app.repository.adaptive.RecommendationEventRepository;
 import com.example.english_app.config.AdaptiveRecommendationProperties;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import static org.mockito.Mockito.mock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
@@ -78,11 +80,7 @@ class TodayPlanServiceTest {
                 0,
                 1,
                 objectMapper.createObjectNode().put("phonemeId", 7),
-                0,
-                0.55,
-                0,
-                1,
-                1,
+                new RecommendationFeatures(0.55, 1, null, null, true, false, null),
                 null);
         TodayPlanCandidateSource source = context -> List.of(candidate);
         service = new TodayPlanService(
@@ -93,6 +91,8 @@ class TodayPlanServiceTest {
                 roadmapProgressService,
                 List.of(source),
                 new RecommendationScorer(properties),
+                new RecommendationLog(mock(RecommendationEventRepository.class),
+                        new RecommendationScorer(properties), objectMapper),
                 completionService,
                 planRepository,
                 itemRepository,

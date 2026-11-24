@@ -5,6 +5,7 @@ import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemType;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
+import com.example.english_app.service.adaptive.model.WordMemory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -22,6 +23,7 @@ public class SrsDueCandidateSource implements TodayPlanCandidateSource {
 
     private final StudentVocabularyProgressRepository progressRepository;
     private final ObjectMapper objectMapper;
+    private final WordMemory wordMemory;
 
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
@@ -37,6 +39,11 @@ public class SrsDueCandidateSource implements TodayPlanCandidateSource {
         snapshot.set("vocabularyIds", ids);
 
         int estimatedMinutes = Math.max(1, (int) Math.ceil(Math.min(dueCount, MAX_WORDS) / 6.0));
+        // FSRS gives each word its own recall, so the gap needs no pulling towards the population.
+        double recall = due.stream().mapToDouble(progress -> wordMemory.recall(progress, context.now()))
+                .average().orElse(0);
+        RecommendationFeatures features = new RecommendationFeatures(1 - recall, 1, recall, null,
+                CandidateSupport.goalFocus(context, LearnerSkill.VOCABULARY), false, null);
         return List.of(new TodayPlanCandidate(
                 TodayPlanItemType.VOCABULARY_REVIEW,
                 "Ôn từ đến hạn",
@@ -44,17 +51,15 @@ public class SrsDueCandidateSource implements TodayPlanCandidateSource {
                 objectMapper.createObjectNode().put("mode", "DUE"),
                 objectMapper.createObjectNode().put("route", "VOCABULARY_REVIEW").put("mode", "DUE"),
                 RecommendationReasonCode.SRS_DUE,
-                objectMapper.createObjectNode().put("dueCount", dueCount),
+                objectMapper.createObjectNode().put("dueCount", dueCount)
+                        .put("recallPct", CandidateSupport.percent(recall))
+                        .put("need", CandidateSupport.percent(features.need())),
                 null,
                 estimatedMinutes,
                 0,
                 due.size(),
                 snapshot,
-                Math.min(1.0, dueCount / 20.0),
-                CandidateSupport.weakness(context, LearnerSkill.VOCABULARY),
-                0,
-                CandidateSupport.goalFocus(context, LearnerSkill.VOCABULARY) ? 1 : 0,
-                1,
+                features,
                 null));
     }
 }

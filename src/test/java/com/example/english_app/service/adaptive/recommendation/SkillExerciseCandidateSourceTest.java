@@ -1,5 +1,7 @@
 package com.example.english_app.service.adaptive.recommendation;
 
+import com.example.english_app.config.AdaptiveEloProperties;
+import com.example.english_app.repository.adaptive.KnowledgeStateRepository;
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
@@ -37,15 +39,26 @@ class SkillExerciseCandidateSourceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 10, 21, 9, 0);
 
     private final SkillExerciseRepository repository = mock(SkillExerciseRepository.class);
-    private final SkillExerciseCandidateSource source = new SkillExerciseCandidateSource(repository, new ObjectMapper());
+    private final SkillExerciseCandidateSource source = new SkillExerciseCandidateSource(repository, new ObjectMapper(),
+            mock(KnowledgeStateRepository.class), new AdaptiveEloProperties());
 
     @Test
-    void strongSkillOutsideTheGoalsIsNotSuggested() {
-        List<TodayPlanCandidate> candidates = source.collect(context(
-                List.of(state(LearnerSkill.READING, 75, CefrLevel.B1)), List.of(), null));
+    void strongSkillOutsideTheGoalsStaysACandidateWithASmallGap() {
+        when(repository.findSuggestions(eq(7L), eq(PracticeSkill.READING), eq(CefrLevel.B1), any(), anyCollection(),
+                any())).thenReturn(List.of(exercise(12L, PracticeSkill.READING, CefrLevel.B1, null)));
+        LearnerSkillState reading = state(LearnerSkill.READING, 75, CefrLevel.B1);
+        reading.setConfidence(new BigDecimal("0.800"));
 
-        assertThat(candidates).isEmpty();
-        verify(repository, never()).findSuggestions(any(), any(), any(), any(), anyCollection(), any());
+        List<TodayPlanCandidate> candidates = source.collect(context(List.of(reading), List.of(), null));
+
+        // No Elo answers on the component yet: its gap is the skill's, 0.8 x 0.25 + 0.2 x 0.5 (population).
+        assertThat(candidates).singleElement().satisfies(candidate -> {
+            assertThat(candidate.reasonCode()).isEqualTo(RecommendationReasonCode.SKILL_REFRESH);
+            assertThat(candidate.features().goal()).isFalse();
+            assertThat(candidate.features().need()).isCloseTo(0.3, org.assertj.core.api.Assertions.within(1e-9));
+            assertThat(candidate.features().predictedCorrect()).isCloseTo(0.5,
+                    org.assertj.core.api.Assertions.within(1e-9));
+        });
     }
 
     @Test
@@ -79,7 +92,7 @@ class SkillExerciseCandidateSourceTest {
         assertThat(candidates).singleElement()
                 .satisfies(candidate -> {
                     assertThat(candidate.reasonCode()).isEqualTo(RecommendationReasonCode.GOAL_FOCUS);
-                    assertThat(candidate.goalRelevance()).isEqualTo(1);
+                    assertThat(candidate.features().goal()).isTrue();
                 });
     }
 
@@ -149,7 +162,7 @@ class SkillExerciseCandidateSourceTest {
                 List.of(state(LearnerSkill.READING, 45, CefrLevel.A2)), List.of(), roadmap));
 
         assertThat(candidates).singleElement()
-                .satisfies(candidate -> assertThat(candidate.roadmapRelevance()).isEqualTo(1));
+                .satisfies(candidate -> assertThat(candidate.features().roadmap()).isTrue());
     }
 
     @Test

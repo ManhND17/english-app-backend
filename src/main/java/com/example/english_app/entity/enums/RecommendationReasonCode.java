@@ -9,5 +9,7 @@ public enum RecommendationReasonCode {
     ASSIGNMENT_OVERDUE,
     ASSIGNMENT_DUE,
     CLASS_SYLLABUS,
+    /** A skill that is neither weak nor a goal, kept in practice so it does not fade. */
+    SKILL_REFRESH,
     KEEP_STREAK
 }

@@ -5,6 +5,8 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -119,6 +121,54 @@ public class ModelEvaluationStore {
                 """, range(from, to),
                 (rs, i) -> new RecallBin(rs.getInt("from_pct"), rs.getInt("to_pct"), rs.getLong("reviews"),
                         nullableDouble(rs.getObject("predicted_recall")), rs.getLong("remembered")));
+    }
+
+    /** Recommendations by activity type; {@code type} null is the total. */
+    public record RecommendationOutcome(String type, long shown, long started, long completed,
+                                        Double averageReward, Double averageGain) {
+    }
+
+    /** Recommendations by predicted chance of a right answer, in tenths ({@code bucket} 0-9). */
+    public record FitOutcome(int bucket, long shown, long completed, Double averageGain) {
+    }
+
+    private static final String OUTCOME_COLUMNS = """
+            COUNT(*) AS shown, COUNT(started_at) AS started, COUNT(completed_at) AS completed,
+            AVG(COALESCE(reward, CASE WHEN shown_at < :today THEN 0 END)) AS average_reward,
+            AVG(CASE WHEN completed_at IS NOT NULL THEN mastery_after - mastery_before END) AS average_gain
+            """;
+
+    /** Per type, then one total row; an item shown before {@code today} and never completed counts reward 0. */
+    public List<RecommendationOutcome> recommendationOutcomes(LocalDateTime from, LocalDateTime to,
+                                                              LocalDateTime today) {
+        MapSqlParameterSource params = range(from, to).addValue("today", today);
+        List<RecommendationOutcome> rows = new ArrayList<>(jdbc.query(
+                "SELECT type, " + OUTCOME_COLUMNS + " FROM recommendation_events "
+                        + "WHERE shown_at >= :from AND shown_at < :to GROUP BY type ORDER BY type",
+                params, (rs, i) -> outcome(rs.getString("type"), rs)));
+        rows.addAll(jdbc.query("SELECT " + OUTCOME_COLUMNS + " FROM recommendation_events "
+                        + "WHERE shown_at >= :from AND shown_at < :to",
+                params, (rs, i) -> outcome(null, rs)));
+        return rows;
+    }
+
+    public List<FitOutcome> fitOutcomes(LocalDateTime from, LocalDateTime to) {
+        return jdbc.query("""
+                SELECT LEAST(9, FLOOR(CAST(features ->> 'predictedCorrect' AS numeric) * 10)) AS bucket,
+                       COUNT(*) AS shown, COUNT(completed_at) AS completed,
+                       AVG(CASE WHEN completed_at IS NOT NULL THEN mastery_after - mastery_before END) AS average_gain
+                FROM recommendation_events
+                WHERE shown_at >= :from AND shown_at < :to AND features ->> 'predictedCorrect' IS NOT NULL
+                GROUP BY 1
+                ORDER BY 1
+                """, range(from, to),
+                (rs, i) -> new FitOutcome(rs.getInt("bucket"), rs.getLong("shown"), rs.getLong("completed"),
+                        nullableDouble(rs.getObject("average_gain"))));
+    }
+
+    private static RecommendationOutcome outcome(String type, ResultSet rs) throws SQLException {
+        return new RecommendationOutcome(type, rs.getLong("shown"), rs.getLong("started"), rs.getLong("completed"),
+                nullableDouble(rs.getObject("average_reward")), nullableDouble(rs.getObject("average_gain")));
     }
 
     private static MapSqlParameterSource range(LocalDateTime from, LocalDateTime to) {

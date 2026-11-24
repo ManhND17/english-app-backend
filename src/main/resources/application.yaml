@@ -143,7 +143,7 @@ adaptive:
     speaking-seconds: ${ADAPTIVE_STUDY_TIME_SPEAKING_SECONDS:480}
     skill-exercise-seconds: ${ADAPTIVE_STUDY_TIME_SKILL_EXERCISE_SECONDS:300}
   recommendation:
-    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-10-21.1}
+    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-11-24.1}
     default-budget-minutes: ${ADAPTIVE_RECOMMENDATION_DEFAULT_BUDGET_MINUTES:15}
     weak-phoneme-threshold: ${ADAPTIVE_RECOMMENDATION_WEAK_PHONEME_THRESHOLD:60}
     assignment-horizon-days: ${ADAPTIVE_RECOMMENDATION_ASSIGNMENT_HORIZON_DAYS:3}
@@ -153,12 +153,18 @@ adaptive:
     # Số từ mới theo syllabus tuần này của mỗi khóa học, gợi ý trong Today Plan mỗi ngày.
     class-syllabus-words: ${ADAPTIVE_RECOMMENDATION_CLASS_SYLLABUS_WORDS:10}
     recent-practice-minutes: ${ADAPTIVE_RECOMMENDATION_RECENT_PRACTICE_MINUTES:120}
-    weights:
-      due-urgency: ${ADAPTIVE_RECOMMENDATION_WEIGHT_DUE_URGENCY:0.35}
-      weakness: ${ADAPTIVE_RECOMMENDATION_WEIGHT_WEAKNESS:0.25}
-      roadmap: ${ADAPTIVE_RECOMMENDATION_WEIGHT_ROADMAP:0.20}
-      goal: ${ADAPTIVE_RECOMMENDATION_WEIGHT_GOAL:0.10}
-      freshness: ${ADAPTIVE_RECOMMENDATION_WEIGHT_FRESHNESS:0.10}
+    # Score v2: need x fit(P) x effect x spacing x priority, ordered by value per minute (adaptive v2 §4.2).
+    target-correct: ${ADAPTIVE_RECOMMENDATION_TARGET_CORRECT:0.85}
+    fit-width: ${ADAPTIVE_RECOMMENDATION_FIT_WIDTH:0.15}
+    spacing-hours: ${ADAPTIVE_RECOMMENDATION_SPACING_HOURS:24}
+    deadline-hours: ${ADAPTIVE_RECOMMENDATION_DEADLINE_HOURS:72}
+    # Each item of a skill already in the plan multiplies the next one of that skill by this.
+    diversity-factor: ${ADAPTIVE_RECOMMENDATION_DIVERSITY_FACTOR:0.7}
+    # Relative to filling the learner's gap; replace with the teachers' AHP weights (POST /admin/adaptive/ahp).
+    priority:
+      goal: ${ADAPTIVE_RECOMMENDATION_PRIORITY_GOAL:1.0}
+      roadmap: ${ADAPTIVE_RECOMMENDATION_PRIORITY_ROADMAP:1.0}
+      deadline: ${ADAPTIVE_RECOMMENDATION_PRIORITY_DEADLINE:1.0}
   worker:
     # Keep local/dev feedback fast; production can override this recovery interval.
     poll-ms: ${ADAPTIVE_WORKER_POLL_MS:5000}
