@@ -7,6 +7,7 @@ import com.example.english_app.dto.response.adaptive.TodayPlanResponse;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.TodayPlan;
 import com.example.english_app.entity.adaptive.TodayPlanItem;
+import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
@@ -43,6 +44,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -64,6 +66,7 @@ public class TodayPlanService {
     private final RoadmapProgressService roadmapProgressService;
     private final List<TodayPlanCandidateSource> candidateSources;
     private final RecommendationScorer scorer;
+    private final RecommendationLog recommendationLog;
     private final TodayPlanCompletionService completionService;
     private final TodayPlanRepository planRepository;
     private final TodayPlanItemRepository itemRepository;
@@ -112,7 +115,8 @@ public class TodayPlanService {
                 profile,
                 skillStateRepository.findByStudentIdOrderBySkillAsc(studentId),
                 roadmap.roadmap(),
-                roadmap.progress());
+                roadmap.progress(),
+                populationMastery());
 
         TodayPlan plan = planRepository.findForUpdate(studentId, today, AppTimeZone.ID).orElse(null);
         if (plan != null) {
@@ -123,6 +127,7 @@ public class TodayPlanService {
                 : new ArrayList<>(itemRepository.findByPlanIdOrderByPositionAsc(plan.getId()));
         if (plan != null) {
             completionService.reconcile(studentId, items, roadmap.progress(), now);
+            recommendationLog.track(items, context.skillStates(), now);
         }
 
         Map<String, TodayPlanItem> lockedItems = items.stream()
@@ -153,8 +158,9 @@ public class TodayPlanService {
             plan = createPlan(studentId, today, now, profile.getProfileVersion(), budget, inputHash);
             plan = planRepository.saveAndFlush(plan);
         }
+        List<RecommendationLog.Shown> shown = List.of();
         if (regenerate) {
-            replan(plan, items, selected, now, newlyCreated);
+            shown = replan(plan, items, selected, now, newlyCreated);
             plan.setProfileVersion(profile.getProfileVersion());
             plan.setRulesVersion(properties.getRulesVersion());
             plan.setBudgetMinutes(budget);
@@ -169,6 +175,7 @@ public class TodayPlanService {
         updateSummary(plan, active);
         planRepository.save(plan);
         if (!items.isEmpty()) itemRepository.saveAll(items);
+        recommendationLog.shown(studentId, shown, context.skillStates(), now);
         return response(plan, active);
     }
 
@@ -184,6 +191,14 @@ public class TodayPlanService {
     public Optional<TodayPlanResponse> storedPlan(Long studentId, LocalDate date) {
         return planRepository.findByStudentIdAndPlanDateAndTimezone(studentId, date, AppTimeZone.ID)
                 .map(plan -> response(plan, activeItems(itemRepository.findByPlanIdOrderByPositionAsc(plan.getId()))));
+    }
+
+    private Map<LearnerSkill, Double> populationMastery() {
+        Map<LearnerSkill, Double> averages = new EnumMap<>(LearnerSkill.class);
+        skillStateRepository.averageMasteryBySkill().stream()
+                .filter(average -> average.getSkill() != null && average.getMastery() != null)
+                .forEach(average -> averages.put(average.getSkill(), average.getMastery()));
+        return averages;
     }
 
     private TodayPlanResponse storedPlanIfUnchanged(
@@ -231,7 +246,8 @@ public class TodayPlanService {
                 .build();
     }
 
-    private void replan(
+    /** Updates the items to the new selection; returns the items shown for the first time (or again after removal). */
+    private List<RecommendationLog.Shown> replan(
             TodayPlan plan,
             List<TodayPlanItem> items,
             List<TodayPlanCandidate> selected,
@@ -244,17 +260,21 @@ public class TodayPlanService {
         Map<String, TodayPlanCandidate> selectedById = new LinkedHashMap<>();
         selected.forEach(candidate -> selectedById.put(recommendationId(plan.getPlanDate(), candidate), candidate));
 
+        List<RecommendationLog.Shown> shown = new ArrayList<>();
         int position = 0;
         for (Map.Entry<String, TodayPlanCandidate> entry : selectedById.entrySet()) {
             TodayPlanItem item = byRecommendation.get(entry.getKey());
-            if (item == null) {
-                item = new TodayPlanItem();
-                item.setPlanId(plan.getId());
-                item.setRecommendationId(entry.getKey());
-                item.setCreatedAt(now);
-                item.setStatus(TodayPlanItemStatus.TODO);
-                item.setCompletedUnits(0);
-                items.add(item);
+            if (item == null || item.getStatus() == TodayPlanItemStatus.REMOVED) {
+                if (item == null) {
+                    item = new TodayPlanItem();
+                    item.setPlanId(plan.getId());
+                    item.setRecommendationId(entry.getKey());
+                    item.setCreatedAt(now);
+                    item.setStatus(TodayPlanItemStatus.TODO);
+                    item.setCompletedUnits(0);
+                    items.add(item);
+                }
+                shown.add(new RecommendationLog.Shown(item, entry.getValue()));
             }
             if (item.getStatus() == TodayPlanItemStatus.TODO
                     || item.getStatus() == TodayPlanItemStatus.REMOVED) {
@@ -278,6 +298,7 @@ public class TodayPlanService {
             }
             item.setUpdatedAt(now);
         }
+        return shown;
     }
 
     private void copyCandidate(TodayPlanItem item, TodayPlanCandidate candidate) {
@@ -386,13 +407,7 @@ public class TodayPlanService {
                 .orElse(null);
         if (shortest == null) return selected;
         var reason = objectMapper.createObjectNode().put("streak", streak);
-        TodayPlanCandidate replacement = new TodayPlanCandidate(
-                shortest.type(), shortest.title(), shortest.skill(), shortest.target(),
-                shortest.navigation(), RecommendationReasonCode.KEEP_STREAK, reason,
-                shortest.priority(), shortest.estimatedMinutes(), shortest.completedUnits(),
-                shortest.totalUnits(), shortest.sourceSnapshot(), shortest.dueUrgency(),
-                shortest.weakness(), shortest.roadmapRelevance(), shortest.goalRelevance(),
-                shortest.freshness(), shortest.deadline());
+        TodayPlanCandidate replacement = shortest.withReason(RecommendationReasonCode.KEEP_STREAK, reason);
         return selected.stream().map(candidate -> candidate == shortest ? replacement : candidate).toList();
     }
 

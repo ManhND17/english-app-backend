@@ -2,13 +2,20 @@ package com.example.english_app.service.adaptive.evaluation;
 
 import com.example.english_app.config.AdaptiveEloProperties;
 import com.example.english_app.config.AdaptiveKalmanProperties;
+import com.example.english_app.config.AdaptiveRecommendationProperties;
 import com.example.english_app.config.AdaptiveReviewProperties;
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.dto.request.adaptive.AhpRequest;
+import com.example.english_app.dto.response.adaptive.evaluation.AhpResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ModelEvaluationResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ModelEvaluationResponse.EloGridPoint;
 import com.example.english_app.dto.response.adaptive.evaluation.ModelEvaluationResponse.KalmanGridPoint;
 import com.example.english_app.dto.response.adaptive.evaluation.ModelEvaluationResponse.Status;
+import com.example.english_app.dto.response.adaptive.evaluation.RecommendationMetricsResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ReviewCalibrationResponse;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.adaptive.recommendation.RecommendationLog;
 import com.example.english_app.entity.enums.ReviewRating;
 import com.example.english_app.repository.adaptive.ModelEvaluationStore;
 import com.example.english_app.repository.adaptive.ModelEvaluationStore.EloAnswer;
@@ -24,6 +31,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -65,6 +74,7 @@ public class AdaptiveEvaluationService {
     private final AdaptiveEloProperties eloProperties;
     private final AdaptiveKalmanProperties kalmanProperties;
     private final AdaptiveReviewProperties reviewProperties;
+    private final AdaptiveRecommendationProperties recommendationProperties;
 
     /** {@code from}/{@code to} are dates, inclusive; null means all history and today. */
     public ModelEvaluationResponse modelEvaluation(LocalDate from, LocalDate to) {
@@ -190,6 +200,76 @@ public class AdaptiveEvaluationService {
                 outcome == null || outcome.predictedRecall() == null ? null : round(outcome.predictedRecall() * 100),
                 outcome == null || outcome.averageGapDays() == null ? null : round(outcome.averageGapDays()),
                 target == null ? null : target[0], target == null ? null : target[1], status, suggestion);
+    }
+
+    public RecommendationMetricsResponse recommendationMetrics(LocalDate from, LocalDate to) {
+        LocalDateTime start = start(from);
+        LocalDateTime end = end(to);
+        LocalDateTime today = LocalDate.now(AppTimeZone.ZONE).atStartOfDay();
+        List<ModelEvaluationStore.RecommendationOutcome> rows = store.recommendationOutcomes(start, end, today);
+        RecommendationMetricsResponse.Outcome overall = rows.stream().filter(row -> row.type() == null)
+                .findFirst().map(AdaptiveEvaluationService::outcome)
+                .orElse(new RecommendationMetricsResponse.Outcome(null, 0, null, null, null, null));
+        List<RecommendationMetricsResponse.Outcome> byType = rows.stream().filter(row -> row.type() != null)
+                .map(AdaptiveEvaluationService::outcome).toList();
+        List<RecommendationMetricsResponse.FitBucket> fit = store.fitOutcomes(start, end).stream()
+                .map(row -> new RecommendationMetricsResponse.FitBucket(row.bucket() * 10, row.bucket() * 10 + 10,
+                        row.shown(), pct(row.completed(), row.shown()),
+                        row.averageGain() == null ? null : round(row.averageGain())))
+                .toList();
+        return new RecommendationMetricsResponse(start, end, RecommendationLog.ALGORITHM_VERSION,
+                recommendationProperties.getTargetCorrect(), overall, byType, fit);
+    }
+
+    static final List<String> AHP_CRITERIA = List.of("NEED", "GOAL", "ROADMAP", "DEADLINE");
+
+    /** Teachers' pairwise judgements to criterion weights and the plan's priority weights (relative to NEED). */
+    public AhpResponse ahp(AhpRequest request) {
+        int size = AHP_CRITERIA.size();
+        List<double[][]> matrices = new ArrayList<>();
+        for (List<List<Double>> rows : request.matrices()) {
+            if (rows == null || rows.stream().anyMatch(row -> row == null || row.stream().anyMatch(v -> v == null))) {
+                throw new AppException(ErrorCode.INVALID_REQUEST, "AHP matrices must not contain empty values");
+            }
+            matrices.add(rows.stream().map(row -> row.stream().mapToDouble(Double::doubleValue).toArray())
+                    .toArray(double[][]::new));
+        }
+        Ahp.Result result;
+        try {
+            result = Ahp.compute(matrices, size);
+        } catch (IllegalArgumentException invalid) {
+            throw new AppException(ErrorCode.INVALID_REQUEST, invalid.getMessage());
+        }
+        Map<String, Double> weights = new LinkedHashMap<>();
+        Map<String, Double> priority = new LinkedHashMap<>();
+        Map<String, String> configuration = new LinkedHashMap<>();
+        for (int i = 0; i < size; i++) {
+            weights.put(AHP_CRITERIA.get(i), round4(result.weights()[i]));
+            if (i > 0) {
+                double relative = round4(result.weights()[i] / result.weights()[0]);
+                priority.put(AHP_CRITERIA.get(i).toLowerCase(Locale.ROOT), relative);
+                configuration.put("ADAPTIVE_RECOMMENDATION_PRIORITY_" + AHP_CRITERIA.get(i), String.valueOf(relative));
+            }
+        }
+        return new AhpResponse(AHP_CRITERIA, matrices.size(), weights, round4(result.lambdaMax()),
+                round4(result.consistencyIndex()), round4(result.consistencyRatio()), result.consistent(),
+                result.judgeConsistencyRatios().stream().map(AdaptiveEvaluationService::round4).toList(), priority,
+                result.consistent() ? configuration : Map.of());
+    }
+
+    private static RecommendationMetricsResponse.Outcome outcome(ModelEvaluationStore.RecommendationOutcome row) {
+        return new RecommendationMetricsResponse.Outcome(row.type(), row.shown(), pct(row.started(), row.shown()),
+                pct(row.completed(), row.shown()),
+                row.averageReward() == null ? null : round4(row.averageReward()),
+                row.averageGain() == null ? null : round(row.averageGain()));
+    }
+
+    private static Double pct(long part, long whole) {
+        return whole == 0 ? null : round(100.0 * part / whole);
+    }
+
+    private static double round4(double value) {
+        return Math.round(value * 10000) / 10000.0;
     }
 
     private double itemShare() {

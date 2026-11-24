@@ -1,17 +1,23 @@
 package com.example.english_app.controller.admin;
 
+import com.example.english_app.dto.request.adaptive.AhpRequest;
 import com.example.english_app.dto.response.ApiResponse;
+import com.example.english_app.dto.response.adaptive.evaluation.AhpResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ModelEvaluationResponse;
+import com.example.english_app.dto.response.adaptive.evaluation.RecommendationMetricsResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ReviewCalibrationResponse;
 import com.example.english_app.service.adaptive.evaluation.AdaptiveEvaluationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -47,5 +53,23 @@ public class AdminAdaptiveController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ResponseEntity.ok(ApiResponse.success(evaluationService.reviewCalibration(from, to)));
+    }
+
+    @Operation(summary = "Chỉ số gợi ý học hôm nay",
+            description = "Tỉ lệ bắt đầu, hoàn thành, phần thưởng và mức tăng mastery theo loại hoạt động; "
+                    + "đường hoàn thành theo xác suất làm đúng dự đoán để kiểm tra quy tắc 85%.")
+    @GetMapping("/recommendation-metrics")
+    public ResponseEntity<ApiResponse<RecommendationMetricsResponse>> recommendationMetrics(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(ApiResponse.success(evaluationService.recommendationMetrics(from, to)));
+    }
+
+    @Operation(summary = "Tính trọng số ưu tiên bằng AHP",
+            description = "Nhận ma trận so sánh cặp 4 x 4 của từng giáo viên (NEED, GOAL, ROADMAP, DEADLINE, thang "
+                    + "Saaty 1-9); trả trọng số, tỉ số nhất quán CR và giá trị cấu hình khi CR < 0,1. Không lưu gì.")
+    @PostMapping("/ahp")
+    public ResponseEntity<ApiResponse<AhpResponse>> ahp(@Valid @RequestBody AhpRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(evaluationService.ahp(request)));
     }
 }

@@ -58,11 +58,9 @@ public class ClassSyllabusCandidateSource implements TodayPlanCandidateSource {
                     0,
                     words.size(),
                     snapshot,
-                    0,
-                    CandidateSupport.weakness(context, LearnerSkill.VOCABULARY),
-                    0,
-                    CandidateSupport.goalFocus(context, LearnerSkill.VOCABULARY) ? 1 : 0,
-                    1,
+                    // New words are not known yet: the whole gap is left, and recall is not predicted.
+                    new RecommendationFeatures(1, 1, null, null,
+                            CandidateSupport.goalFocus(context, LearnerSkill.VOCABULARY), false, null),
                     null));
         }
         return candidates;

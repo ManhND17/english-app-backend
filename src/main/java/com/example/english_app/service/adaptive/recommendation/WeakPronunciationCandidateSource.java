@@ -17,6 +17,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class WeakPronunciationCandidateSource implements TodayPlanCandidateSource {
 
+    private static final double PHONEME_CONFIDENCE_HALF = 20;
+
     private final PronunciationPracticeLogRepository practiceRepository;
     private final AdaptiveRecommendationProperties properties;
     private final ObjectMapper objectMapper;
@@ -38,6 +40,16 @@ public class WeakPronunciationCandidateSource implements TodayPlanCandidateSourc
                 .toList();
     }
 
+    /** The phoneme's gap from its average score, trusted more with more practice (same half point as Elo). */
+    static RecommendationFeatures features(TodayPlanContext context, PhonemeStatProjection stat) {
+        long practices = stat.getPracticeCount() == null ? 0 : stat.getPracticeCount();
+        double confidence = practices / (practices + PHONEME_CONFIDENCE_HALF);
+        double need = CandidateSupport.shrink(context, LearnerSkill.PRONUNCIATION,
+                Math.max(0, 1 - stat.getAvgScore() / 100.0), confidence);
+        return new RecommendationFeatures(need, confidence, null, null,
+                CandidateSupport.goalFocus(context, LearnerSkill.PRONUNCIATION), false, null);
+    }
+
     private TodayPlanCandidate candidate(TodayPlanContext context, PhonemeStatProjection stat) {
         return new TodayPlanCandidate(
                 TodayPlanItemType.PRONUNCIATION,
@@ -57,11 +69,7 @@ public class WeakPronunciationCandidateSource implements TodayPlanCandidateSourc
                 objectMapper.createObjectNode()
                         .put("phonemeId", stat.getPhonemeId())
                         .put("baselinePracticeCount", stat.getPracticeCount()),
-                0,
-                Math.max(0, 1 - stat.getAvgScore() / 100.0),
-                0,
-                CandidateSupport.goalFocus(context, LearnerSkill.PRONUNCIATION) ? 1 : 0,
-                1,
+                features(context, stat),
                 null);
     }
 }

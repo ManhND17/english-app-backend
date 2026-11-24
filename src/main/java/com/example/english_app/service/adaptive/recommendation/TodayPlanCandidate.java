@@ -21,10 +21,12 @@ public record TodayPlanCandidate(
         int completedUnits,
         int totalUnits,
         JsonNode sourceSnapshot,
-        double dueUrgency,
-        double weakness,
-        double roadmapRelevance,
-        double goalRelevance,
-        double freshness,
+        RecommendationFeatures features,
         LocalDateTime deadline) {
+
+    /** The same activity shown for another reason (keeping the streak). */
+    public TodayPlanCandidate withReason(RecommendationReasonCode reason, JsonNode params) {
+        return new TodayPlanCandidate(type, title, skill, target, navigation, reason, params, priority,
+                estimatedMinutes, completedUnits, totalUnits, sourceSnapshot, features, deadline);
+    }
 }

@@ -63,9 +63,13 @@ public record AlgorithmParametersResponse(Fsrs fsrs, VocabularyReview vocabulary
             double kalmanSpeakingNoise) {
     }
 
-    /** Daily plan: each candidate is scored by the weighted sum of its five factors. */
+    /**
+     * Daily plan (adaptive v2 §4.2): value = need × fit(P) × effect × spacing × priority, ordered by value per
+     * minute; fit(P) = exp(−(P − targetCorrect)² / (2 fitWidth²)).
+     */
     public record Recommendation(
             String rulesVersion,
+            String algorithmVersion,
             int defaultBudgetMinutes,
             int weakPhonemeThreshold,
             int assignmentHorizonDays,
@@ -74,9 +78,16 @@ public record AlgorithmParametersResponse(Fsrs fsrs, VocabularyReview vocabulary
             int refreshAfterMinutes,
             int maxOverdueAssignments,
             int classSyllabusWords,
-            Weights weights) {
+            double targetCorrect,
+            double fitWidth,
+            double spacingHours,
+            double deadlineHours,
+            double diversityFactor,
+            PriorityWeights priorityWeights,
+            Map<String, Double> effect) {
     }
 
-    public record Weights(double dueUrgency, double weakness, double roadmap, double goal, double freshness) {
+    /** Weights of the priority factor, relative to filling the learner's gap. */
+    public record PriorityWeights(double goal, double roadmap, double deadline) {
     }
 }

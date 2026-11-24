@@ -71,11 +71,7 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 module.getDoneCount() == null ? 0 : module.getDoneCount(),
                 module.getTotalCount() == null ? module.getItemCount() : module.getTotalCount(),
                 snapshot,
-                0,
-                CandidateSupport.weakness(context, skill),
-                1,
-                CandidateSupport.goalFocus(context, skill) ? 1 : 0,
-                1,
+                CandidateSupport.skillNeed(context, skill, true, null, null),
                 null));
     }
 

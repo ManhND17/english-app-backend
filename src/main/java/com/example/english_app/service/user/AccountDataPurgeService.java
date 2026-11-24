@@ -56,6 +56,7 @@ public class AccountDataPurgeService {
             "DELETE FROM roadmap_versions WHERE student_id = ?",
             "DELETE FROM student_onboarding WHERE student_id = ?",
 
+            "DELETE FROM recommendation_events WHERE student_id = ?",
             "DELETE FROM today_plans WHERE student_id = ?",
             "DELETE FROM student_daily_activity WHERE student_id = ?",
             "DELETE FROM learner_milestones WHERE student_id = ?",

@@ -92,11 +92,9 @@ public class AssignmentCandidateSource implements TodayPlanCandidateSource {
                 0,
                 1,
                 objectMapper.createObjectNode().put("assignmentId", assignment.getId()),
-                priority == RecommendationPriority.P0 ? 1.0 : Math.max(0, 1 - hours / 72.0),
-                CandidateSupport.weakness(context, skill),
-                0,
-                CandidateSupport.goalFocus(context, skill) ? 1 : 0,
-                1,
+                // Assigned work has to be done whatever the learner's mastery: the whole gap counts.
+                new RecommendationFeatures(1, 1, null, null, CandidateSupport.goalFocus(context, skill), false,
+                        (double) Math.max(0, hours)),
                 assignment.getDeadlineAt());
     }
 

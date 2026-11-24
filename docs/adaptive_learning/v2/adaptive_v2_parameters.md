@@ -138,11 +138,31 @@ Thang 0–100. Dự đoán: v += q·Δt (Δt = số ngày không luyện). Cập
 
 ---
 
-## 6. Kiểm chứng bằng dữ liệu (API quản trị, `ADMIN`)
+## 6. Gợi ý học hôm nay – `adaptive.recommendation.*` (`AdaptiveRecommendationProperties`)
+
+Điểm: ρ = need × fit(P) × effect × spacing × priority / phút; fit(P) = exp(−(P − P*)² / 2σ²); priority = 1 + w_goal·goal + w_roadmap·roadmap + w_deadline·max(0, 1 − giờ còn lại / H).
+
+| Khóa | Giá trị | Loại | Ý nghĩa | Hiệu chỉnh |
+|---|---|---|---|---|
+| `target-correct` (P*) | 0,85 | A | Mức đúng tối ưu cho học (Wilson et al., 2019) | Đường hoàn thành theo P dự đoán (`recommendation-metrics.fitCurve`) |
+| `fit-width` (σ) | 0,15 | C | Bài dự đoán đúng 70% hoặc 100% vẫn giữ ~0,6 giá trị | Như trên |
+| `spacing-hours` | 24 | C | Cùng nội dung luyện trong vòng 24 giờ bị giảm giá trị theo tỉ lệ (hiệu ứng giãn cách) | |
+| `diversity-factor` | 0,7 | C | Chọn lần lượt: mỗi mục cùng kỹ năng đã có trong kế hoạch nhân giá trị mục tiếp theo của kỹ năng đó với 0,7 (lợi ích giảm dần khi luyện dồn một kỹ năng). 1 = chỉ xếp theo giá trị | Tỉ lệ hoàn thành và mức tăng mastery theo số kỹ năng trong kế hoạch |
+| `deadline-hours` (H) | 72 | C | Bài tập hạn trong 3 ngày được ưu tiên tăng dần; trùng `assignment-horizon-days` | |
+| `priority.goal` / `roadmap` / `deadline` | 1 / 1 / 1 | B (AHP chưa có dữ liệu) | Trọng số so với tiêu chí "lấp chỗ yếu" (need). Bằng 1 nghĩa là AHP với ma trận toàn 1: bốn tiêu chí quan trọng ngang nhau | Gửi phiếu so sánh cặp của 3–5 giáo viên vào `POST /api/v1/admin/adaptive/ahp`; khi CR < 0,1 API trả sẵn giá trị biến môi trường `ADAPTIVE_RECOMMENDATION_PRIORITY_*` |
+| `effect.<loại>` | 1 cho mọi loại | B | Mức tiến bộ trung bình mỗi lần làm của từng loại hoạt động | Lấy `averageMasteryGain` theo loại từ `recommendation-metrics`, chia cho trung bình chung |
+| Hệ số co về trung bình | độ tin của trạng thái kỹ năng; n/(n+20) với Elo và âm | C | need = c × need học viên + (1 − c) × need trung bình mọi học viên (thay mặc định 0,5 cứng) | |
+| Phần thưởng | 0,5 × hoàn thành + 0,5 × min(1, mức tăng mastery / 10) | C (theo thiết kế §4.5) | Ghi trong `recommendation_events`; mục hiện trước hôm nay mà không làm tính 0 | |
+
+`need` theo loại mục: ôn từ đến hạn = 1 − độ nhớ trung bình (FSRS); bài luyện kỹ năng = 1 − mastery Elo của điểm ngữ pháp/kỹ năng của bài, co hai tầng: điểm kiến thức → kỹ năng của học viên (theo n/(n+20)) → trung bình mọi học viên (theo độ tin của kỹ năng) (P = Elo dự đoán đúng với độ khó chuẩn theo CEFR của bài); mọi kỹ năng Đọc/Nghe/Ngữ pháp đều có ứng viên, kỹ năng đã vững tự có need nhỏ; âm yếu = 1 − điểm trung bình; bài lộ trình, luyện nói = 1 − mastery kỹ năng; từ mới và bài tập = 1 (chưa biết / bắt buộc làm).
+
+## 7. Kiểm chứng bằng dữ liệu (API quản trị, `ADMIN`)
 
 | API | Kiểm tra | Cách làm |
 |---|---|---|
 | `GET /api/v1/admin/adaptive/model-evaluation?from&to` | Elo, Kalman (nhóm C ở mục 3, 4) | Chạy lại lịch sử theo thời gian: 80% cũ để cập nhật, 20% mới nhất để kiểm tra; trước mỗi câu trả lời hoặc điểm ở phần kiểm tra, lấy dự đoán của mô hình rồi so với thực tế |
+| `GET /api/v1/admin/adaptive/recommendation-metrics?from&to` | Gợi ý học hôm nay | Tỉ lệ bắt đầu, hoàn thành, phần thưởng, mức tăng mastery theo loại hoạt động; tỉ lệ hoàn thành theo khoảng P dự đoán (kiểm tra đỉnh gần P*) |
+| `POST /api/v1/admin/adaptive/ahp` | Trọng số ưu tiên | Ma trận so sánh cặp 4 × 4 (NEED, GOAL, ROADMAP, DEADLINE) của từng giáo viên → trung bình nhân, vector riêng chính, λmax, CI, CR (RI của Saaty); không lưu gì |
 | `GET /api/v1/admin/adaptive/review-calibration?from&to` | Ngưỡng chấm mức (mục 2), độ khớp của FSRS | Tỉ lệ nhớ ở lần ôn kế tiếp theo mức `HARD`/`GOOD`/`EASY`; độ nhớ FSRS dự đoán so với tỉ lệ nhớ thật theo từng khoảng |
 
 | Mô hình | Thước đo | Mốc so sánh | Lưới tìm tham số |
@@ -154,9 +174,9 @@ Thang 0–100. Dự đoán: v += q·Δt (Δt = số ngày không luyện). Cập
 
 - Dưới 30 câu (hoặc điểm, lượt ôn) ở phần kiểm tra thì trả `NOT_ENOUGH_DATA`: vẫn có số nhưng chưa dùng để chọn tham số.
 - Mỗi lần đọc tối đa 200.000 dòng mới nhất. Elo lấy năng lực khởi đầu theo CEFR **hiện tại** của học viên (không lưu CEFR theo thời gian) — xấp xỉ, ghi rõ khi đưa vào báo cáo.
-- Tham số tốt hơn thì đổi qua biến môi trường (`ADAPTIVE_ELO_*`, `ADAPTIVE_KALMAN_*`, `ADAPTIVE_REVIEW_*`), không sửa code.
+- Tham số tốt hơn thì đổi qua biến môi trường (`ADAPTIVE_ELO_*`, `ADAPTIVE_KALMAN_*`, `ADAPTIVE_REVIEW_*`, `ADAPTIVE_RECOMMENDATION_*`), không sửa code.
 
-## 7. Tài liệu tham khảo
+## 8. Tài liệu tham khảo
 
 - Ye, J. et al. *FSRS – Free Spaced Repetition Scheduler*. Wiki "The Algorithm" (FSRS-4.5, FSRS-5, FSRS-6) và `py-fsrs`, `fsrs-rs` (open-spaced-repetition, MIT).
 - Elo, A. (1978). *The Rating of Chessplayers, Past and Present*.

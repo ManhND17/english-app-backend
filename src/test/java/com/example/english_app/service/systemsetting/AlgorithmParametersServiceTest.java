@@ -78,14 +78,15 @@ class AlgorithmParametersServiceTest {
 
         var result = service.parameters().recommendation();
 
-        assertThat(result.rulesVersion()).isEqualTo("2026-10-21.1");
+        assertThat(result.rulesVersion()).isEqualTo("2026-11-24.1");
         assertThat(result.defaultBudgetMinutes()).isEqualTo(20);
         assertThat(result.weakPhonemeThreshold()).isEqualTo(60);
-        assertThat(result.weights().dueUrgency()).isEqualTo(0.35);
-        assertThat(result.weights().weakness()).isEqualTo(0.25);
-        assertThat(result.weights().roadmap()).isEqualTo(0.20);
-        assertThat(result.weights().goal()).isEqualTo(0.10);
-        assertThat(result.weights().freshness()).isEqualTo(0.10);
+        assertThat(result.algorithmVersion()).isEqualTo("v2");
+        assertThat(result.targetCorrect()).isEqualTo(0.85);
+        assertThat(result.fitWidth()).isEqualTo(0.15);
+        assertThat(result.priorityWeights().goal()).isEqualTo(1.0);
+        assertThat(result.priorityWeights().deadline()).isEqualTo(1.0);
+        assertThat(result.effect()).containsEntry("VOCABULARY_REVIEW", 1.0);
     }
 
     @Test
@@ -100,6 +101,6 @@ class AlgorithmParametersServiceTest {
         assertThat(json.at("/placement/skillOrder/0").asText()).isEqualTo("VOCABULARY");
         assertThat(json.at("/placement/startLevel").asText()).isEqualTo("A2");
         assertThat(json.at("/learner/kalmanSpeakingNoise").asDouble()).isEqualTo(144);
-        assertThat(json.at("/recommendation/weights/dueUrgency").asDouble()).isEqualTo(0.35);
+        assertThat(json.at("/recommendation/priorityWeights/roadmap").asDouble()).isEqualTo(1.0);
     }
 }

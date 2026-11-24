@@ -14,6 +14,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Builds the daily plan from the candidates: hard-priority assignments first, then the rest by learning value per
+ * minute within the time budget, keeping at least two skills and a cap per type and per skill.
+ */
 @Component
 @RequiredArgsConstructor
 public class RecommendationScorer {
@@ -73,23 +77,66 @@ public class RecommendationScorer {
                 }
             }
         }
-        for (TodayPlanCandidate candidate : regular) {
-            if (!selected.contains(candidate) && canAdd(candidate, remaining, state)) {
-                selected.add(candidate);
-                state.add(candidate);
-                remaining -= candidate.estimatedMinutes();
+        while (true) {
+            TodayPlanCandidate best = null;
+            double bestValue = -1;
+            for (TodayPlanCandidate candidate : regular) {
+                if (selected.contains(candidate) || !canAdd(candidate, remaining, state)) continue;
+                double value = diversified(candidate, state);
+                if (value > bestValue) {
+                    best = candidate;
+                    bestValue = value;
+                }
             }
+            if (best == null) break;
+            selected.add(best);
+            state.add(best);
+            remaining -= best.estimatedMinutes();
         }
         return List.copyOf(selected);
     }
 
+    /**
+     * Value per minute, shrunk once for every item of the same skill already in the plan: the gain of another
+     * activity on a skill just practised is smaller, so the plan spreads over skills without a hard quota.
+     */
+    double diversified(TodayPlanCandidate candidate, SelectionState state) {
+        int sameSkill = candidate.skill() == null ? 0 : state.skillCounts.getOrDefault(candidate.skill(), 0);
+        return score(candidate) * Math.pow(properties.getDiversityFactor(), sameSkill);
+    }
+
+    /** The parts of a candidate's score; {@code density} orders the plan. */
+    public record Score(double need, double fit, double effect, double spacing, double priority, double value,
+                        double density) {
+    }
+
+    /**
+     * Expected learning gain per minute (adaptive v2 §4.2): value = need × fit × effect × spacing × priority, and
+     * density = value / minutes, the greedy order of the knapsack of the daily time budget (Dantzig, 1957).
+     */
+    public Score breakdown(TodayPlanCandidate candidate) {
+        RecommendationFeatures f = candidate.features();
+        double fit = f.predictedCorrect() == null ? 1 : Math.exp(-Math.pow(f.predictedCorrect()
+                - properties.getTargetCorrect(), 2) / (2 * Math.pow(properties.getFitWidth(), 2)));
+        double effect = properties.getEffect().getOrDefault(candidate.type(), 1.0);
+        double spacing = f.hoursSincePractice() == null ? 1
+                : Math.min(1, Math.max(0, f.hoursSincePractice()) / properties.getSpacingHours());
+        double deadline = f.hoursToDeadline() == null ? 0
+                : Math.min(1, Math.max(0, 1 - f.hoursToDeadline() / properties.getDeadlineHours()));
+        var weights = properties.getPriority();
+        double priority = 1 + weights.getGoal() * (f.goal() ? 1 : 0) + weights.getRoadmap() * (f.roadmap() ? 1 : 0)
+                + weights.getDeadline() * deadline;
+        double value = clamp(f.need()) * fit * effect * spacing * priority;
+        return new Score(clamp(f.need()), fit, effect, spacing, priority, value,
+                value / Math.max(1, candidate.estimatedMinutes()));
+    }
+
     public double score(TodayPlanCandidate candidate) {
-        var weights = properties.getWeights();
-        return candidate.dueUrgency() * weights.getDueUrgency()
-                + candidate.weakness() * weights.getWeakness()
-                + candidate.roadmapRelevance() * weights.getRoadmap()
-                + candidate.goalRelevance() * weights.getGoal()
-                + candidate.freshness() * weights.getFreshness();
+        return breakdown(candidate).density();
+    }
+
+    private static double clamp(double value) {
+        return Math.min(1, Math.max(0, value));
     }
 
     private boolean valid(TodayPlanCandidate candidate) {
@@ -118,7 +165,7 @@ public class RecommendationScorer {
         return candidate.type().name() + ":" + candidate.target().toString();
     }
 
-    private static final class SelectionState {
+    static final class SelectionState {
         private final EnumMap<TodayPlanItemType, Integer> typeCounts = new EnumMap<>(TodayPlanItemType.class);
         private final EnumMap<LearnerSkill, Integer> skillCounts = new EnumMap<>(LearnerSkill.class);
         private final Set<LearnerSkill> skills = new HashSet<>();
