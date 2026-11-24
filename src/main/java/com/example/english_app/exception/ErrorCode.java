@@ -249,6 +249,15 @@ public enum ErrorCode {
     SETTING_INVALID(9481, "Giá trị cấu hình không hợp lệ", HttpStatus.BAD_REQUEST),
     SETTING_VERSION_CONFLICT(9482, "Cấu hình vừa được người khác thay đổi, vui lòng tải lại rồi thử lại", HttpStatus.CONFLICT),
 
+    // Vocabulary review sessions (adaptive v2)
+    VOCABULARY_REVIEW_NOTHING_DUE(9600, "Không có từ nào đến hạn ôn", HttpStatus.NOT_FOUND),
+    VOCABULARY_REVIEW_SESSION_NOT_FOUND(9601, "Phiên ôn từ vựng không tồn tại", HttpStatus.NOT_FOUND),
+    VOCABULARY_REVIEW_SESSION_CLOSED(9602, "Phiên ôn từ vựng đã kết thúc hoặc hết hạn", HttpStatus.CONFLICT),
+    VOCABULARY_REVIEW_EXERCISE_NOT_CURRENT(9603, "Bài này không phải bài hiện tại của phiên ôn", HttpStatus.CONFLICT),
+    VOCABULARY_REVIEW_HINT_UNAVAILABLE(9604, "Bài này không có gợi ý", HttpStatus.BAD_REQUEST),
+    VOCABULARY_REVIEW_ANSWER_INVALID(9605, "Câu trả lời không hợp lệ cho dạng bài này", HttpStatus.BAD_REQUEST),
+    VOCABULARY_REVIEW_WORD_ALREADY_STUDIED(9606, "Từ này đã có trong lịch ôn, hãy ôn trong phiên ôn từ vựng", HttpStatus.CONFLICT),
+
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);
 
