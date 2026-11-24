@@ -257,6 +257,8 @@ Chưa đủ dữ liệu ước lượng thì dùng giá trị khởi đầu r_ph
 
 ### 3.4 Tổng hợp nguồn gốc tham số các mô hình
 
+Giải thích từng con số, giá trị mặc định và cách hiệu chỉnh: [adaptive_v2_parameters.md](adaptive_v2_parameters.md).
+
 | Mô hình | Tham số | Loại |
 |---|---|---|
 | FSRS (từ vựng) | Công thức, tham số mặc định | Tài liệu công bố của FSRS; tối ưu lại từ dữ liệu khi đủ lượt ôn |
@@ -638,7 +640,7 @@ Thêm các bảng `vocabulary_review_sessions`, `knowledge_states`, `recommendat
 
 ## 8. API
 
-### 8.1 Ôn từ vựng (`STUDENT`, prefix `/api/v1`)
+### 8.1 Ôn từ vựng (`STUDENT`, prefix `/api/v1/gamification`, cạnh API flashcard cũ)
 
 | Method | Đường dẫn | Mô tả |
 |---|---|---|
