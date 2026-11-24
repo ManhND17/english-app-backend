@@ -1,5 +1,6 @@
 package com.example.english_app.service.user;
 
+import com.example.english_app.service.admin.AdminAuditService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,6 +59,7 @@ class AdminUserServiceTest {
     @Mock private StoreRenewalCanceller storeRenewalCanceller;
     @Mock private NotificationService notificationService;
     @Mock private StoredFileStore storedFileStore;
+    @Mock private AdminAuditService adminAuditService;
 
     @InjectMocks private AdminUserService adminUserService;
 
@@ -507,5 +509,15 @@ class AdminUserServiceTest {
                 .isInstanceOf(AppException.class)
                 .extracting(error -> ((AppException) error).getErrorCode())
                 .isEqualTo(ErrorCode.USER_NOT_FOUND);
+    }
+
+    @Test
+    void auditDetailNamesTheRoleChangeAndTheLockWithoutPersonalData() {
+        User saved = User.builder().id(9L).fullName("Lan").email("lan@example.com").role(Role.TEACHER)
+                .isActive(false).build();
+
+        assertThat(AdminUserService.updateDetail(Role.STUDENT, saved, true))
+                .isEqualTo("Vai trò STUDENT → TEACHER · Khóa tài khoản");
+        assertThat(AdminUserService.updateDetail(null, saved, false)).isEqualTo("Sửa thông tin");
     }
 }

@@ -5,6 +5,7 @@ import com.example.english_app.dto.request.subscription.GrantSubscriptionRequest
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionResponse;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionSummaryResponse;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
@@ -22,6 +23,7 @@ import com.example.english_app.repository.subscription.StoreSubscriptionReposito
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.service.classroom.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import lombok.RequiredArgsConstructor;
@@ -70,6 +72,7 @@ public class AdminSubscriptionService {
     private final StudentDailyActivityRepository activityRepository;
     private final NotificationOutboxService notificationOutboxService;
     private final EnrollmentLifecycleService enrollmentLifecycleService;
+    private final AdminAuditService adminAuditService;
 
     /**
      * The admin list's filters.
@@ -174,6 +177,8 @@ public class AdminSubscriptionService {
                 "subscription-granted:" + saved.getId(), NotificationOutboxService.target("SUBSCRIPTION"));
         enrollmentLifecycleService.notifyAdminsPlanActivated(
                 learner, plan.getName(), "admin:" + saved.getId());
+        adminAuditService.record(AdminAuditAction.SUBSCRIPTION_GRANTED, saved.getId(), label(plan.getName()),
+                days + " ngày cho học viên #" + learner.getId());
         return toResponse(saved, now, "ADMIN", null, null);
     }
 
@@ -201,6 +206,8 @@ public class AdminSubscriptionService {
                         + " của bạn. Liên hệ hỗ trợ nếu có thắc mắc.",
                 "subscription-cancelled:" + id, NotificationOutboxService.target("SUBSCRIPTION"));
         enrollmentLifecycleService.cancelIneligiblePendingForStudent(subscription.getUser().getId());
+        adminAuditService.record(AdminAuditAction.SUBSCRIPTION_CANCELLED, id, label(subscription.getPlan().getName()),
+                "Học viên #" + subscription.getUser().getId());
         return toResponse(subscription, now, paymentTransactionRepository.findPaidSubscriptionIds(List.of(id)).isEmpty()
                 ? "ADMIN" : "VNPAY", null, null);
     }

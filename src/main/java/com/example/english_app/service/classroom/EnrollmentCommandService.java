@@ -7,6 +7,7 @@ import com.example.english_app.dto.response.classroom.EnrollmentRequestResponse;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.CourseStudent;
 import com.example.english_app.entity.classroom.EnrollmentRequest;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.EnrollmentRequestStatus;
 import com.example.english_app.entity.enums.NotificationType;
@@ -16,6 +17,7 @@ import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
 import com.example.english_app.repository.classroom.EnrollmentRequestRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import com.example.english_app.service.subscription.PlanAccessService;
 import lombok.RequiredArgsConstructor;
@@ -37,6 +39,7 @@ public class EnrollmentCommandService {
     private final EnrollmentLifecycleService lifecycleService;
     private final NotificationOutboxService notificationOutboxService;
     private final PlanAccessService planAccessService;
+    private final AdminAuditService adminAuditService;
 
     @Transactional
     public EnrollmentRequestResponse createRequest(Long studentId, Long courseId, CreateEnrollmentRequest body) {
@@ -142,6 +145,8 @@ public class EnrollmentCommandService {
         if (activeAfter >= eligibilityService.effectiveMaxStudents(course)) {
             lifecycleService.waitlistPendingForCourse(course, adminId, EnrollmentLifecycleService.REASON_COURSE_FULL);
         }
+        adminAuditService.record(AdminAuditAction.ENROLLMENT_APPROVED, saved.getId(), course.getName(),
+                "Học viên #" + student.getId());
         return toResponse(saved, course, student);
     }
 
@@ -171,6 +176,8 @@ public class EnrollmentCommandService {
                 "Yêu cầu tham gia khóa học " + course.getName() + " đã bị từ chối. Lý do: " + note + ".",
                 "enrollment-rejected:" + saved.getId(),
                 NotificationOutboxService.target("AVAILABLE_COURSES", "courseId", course.getId()));
+        adminAuditService.record(AdminAuditAction.ENROLLMENT_REJECTED, saved.getId(), course.getName(),
+                "Học viên #" + request.getStudent().getId() + " · Lý do: " + note);
         return toResponse(saved, course, request.getStudent());
     }
 

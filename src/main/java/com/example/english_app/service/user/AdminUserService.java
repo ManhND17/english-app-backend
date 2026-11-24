@@ -1,5 +1,6 @@
 package com.example.english_app.service.user;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -15,6 +16,7 @@ import com.example.english_app.dto.request.UserUpdateRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.dto.response.UserStatsResponse;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -23,6 +25,7 @@ import com.example.english_app.repository.classroom.AssignmentRepository;
 import com.example.english_app.repository.classroom.CourseRepository;
 import com.example.english_app.repository.classroom.TeachingMaterialRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.service.notification.NotificationService;
 import com.example.english_app.service.storage.StoredFileStore;
 import com.example.english_app.service.subscription.googleplay.StoreRenewalCanceller;
@@ -45,6 +48,7 @@ public class AdminUserService {
     private final StoreRenewalCanceller storeRenewalCanceller;
     private final NotificationService notificationService;
     private final StoredFileStore storedFileStore;
+    private final AdminAuditService adminAuditService;
 
     public PageResponse<UserResponse> getUsers(String keyword, Role role, Boolean isActive, Pageable pageable) {
         for (var order : pageable.getSort()) {
@@ -101,6 +105,7 @@ public class AdminUserService {
         // Whoever knew the old password (or holds a session) is signed out.
         user.revokeTokens();
         userRepository.saveAndFlush(user);
+        adminAuditService.record(AdminAuditAction.USER_PASSWORD_RESET, id, null, null);
     }
 
     @Transactional
@@ -122,6 +127,7 @@ public class AdminUserService {
                 .build();
 
         User created = userRepository.saveAndFlush(user);
+        adminAuditService.record(AdminAuditAction.USER_CREATED, created.getId(), null, "Vai trò " + created.getRole());
         notificationService.sendWelcome(created);
         return toUserResponse(created);
     }
@@ -166,6 +172,7 @@ public class AdminUserService {
         }
 
         String previousAvatarUrl = user.getAvatarUrl();
+        Role previousRole = user.getRole();
 
         if (request.getFullName() != null) {
             String fullName = request.getFullName().trim();
@@ -193,6 +200,8 @@ public class AdminUserService {
         }
 
         User saved = userRepository.saveAndFlush(user);
+        adminAuditService.record(AdminAuditAction.USER_UPDATED, id, null,
+                updateDetail(roleChanged ? previousRole : null, saved, statusChanged));
         if (previousAvatarUrl != null
                 && !previousAvatarUrl.isBlank()
                 && !Objects.equals(previousAvatarUrl, saved.getAvatarUrl())
@@ -208,7 +217,9 @@ public class AdminUserService {
         User user = findActiveUserForUpdate(id);
         user.setIsActive(true);
 
-        return toUserResponse(userRepository.saveAndFlush(user));
+        UserResponse response = toUserResponse(userRepository.saveAndFlush(user));
+        adminAuditService.record(AdminAuditAction.USER_ACTIVATED, id, null, null);
+        return response;
     }
 
     @Transactional
@@ -232,7 +243,9 @@ public class AdminUserService {
             user.revokeTokens();
         }
 
-        return toUserResponse(userRepository.saveAndFlush(user));
+        UserResponse response = toUserResponse(userRepository.saveAndFlush(user));
+        adminAuditService.record(AdminAuditAction.USER_DEACTIVATED, id, null, null);
+        return response;
     }
 
     public void deleteUser(Long id, Long actorId) {
@@ -254,6 +267,19 @@ public class AdminUserService {
         }
         storeRenewalCanceller.cancelRenewals(id);
         accountDataPurgeService.hardDelete(id);
+        adminAuditService.record(AdminAuditAction.USER_DELETED, id, null, "Vai trò " + target.getRole());
+    }
+
+    /** What changed, without personal data: the role, the lock, or "other details". */
+    static String updateDetail(Role previousRole, User saved, boolean statusChanged) {
+        List<String> parts = new ArrayList<>();
+        if (previousRole != null) {
+            parts.add("Vai trò " + previousRole + " → " + saved.getRole());
+        }
+        if (statusChanged) {
+            parts.add(Boolean.TRUE.equals(saved.getIsActive()) ? "Mở khóa tài khoản" : "Khóa tài khoản");
+        }
+        return parts.isEmpty() ? "Sửa thông tin" : String.join(" · ", parts);
     }
 
     private User findActiveUserForUpdate(Long id) {
