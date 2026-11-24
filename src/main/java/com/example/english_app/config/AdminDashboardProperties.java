@@ -20,4 +20,6 @@ public class AdminDashboardProperties {
     private int enrollmentOverdueHours = 48;
     private int statsDefaultDays = 30;
     private int statsMaxDays = 366;
+    /** Weekly sign-up cohorts shown in the retention table, and weeks followed after each sign-up week. */
+    private int cohortWeeks = 8;
 }

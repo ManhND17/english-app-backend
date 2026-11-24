@@ -3,9 +3,11 @@ package com.example.english_app.controller.admin;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.admin.AdminDashboardOverviewResponse;
 import com.example.english_app.dto.response.admin.AdminDashboardStatsResponse;
+import com.example.english_app.dto.response.admin.AdminEngagementResponse;
 import com.example.english_app.entity.enums.StatsGranularity;
 import com.example.english_app.service.admin.AdminDashboardService;
 import com.example.english_app.service.admin.AdminDashboardStatsService;
+import com.example.english_app.service.admin.AdminEngagementService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ public class AdminDashboardController {
 
     private final AdminDashboardService dashboardService;
     private final AdminDashboardStatsService statsService;
+    private final AdminEngagementService engagementService;
 
     @Operation(summary = "Tổng quan hệ thống hiện tại: người dùng, khóa học, gói cước, học liệu và việc cần xử lý",
             description = "Mọi con số được đếm trên toàn bộ dữ liệu; alerts xếp theo mức độ nghiêm trọng")
@@ -45,5 +48,15 @@ public class AdminDashboardController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) StatsGranularity granularity) {
         return ResponseEntity.ok(ApiResponse.success(statsService.stats(from, to, granularity)));
+    }
+
+    @Operation(summary = "Mức độ học và giữ chân học viên: DAU/WAU/MAU, thời gian học, phễu kích hoạt, cohort theo tuần",
+            description = "from/to mặc định 30 ngày gần nhất (tối đa 366 ngày). DAU/WAU/MAU và cohort tính đến ngày to; "
+                    + "phễu gồm học viên đăng ký trong khoảng; chuỗi ngày học là hiện tại")
+    @GetMapping("/engagement")
+    public ResponseEntity<ApiResponse<AdminEngagementResponse>> engagement(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(ApiResponse.success(engagementService.engagement(from, to)));
     }
 }
