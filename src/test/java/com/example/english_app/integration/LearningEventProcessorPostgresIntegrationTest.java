@@ -1,5 +1,7 @@
 package com.example.english_app.integration;
 
+import com.example.english_app.config.AdaptiveEloProperties;
+import com.example.english_app.config.AdaptiveKalmanProperties;
 import com.example.english_app.config.AdaptiveLearnerProperties;
 import com.example.english_app.config.AdaptiveStudyTimeProperties;
 import com.example.english_app.entity.enums.ReviewRating;
@@ -9,6 +11,7 @@ import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.service.adaptive.event.LearningEventOutboxService;
 import com.example.english_app.service.adaptive.learner.LearnerModelConsumer;
 import com.example.english_app.service.adaptive.learner.LearnerProfileService;
+import com.example.english_app.service.adaptive.learner.SkillMasteryModels;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.english_app.service.adaptive.event.LearningEventProcessor;
 import com.example.english_app.service.adaptive.event.LearningEventRouter;
@@ -45,7 +48,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import({LearningEventProcessor.class, LearningEventRouter.class, TodayPlanInvalidationConsumer.class,
         LearningEventQueueStore.class, LearningEventOutboxService.class, LearningActivityEvents.class,
         StudyTimeConsumer.class, AdaptiveStudyTimeProperties.class, LearnerModelConsumer.class,
-        LearnerProfileService.class, AdaptiveLearnerProperties.class,
+        LearnerProfileService.class, AdaptiveLearnerProperties.class, SkillMasteryModels.class,
+        AdaptiveEloProperties.class, AdaptiveKalmanProperties.class,
         LearningEventProcessorPostgresIntegrationTest.Json.class})
 @EnabledIfEnvironmentVariable(
         named = "ONBOARDING_TEST_JDBC_URL",

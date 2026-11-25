@@ -118,6 +118,8 @@ class ClassroomNotificationPostgresIntegrationTest {
     void reminderLookupsRun() {
         Long course = course("BASIC");
         enroll(course, active, "ACTIVE");
+        Long premium = course("PREMIUM");
+        enroll(premium, gone, "ACTIVE");
         Long due = assignment(course, NOW.plusHours(3));
         jdbc.update("INSERT INTO student_stats (student_id, total_xp, current_streak, longest_streak, streak_freeze_count, "
                 + "total_study_minutes, last_activity_date, updated_at) VALUES (?, 0, 5, 5, 0, 0, ?, now())",
@@ -130,8 +132,18 @@ class ClassroomNotificationPostgresIntegrationTest {
                 .extracting(stat -> stat.getStudent().getId()).contains(active);  // other tests' students may match too
         assertThat(stats.findByStudentIdIn(List.of(active, gone))).hasSize(1);
         assertThat(subscriptions.findActivePlans(List.of(active), SubscriptionStatus.ACTIVE, NOW)).isEmpty();
-        assertThat(courseStudents.findActiveWithoutPlan(PlanName.PREMIUM, List.of(PlanName.PREMIUM), NOW)).isEmpty();
-        assertThat(courseStudents.deactivateWithoutPlan(PlanName.PREMIUM, List.of(PlanName.PREMIUM), NOW, NOW)).isZero();
+        // Seeded demo enrollments may also lack a plan, so only this test's students are checked.
+        assertThat(courseStudents.findActiveWithoutPlan(PlanName.PREMIUM, List.of(PlanName.PREMIUM), NOW))
+                .extracting(enrollment -> enrollment.getStudent().getId()).contains(gone).doesNotContain(active);
+        assertThat(courseStudents.deactivateWithoutPlan(PlanName.PREMIUM, List.of(PlanName.PREMIUM), NOW, NOW))
+                .isPositive();
+        assertThat(enrollmentStatus(premium, gone)).isEqualTo("INACTIVE");
+        assertThat(enrollmentStatus(course, active)).isEqualTo("ACTIVE");
+    }
+
+    private String enrollmentStatus(Long course, Long student) {
+        return jdbc.queryForObject("SELECT status FROM class_students WHERE class_id = ? AND student_id = ?",
+                String.class, course, student);
     }
 
     private Long user(String role) {
