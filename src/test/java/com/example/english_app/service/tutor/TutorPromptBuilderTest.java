@@ -1,0 +1,76 @@
+package com.example.english_app.service.tutor;
+
+import com.example.english_app.entity.enums.Role;
+import com.example.english_app.repository.tutor.KbSourceType;
+import com.example.english_app.repository.tutor.RetrievedChunk;
+import com.example.english_app.service.tutor.TutorLlmClient.Request;
+import com.example.english_app.service.tutor.TutorLlmClient.Turn;
+import com.example.english_app.service.tutor.TutorPromptBuilder.AskContext;
+import com.example.english_app.service.tutor.port.LearnerDataPort.GrammarErrors;
+import com.example.english_app.service.tutor.port.LearnerDataPort.LearnerSnapshot;
+import com.example.english_app.service.tutor.port.LearnerDataPort.Mistake;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class TutorPromptBuilderTest {
+
+    private final TutorPromptBuilder builder = new TutorPromptBuilder();
+
+    private final LearnerSnapshot snapshot = new LearnerSnapshot("B1", 0.62, List.of(),
+            List.of(new GrammarErrors("PRESENT_PERFECT", "Thì hiện tại hoàn thành", 4, 10)),
+            List.of(new Mistake(345, "Since and for", "PRESENT_PERFECT", "I ___ here since 2020.", "am living",
+                    "have lived")),
+            Map.of("LEARNING", 5), 2, List.of(), List.of());
+
+    private final List<RetrievedChunk> sources = List.of(new RetrievedChunk(1, KbSourceType.MATERIAL, 9, 41, 9L, 7L,
+            "Unit 3.pdf", 4, 5, null, null, "Present perfect with since and for", 0.03));
+
+    @Test
+    void aStudentsQuestionCarriesTheirOwnMistakes() {
+        Request request = builder.ask(context(Role.STUDENT, snapshot), "Vì sao tôi hay sai since/for?");
+
+        String question = request.contents().getLast().text();
+        assertThat(question).contains("DỮ LIỆU HỌC CỦA BẠN", "Bài luyện #345", "am living", "have lived");
+        assertThat(request.system()).contains("trình độ hiện tại B1");
+    }
+
+    @Test
+    void teachersAndAdministratorsNeverGetLearnerData() {
+        for (Role role : List.of(Role.TEACHER, Role.ADMIN)) {
+            Request request = builder.ask(context(role, snapshot), "Học viên A hay sai gì?");
+
+            assertThat(request.contents().getLast().text()).as(role.name())
+                    .doesNotContain("DỮ LIỆU HỌC CỦA BẠN", "am living");
+            assertThat(request.system()).as(role.name()).contains("dashboard");
+        }
+    }
+
+    @Test
+    void sourcesAreNumberedWithTheirPages() {
+        Request request = builder.ask(context(Role.TEACHER, null), "Slide 4 nói gì?");
+
+        assertThat(request.contents().getLast().text())
+                .contains("[1] (Tài liệu khóa học #41 «Unit 3.pdf» · trang 4–5)");
+    }
+
+    @Test
+    void historyAlternatesBetweenUserAndModel() {
+        List<Turn> merged = TutorPromptBuilder.mergeSameRole(List.of(
+                new Turn(true, "orphan answer"),
+                new Turn(false, "q1"),
+                new Turn(false, "q2"),
+                new Turn(true, ""),
+                new Turn(true, "a2")));
+
+        assertThat(merged).extracting(Turn::fromModel).containsExactly(false, true);
+        assertThat(merged.getFirst().text()).isEqualTo("q1\n\nq2");
+    }
+
+    private AskContext context(Role role, LearnerSnapshot learner) {
+        return new AskContext(new TutorUser(5, role), learner, null, false, null, List.of(), sources);
+    }
+}
