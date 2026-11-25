@@ -6,6 +6,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -35,6 +37,7 @@ import org.springframework.stereotype.Component;
 public class TextExtractor {
 
     static final int PAGE_CHARS = 3000;
+    private static final Pattern PAGE_MARK = Pattern.compile("\\[\\[page (\\d+)]]\\n?");
 
     public record Page(int number, String text) {
     }
@@ -53,6 +56,27 @@ public class TextExtractor {
             }
             return text.toString();
         }
+    }
+
+    /** The pages of a text written by {@link Extracted#marked()}. */
+    public static List<Page> pagesOf(String marked) {
+        List<Page> pages = new ArrayList<>();
+        Matcher matcher = PAGE_MARK.matcher(marked);
+        int number = -1;
+        int textStart = 0;
+        while (matcher.find()) {
+            if (number >= 0) {
+                pages.add(new Page(number, marked.substring(textStart, matcher.start()).strip()));
+            }
+            number = Integer.parseInt(matcher.group(1));
+            textStart = matcher.end();
+        }
+        if (number >= 0) {
+            pages.add(new Page(number, marked.substring(textStart).strip()));
+        } else if (!marked.isBlank()) {
+            pages.add(new Page(1, marked.strip()));
+        }
+        return pages;
     }
 
     public Extracted extract(TutorFileType type, byte[] bytes, int maxPages, int maxChars) throws IOException {

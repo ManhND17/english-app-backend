@@ -121,7 +121,11 @@ public class DocumentProcessor {
         byte[] bytes = bytes(document);
         String hash = TutorText.sha256(bytes);
         if (hash.equals(document.getFileHash()) && document.getExtractedText() != null) {
-            chunks.retitleDocument(document.getId(), TutorText.shorten(document.getTitle(), 300));
+            if (chunks.embeddedWithCurrentModel(document.getId())) {
+                chunks.retitleDocument(document.getId(), TutorText.shorten(document.getTitle(), 300));
+            } else {
+                writeChunks(document, TextExtractor.pagesOf(document.getExtractedText()));
+            }
             finish(document.getId(), TutorDocumentStatus.READY, null, null);
             return;
         }
@@ -134,8 +138,36 @@ public class DocumentProcessor {
             finish(document.getId(), TutorDocumentStatus.NO_TEXT, null, result);
             return;
         }
-        List<Piece> pieces = DocumentChunker.chunk(extracted.pages(), limits.getChunkChars(),
-                limits.getChunkOverlapChars());
+        writeChunks(document, extracted.pages());
+        finish(document.getId(), TutorDocumentStatus.READY, null, result);
+    }
+
+    /**
+     * Embeds READY documents whose chunks were written by another embedding model, from the text kept in
+     * kb_document: no file is downloaded again, and attachments work although their bytes are gone.
+     */
+    public void reembedOtherModel() {
+        for (Long documentId : chunks.documentsWithOtherModel()) {
+            submit(() -> reembed(documentId));
+        }
+    }
+
+    private void reembed(long documentId) {
+        TutorDocument document = documents.findById(documentId).orElse(null);
+        if (document == null || document.getStatus() != TutorDocumentStatus.READY
+                || document.getExtractedText() == null || chunks.embeddedWithCurrentModel(documentId)) {
+            return;
+        }
+        try {
+            writeChunks(document, TextExtractor.pagesOf(document.getExtractedText()));
+        } catch (RuntimeException e) {
+            log.warn("Re-embedding tutor document failed: documentId={}", documentId, e);
+        }
+    }
+
+    private void writeChunks(TutorDocument document, List<TextExtractor.Page> pages) {
+        TutorProperties.Document limits = properties.getDocument();
+        List<Piece> pieces = DocumentChunker.chunk(pages, limits.getChunkChars(), limits.getChunkOverlapChars());
         List<float[]> vectors = embeddings.embedDocuments(pieces.stream()
                 .map(piece -> document.getTitle() + "\n" + piece.text()).toList());
         List<KbChunk> embedded = new ArrayList<>(pieces.size());
@@ -148,7 +180,6 @@ public class DocumentProcessor {
                     piece.pageTo(), null, null, piece.text(), TutorText.sha256(piece.text()), vectors.get(i)));
         }
         chunks.replaceDocument(document.getId(), embedded);
-        finish(document.getId(), TutorDocumentStatus.READY, null, result);
     }
 
     private byte[] bytes(TutorDocument document) {
