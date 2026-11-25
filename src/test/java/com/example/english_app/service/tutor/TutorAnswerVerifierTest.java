@@ -2,23 +2,21 @@ package com.example.english_app.service.tutor;
 
 import com.example.english_app.repository.tutor.KbSourceType;
 import com.example.english_app.repository.tutor.RetrievedChunk;
+import com.example.english_app.service.tutor.port.LearnerDataPort.HardWord;
+import com.example.english_app.service.tutor.port.LearnerDataPort.LearnerSnapshot;
+import com.example.english_app.service.tutor.port.LearnerDataPort.Mistake;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class TutorAnswerVerifierTest {
 
-    private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final TutorAnswerVerifier verifier = new TutorAnswerVerifier(jdbc, new ObjectMapper());
+    private final TutorAnswerVerifier verifier = new TutorAnswerVerifier(new ObjectMapper());
 
     private final List<RetrievedChunk> sources = List.of(
             chunk(KbSourceType.GRAMMAR_POINT, 12, null, null),
@@ -49,7 +47,6 @@ class TutorAnswerVerifierTest {
 
     @Test
     void actionsWithInventedIdsAreDropped() {
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(999L))).thenReturn(0);
         String raw = "Ok.\n<action type=\"OPEN_EXERCISE\" id=\"345\">Luyện tập</action>"
                 + "<action type=\"OPEN_EXERCISE\" id=\"999\">Bịa</action>"
                 + "<action type=\"OPEN_MATERIAL\" id=\"41\" page=\"4\">Mở trang 4</action>"
@@ -65,15 +62,36 @@ class TutorAnswerVerifierTest {
     }
 
     @Test
+    void aCitationNumberTakenForAnIdOpensNothing() {
+        // The model cited the conditional as [3] and then wrote id="3"; grammar point 3 exists but was not given.
+        String raw = "Câu điều kiện loại 2 [3].\n<action type=\"OPEN_GRAMMAR\" id=\"3\">Câu điều kiện loại 2</action>";
+
+        assertThat(verifier.verify(raw, sources, null).actions()).isEmpty();
+    }
+
+    @Test
+    void theLearnersOwnExercisesAndWordsMayBeOpened() {
+        LearnerSnapshot snapshot = new LearnerSnapshot("B1", 0.5, List.of(), List.of(),
+                List.of(new Mistake(6, "Present perfect: experiences", "PRESENT_PERFECT", "q", "has went", "has gone")),
+                Map.of(), 0, List.of(new HardWord(77, "routine", 3)), List.of());
+        String raw = "<action type=\"OPEN_EXERCISE\" id=\"6\">Làm lại bài</action>"
+                + "<action type=\"OPEN_VOCABULARY\" id=\"77\">Ôn từ routine</action>";
+
+        assertThat(verifier.verify(raw, List.of(), snapshot).actions())
+                .extracting(node -> node.get("id").asLong()).containsExactly(6L, 77L);
+    }
+
+    @Test
     void atMostThreeActionsAreKept() {
-        when(jdbc.queryForObject(anyString(), eq(Integer.class), eq(77L))).thenReturn(1);
+        List<RetrievedChunk> withWord = List.of(sources.get(0), sources.get(1), sources.get(2),
+                chunk(KbSourceType.VOCABULARY, 77, null, null));
         String raw = "<action type=\"OPEN_GRAMMAR\" id=\"12\">a</action>"
                 + "<action type=\"OPEN_GRAMMAR\" id=\"12\">duplicate</action>"
                 + "<action type=\"OPEN_EXERCISE\" id=\"345\">b</action>"
                 + "<action type=\"OPEN_MATERIAL\" id=\"41\">c</action>"
                 + "<action type=\"OPEN_VOCABULARY\" id=\"77\">d</action>";
 
-        ArrayNode actions = verifier.verify(raw, sources, null).actions();
+        ArrayNode actions = verifier.verify(raw, withWord, null).actions();
 
         assertThat(actions).extracting(node -> node.get("id").asLong()).containsExactly(12L, 345L, 41L);
     }

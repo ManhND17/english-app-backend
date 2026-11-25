@@ -87,10 +87,10 @@ public class TutorPromptBuilder {
 
     static String sourceLabel(RetrievedChunk chunk) {
         return switch (chunk.sourceType()) {
-            case GRAMMAR_POINT -> "Ngữ pháp #" + chunk.refId() + level(chunk);
-            case EXERCISE_ITEM -> "Bài luyện #" + chunk.refId() + level(chunk);
-            case VOCABULARY -> "Từ vựng #" + chunk.refId() + level(chunk);
-            case MATERIAL -> "Tài liệu khóa học #" + chunk.refId() + " «" + chunk.title() + "»" + pages(chunk);
+            case GRAMMAR_POINT -> "Ngữ pháp id=" + chunk.refId() + level(chunk);
+            case EXERCISE_ITEM -> "Bài luyện id=" + chunk.refId() + level(chunk);
+            case VOCABULARY -> "Từ vựng id=" + chunk.refId() + level(chunk);
+            case MATERIAL -> "Tài liệu khóa học id=" + chunk.refId() + " «" + chunk.title() + "»" + pages(chunk);
             case ATTACHMENT -> "File đính kèm «" + chunk.title() + "»" + pages(chunk);
         };
     }
@@ -138,7 +138,7 @@ public class TutorPromptBuilder {
         }
         if (!s.recentMistakes().isEmpty()) {
             text.append("- Câu làm sai gần đây:\n");
-            s.recentMistakes().forEach(mistake -> text.append("  * Bài luyện #").append(mistake.exerciseId())
+            s.recentMistakes().forEach(mistake -> text.append("  * Bài luyện id=").append(mistake.exerciseId())
                     .append(" «").append(mistake.exerciseTitle()).append('»')
                     .append(mistake.grammarCode() == null ? "" : " (" + mistake.grammarCode() + ")")
                     .append(": ").append(mistake.question())
@@ -152,7 +152,7 @@ public class TutorPromptBuilder {
         }
         if (!s.hardestWords().isEmpty()) {
             text.append("- Từ hay sai: ").append(s.hardestWords().stream()
-                    .map(word -> "Từ vựng #" + word.vocabularyId() + " \"" + word.word() + "\" (sai "
+                    .map(word -> "Từ vựng id=" + word.vocabularyId() + " \"" + word.word() + "\" (sai "
                             + word.incorrectCount() + " lần)")
                     .collect(Collectors.joining(", "))).append('\n');
         }

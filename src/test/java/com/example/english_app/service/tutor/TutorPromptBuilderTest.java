@@ -34,7 +34,7 @@ class TutorPromptBuilderTest {
         Request request = builder.ask(context(Role.STUDENT, snapshot), "Vì sao tôi hay sai since/for?");
 
         String question = request.contents().getLast().text();
-        assertThat(question).contains("DỮ LIỆU HỌC CỦA BẠN", "Bài luyện #345", "am living", "have lived");
+        assertThat(question).contains("DỮ LIỆU HỌC CỦA BẠN", "Bài luyện id=345", "am living", "have lived");
         assertThat(request.system()).contains("trình độ hiện tại B1");
     }
 
@@ -54,7 +54,7 @@ class TutorPromptBuilderTest {
         Request request = builder.ask(context(Role.TEACHER, null), "Slide 4 nói gì?");
 
         assertThat(request.contents().getLast().text())
-                .contains("[1] (Tài liệu khóa học #41 «Unit 3.pdf» · trang 4–5)");
+                .contains("[1] (Tài liệu khóa học id=41 «Unit 3.pdf» · trang 4–5)");
     }
 
     @Test
