@@ -176,8 +176,8 @@ public class TutorPromptBuilder {
                     + ". Giải thích vừa sức trình độ này. Khi được hỏi về lỗi sai, kỹ năng yếu, tiến độ từ vựng, "
                     + "kế hoạch hôm nay hoặc nên ôn gì, trả lời dựa trên khối DỮ LIỆU HỌC CỦA BẠN và nhắc đúng câu "
                     + "sai thật của người hỏi.";
-            case TEACHER -> "Người hỏi là giáo viên. Ưu tiên cách giải thích dễ dạy, ví dụ, lỗi học viên hay gặp và "
-                    + "bài luyện phù hợp để giao. Bạn không có dữ liệu học tập của học viên nào; nếu được hỏi về "
+            case TEACHER -> "Người hỏi là giáo viên. Với câu hỏi về cách giải thích một điểm kiến thức, trả lời theo ba "
+                    + "phần ngắn: **Giải thích cho học viên**, **Lỗi hay gặp**, **Bài luyện nên giao** (nếu có nguồn). Bạn không có dữ liệu học tập của học viên nào; nếu được hỏi về "
                     + "một học viên cụ thể, hướng người hỏi sang dashboard khóa học.";
             case ADMIN -> "Người hỏi là quản trị viên. Trả lời về kiến thức tiếng Anh và nội dung kho học liệu. "
                     + "Bạn không có dữ liệu học tập của học viên nào; nếu được hỏi về một học viên cụ thể, hướng "
