@@ -1,5 +1,6 @@
 package com.example.english_app.service.adaptive.learner;
 
+import com.example.english_app.config.AdaptiveAssessmentProperties;
 import com.example.english_app.config.AdaptiveEloProperties;
 import com.example.english_app.config.AdaptiveKalmanProperties;
 import com.example.english_app.config.AdaptiveLearnerProperties;
@@ -75,7 +76,8 @@ class LearnerProfileServiceTest {
     void setUp() {
         SkillMasteryModels models = new SkillMasteryModels(knowledgeRepository, difficultyRepository,
                 answerRepository, grammarPointRepository, vocabularyProgressRepository,
-                new AdaptiveEloProperties(), new AdaptiveKalmanProperties());
+                new AdaptiveEloProperties(), new AdaptiveKalmanProperties(),
+                new AdaptiveAssessmentProperties());
         service = new LearnerProfileService(profileRepository, skillRepository, onboardingRepository,
                 new AdaptiveLearnerProperties(), models);
         Map<String, KnowledgeState> abilities = new HashMap<>();

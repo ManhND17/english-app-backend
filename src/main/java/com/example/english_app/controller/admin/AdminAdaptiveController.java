@@ -3,10 +3,13 @@ package com.example.english_app.controller.admin;
 import com.example.english_app.dto.request.adaptive.AhpRequest;
 import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.AhpResponse;
+import com.example.english_app.dto.response.adaptive.evaluation.CatSimulationResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ModelEvaluationResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.RecommendationMetricsResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ReviewCalibrationResponse;
+import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.service.adaptive.evaluation.AdaptiveEvaluationService;
+import com.example.english_app.service.assessment.cat.CatSimulationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -32,6 +35,7 @@ import java.time.LocalDate;
 public class AdminAdaptiveController {
 
     private final AdaptiveEvaluationService evaluationService;
+    private final CatSimulationService catSimulationService;
 
     @Operation(summary = "Đánh giá mô hình Elo và Kalman",
             description = "80% lịch sử cũ để cập nhật mô hình, 20% mới nhất để kiểm tra dự đoán. Trả log-loss, AUC, "
@@ -71,5 +75,17 @@ public class AdminAdaptiveController {
     @PostMapping("/ahp")
     public ResponseEntity<ApiResponse<AhpResponse>> ahp(@Valid @RequestBody AhpRequest request) {
         return ResponseEntity.ok(ApiResponse.success(evaluationService.ahp(request)));
+    }
+
+    @Operation(summary = "Mô phỏng bài kiểm tra thích ứng: staircase so với Bayes",
+            description = "Học viên ảo có năng lực thật đã biết làm bài trên ngân hàng câu hỏi thật, cùng số câu. "
+                    + "So sai số năng lực, tỉ lệ đúng bậc CEFR, độ phủ khoảng 90%, thời gian chọn câu; có kịch bản đoán "
+                    + "đáp án và độ khó gắn sai. Kết quả mô phỏng không phải bằng chứng hiệu quả học thật.")
+    @GetMapping("/cat-simulation")
+    public ResponseEntity<ApiResponse<CatSimulationResponse>> catSimulation(
+            @RequestParam(defaultValue = "PLACEMENT") TestPurpose purpose,
+            @RequestParam(defaultValue = "500") int learners,
+            @RequestParam(defaultValue = "42") long seed) {
+        return ResponseEntity.ok(ApiResponse.success(catSimulationService.simulate(purpose, learners, seed)));
     }
 }

@@ -1,5 +1,6 @@
 package com.example.english_app.entity.onboarding;
 
+import java.math.BigDecimal;
 import com.example.english_app.entity.question.Question;
 import jakarta.persistence.*;
 import lombok.*;
@@ -61,4 +62,8 @@ public class PlacementTestAnswer {
 
     @Column(name = "answered_at", nullable = false)
     private LocalDateTime answeredAt;
+
+    /** Difficulty the answer was scored with (Bayesian sessions), so the posterior is rebuilt as it was. */
+    @Column(name = "item_difficulty", precision = 7, scale = 2)
+    private BigDecimal itemDifficulty;
 }

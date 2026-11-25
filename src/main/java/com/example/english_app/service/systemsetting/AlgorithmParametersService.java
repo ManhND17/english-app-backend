@@ -1,5 +1,6 @@
 package com.example.english_app.service.systemsetting;
 
+import com.example.english_app.config.AdaptiveAssessmentProperties;
 import com.example.english_app.config.AdaptiveEloProperties;
 import com.example.english_app.config.AdaptiveFsrsProperties;
 import com.example.english_app.config.AdaptiveKalmanProperties;
@@ -40,6 +41,7 @@ public class AlgorithmParametersService {
     private final AdaptiveReviewProperties reviewProperties;
     private final AdaptiveEloProperties eloProperties;
     private final AdaptiveKalmanProperties kalmanProperties;
+    private final AdaptiveAssessmentProperties assessmentProperties;
     private final CatSessionService catSessionService;
 
     public AlgorithmParametersResponse parameters() {
@@ -64,9 +66,13 @@ public class AlgorithmParametersService {
     }
 
     private Placement placement() {
+        AdaptiveAssessmentProperties cat = assessmentProperties;
+        int gridPoints = (int) Math.floor((cat.getGridMax() - cat.getGridMin()) / cat.getGridStep() + 1e-9) + 1;
         return new Placement(List.of(CatScoreCalculator.SKILL_BLUEPRINT), Arrays.asList(CefrLevel.values()),
                 CatScoreCalculator.START_LEVEL, catSessionService.maxQuestions(TestPurpose.PLACEMENT),
-                catSessionService.maxQuestions(TestPurpose.FINAL));
+                catSessionService.maxQuestions(TestPurpose.FINAL), cat.version(),
+                List.copyOf(CatScoreCalculator.IRT_SKILLS), cat.getPriorMean(), cat.getPriorSd(), cat.getGridMin(),
+                cat.getGridMax(), cat.getGridStep(), gridPoints);
     }
 
     private Learner learner() {

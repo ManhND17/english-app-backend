@@ -92,6 +92,18 @@ server:
   port: ${PORT:8080}
   forward-headers-strategy: framework
 
+# Adaptive placement and final test (docs/adaptive_learning/v2/adaptive_testing_v2_plan.md). Only new sessions use a
+# changed model; STAIRCASE is the previous rule, kept for rollback.
+assessment:
+  cat:
+    model: ${ASSESSMENT_CAT_MODEL:BAYES_1PL}
+    prior-mean: ${ASSESSMENT_CAT_PRIOR_MEAN:950}
+    prior-sd: ${ASSESSMENT_CAT_PRIOR_SD:300}
+    grid-min: ${ASSESSMENT_CAT_GRID_MIN:300}
+    grid-max: ${ASSESSMENT_CAT_GRID_MAX:2060}
+    grid-step: ${ASSESSMENT_CAT_GRID_STEP:8}
+    boundary-warn-mass: ${ASSESSMENT_CAT_BOUNDARY_WARN_MASS:0.01}
+
 final-test:
   max-questions: ${FINAL_TEST_MAX_QUESTIONS:25}
   reminder-after-days: ${FINAL_TEST_REMINDER_AFTER_DAYS:3}

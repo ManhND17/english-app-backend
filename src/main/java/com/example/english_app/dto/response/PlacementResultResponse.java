@@ -35,8 +35,19 @@ public class PlacementResultResponse {
     @AllArgsConstructor
     public static class SkillResult {
         private String cefr;
+        /** Bayesian test: position on the CEFR scale (0-100); staircase: share of right answers. */
         private Short score;
+        /** Bayesian test only (not pronunciation): ability on the Elo scale (A1 = 800 ... C2 = 1550). */
+        private Double ability;
+        /** Uncertainty of {@code ability}; about 1.6 x this either side covers the true ability 90% of the time. */
+        private Double posteriorSd;
+        /** Probability of each CEFR level for this skill. */
+        private Map<String, Double> cefrProbabilities;
+        private Integer answeredCount;
     }
+
+    /** {@code BAYES_1PL_V1} or {@code STAIRCASE}; null for older results. */
+    private String assessmentModel;
 
     private String message;
     private String cefrDescription;

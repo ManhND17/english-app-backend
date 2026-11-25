@@ -1,5 +1,6 @@
 package com.example.english_app.service.systemsetting;
 
+import com.example.english_app.config.AdaptiveAssessmentProperties;
 import com.example.english_app.config.AdaptiveEloProperties;
 import com.example.english_app.config.AdaptiveFsrsProperties;
 import com.example.english_app.config.AdaptiveKalmanProperties;
@@ -27,7 +28,8 @@ class AlgorithmParametersServiceTest {
     private final CatSessionService cat = mock(CatSessionService.class);
     private final AdaptiveEloProperties elo = new AdaptiveEloProperties();
     private final AlgorithmParametersService service = new AlgorithmParametersService(learner, recommendation,
-            new AdaptiveFsrsProperties(), new AdaptiveReviewProperties(), elo, new AdaptiveKalmanProperties(), cat);
+            new AdaptiveFsrsProperties(), new AdaptiveReviewProperties(), elo, new AdaptiveKalmanProperties(),
+            new AdaptiveAssessmentProperties(), cat);
 
     AlgorithmParametersServiceTest() {
         when(cat.maxQuestions(TestPurpose.PLACEMENT)).thenReturn(25);
@@ -57,6 +59,9 @@ class AlgorithmParametersServiceTest {
         assertThat(placement.levels()).containsExactly(CefrLevel.values());
         assertThat(placement.placementQuestions()).isEqualTo(25);
         assertThat(placement.finalTestQuestions()).isEqualTo(40);
+        assertThat(placement.model()).isEqualTo("BAYES_1PL_V1");
+        assertThat(placement.gridPoints()).isEqualTo(221);
+        assertThat(placement.irtSkills()).doesNotContain(Skill.PRONUNCIATION);
     }
 
     @Test

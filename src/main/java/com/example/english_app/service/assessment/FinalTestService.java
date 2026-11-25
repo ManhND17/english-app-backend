@@ -1,5 +1,7 @@
 package com.example.english_app.service.assessment;
 
+import com.example.english_app.service.assessment.cat.AbilityJson;
+import com.example.english_app.config.AdaptiveAssessmentProperties;
 import com.example.english_app.dto.request.PlacementAnswerRequest;
 import com.example.english_app.dto.request.adaptive.LearningEventRequest;
 import com.example.english_app.dto.response.PlacementQuestionResponse;
@@ -149,17 +151,25 @@ public class FinalTestService {
         SessionScore score = catSessionService.scoreSession(session, answers);
         session.setIsCompleted(true);
         session.setCurrentQuestionId(null);
+        if (!score.abilities().isEmpty()) {
+            session.setSkillEstimates(AbilityJson.toJson(objectMapper, score.abilities()));
+        }
         sessionRepository.save(session);
 
         CourseAssessment assessment = savePendingAssessment(userId, roadmapVersion, session.getId(), score);
-        publishFinalTestCompleted(userId, roadmapVersion, session.getId(), assessment, score);
+        publishFinalTestCompleted(userId, roadmapVersion, session.getId(), assessment, score,
+                (int) answers.stream().filter(answer -> answer.getQuestion() != null
+                        && answer.getQuestion().getSkill() == Skill.PRONUNCIATION).count());
 
         List<FinalTestCompleteResponse.SkillResult> skillResults = new ArrayList<>(Skill.values().length);
         for (Skill skill : Skill.values()) {
+            CatScoreCalculator.AbilityEstimate ability = score.ability(skill);
             skillResults.add(FinalTestCompleteResponse.SkillResult.builder()
                     .skill(skill.name())
                     .cefr(score.skillCefrs().get(skill).name())
                     .score(score.score(skill))
+                    .ability(ability == null ? null : Math.round(ability.ability() * 10) / 10.0)
+                    .posteriorSd(ability == null ? null : Math.round(ability.sd() * 10) / 10.0)
                     .build());
         }
 
@@ -167,6 +177,8 @@ public class FinalTestService {
                 .assessmentId(assessment.getId())
                 .overallCefr(score.overall().name())
                 .skills(skillResults)
+                .assessmentModel(score.modelVersion() == null ? AdaptiveAssessmentProperties.STAIRCASE_VERSION
+                        : score.modelVersion())
                 .build();
     }
 
@@ -294,13 +306,19 @@ public class FinalTestService {
             int roadmapVersion,
             Long sessionId,
             CourseAssessment assessment,
-            SessionScore score) {
+            SessionScore score,
+            int pronunciationAnswers) {
         ObjectNode skills = objectMapper.createObjectNode();
         for (Skill skill : Skill.values()) {
             ObjectNode value = objectMapper.createObjectNode().put("score", score.score(skill));
             CefrLevel cefr = score.skillCefrs().get(skill);
             if (cefr != null) {
                 value.put("cefr", cefr.name());
+            }
+            if (score.ability(skill) != null) {
+                AbilityJson.putInto(value, score.ability(skill));
+            } else if (skill == Skill.PRONUNCIATION && pronunciationAnswers > 0) {
+                value.put("answered", pronunciationAnswers);
             }
             skills.set(skill.name(), value);
         }

@@ -97,6 +97,10 @@ public class LearnerProfileService {
             if (skill == LearnerSkill.SPEAKING) continue;
             JsonNode node = skills.path(skill.name());
             if (!node.isObject() || !node.path("score").canConvertToInt()) continue;
+            if (node.path("ability").isNumber()) {
+                applyAbility(event.getStudentId(), skill, node, confidence, event.getOccurredAt());
+                continue;
+            }
             applyAssessmentSkill(
                     event.getStudentId(),
                     skill,
@@ -105,6 +109,14 @@ public class LearnerProfileService {
                     confidence,
                     overwritePracticed,
                     event.getOccurredAt());
+            if (skill == LearnerSkill.PRONUNCIATION && node.path("answered").canConvertToInt()) {
+                skillRepository.findByStudentIdAndSkill(event.getStudentId(), skill).ifPresent(state -> {
+                    if (state.getSource() != LearnerEvidenceSource.PRACTICE) {
+                        models.seedKalman(state, node.path("answered").intValue());
+                        skillRepository.save(state);
+                    }
+                });
+            }
         }
         recalculateOverall(profile);
     }
@@ -219,6 +231,35 @@ public class LearnerProfileService {
             state.setConfidence(decimal(resolvedConfidence, 3));
             state.setEvidenceWeight(scaled(resolvedWeight, 3));
             state.setTrend(MasteryTrend.STABLE);
+        }
+        state.setUpdatedAt(LocalDateTime.now());
+        skillRepository.save(state);
+    }
+
+    /**
+     * A skill scored by the Bayesian test (adaptive testing v2). Mastery is the chance of answering right at the
+     * skill's level, computed from the ability, never the share of right answers (an adaptive test keeps that near
+     * 50% for everyone); confidence comes from the posterior SD. A skill already learnt through practice keeps its
+     * mastery and Elo ability and only takes the new CEFR level, so the same evidence is not counted twice.
+     */
+    private void applyAbility(Long studentId, LearnerSkill skill, JsonNode node, double maxConfidence,
+                              LocalDateTime occurredAt) {
+        LearnerSkillState state = skillRepository.findByStudentIdAndSkill(studentId, skill)
+                .orElseGet(() -> newSkillState(studentId, skill, occurredAt));
+        CefrLevel cefr = parseCefr(node.path("cefr").asText(null));
+        state.setCefrLevel(cefr);
+        if (state.getSource() != LearnerEvidenceSource.PRACTICE) {
+            double ability = node.path("ability").asDouble();
+            double mastery = models.assessmentMastery(ability, cefr);
+            double confidence = Math.min(maxConfidence, models.assessmentConfidence(node.path("sd").asDouble()));
+            state.setSource(LearnerEvidenceSource.PLACEMENT);
+            state.setEvidenceCount(0);
+            state.setMastery(decimal(mastery, 2));
+            state.setRecentScore(decimal(mastery, 2));
+            state.setConfidence(decimal(confidence, 3));
+            state.setEvidenceWeight(scaled(evidenceWeightForConfidence(confidence), 3));
+            state.setTrend(MasteryTrend.STABLE);
+            models.seedSkillAbility(studentId, skill, ability, node.path("answered").asInt(0), occurredAt);
         }
         state.setUpdatedAt(LocalDateTime.now());
         skillRepository.save(state);
