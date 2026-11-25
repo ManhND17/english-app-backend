@@ -1,5 +1,6 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.service.assessment.cat.AbilityJson;
 import com.example.english_app.dto.request.PlacementAnswerRequest;
 import com.example.english_app.dto.request.adaptive.LearningEventRequest;
 import com.example.english_app.dto.response.PlacementPronunciationAnswerResponse;
@@ -226,11 +227,15 @@ public class PlacementTestService {
         }
 
         List<PlacementTestAnswer> answers = Collections.emptyList();
+        Map<Skill, CatScoreCalculator.AbilityEstimate> abilities = Map.of();
+        String modelVersion = null;
         if (!Boolean.TRUE.equals(onboarding.getIsPlacementSkipped())) {
             PlacementTestSession session = sessionRepository
                     .findTopByStudentIdAndPurposeOrderByStartedAtDesc(userId, TestPurpose.PLACEMENT)
                     .orElseThrow(ErrorCode.PLACEMENT_TEST_NOT_FOUND::toException);
             answers = catSessionService.getSessionAnswers(session.getId());
+            abilities = AbilityJson.fromJson(session.getSkillEstimates());
+            modelVersion = session.getModelVersion();
         }
 
         SkillScores scores = SkillScores.builder()
@@ -260,7 +265,9 @@ public class PlacementTestService {
                 answers,
                 onboarding.getRoadmapJson(),
                 onboarding.getRoadmapJson() != null,
-                Boolean.TRUE.equals(onboarding.getIsPlacementSkipped()));
+                Boolean.TRUE.equals(onboarding.getIsPlacementSkipped()),
+                abilities,
+                modelVersion);
     }
 
     private PlacementResultResponse completeTestInternal(PlacementTestSession session, Long userId) {
@@ -277,11 +284,14 @@ public class PlacementTestService {
                 .orElseThrow(ErrorCode.GOAL_SURVEY_REQUIRED::toException);
         requireGoalSurvey(onboarding);
 
+        SessionScore result = catSessionService.scoreSession(session, answers);
         session.setIsCompleted(true);
         session.setCurrentQuestionId(null);
+        if (!result.abilities().isEmpty()) {
+            session.setSkillEstimates(AbilityJson.toJson(objectMapper, result.abilities()));
+        }
         sessionRepository.save(session);
 
-        SessionScore result = catSessionService.scoreSession(session, answers);
         SkillScores scores = result.scores();
         Map<Skill, CefrLevel> skillCefrs = result.skillCefrs();
         CefrLevel finalLevel = result.overall();
@@ -302,12 +312,19 @@ public class PlacementTestService {
 
         onboarding.setPlacementCompletedAt(LocalDateTime.now());
         queueRoadmapGeneration(onboarding, userId, finalLevel);
-        publishPlacementCompleted(onboarding, session.getId());
+        publishPlacementCompleted(onboarding, session.getId(), result.abilities(), pronunciationAnswers(answers));
 
         log.info("Placement test completed for user {}. Overall CEFR: {}, Skill CEFRs: {}",
                 userId, finalLevel, skillCefrs);
 
-        return resultFactory.buildResponse(finalLevel, skillCefrs, scores, answers, null, false);
+        return resultFactory.buildResponse(finalLevel, skillCefrs, scores, answers, null, false, false,
+                result.abilities(), result.modelVersion());
+    }
+
+    private static int pronunciationAnswers(List<PlacementTestAnswer> answers) {
+        return (int) answers.stream()
+                .filter(answer -> answer.getQuestion() != null && answer.getQuestion().getSkill() == Skill.PRONUNCIATION)
+                .count();
     }
 
     private PlacementQuestionResponse startNewSession(Long userId) {
@@ -342,6 +359,13 @@ public class PlacementTestService {
     }
 
     private void publishPlacementCompleted(StudentOnboarding onboarding, Long sessionId) {
+        publishPlacementCompleted(onboarding, sessionId, Map.of(), 0);
+    }
+
+    /** Bayesian sessions add each skill's ability, SD and answer count, so the learner model can start from them. */
+    private void publishPlacementCompleted(StudentOnboarding onboarding, Long sessionId,
+                                           Map<Skill, CatScoreCalculator.AbilityEstimate> abilities,
+                                           int pronunciationAnswers) {
         ObjectNode skills = objectMapper.createObjectNode();
         addPlacementSkill(skills, "VOCABULARY",
                 onboarding.getPlacementVocabScore(), onboarding.getPlacementVocabCefr());
@@ -353,6 +377,13 @@ public class PlacementTestService {
                 onboarding.getPlacementListeningScore(), onboarding.getPlacementListeningCefr());
         addPlacementSkill(skills, "PRONUNCIATION",
                 onboarding.getPlacementPronunciationScore(), onboarding.getPlacementPronunciationCefr());
+
+        abilities.forEach((skill, estimate) -> {
+            if (skills.get(skill.name()) instanceof ObjectNode node) AbilityJson.putInto(node, estimate);
+        });
+        if (pronunciationAnswers > 0 && skills.get("PRONUNCIATION") instanceof ObjectNode node) {
+            node.put("answered", pronunciationAnswers);
+        }
 
         ObjectNode payload = objectMapper.createObjectNode()
                 .put("overallCefr", onboarding.getPlacementCefrLevel().name())

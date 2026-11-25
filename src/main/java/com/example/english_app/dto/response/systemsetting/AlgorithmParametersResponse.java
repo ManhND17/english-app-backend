@@ -37,12 +37,24 @@ public record AlgorithmParametersResponse(Fsrs fsrs, VocabularyReview vocabulary
     }
 
     /** Adaptive placement and final test (CAT). */
+    /**
+     * Adaptive placement and final test. {@code model}: BAYES_1PL_V1 (IRT 1PL, EAP, MEPV on an ability grid) or
+     * STAIRCASE (±1 level per answer, starting at {@code startLevel}); pronunciation always keeps the staircase.
+     */
     public record Placement(
             List<Skill> skillOrder,
             List<CefrLevel> levels,
             CefrLevel startLevel,
             int placementQuestions,
-            int finalTestQuestions) {
+            int finalTestQuestions,
+            String model,
+            List<Skill> irtSkills,
+            double priorMean,
+            double priorSd,
+            double gridMin,
+            double gridMax,
+            double gridStep,
+            int gridPoints) {
     }
 
     /**

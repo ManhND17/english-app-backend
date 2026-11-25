@@ -117,6 +117,40 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
             @Param("skill") String skill,
             @Param("targetRank") int targetRank);
 
+    /** Every active question of the skill the session has not answered yet (Bayesian test: chosen in Java). */
+    @Query(value = """
+            SELECT q.*
+            FROM questions q
+            WHERE q.skill = :skill
+              AND q.is_active = true
+              AND (:skill <> 'LISTENING' OR (
+                    LOWER(TRIM(q.placement_audio_url)) LIKE 'https://%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%soundhelix.com%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%example.com%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%localhost%'
+                    AND LOWER(TRIM(q.placement_audio_url)) NOT LIKE '%/tts/stream%'
+              ))
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM placement_test_answers a
+                  WHERE a.session_id = :sessionId
+                    AND a.question_id = q.id
+              )
+            ORDER BY q.id
+            """, nativeQuery = true)
+    List<Question> findCatCandidates(@Param("sessionId") Long sessionId, @Param("skill") String skill);
+
+    /** Questions the student answered in any earlier test, so a final test can prefer new ones. */
+    @Query(value = """
+            SELECT DISTINCT a.question_id
+            FROM placement_test_answers a
+            JOIN placement_test_sessions s ON s.id = a.session_id
+            WHERE s.student_id = :studentId
+              AND s.id <> :sessionId
+            """, nativeQuery = true)
+    List<Long> findQuestionIdsAnsweredInOtherSessions(@Param("studentId") Long studentId,
+                                                      @Param("sessionId") Long sessionId);
+
     long countByCefrLevelAndIsActiveTrue(CefrLevel cefrLevel);
 
     @Query("SELECT q FROM Question q WHERE " +

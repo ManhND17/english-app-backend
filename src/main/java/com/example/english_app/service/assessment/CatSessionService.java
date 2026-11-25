@@ -1,5 +1,10 @@
 package com.example.english_app.service.assessment;
 
+import java.util.Set;
+import java.util.HashSet;
+import java.math.RoundingMode;
+import java.math.BigDecimal;
+import com.example.english_app.service.assessment.cat.BayesCat;
 import com.example.english_app.dto.request.PlacementAnswerRequest;
 import com.example.english_app.dto.response.PlacementPronunciationAnswerResponse;
 import com.example.english_app.dto.response.PlacementQuestionResponse;
@@ -60,6 +65,9 @@ public class CatSessionService {
     private final PlacementSessionExpiryService expiryService;
     private final CatScoreCalculator scoreCalculator;
 
+    @Value("${assessment.cat.boundary-warn-mass:0.01}")
+    private double boundaryWarnMass = 0.01;
+
     public int maxQuestions(TestPurpose purpose) {
         return purpose == TestPurpose.FINAL ? finalTestMaxQuestions : maxPlacementQuestions;
     }
@@ -104,14 +112,20 @@ public class CatSessionService {
             Integer roadmapVersion,
             Map<Skill, CefrLevel> startLevels) {
         LocalDateTime now = LocalDateTime.now();
+        String modelVersion = scoreCalculator.newSessionVersion();
         PlacementTestSession session = PlacementTestSession.builder()
                 .student(student)
                 .purpose(purpose)
                 .roadmapVersion(roadmapVersion)
                 .startedAt(now)
                 .lastActivityAt(now)
+                .modelVersion(modelVersion)
                 .build();
-        startLevels.forEach((skill, level) -> scoreCalculator.setSkillEstimate(session, skill, level));
+        // The Bayesian model starts every skill from the same prior, so a final test is not pulled towards the
+        // levels it is meant to check; start levels only steer the staircase.
+        if (!scoreCalculator.isBayesian(session)) {
+            startLevels.forEach((skill, level) -> scoreCalculator.setSkillEstimate(session, skill, level));
+        }
         return sessionRepository.save(session);
     }
 
@@ -133,7 +147,7 @@ public class CatSessionService {
 
         Skill targetSkill = scoreCalculator.getTargetSkill(answeredCount);
         CefrLevel currentLevel = scoreCalculator.getSkillEstimate(session, targetSkill);
-        Question next = pickNextQuestion(session, targetSkill, currentLevel);
+        Question next = pickNextQuestion(session, targetSkill, currentLevel, null, null);
         session.setCurrentQuestionId(next.getId());
         sessionRepository.save(session);
 
@@ -170,6 +184,7 @@ public class CatSessionService {
         answerRepository.save(PlacementTestAnswer.builder()
                 .session(session)
                 .question(question)
+                .itemDifficulty(itemDifficulty(session, question))
                 .answerGiven(request.getAnswerGiven())
                 .isCorrect(isCorrect)
                 .timeSpentMs(request.getTimeSpentMs())
@@ -264,6 +279,7 @@ public class CatSessionService {
         answerRepository.save(PlacementTestAnswer.builder()
                 .session(session)
                 .question(question)
+                .itemDifficulty(itemDifficulty(session, question))
                 .answerGiven(question.getCorrectAnswer())
                 .isCorrect(isCorrect)
                 .submissionId(submissionId)
@@ -381,7 +397,14 @@ public class CatSessionService {
         int questionLimit = maxQuestions(session.getPurpose());
         session.setCurrentQuestionIndex(answeredCount);
         session.setLastActivityAt(LocalDateTime.now());
-        scoreCalculator.updateSkillCatState(session, answeredQuestion.getSkill(), isCorrect, questionLimit);
+        if (scoreCalculator.isBayesian(session) && CatScoreCalculator.usesIrt(answeredQuestion.getSkill())) {
+            double[] posterior = scoreCalculator.posterior(getSessionAnswers(session.getId()),
+                    answeredQuestion.getSkill(), answeredQuestion, isCorrect);
+            scoreCalculator.updateBayesianEstimate(session, answeredQuestion.getSkill(), posterior, isCorrect,
+                    questionLimit);
+        } else {
+            scoreCalculator.updateSkillCatState(session, answeredQuestion.getSkill(), isCorrect, questionLimit);
+        }
         session.setCurrentQuestionId(null);
 
         if (answeredCount == questionLimit) {
@@ -393,12 +416,21 @@ public class CatSessionService {
 
         Skill nextSkill = scoreCalculator.getTargetSkill(answeredCount);
         CefrLevel nextLevel = scoreCalculator.getSkillEstimate(session, nextSkill);
-        Question next = pickNextQuestion(session, nextSkill, nextLevel);
+        Question next = pickNextQuestion(session, nextSkill, nextLevel, answeredQuestion, isCorrect);
         session.setCurrentQuestionId(next.getId());
         return next;
     }
 
-    private Question pickNextQuestion(PlacementTestSession session, Skill skill, CefrLevel level) {
+    /**
+     * Bayesian sessions: the question of the skill that most reduces the expected posterior variance (MEPV), among
+     * those not answered in the session; a final test prefers questions the student has never seen. Staircase
+     * sessions: the closest CEFR level, as before. {@code pending} is the answer being saved in this request.
+     */
+    private Question pickNextQuestion(PlacementTestSession session, Skill skill, CefrLevel level,
+                                      Question pending, Boolean pendingCorrect) {
+        if (scoreCalculator.isBayesian(session) && CatScoreCalculator.usesIrt(skill)) {
+            return pickByMepv(session, skill, pending, pendingCorrect);
+        }
         Optional<Question> candidate = session.getPurpose() == TestPurpose.FINAL
                 ? questionRepository.findBestAvailableForStudent(
                         session.getId(), session.getStudent().getId(), skill.name(), level.ordinal())
@@ -408,6 +440,38 @@ public class CatSessionService {
             log.error("Exhausted all questions for skill {} in session {}", skill, session.getId());
             return ErrorCode.PLACEMENT_QUESTION_EXHAUSTED.toException();
         });
+    }
+
+    private Question pickByMepv(PlacementTestSession session, Skill skill, Question pending, Boolean pendingCorrect) {
+        List<Question> candidates = questionRepository.findCatCandidates(session.getId(), skill.name());
+        if (pending != null) {
+            candidates = candidates.stream().filter(question -> !question.getId().equals(pending.getId())).toList();
+        }
+        if (session.getPurpose() == TestPurpose.FINAL && !candidates.isEmpty()) {
+            Set<Long> seen = new HashSet<>(questionRepository.findQuestionIdsAnsweredInOtherSessions(
+                    session.getStudent().getId(), session.getId()));
+            List<Question> unseen = candidates.stream().filter(question -> !seen.contains(question.getId())).toList();
+            if (!unseen.isEmpty()) candidates = unseen;
+        }
+        double[] posterior = scoreCalculator.posterior(getSessionAnswers(session.getId()), skill, pending, pendingCorrect);
+        BayesCat.Estimate estimate = scoreCalculator.cat().estimate(posterior);
+        if (estimate.boundaryMass() > boundaryWarnMass) {
+            log.warn("CAT posterior near the grid edge: sessionId={}, skill={}, mass={}",
+                    session.getId(), skill, estimate.boundaryMass());
+        }
+        long sessionId = session.getId();
+        return scoreCalculator.cat().choose(posterior, candidates, scoreCalculator::difficulty,
+                        question -> Objects.hash(sessionId, question.getId()))
+                .orElseThrow(() -> {
+                    log.error("Exhausted all questions for skill {} in session {}", skill, session.getId());
+                    return ErrorCode.PLACEMENT_QUESTION_EXHAUSTED.toException();
+                });
+    }
+
+    /** The difficulty a Bayesian session scores this answer with; null for staircase sessions. */
+    private BigDecimal itemDifficulty(PlacementTestSession session, Question question) {
+        if (!scoreCalculator.isBayesian(session) || !CatScoreCalculator.usesIrt(question.getSkill())) return null;
+        return BigDecimal.valueOf(scoreCalculator.difficulty(question)).setScale(2, RoundingMode.HALF_UP);
     }
 
     private PlacementTestAnswer findReplayCandidate(

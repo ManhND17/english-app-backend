@@ -156,7 +156,22 @@ Thang 0–100. Dự đoán: v += q·Δt (Δt = số ngày không luyện). Cập
 
 `need` theo loại mục: ôn từ đến hạn = 1 − độ nhớ trung bình (FSRS); bài luyện kỹ năng = 1 − mastery Elo của điểm ngữ pháp/kỹ năng của bài, co hai tầng: điểm kiến thức → kỹ năng của học viên (theo n/(n+20)) → trung bình mọi học viên (theo độ tin của kỹ năng) (P = Elo dự đoán đúng với độ khó chuẩn theo CEFR của bài); mọi kỹ năng Đọc/Nghe/Ngữ pháp đều có ứng viên, kỹ năng đã vững tự có need nhỏ; âm yếu = 1 − điểm trung bình; bài lộ trình, luyện nói = 1 − mastery kỹ năng; từ mới và bài tập = 1 (chưa biết / bắt buộc làm).
 
-## 7. Kiểm chứng bằng dữ liệu (API quản trị, `ADMIN`)
+## 7. Bài kiểm tra thích ứng – `assessment.cat.*` (`AdaptiveAssessmentProperties`)
+
+| Khóa | Giá trị | Loại | Ý nghĩa | Hiệu chỉnh |
+|---|---|---|---|---|
+| `model` | `BAYES_1PL` | B | `STAIRCASE` để quay lại cách cũ; chỉ phiên mới đổi theo, phiên đang làm giữ model lúc tạo (`model_version`) | |
+| Mô hình | IRT 1PL trên thang Elo, EAP, MEPV | A | Rasch / IRT 1PL (Lord, 1980); chọn câu theo phương sai posterior kỳ vọng nhỏ nhất (van der Linden, 1998) | |
+| `prior-mean`, `prior-sd` | 950, 300 | C | Mọi kỹ năng khởi đầu ở A2 với độ bất định ±300 (cả đầu vào và cuối khóa). Vì lưới bị cắt ở 300, prior thực tế có trung bình ≈ 961, độ lệch ≈ 287 | Phân phối năng lực thật của học viên sau khi có dữ liệu |
+| `grid-min`, `grid-max`, `grid-step` | 300, 2060, 8 | B | 221 điểm; cảnh báo log khi > `boundary-warn-mass` (1%) xác suất nằm ở hai đầu lưới | Mở rộng nếu log cảnh báo thường xuyên |
+| Độ khó câu b | mốc CEFR của câu (800 … 1550) | C | Cột `questions.irt_difficulty` để thay bằng giá trị hiệu chỉnh (giai đoạn 2) | Rasch/Elo trên `placement_test_answers` |
+| Bậc CEFR của kỹ năng | bậc có xác suất posterior lớn nhất, ≤ bậc khó nhất đã làm + 1 | C | Ngưỡng bậc là trung điểm giữa hai mốc | |
+| Điểm kỹ năng 0–100 | (θ̂ − 725) / (1625 − 725) × 100 | B | Vị trí trên thang từ đầu dưới A1 đến đầu trên C2 | |
+| Mastery khởi đầu (hồ sơ) | 100 × P(θ̂, mốc CEFR của kỹ năng) | A (cùng định nghĩa Elo §3) | Độ tin = min(cấu hình, 1 − SD / prior-sd); Elo `SKILL` của Ngữ pháp/Đọc/Nghe khởi đầu bằng θ̂; phát âm khởi đầu Kalman với phương sai r / số câu | |
+
+Mô phỏng (`GET /api/v1/admin/adaptive/cat-simulation?purpose&learners&seed`): 4 kịch bản (đúng 1PL, đoán đáp án 25%, độ khó lệch ±75, cả hai); so MAE, RMSE, % đúng bậc, % lệch ≤ 1 bậc, độ phủ khoảng 90%, thời gian chọn câu P95. Kỹ năng có ngân hàng thật quá ít câu được mô phỏng trên ngân hàng giả lập và được báo rõ.
+
+## 8. Kiểm chứng bằng dữ liệu (API quản trị, `ADMIN`)
 
 | API | Kiểm tra | Cách làm |
 |---|---|---|
@@ -176,7 +191,7 @@ Thang 0–100. Dự đoán: v += q·Δt (Δt = số ngày không luyện). Cập
 - Mỗi lần đọc tối đa 200.000 dòng mới nhất. Elo lấy năng lực khởi đầu theo CEFR **hiện tại** của học viên (không lưu CEFR theo thời gian) — xấp xỉ, ghi rõ khi đưa vào báo cáo.
 - Tham số tốt hơn thì đổi qua biến môi trường (`ADAPTIVE_ELO_*`, `ADAPTIVE_KALMAN_*`, `ADAPTIVE_REVIEW_*`, `ADAPTIVE_RECOMMENDATION_*`), không sửa code.
 
-## 8. Tài liệu tham khảo
+## 9. Tài liệu tham khảo
 
 - Ye, J. et al. *FSRS – Free Spaced Repetition Scheduler*. Wiki "The Algorithm" (FSRS-4.5, FSRS-5, FSRS-6) và `py-fsrs`, `fsrs-rs` (open-spaced-repetition, MIT).
 - Elo, A. (1978). *The Rating of Chessplayers, Past and Present*.

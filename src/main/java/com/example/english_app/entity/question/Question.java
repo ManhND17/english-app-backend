@@ -51,6 +51,17 @@ public class Question {
     @Column(name = "difficulty_index", precision = 4, scale = 3)
     private BigDecimal difficultyIndex;
 
+    /** IRT difficulty on the Elo scale; null until calibrated, then the anchor of {@code cefrLevel} is used. */
+    @Column(name = "irt_difficulty", precision = 7, scale = 2)
+    private BigDecimal irtDifficulty;
+
+    @Column(name = "irt_response_count", nullable = false)
+    @Builder.Default
+    private Integer irtResponseCount = 0;
+
+    @Column(name = "irt_calibrated_at")
+    private LocalDateTime irtCalibratedAt;
+
     /**
      * Pre-generated media URL for placement listening questions. The transcript stays server-side
      * in contentJson and is never included in a learner-facing response.

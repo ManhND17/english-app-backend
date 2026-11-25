@@ -126,7 +126,7 @@ class PlacementTestServiceIntegrationTest {
             return null;
         }).when(roadmapJobService).requestNewVersion(eq(onboarding), eq(1L), eq(CefrLevel.B1));
         when(resultFactory.buildResponse(eq(CefrLevel.B1), anyMap(), eq(scores), anyList(),
-                isNull(), eq(false))).thenReturn(expected);
+                isNull(), eq(false), eq(false), anyMap(), isNull())).thenReturn(expected);
 
         PlacementResultResponse result = placementTestService.completeTest(100L, 1L);
 

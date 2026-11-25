@@ -1,5 +1,6 @@
 package com.example.english_app.service.adaptive.learner;
 
+import com.example.english_app.config.AdaptiveAssessmentProperties;
 import com.example.english_app.config.AdaptiveEloProperties;
 import com.example.english_app.config.AdaptiveKalmanProperties;
 import com.example.english_app.entity.adaptive.ItemDifficulty;
@@ -50,6 +51,7 @@ public class SkillMasteryModels {
     private final StudentVocabularyProgressRepository vocabularyProgressRepository;
     private final AdaptiveEloProperties elo;
     private final AdaptiveKalmanProperties kalman;
+    private final AdaptiveAssessmentProperties assessment;
 
     /** Updates Elo with every graded answer of the attempt, then the mastery of the exercise's skill. */
     public void applyExerciseAttempt(LearnerSkillState state, Long attemptId, LocalDateTime occurredAt) {
@@ -146,6 +148,51 @@ public class SkillMasteryModels {
         state.setEstimateVariance(BigDecimal.valueOf(posterior.variance()).setScale(2, RoundingMode.HALF_UP));
         state.setConfidence(BigDecimal.valueOf(Math.max(0, Math.min(1, 1 - posterior.variance() / initialVariance)))
                 .setScale(3, RoundingMode.HALF_UP));
+        state.setModel(MasteryModel.KALMAN);
+    }
+
+    /**
+     * Mastery 0-100 from a Bayesian test ability: the chance of answering right at the skill's CEFR level, the same
+     * definition as the Elo mastery of practice.
+     */
+    public double assessmentMastery(double ability, CefrLevel level) {
+        return 100 * Elo.expected(ability, anchor(level));
+    }
+
+    /** Confidence of a test estimate: how much of the prior uncertainty the answers removed. */
+    public double assessmentConfidence(double sd) {
+        return Math.max(0, Math.min(1, 1 - sd / assessment.getPriorSd()));
+    }
+
+    /**
+     * Starts the Elo ability of a skill (its SKILL component) from a Bayesian test, so practice continues from it
+     * instead of from the CEFR anchor. An ability already built from practice answers is kept.
+     */
+    public void seedSkillAbility(Long studentId, LearnerSkill skill, double ability, int answered, LocalDateTime at) {
+        if (skill != LearnerSkill.GRAMMAR && skill != LearnerSkill.READING && skill != LearnerSkill.LISTENING) return;
+        KnowledgeState state = knowledgeRepository.findByStudentIdAndKcTypeAndKcKey(studentId,
+                KnowledgeComponentType.SKILL, skill.name()).orElse(null);
+        if (state != null && state.getAnswerCount() > 0) return;
+        if (state == null) {
+            state = KnowledgeState.builder()
+                    .studentId(studentId)
+                    .kcType(KnowledgeComponentType.SKILL)
+                    .kcKey(skill.name())
+                    .model(MasteryModel.ELO)
+                    .build();
+        }
+        state.setRating(rating(ability));
+        state.setAnswerCount(Math.max(0, answered));
+        state.setLastAnsweredAt(at);
+        state.setUpdatedAt(LocalDateTime.now());
+        knowledgeRepository.save(state);
+    }
+
+    /** Pronunciation: the test's average score starts the Kalman filter with the noise of that many scores. */
+    public void seedKalman(LearnerSkillState state, int answered) {
+        if (state.getEstimateVariance() != null || answered <= 0) return;
+        state.setEstimateVariance(BigDecimal.valueOf(kalman.getPronunciationNoise() / answered)
+                .setScale(2, RoundingMode.HALF_UP));
         state.setModel(MasteryModel.KALMAN);
     }
 

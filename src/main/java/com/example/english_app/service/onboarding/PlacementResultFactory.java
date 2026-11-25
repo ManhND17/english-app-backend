@@ -1,5 +1,6 @@
 package com.example.english_app.service.onboarding;
 
+import com.example.english_app.service.assessment.CatScoreCalculator.AbilityEstimate;
 import com.example.english_app.dto.response.PlacementResultResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
@@ -135,9 +136,36 @@ public class PlacementResultFactory {
             String roadmapJson,
             boolean roadmapGenerated,
             boolean skipped) {
+        return buildResponse(cefrLevel, skillCefrs, scores, answers, roadmapJson, roadmapGenerated, skipped,
+                Collections.emptyMap(), null);
+    }
+
+    /** With the Bayesian estimates of the session (empty for a staircase session). */
+    public PlacementResultResponse buildResponse(
+            CefrLevel cefrLevel,
+            Map<Skill, CefrLevel> skillCefrs,
+            SkillScores scores,
+            List<PlacementTestAnswer> answers,
+            String roadmapJson,
+            boolean roadmapGenerated,
+            boolean skipped,
+            Map<Skill, AbilityEstimate> abilities,
+            String modelVersion) {
 
         Map<String, Short> radarData = buildSkillScoreMap(scores);
         Map<String, PlacementResultResponse.SkillResult> skillsMap = buildSkillsMap(skillCefrs, scores);
+        if (abilities != null) {
+            abilities.forEach((skill, estimate) -> {
+                PlacementResultResponse.SkillResult result = skillsMap.get(skill.name());
+                if (result == null) return;
+                result.setAbility(Math.round(estimate.ability() * 10) / 10.0);
+                result.setPosteriorSd(Math.round(estimate.sd() * 10) / 10.0);
+                Map<String, Double> probabilities = new LinkedHashMap<>();
+                estimate.cefrProbabilities().forEach((level, p) -> probabilities.put(level.name(), p));
+                result.setCefrProbabilities(probabilities);
+                result.setAnsweredCount(estimate.answered());
+            });
+        }
         List<String> suggestedModules = extractSuggestedModules(roadmapJson, cefrLevel);
         List<String> strengths = skipped ? Collections.emptyList() : getTopSkills(radarData, true);
         List<String> weaknesses = skipped ? Collections.emptyList() : getTopSkills(radarData, false);
@@ -172,6 +200,7 @@ public class PlacementResultFactory {
                 .roadmapGenerated(roadmapGenerated)
                 .suggestedModules(suggestedModules)
                 .diagnosticTips(diagnosticTips)
+                .assessmentModel(skipped ? null : modelVersion)
                 .build();
     }
 

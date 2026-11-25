@@ -1,5 +1,8 @@
 package com.example.english_app.entity.onboarding;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.entity.user.User;
@@ -105,6 +108,15 @@ public class PlacementTestSession {
     @Column(name = "pronunciation_cefr_estimate")
     @Builder.Default
     private CefrLevel pronunciationCefrEstimate = CefrLevel.A2;
+
+    /** Model the session was created with; null = staircase (sessions before adaptive testing v2). */
+    @Column(name = "model_version", length = 20)
+    private String modelVersion;
+
+    /** Final per-skill estimates of a Bayesian session, written when it completes. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "skill_estimates", columnDefinition = "jsonb")
+    private JsonNode skillEstimates;
 
     /**
      * Kiểm tra session có hết hạn chưa (quá SESSION_TIMEOUT_MINUTES không hoạt động).
