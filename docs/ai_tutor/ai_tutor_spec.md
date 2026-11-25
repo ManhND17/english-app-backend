@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | 0.2 (thêm hỏi đáp và tóm tắt tài liệu; trả lời qua WebSocket) |
+| Phiên bản | 0.3 (D5: chuyển sang Azure OpenAI vì quota Gemini Free không đủ, 25/11/2026) |
 | Ngày | 23/11/2026 |
 | Trạng thái | Đã chốt phạm vi, chưa triển khai |
 | Tài liệu liên quan | [ai_tutor_design.md](ai_tutor_design.md) (thiết kế kỹ thuật), [ai_tutor_plan.md](ai_tutor_plan.md) (kế hoạch thực hiện) |
@@ -25,7 +25,7 @@
 | D2 | Gói | Mọi gói, kể cả Free; không kiểm tra Pro Max |
 | D3 | Hạn mức | Không giới hạn số câu hỏi mỗi ngày |
 | D4 | Cá nhân hóa | Chỉ học viên được trả lời dựa trên dữ liệu học của chính mình; giáo viên và quản trị chỉ hỏi kiến thức |
-| D5 | Mô hình AI | Gemini (đang dùng cho sinh nội dung và luyện nói) |
+| D5 | Mô hình AI | Azure OpenAI cùng resource với luyện nói: `gpt-4.1-mini` trả lời, `text-embedding-3-small` nhúng. Đổi về Gemini bằng biến môi trường khi cần (sửa 25/11/2026: gói Gemini Free chỉ 1.000 lượt embedding/ngày, không đủ cho D3) |
 | D6 | Tài liệu khóa học | Hỏi đáp và tóm tắt được tài liệu giáo viên tải lên khóa học, trong phạm vi khóa học người dùng có quyền |
 | D7 | File gửi vào chatbox | Mọi vai trò gửi được file vào hội thoại để hỏi đáp, tóm tắt; chỉ người gửi dùng được; ưu tiên làm sau D6 |
 | D8 | Kênh nhận câu trả lời | Gửi câu hỏi bằng REST, nhận câu trả lời dần qua WebSocket realtime đang có (cùng kênh với chat) |

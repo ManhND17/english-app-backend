@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Phiên bản | 0.3 (đối chiếu mã nguồn: DB Supabase, gọi Gemini REST trực tiếp, bỏ tool calling ở bản đầu, sửa schema) |
+| Phiên bản | 0.4 (nhà cung cấp AI chọn được: Azure OpenAI mặc định, Gemini dự phòng; cột `kb_chunk.embedding_model`) |
 | Ngày | 25/11/2026 |
 | Đặc tả | [ai_tutor_spec.md](ai_tutor_spec.md) (viết tắt ĐT) |
 | Kế hoạch | [ai_tutor_plan.md](ai_tutor_plan.md) |
@@ -14,7 +14,7 @@
 | # | Giả định | Kiểm tra lúc nào | Nếu sai |
 |---|---|---|---|
 | G1 | Supabase production có `vector` (≥ 0.8) và `unaccent` trong schema `extensions`, còn đủ dung lượng cho kho (khoảng 7–11 KB mỗi đoạn) | Ngày 1 | pgvector < 0.8: tăng `hnsw.ef_search`, lấy dư đoạn rồi lọc. Thiếu dung lượng: `halfvec(768)`, không lưu toàn văn file đính kèm |
-| G2 | Gọi Gemini REST trực tiếp (`streamGenerateContent?alt=sse`) theo mẫu `SpeakingAiClient`, chữ đầu tiên ≤ 1,5 giây với `thinkingLevel=minimal` | Ngày 1 | Bỏ thinking hoặc dùng mô hình nhẹ hơn cho câu hỏi ngắn |
+| G2 | Gọi REST trực tiếp theo mẫu `SpeakingAiClient`: Azure OpenAI `chat/completions` (stream, `include_usage`) hoặc Gemini `streamGenerateContent?alt=sse`; chữ đầu tiên ≤ 2 giây | Ngày 1 | Bỏ thinking hoặc dùng mô hình nhẹ hơn cho câu hỏi ngắn |
 | G3 | `gemini-embedding-001` trả vector 768 chiều khi gửi `outputDimensionality: 768` (mặc định 3.072) | Ngày 1 | Đổi số chiều cột `embedding` theo mô hình dùng được |
 | G4 | Tách chữ bằng Apache PDFBox (PDF) và Apache POI (DOCX, PPTX, XLSX) | Ngày 1 | Dùng Apache Tika (nặng hơn, đọc được nhiều định dạng hơn) |
 | G5 | WebSocket realtime hiện có (`/api/v1/ws`, ticket, Redis pub/sub) chịu được luồng sự kiện trả lời | Ngày 2 (đo thử) | Gom sự kiện thưa hơn (mục 4.3) |
@@ -266,8 +266,8 @@ Kết quả đánh số `[1]..[n]` (tối đa 9 đoạn); đoạn tài liệu gh
 | `LearnerSnapshotService` | Ảnh chụp dữ liệu học của học viên (mục 4.5), cache Redis 5 phút |
 | `TutorOrchestrator` | Chạy lượt hỏi đáp trên virtual thread, phát sự kiện realtime |
 | `TutorStreamPublisher` | Gom chữ và gửi sự kiện qua `RealtimePublisher.sendToUser` (mục 4.3) |
-| `TutorLlmClient` | Gọi REST Gemini trực tiếp theo mẫu `SpeakingAiClient`: `streamGenerateContent?alt=sse`, bỏ phần `thought`, `thinkingLevel` có lùi khi bị từ chối, đọc `usageMetadata`, hủy được giữa chừng |
-| `EmbeddingClient` | `batchEmbedContents`, 768 chiều, thử lại khi 429 |
+| `TutorLlmClient` | Trả lời qua REST theo `tutor.answer-provider`: Azure OpenAI `chat/completions` (stream, đọc `usage`) hoặc Gemini `streamGenerateContent?alt=sse` (bỏ phần `thought`, `thinkingLevel` có lùi khi bị từ chối); hủy được giữa chừng |
+| `EmbeddingClient` | Nhúng theo `tutor.embedding-provider`: Azure OpenAI `/embeddings` (`dimensions=768`) hoặc Gemini `batchEmbedContents`; chờ theo `Retry-After`/`retryDelay` khi 429 |
 | `TutorAnswerVerifier` | Kiểm trích dẫn và hành động (mục 4.7) |
 
 ### 4.2 Trình tự
@@ -448,9 +448,14 @@ Server gửi theo thứ tự: nhiều `tutor.delta` → `tutor.citations` → `t
 |---|---|---|
 | `tutor.enabled` | `${TUTOR_ENABLED:false}` | Tắt cả module khi có sự cố; production bật sau khi qua kiểm thử |
 | `tutor.worker.enabled` | `true` | Chạy hàng xử lý tài liệu, nạp kho, job trên bản deploy này |
-| `tutor.model` | `gemini-3.5-flash` | Mô hình trả lời |
-| `tutor.answer-thinking-level` | `minimal` | Mức suy nghĩ khi trả lời; để trống = mặc định mô hình |
-| `tutor.embedding-model` | `gemini-embedding-001` | Mô hình nhúng |
+| `tutor.answer-provider` | `openai` | `openai` (Azure OpenAI) hoặc `gemini` |
+| `tutor.embedding-provider` | `openai` | Đổi thì toàn bộ kho được nhúng lại ở lần chạy mỗi giờ kế tiếp |
+| `tutor.openai.base-url`, `tutor.openai.api-key` | Lấy theo `speaking.openai.*` | Resource Azure OpenAI của luyện nói |
+| `tutor.openai.model` | `gpt-4.1-mini` | Tên deployment trả lời |
+| `tutor.openai.embedding-model` | `text-embedding-3-small` | Tên deployment nhúng |
+| `tutor.gemini.model` | `gemini-3.5-flash` | Khi `answer-provider=gemini` |
+| `tutor.gemini.answer-thinking-level` | `minimal` | Mức suy nghĩ khi trả lời; để trống = mặc định mô hình |
+| `tutor.gemini.embedding-model` | `gemini-embedding-001` | Khi `embedding-provider=gemini` |
 | `tutor.embedding-dimensions` | 768 | Phải khớp cột `embedding` |
 | `tutor.learner-snapshot-ttl` | 5m | Cache ảnh chụp dữ liệu học |
 | `tutor.max-message-chars` | 1000 | |
@@ -525,6 +530,8 @@ Những điểm code khác hoặc chi tiết hơn các mục trên:
 | Job | `TutorJob`: nạp kho + quét tài liệu mỗi giờ; câu trả lời treo quá 5 phút → `FAILED` (mỗi phút); xóa file hết hạn 03:20 | |
 | Embedding theo lô nhỏ | `tutor.embedding-batch-size` (`TUTOR_EMBEDDING_BATCH_SIZE`, mặc định 20); 429 thì chờ đúng `retryDelay` Gemini trả (tối đa 65 giây, 6 lần); `retryDelay` dài hơn (hết quota ngày) thì dừng ngay, job mỗi giờ nạp tiếp từ chỗ dừng | Lô 100 câu vượt quota theo phút ngay một mình |
 | Embedding câu hỏi | Thử lại 1 lần sau 1 giây; vẫn lỗi thì trả lời không có nguồn | Người hỏi không phải chờ quota |
+| Nhà cung cấp AI (25/11/2026) | `TUTOR_ANSWER_PROVIDER`, `TUTOR_EMBEDDING_PROVIDER` = `openai` (mặc định) hoặc `gemini`. Key và URL mặc định lấy từ `SPEAKING_OPENAI_*`; ghi đè bằng `TUTOR_OPENAI_API_KEY`, `TUTOR_OPENAI_BASE_URL`, `TUTOR_OPENAI_MODEL`, `TUTOR_OPENAI_EMBEDDING_MODEL` | Gói Gemini Free không đủ cho D3 |
+| `kb_chunk.embedding_model` (`V138`) | Ghi `nhà cung cấp:model:số chiều` của từng vector. Tìm kiếm chỉ dùng đoạn của model hiện tại; kho học liệu được nhúng lại theo mã băm, tài liệu được nhúng lại từ `extracted_text` (không tải lại file) | Vector của hai model không so sánh được |
 | Log mỗi câu trả lời | `Tutor answer {id}: {n} sources, prepared in {ms}, first text after {ms}, tokens {in}/{out}` | Đo độ trễ khi chạy bộ đánh giá |
 
 **Chạy với Gemini thật (key production, 25/11/2026):**
@@ -534,5 +541,7 @@ Những điểm code khác hoặc chi tiết hơn các mục trên:
 | Chất lượng | Học viên hỏi vì sao hay sai present perfect: AI nhắc đúng 2 câu sai thật ở Bài luyện #6, trích dẫn và hành động đúng id. Giáo viên hỏi cách dạy: trả lời theo hướng dạy, không có dữ liệu học viên |
 | Độ trễ chữ đầu tiên | Chuẩn bị (embedding + truy hồi + dữ liệu học) 0,45–0,9 giây. Câu đầu sau khi khởi động 6,4 giây; các câu sau ~1,9 giây. Gọi thẳng Gemini: `thinkingLevel=minimal` 1,3 giây, không đặt 3,8 giây (~500 token suy nghĩ) |
 | **Quota** | Key đang ở **gói Free**: `EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier` = **1.000 văn bản/ngày**, mỗi đoạn và mỗi câu hỏi tính một lượt. Kho 3.142 đoạn cần hơn 3 ngày, và trong lúc đó câu hỏi không còn quota để tìm nguồn. Production cần **bật billing** cho project Gemini (gemini-embedding-001 khoảng 0,15 USD / 1 triệu token: cả kho chỉ vài cent) hoặc dùng key trả phí riêng qua `TUTOR_GEMINI_API_KEY`. Hạn mức sinh câu trả lời của gói Free cũng giới hạn số câu mỗi ngày, trái với ĐT D3 |
+
+**Azure OpenAI (25/11/2026):** `gpt-4.1-mini` trả lời qua toàn bộ luồng: chữ đầu tiên 2,0 giây (gồm 0,7 giây chuẩn bị), lưu `model = gpt-4.1-mini` và số token. Gọi thẳng: chữ đầu tiên 1,76 giây.
 
 **Kiểm thử đã chạy:** unit test (verifier, prompt, chia đoạn, tách chữ PDF/DOCX/PPTX/XLSX/TXT, gom delta, kiểm file, phân quyền controller); test tích hợp Postgres + pgvector cho truy vấn lọc quyền (`KbChunkStorePostgresIntegrationTest`); chạy app thật với Gemini giả: nạp 3.142 đoạn, hỏi đáp học viên/giáo viên, idempotency, dừng, 409 khi đang trả lời, file đính kèm, tóm tắt dùng lại bản lưu, cô lập file giữa người dùng, thống kê. Chưa có bộ đánh giá chất lượng câu trả lời (p95 độ trễ, tỉ lệ trích dẫn đúng).
