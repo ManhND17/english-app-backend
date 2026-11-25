@@ -349,7 +349,7 @@ Hai người cùng yêu cầu tóm tắt một tài liệu chưa có bản lưu:
 | Kiểm | Xử lý |
 |---|---|
 | `[n]` không có trong danh sách tài liệu đã đưa | Bỏ khỏi `citations` (giữ chữ trong nội dung) |
-| Hành động gợi ý | AI đánh dấu cuối câu trả lời theo mẫu `<action type="OPEN_EXERCISE" id="345">nhãn</action>`; verifier tách khỏi nội dung, chỉ giữ id có thật và người dùng được mở |
+| Hành động gợi ý | AI đánh dấu cuối câu trả lời theo mẫu `<action type="OPEN_EXERCISE" id="345">nhãn</action>`; verifier tách khỏi nội dung, **chỉ giữ id có trong ngữ cảnh đã đưa cho AI** (nguồn đã truy hồi, câu sai và từ hay sai của học viên). Prompt ghi id dạng `id=20` để không lẫn với số trích dẫn `[n]` |
 | Loại hành động | `OPEN_EXERCISE`, `OPEN_GRAMMAR`, `OPEN_VOCABULARY`, `OPEN_MATERIAL` (kèm `page`) |
 
 ### 4.8 Ngữ cảnh hội thoại dài
@@ -541,6 +541,8 @@ Những điểm code khác hoặc chi tiết hơn các mục trên:
 | Chất lượng | Học viên hỏi vì sao hay sai present perfect: AI nhắc đúng 2 câu sai thật ở Bài luyện #6, trích dẫn và hành động đúng id. Giáo viên hỏi cách dạy: trả lời theo hướng dạy, không có dữ liệu học viên |
 | Độ trễ chữ đầu tiên | Chuẩn bị (embedding + truy hồi + dữ liệu học) 0,45–0,9 giây. Câu đầu sau khi khởi động 6,4 giây; các câu sau ~1,9 giây. Gọi thẳng Gemini: `thinkingLevel=minimal` 1,3 giây, không đặt 3,8 giây (~500 token suy nghĩ) |
 | **Quota** | Key đang ở **gói Free**: `EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier` = **1.000 văn bản/ngày**, mỗi đoạn và mỗi câu hỏi tính một lượt. Kho 3.142 đoạn cần hơn 3 ngày, và trong lúc đó câu hỏi không còn quota để tìm nguồn. Production cần **bật billing** cho project Gemini (gemini-embedding-001 khoảng 0,15 USD / 1 triệu token: cả kho chỉ vài cent) hoặc dùng key trả phí riêng qua `TUTOR_GEMINI_API_KEY`. Hạn mức sinh câu trả lời của gói Free cũng giới hạn số câu mỗi ngày, trái với ĐT D3 |
+
+**Azure OpenAI, đủ cả trả lời và nhúng (25/11/2026):** nạp 3.142 đoạn bằng `text-embedding-3-small` trong ~2 phút, không 429 (hạn mức 500.000 token/phút). Học viên hỏi về lỗi: nhắc đúng câu sai thật, chữ đầu tiên 2,2 giây; giáo viên: 1,1 giây, không lộ dữ liệu học viên. Phát hiện và sửa: AI từng lấy số trích dẫn `[3]` làm id điểm ngữ pháp (nút mở sai trang) → verifier chỉ nhận id trong ngữ cảnh. Câu đầu tiên sau khi khởi động app chậm hơn (~6 giây).
 
 **Azure OpenAI (25/11/2026):** `gpt-4.1-mini` trả lời qua toàn bộ luồng: chữ đầu tiên 2,0 giây (gồm 0,7 giây chuẩn bị), lưu `model = gpt-4.1-mini` và số token. Gọi thẳng: chữ đầu tiên 1,76 giây.
 
