@@ -1,7 +1,8 @@
 services:
   # ======================== PostgreSQL ========================
   postgres:
-    image: postgres:15-alpine
+    # pgvector for the AI tutor knowledge base (migration V137); same PostgreSQL major version as before.
+    image: pgvector/pgvector:pg15
     container_name: english_app_postgres
     environment:
       POSTGRES_USER: postgres
