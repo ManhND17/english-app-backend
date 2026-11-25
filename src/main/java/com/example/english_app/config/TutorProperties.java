@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import java.time.Duration;
+import java.util.Locale;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -22,14 +23,11 @@ public class TutorProperties {
     /** Off: /tutor/** answers 503 and no tutor job or document processing runs. */
     private boolean enabled = false;
 
-    @NotBlank
-    private String model = "gemini-3.5-flash";
+    /** Who writes the answers. */
+    private Provider answerProvider = Provider.OPENAI;
 
-    /** Thinking level of answers; blank = model default. */
-    private String answerThinkingLevel = "minimal";
-
-    @NotBlank
-    private String embeddingModel = "gemini-embedding-001";
+    /** Who embeds chunks and questions; changing it re-embeds the whole knowledge base. */
+    private Provider embeddingProvider = Provider.OPENAI;
 
     /** Must match the kb_chunk.embedding column. */
     @Min(1)
@@ -40,10 +38,11 @@ public class TutorProperties {
     @Max(100)
     private int embeddingBatchSize = 20;
 
-    @NotBlank
-    private String apiBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
+    @Valid
+    private OpenAi openai = new OpenAi();
 
-    private String apiKey = "";
+    @Valid
+    private Gemini gemini = new Gemini();
 
     @Min(1)
     @Max(4000)
@@ -83,6 +82,48 @@ public class TutorProperties {
 
     @Valid
     private Attachment attachment = new Attachment();
+
+    public enum Provider {
+        OPENAI,
+        GEMINI
+    }
+
+    /** OpenAI-compatible API: Azure OpenAI deployments (the model names are deployment names) or OpenAI itself. */
+    @Getter
+    @Setter
+    public static class OpenAi {
+        @NotBlank
+        private String baseUrl = "https://api.openai.com/v1";
+        private String apiKey = "";
+        @NotBlank
+        private String model = "gpt-4.1-mini";
+        @NotBlank
+        private String embeddingModel = "text-embedding-3-small";
+    }
+
+    @Getter
+    @Setter
+    public static class Gemini {
+        @NotBlank
+        private String apiBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
+        private String apiKey = "";
+        @NotBlank
+        private String model = "gemini-3.5-flash";
+        /** Thinking level of answers; blank = model default. */
+        private String answerThinkingLevel = "minimal";
+        @NotBlank
+        private String embeddingModel = "gemini-embedding-001";
+    }
+
+    /** Written next to every vector: vectors of different models or sizes cannot be compared. */
+    public String embeddingModelId() {
+        String model = embeddingProvider == Provider.OPENAI ? openai.getEmbeddingModel() : gemini.getEmbeddingModel();
+        return embeddingProvider.name().toLowerCase(Locale.ROOT) + ":" + model + ":" + embeddingDimensions;
+    }
+
+    public String answerModel() {
+        return answerProvider == Provider.OPENAI ? openai.getModel() : gemini.getModel();
+    }
 
     @Getter
     @Setter

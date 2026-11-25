@@ -34,6 +34,14 @@ class TextExtractorTest {
     }
 
     @Test
+    void storedTextGivesBackItsPages() throws IOException {
+        Extracted extracted = extractor.extract(TutorFileType.PDF, pdf("Present perfect", "Past simple"), 300, 400_000);
+
+        assertThat(TextExtractor.pagesOf(extracted.marked())).isEqualTo(extracted.pages());
+        assertThat(TextExtractor.pagesOf("plain notes")).extracting(TextExtractor.Page::number).containsExactly(1);
+    }
+
+    @Test
     void aPdfWithoutTextHasNoLetters() throws IOException {
         Extracted extracted = extractor.extract(TutorFileType.PDF, pdf(null, null, null), 300, 400_000);
 

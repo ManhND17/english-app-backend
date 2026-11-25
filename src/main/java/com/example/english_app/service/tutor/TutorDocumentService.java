@@ -219,6 +219,7 @@ public class TutorDocumentService {
                 properties.getDocument().getMaxAttempts(), TutorDocumentKind.MATERIAL, TutorDocumentStatus.PENDING,
                 TutorDocumentStatus.FAILED, TutorDocumentStatus.PROCESSING));
         documents.findIdsByStatus(TutorDocumentStatus.PENDING).forEach(processor::enqueue);
+        processor.reembedOtherModel();
     }
 
     public int deleteExpiredAttachments() {

@@ -1,5 +1,6 @@
 package com.example.english_app.integration;
 
+import com.example.english_app.config.TutorProperties;
 import com.example.english_app.repository.tutor.ChunkScope;
 import com.example.english_app.repository.tutor.KbChunk;
 import com.example.english_app.repository.tutor.KbChunkStore;
@@ -30,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfEnvironmentVariable(
         named = "ONBOARDING_TEST_JDBC_URL",
         matches = "jdbc:postgresql://127\\.0\\.0\\.1:55440/postgres")
-@Import(KbChunkStore.class)
+@Import({KbChunkStore.class, TutorProperties.class})
 class KbChunkStorePostgresIntegrationTest {
 
     @DynamicPropertySource
@@ -118,6 +119,39 @@ class KbChunkStorePostgresIntegrationTest {
 
         assertThat(store.hashesOf(KbSourceType.GRAMMAR_POINT)).containsOnlyKeys(KbChunkStore.key(1, 0));
         assertThat(store.hashesOf(KbSourceType.VOCABULARY)).hasSize(1);
+    }
+
+    @Test
+    void vectorsOfAnotherEmbeddingModelAreNeitherSearchedNorKept() {
+        jdbc.update("UPDATE kb_chunk SET embedding_model = 'gemini:gemini-embedding-001:768' WHERE source_id = 1");
+
+        List<RetrievedChunk> found = store.search(ChunkScope.library(), axis(0), "present | perfect", 20);
+
+        assertThat(found).extracting(RetrievedChunk::sourceId).doesNotContain(1L);
+        assertThat(store.hashesOf(KbSourceType.GRAMMAR_POINT)).doesNotContainKey(KbChunkStore.key(1, 0));
+    }
+
+    @Test
+    void documentsEmbeddedWithAnotherModelAreFound() {
+        Long user = jdbc.queryForObject("SELECT min(id) FROM users", Long.class);
+        Long conversation = jdbc.queryForObject("""
+                INSERT INTO ai_conversation (user_id, created_at, updated_at) VALUES (?, now(), now()) RETURNING id
+                """, Long.class, user);
+        Long document = jdbc.queryForObject("""
+                INSERT INTO kb_document (kind, conversation_id, owner_id, title, file_type, status, created_at, updated_at)
+                VALUES ('ATTACHMENT', ?, ?, 'notes.txt', 'TXT', 'READY', now(), now()) RETURNING id
+                """, Long.class, conversation, user);
+        store.replaceDocument(document, List.of(new KbChunk(KbSourceType.ATTACHMENT, document + 500_000, 0, document,
+                document, null, conversation, "notes.txt", 1, 1, null, null, "since and for", "h", axis(3))));
+
+        assertThat(store.embeddedWithCurrentModel(document)).isTrue();
+        assertThat(store.documentsWithOtherModel()).doesNotContain(document);
+
+        jdbc.update("UPDATE kb_chunk SET embedding_model = 'gemini:gemini-embedding-001:768' WHERE document_id = ?",
+                document);
+
+        assertThat(store.embeddedWithCurrentModel(document)).isFalse();
+        assertThat(store.documentsWithOtherModel()).contains(document);
     }
 
     private static KbChunk library(KbSourceType type, long id, String grammarCode, String content, int axis) {

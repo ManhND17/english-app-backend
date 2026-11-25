@@ -3,6 +3,7 @@ package com.example.english_app.repository.tutor;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.config.TutorProperties;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -28,14 +29,19 @@ public class KbChunkStore {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final TransactionTemplate transactions;
+    private final TutorProperties properties;
 
     private volatile Boolean iterativeScan;
 
     public Map<String, String> hashesOf(KbSourceType sourceType) {
         return inTransaction(() -> {
             Map<String, String> hashes = new HashMap<>();
-            jdbc.query("SELECT source_id, chunk_index, content_hash FROM kb_chunk WHERE source_type = :type",
-                    Map.of("type", sourceType.name()),
+            // Chunks of another embedding model are left out, so the indexer embeds them again.
+            jdbc.query("""
+                    SELECT source_id, chunk_index, content_hash FROM kb_chunk
+                    WHERE source_type = :type AND embedding_model = :model
+                    """,
+                    Map.of("type", sourceType.name(), "model", properties.embeddingModelId()),
                     row -> {
                         hashes.put(key(row.getLong(1), row.getInt(2)), row.getString(3));
                     });
@@ -55,18 +61,18 @@ public class KbChunkStore {
             jdbc.batchUpdate("""
                     INSERT INTO kb_chunk (source_type, source_id, chunk_index, ref_id, document_id, course_id,
                                           conversation_id, title, page_from, page_to, cefr, grammar_code, content,
-                                          content_hash, embedding, updated_at)
+                                          content_hash, embedding, embedding_model, updated_at)
                     VALUES (:sourceType, :sourceId, :chunkIndex, :refId, :documentId, :courseId, :conversationId,
                             :title, :pageFrom, :pageTo, :cefr, :grammarCode, :content, :contentHash,
-                            CAST(:embedding AS vector), :now)
+                            CAST(:embedding AS vector), :embeddingModel, :now)
                     ON CONFLICT (source_type, source_id, chunk_index) DO UPDATE SET
                         ref_id = EXCLUDED.ref_id, document_id = EXCLUDED.document_id, course_id = EXCLUDED.course_id,
                         conversation_id = EXCLUDED.conversation_id, title = EXCLUDED.title,
                         page_from = EXCLUDED.page_from, page_to = EXCLUDED.page_to, cefr = EXCLUDED.cefr,
                         grammar_code = EXCLUDED.grammar_code, content = EXCLUDED.content,
                         content_hash = EXCLUDED.content_hash, embedding = EXCLUDED.embedding,
-                        updated_at = EXCLUDED.updated_at
-                    """, chunks.stream().map(KbChunkStore::params).toArray(MapSqlParameterSource[]::new));
+                        embedding_model = EXCLUDED.embedding_model, updated_at = EXCLUDED.updated_at
+                    """, chunks.stream().map(this::params).toArray(MapSqlParameterSource[]::new));
             return null;
         });
     }
@@ -92,12 +98,29 @@ public class KbChunkStore {
                 Map.of("id", documentId, "title", title)));
     }
 
+    /** Documents with chunks written by another embedding model. */
+    public List<Long> documentsWithOtherModel() {
+        return inTransaction(() -> jdbc.queryForList("""
+                SELECT DISTINCT document_id FROM kb_chunk
+                WHERE document_id IS NOT NULL AND embedding_model IS DISTINCT FROM :model
+                """, Map.of("model", properties.embeddingModelId()), Long.class));
+    }
+
+    public boolean embeddedWithCurrentModel(long documentId) {
+        Integer stale = inTransaction(() -> jdbc.queryForObject("""
+                SELECT count(*) FROM kb_chunk
+                WHERE document_id = :id AND embedding_model IS DISTINCT FROM :model
+                """, Map.of("id", documentId, "model", properties.embeddingModelId()), Integer.class));
+        return stale == null || stale == 0;
+    }
+
     public List<RetrievedChunk> search(ChunkScope scope, float[] queryVector, String keywordQuery, int pool) {
         return inTransaction(() -> {
             MapSqlParameterSource params = new MapSqlParameterSource()
                     .addValue("vector", vectorLiteral(queryVector))
-                    .addValue("pool", pool);
-            String where = scopeCondition(scope, params);
+                    .addValue("pool", pool)
+                    .addValue("model", properties.embeddingModelId());
+            String where = "(" + scopeCondition(scope, params) + ") AND embedding_model = :model";
             if (!scope.narrow() && supportsIterativeScan()) {
                 // HNSW filters after scanning; without this a selective scope could return fewer rows than asked.
                 jdbc.getJdbcTemplate().execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
@@ -225,7 +248,7 @@ public class KbChunkStore {
         });
     }
 
-    private static MapSqlParameterSource params(KbChunk chunk) {
+    private MapSqlParameterSource params(KbChunk chunk) {
         return new MapSqlParameterSource()
                 .addValue("sourceType", chunk.sourceType().name())
                 .addValue("sourceId", chunk.sourceId())
@@ -242,6 +265,7 @@ public class KbChunkStore {
                 .addValue("content", chunk.content())
                 .addValue("contentHash", chunk.contentHash())
                 .addValue("embedding", vectorLiteral(chunk.embedding()))
+                .addValue("embeddingModel", properties.embeddingModelId())
                 .addValue("now", AppTimeZone.now());
     }
 

@@ -13,10 +13,9 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** Keeps only citations to sources the model was given and actions that open something real the user may open. */
+/** Keeps only citations and actions that point at sources the model was given, which the user may open. */
 @Component
 @RequiredArgsConstructor
 public class TutorAnswerVerifier {
@@ -29,7 +28,6 @@ public class TutorAnswerVerifier {
     // [1], [2, 3] or [2][3]: each bracket holds one or more source numbers.
     private static final Pattern CITATION = Pattern.compile("\\[(\\d{1,2}(?:\\s*,\\s*\\d{1,2})*)]");
 
-    private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
 
     public record VerifiedAnswer(String content, ArrayNode citations, ArrayNode actions) {
@@ -111,31 +109,23 @@ public class TutorAnswerVerifier {
         return actions;
     }
 
-    private boolean opens(String type, long id, List<RetrievedChunk> sources, LearnerSnapshot snapshot) {
+    /**
+     * Only ids the model was shown. An id that merely exists is not enough: the model sometimes takes a citation number
+     * [3] for an id, and a real grammar point 3 would then open the wrong page.
+     */
+    private static boolean opens(String type, long id, List<RetrievedChunk> sources, LearnerSnapshot snapshot) {
         return switch (type) {
-            // Materials are limited to the ones retrieved, which were already filtered by course access.
             case "OPEN_MATERIAL" -> given(sources, KbSourceType.MATERIAL, id);
             case "OPEN_EXERCISE" -> given(sources, KbSourceType.EXERCISE_ITEM, id)
-                    || (snapshot != null && snapshot.recentMistakes().stream().anyMatch(m -> m.exerciseId() == id))
-                    || exists("""
-                            SELECT count(*) FROM skill_exercises
-                            WHERE id = ? AND status = 'PUBLISHED' AND content_scope = 'SYSTEM'
-                            """, id);
-            case "OPEN_GRAMMAR" -> given(sources, KbSourceType.GRAMMAR_POINT, id)
-                    || exists("SELECT count(*) FROM grammar_points WHERE id = ? AND is_active "
-                            + "AND content_scope = 'SYSTEM'", id);
+                    || (snapshot != null && snapshot.recentMistakes().stream().anyMatch(m -> m.exerciseId() == id));
+            case "OPEN_GRAMMAR" -> given(sources, KbSourceType.GRAMMAR_POINT, id);
             case "OPEN_VOCABULARY" -> given(sources, KbSourceType.VOCABULARY, id)
-                    || exists("SELECT count(*) FROM vocabulary WHERE id = ? AND status = 'PUBLISHED'", id);
+                    || (snapshot != null && snapshot.hardestWords().stream().anyMatch(w -> w.vocabularyId() == id));
             default -> false;
         };
     }
 
     private static boolean given(List<RetrievedChunk> sources, KbSourceType type, long id) {
         return sources.stream().anyMatch(chunk -> chunk.sourceType() == type && chunk.refId() == id);
-    }
-
-    private boolean exists(String sql, long id) {
-        Integer count = jdbc.queryForObject(sql, Integer.class, id);
-        return count != null && count > 0;
     }
 }

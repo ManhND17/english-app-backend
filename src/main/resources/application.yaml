@@ -349,12 +349,23 @@ chat:
 tutor:
   # Off until the feature has passed testing on production (docs/ai_tutor/ai_tutor_plan.md §10).
   enabled: ${TUTOR_ENABLED:false}
-  # Same Gemini key as speaking practice (gemini.api-key) unless TUTOR_GEMINI_API_KEY gives the tutor its own quota.
-  api-key: ${TUTOR_GEMINI_API_KEY:${gemini.api-key:}}
-  model: ${TUTOR_MODEL:gemini-3.5-flash}
-  answer-thinking-level: ${TUTOR_ANSWER_THINKING_LEVEL:minimal}
-  embedding-model: ${TUTOR_EMBEDDING_MODEL:gemini-embedding-001}
+  # Who answers and who embeds: openai (the Azure OpenAI resource of speaking practice) or gemini.
+  # Changing the embedding provider re-embeds the whole knowledge base on the next hourly run.
+  answer-provider: ${TUTOR_ANSWER_PROVIDER:openai}
+  embedding-provider: ${TUTOR_EMBEDDING_PROVIDER:openai}
   embedding-batch-size: ${TUTOR_EMBEDDING_BATCH_SIZE:20}
+  openai:
+    base-url: ${TUTOR_OPENAI_BASE_URL:${speaking.openai.base-url:https://api.openai.com/v1}}
+    api-key: ${TUTOR_OPENAI_API_KEY:${speaking.openai.api-key:}}
+    # Azure OpenAI deployment names.
+    model: ${TUTOR_OPENAI_MODEL:gpt-4.1-mini}
+    embedding-model: ${TUTOR_OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+  gemini:
+    # Same Gemini key as speaking practice (gemini.api-key) unless TUTOR_GEMINI_API_KEY gives the tutor its own quota.
+    api-key: ${TUTOR_GEMINI_API_KEY:${gemini.api-key:}}
+    model: ${TUTOR_GEMINI_MODEL:gemini-3.5-flash}
+    answer-thinking-level: ${TUTOR_GEMINI_THINKING_LEVEL:minimal}
+    embedding-model: ${TUTOR_GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
   max-concurrent-answers: ${TUTOR_MAX_CONCURRENT_ANSWERS:32}
   daily-limit: ${TUTOR_DAILY_LIMIT:}
   reindex-cron: ${TUTOR_REINDEX_CRON:0 0 * * * *}

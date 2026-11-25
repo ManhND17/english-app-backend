@@ -1,6 +1,7 @@
 package com.example.english_app.service.tutor;
 
 import com.example.english_app.config.TutorProperties;
+import com.example.english_app.config.TutorProperties.Provider;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
@@ -27,7 +28,10 @@ import java.util.function.Predicate;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-/** Gemini generateContent over REST, the way speaking practice already calls it (no Spring AI). */
+/**
+ * Streams answers over REST from an OpenAI-compatible chat API (Azure OpenAI) or Gemini, chosen by
+ * tutor.answer-provider. No Spring AI: both are called the way speaking practice already calls them.
+ */
 @Slf4j
 @Component
 public class TutorLlmClient {
@@ -35,7 +39,7 @@ public class TutorLlmClient {
     public record Turn(boolean fromModel, String text) {
     }
 
-    /** {@code fast} applies the configured thinking level, used for answers the user waits on. */
+    /** {@code fast} applies the Gemini thinking level, used for answers the user waits on. */
     public record Request(String system, List<Turn> contents, boolean fast) {
     }
 
@@ -60,11 +64,12 @@ public class TutorLlmClient {
     /**
      * Streams the answer; {@code onText} receives each new piece and returns false to stop (the user cancelled).
      *
-     * @throws TutorAiException when Gemini fails, blocks the content or does not finish within {@code timeout}
+     * @throws TutorAiException when the provider fails, blocks the content or does not finish within {@code timeout}
      */
     public Result stream(Request request, Duration timeout, Predicate<String> onText) {
+        boolean openAi = properties.getAnswerProvider() == Provider.OPENAI;
         long deadline = System.nanoTime() + timeout.toNanos();
-        HttpResponse<InputStream> response = send(request, timeout);
+        HttpResponse<InputStream> response = openAi ? sendOpenAi(request, timeout) : sendGemini(request, timeout);
         AtomicBoolean timedOut = new AtomicBoolean();
         try (InputStream input = response.body()) {
             ScheduledFuture<?> closer = timeouts.schedule(() -> {
@@ -72,15 +77,15 @@ public class TutorLlmClient {
                 closeQuietly(input);
             }, Math.max(1, (deadline - System.nanoTime()) / 1_000_000), TimeUnit.MILLISECONDS);
             try {
-                return readStream(input, onText);
+                return openAi ? readOpenAiStream(input, onText, objectMapper) : readGeminiStream(input, onText, objectMapper);
             } finally {
                 closer.cancel(false);
             }
         } catch (IOException e) {
             if (timedOut.get()) {
-                throw new TutorAiException("Gemini did not finish within " + timeout, e);
+                throw new TutorAiException(properties.getAnswerProvider() + " did not finish within " + timeout, e);
             }
-            throw new TutorAiException("Gemini stream failed", e);
+            throw new TutorAiException(properties.getAnswerProvider() + " stream failed", e);
         }
     }
 
@@ -89,7 +94,8 @@ public class TutorLlmClient {
         return stream(request, timeout, piece -> true);
     }
 
-    private Result readStream(InputStream input, Predicate<String> onText) throws IOException {
+    /** Server-sent events of chat/completions with stream_options.include_usage. */
+    static Result readOpenAiStream(InputStream input, Predicate<String> onText, ObjectMapper json) throws IOException {
         StringBuilder text = new StringBuilder();
         Integer inputTokens = null;
         Integer outputTokens = null;
@@ -100,7 +106,53 @@ public class TutorLlmClient {
                 if (!line.startsWith("data:")) {
                     continue;
                 }
-                JsonNode chunk = objectMapper.readTree(line.substring(5).strip());
+                String data = line.substring(5).strip();
+                if ("[DONE]".equals(data)) {
+                    break;
+                }
+                JsonNode chunk = json.readTree(data);
+                if (chunk.has("error")) {
+                    throw new TutorAiException("Chat API error: " + chunk.path("error").path("message").asText());
+                }
+                JsonNode usage = chunk.path("usage");
+                if (usage.has("prompt_tokens")) {
+                    inputTokens = usage.path("prompt_tokens").asInt();
+                    outputTokens = usage.path("completion_tokens").asInt();
+                }
+                JsonNode choice = chunk.path("choices").path(0);
+                String piece = choice.path("delta").path("content").asText("");
+                if (!piece.isEmpty()) {
+                    text.append(piece);
+                    if (!onText.test(piece)) {
+                        return new Result(text.toString(), inputTokens, outputTokens, true);
+                    }
+                }
+                if (choice.hasNonNull("finish_reason")) {
+                    finish = choice.path("finish_reason").asText();
+                }
+            }
+        }
+        if (!"stop".equals(finish) && !"length".equals(finish)) {
+            throw new TutorAiException("Chat stream ended with finish_reason=" + finish);
+        }
+        if (text.isEmpty()) {
+            throw new TutorAiException("Chat API returned an empty answer");
+        }
+        return new Result(text.toString(), inputTokens, outputTokens, false);
+    }
+
+    static Result readGeminiStream(InputStream input, Predicate<String> onText, ObjectMapper json) throws IOException {
+        StringBuilder text = new StringBuilder();
+        Integer inputTokens = null;
+        Integer outputTokens = null;
+        String finish = "";
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (!line.startsWith("data:")) {
+                    continue;
+                }
+                JsonNode chunk = json.readTree(line.substring(5).strip());
                 if (chunk.has("error") || chunk.path("promptFeedback").has("blockReason")) {
                     throw new TutorAiException("Gemini rejected the request");
                 }
@@ -110,7 +162,7 @@ public class TutorLlmClient {
                     outputTokens = usage.path("candidatesTokenCount").asInt(0) + usage.path("thoughtsTokenCount").asInt(0);
                 }
                 JsonNode candidate = chunk.path("candidates").path(0);
-                String piece = visibleText(candidate);
+                String piece = geminiText(candidate);
                 if (!piece.isEmpty()) {
                     text.append(piece);
                     if (!onText.test(piece)) {
@@ -131,7 +183,7 @@ public class TutorLlmClient {
         return new Result(text.toString(), inputTokens, outputTokens, false);
     }
 
-    private static String visibleText(JsonNode candidate) {
+    private static String geminiText(JsonNode candidate) {
         StringBuilder text = new StringBuilder();
         for (JsonNode part : candidate.path("content").path("parts")) {
             if (!part.path("thought").asBoolean(false)) {
@@ -141,50 +193,47 @@ public class TutorLlmClient {
         return text.toString();
     }
 
-    private HttpResponse<InputStream> send(Request request, Duration timeout) {
-        if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
-            throw new TutorAiException("Tutor Gemini API key is not configured");
+    private HttpResponse<InputStream> sendOpenAi(Request request, Duration timeout) {
+        TutorProperties.OpenAi openAi = properties.getOpenai();
+        requireKey(openAi.getApiKey());
+        List<Map<String, String>> messages = new ArrayList<>();
+        messages.add(Map.of("role", "system", "content", request.system()));
+        for (Turn turn : request.contents()) {
+            messages.add(Map.of("role", turn.fromModel() ? "assistant" : "user", "content", turn.text()));
         }
-        boolean withThinking = request.fast() && !thinkingRejected.get()
-                && properties.getAnswerThinkingLevel() != null && !properties.getAnswerThinkingLevel().isBlank();
-        try {
-            HttpResponse<InputStream> response = http.send(httpRequest(request, withThinking, timeout),
-                    HttpResponse.BodyHandlers.ofInputStream());
-            if (response.statusCode() == 400 && withThinking) {
-                response.body().close();
-                if (thinkingRejected.compareAndSet(false, true)) {
-                    log.warn("Gemini rejected thinkingLevel={}; tutor answers are sent without it until restart",
-                            properties.getAnswerThinkingLevel());
-                }
-                response = http.send(httpRequest(request, false, timeout),
-                        HttpResponse.BodyHandlers.ofInputStream());
-            }
-            if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                String body = new String(response.body().readNBytes(500), StandardCharsets.UTF_8);
-                response.body().close();
-                throw new TutorAiException("Gemini returned HTTP " + response.statusCode() + ": " + body);
-            }
-            return response;
-        } catch (IOException e) {
-            throw new TutorAiException("Gemini request failed", e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new TutorAiException("Gemini request interrupted", e);
-        }
-    }
-
-    private HttpRequest httpRequest(Request request, boolean withThinking, Duration timeout)
-            throws IOException {
-        String url = properties.getApiBaseUrl() + "/models/" + properties.getModel() + ":streamGenerateContent?alt=sse";
-        return HttpRequest.newBuilder(URI.create(url))
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", openAi.getModel());
+        body.put("messages", messages);
+        body.put("stream", true);
+        body.put("stream_options", Map.of("include_usage", true));
+        HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(openAi.getBaseUrl() + "/chat/completions"))
                 .timeout(timeout)
-                .header("x-goog-api-key", properties.getApiKey())
+                .header("Authorization", "Bearer " + openAi.getApiKey())
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body(request, withThinking))))
+                .POST(HttpRequest.BodyPublishers.ofString(json(body)))
                 .build();
+        return checked(send(httpRequest));
     }
 
-    private Map<String, Object> body(Request request, boolean withThinking) {
+    private HttpResponse<InputStream> sendGemini(Request request, Duration timeout) {
+        TutorProperties.Gemini gemini = properties.getGemini();
+        requireKey(gemini.getApiKey());
+        boolean withThinking = request.fast() && !thinkingRejected.get()
+                && gemini.getAnswerThinkingLevel() != null && !gemini.getAnswerThinkingLevel().isBlank();
+        HttpResponse<InputStream> response = send(geminiRequest(request, withThinking, timeout));
+        if (response.statusCode() == 400 && withThinking) {
+            closeQuietly(response.body());
+            if (thinkingRejected.compareAndSet(false, true)) {
+                log.warn("Gemini rejected thinkingLevel={}; tutor answers are sent without it until restart",
+                        gemini.getAnswerThinkingLevel());
+            }
+            response = send(geminiRequest(request, false, timeout));
+        }
+        return checked(response);
+    }
+
+    private HttpRequest geminiRequest(Request request, boolean withThinking, Duration timeout) {
+        TutorProperties.Gemini gemini = properties.getGemini();
         List<Map<String, Object>> contents = new ArrayList<>();
         for (Turn turn : request.contents()) {
             contents.add(Map.of(
@@ -194,13 +243,58 @@ public class TutorLlmClient {
         Map<String, Object> config = new LinkedHashMap<>();
         config.put("responseMimeType", "text/plain");
         if (withThinking) {
-            config.put("thinkingConfig", Map.of("thinkingLevel", properties.getAnswerThinkingLevel()));
+            config.put("thinkingConfig", Map.of("thinkingLevel", gemini.getAnswerThinkingLevel()));
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", request.system()))));
         body.put("contents", contents);
         body.put("generationConfig", config);
-        return body;
+        return HttpRequest.newBuilder(URI.create(
+                        gemini.getApiBaseUrl() + "/models/" + gemini.getModel() + ":streamGenerateContent?alt=sse"))
+                .timeout(timeout)
+                .header("x-goog-api-key", gemini.getApiKey())
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json(body)))
+                .build();
+    }
+
+    private void requireKey(String key) {
+        if (key == null || key.isBlank()) {
+            throw new TutorAiException("No API key configured for " + properties.getAnswerProvider() + " answers");
+        }
+    }
+
+    private String json(Object body) {
+        try {
+            return objectMapper.writeValueAsString(body);
+        } catch (IOException e) {
+            throw new TutorAiException("Cannot encode the answer request", e);
+        }
+    }
+
+    private HttpResponse<InputStream> send(HttpRequest request) {
+        try {
+            return http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        } catch (IOException e) {
+            throw new TutorAiException(properties.getAnswerProvider() + " request failed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new TutorAiException(properties.getAnswerProvider() + " request interrupted", e);
+        }
+    }
+
+    private HttpResponse<InputStream> checked(HttpResponse<InputStream> response) {
+        if (response.statusCode() >= 200 && response.statusCode() < 300) {
+            return response;
+        }
+        String body;
+        try (InputStream input = response.body()) {
+            body = new String(input.readNBytes(500), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            body = "";
+        }
+        throw new TutorAiException(properties.getAnswerProvider() + " returned HTTP " + response.statusCode() + ": "
+                + body);
     }
 
     private static void closeQuietly(InputStream input) {
