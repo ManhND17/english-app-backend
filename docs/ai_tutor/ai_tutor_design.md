@@ -505,3 +505,23 @@ Thư viện mới trong `pom.xml`: `org.apache.pdfbox:pdfbox` 3.x, `org.apache.p
 | Client | Mock đẩy `tutor.*` sai thứ tự vẫn hiện đúng nội dung |
 | Tài liệu mẫu | 5 file (PDF chữ, PDF scan, DOCX, PPTX, XLSX): trạng thái đúng, trích dẫn đúng trang/slide |
 | Bộ đánh giá | 30–50 câu hỏi kiến thức + 10 câu hỏi về tài liệu mẫu; mục tiêu trích dẫn đúng ≥ 80%, chữ đầu tiên < 3 giây |
+
+---
+
+## 10. Ghi chú triển khai (25/11/2026)
+
+Những điểm code khác hoặc chi tiết hơn các mục trên:
+
+| Chỗ | Đã làm | Lý do |
+|---|---|---|
+| `kb_chunk.ref_id` (mới) | Id để mở khi bấm trích dẫn/hành động: bài luyện (không phải câu), điểm ngữ pháp, từ, tài liệu khóa học | `source_id` của câu bài luyện là id câu, app cần id bài |
+| File đính kèm | **Không lưu Cloudinary**: bytes giữ trong bộ nhớ tới khi đọc xong, chỉ lưu chữ đã tách (`extracted_text`) | Ít phụ thuộc, không phải dọn file; server khởi động lại giữa chừng thì file thành `FAILED`, người dùng gửi lại |
+| Mã lỗi thêm | 9512 `TUTOR_DISABLED` (503), 9513 `TUTOR_DAILY_LIMIT_REACHED` (429, chỉ khi đặt `tutor.daily-limit`) | |
+| `clientMessageId` | 8–90 ký tự; câu trả lời dùng `clientMessageId + ":a"` | Gửi lại tìm được cả hai tin |
+| API thêm | `GET /tutor/conversations/{id}` (chi tiết, kèm `attachments`) | Màn chat cần trạng thái các file |
+| `aiStatus` | Chỉ ở `GET /courses/{courseId}/materials` | Danh sách tài liệu khóa học là nơi hiện nút |
+| Khóa API | `tutor.api-key` = `TUTOR_GEMINI_API_KEY`, không đặt thì dùng `gemini.api-key` | Cho phép tách quota khỏi luyện nói |
+| `tutor.enabled` | Interceptor trả 503 cho `/api/v1/tutor/**` và `/api/v1/admin/tutor/**` | |
+| Job | `TutorJob`: nạp kho + quét tài liệu mỗi giờ; câu trả lời treo quá 5 phút → `FAILED` (mỗi phút); xóa file hết hạn 03:20 | |
+
+**Kiểm thử đã chạy:** unit test (verifier, prompt, chia đoạn, tách chữ PDF/DOCX/PPTX/XLSX/TXT, gom delta, kiểm file, phân quyền controller); test tích hợp Postgres + pgvector cho truy vấn lọc quyền (`KbChunkStorePostgresIntegrationTest`); chạy app thật với Gemini giả: nạp 3.142 đoạn, hỏi đáp học viên/giáo viên, idempotency, dừng, 409 khi đang trả lời, file đính kèm, tóm tắt dùng lại bản lưu, cô lập file giữa người dùng, thống kê. **Chưa chạy với Gemini thật** (khóa trong cấu hình local không hợp lệ) và chưa có bộ đánh giá chất lượng câu trả lời.
