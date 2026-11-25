@@ -70,6 +70,7 @@ class AccountHardDeletePostgresIntegrationTest {
                 .filter(column -> !NOT_DELETED.contains(column))
                 .filter(column -> !sql.contains("FROM " + column.substring(0, column.indexOf('.')) + " WHERE"))
                 .filter(column -> !cascadesFromUser(column))
+                .filter(column -> !cascadesFromDeletedParent(column, sql))
                 .collect(Collectors.toSet());
         assertThat(unhandled).as("tables a hard delete would leave behind or fail on").isEmpty();
     }
@@ -135,12 +136,25 @@ class AccountHardDeletePostgresIntegrationTest {
                 VALUES (?, 2, ?, 'PENDING', 'B1', '{"items":[]}'::jsonb, '{}'::jsonb, now())
                 """, student, finalSession);
 
+        Long reviewSession = jdbc.queryForObject("""
+                INSERT INTO vocabulary_review_sessions (student_id, word_count, exercise_count, started_at)
+                VALUES (?, 1, 1, now()) RETURNING id
+                """, Long.class, student);
+        jdbc.update("""
+                INSERT INTO vocabulary_review_words (session_id, student_id, vocabulary_id, status_before, planned_exercises)
+                VALUES (?, ?, (SELECT MIN(id) FROM vocabulary), 'NEW', 1)
+                """, reviewSession, student);
+
         service().purge(student);
         userRepository.flush();
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, student)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM course_assessments WHERE student_id = ?", Integer.class, student)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM placement_test_sessions WHERE student_id = ?", Integer.class, student)).isZero();
+        for (String table : List.of("vocabulary_review_sessions", "vocabulary_review_words")) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE student_id = ?", Integer.class, student))
+                    .as(table).isZero();
+        }
     }
 
     private boolean cascadesFromUser(String column) {
@@ -154,5 +168,18 @@ class AccountHardDeletePostgresIntegrationTest {
                   AND rc.delete_rule IN ('CASCADE', 'SET NULL')
                 """, Integer.class, table, name);
         return cascading != null && cascading > 0;
+    }
+
+    /** A row whose parent is deleted by the purge goes with it, e.g. vocabulary_review_words through its session. */
+    private boolean cascadesFromDeletedParent(String column, String sql) {
+        String table = column.substring(0, column.indexOf('.'));
+        List<String> parents = jdbc.queryForList("""
+                SELECT DISTINCT ccu.table_name FROM information_schema.referential_constraints rc
+                JOIN information_schema.key_column_usage kcu ON kcu.constraint_name = rc.constraint_name
+                JOIN information_schema.constraint_column_usage ccu ON ccu.constraint_name = rc.constraint_name
+                JOIN information_schema.columns c ON c.table_name = kcu.table_name AND c.column_name = kcu.column_name
+                WHERE kcu.table_name = ? AND rc.delete_rule = 'CASCADE' AND c.is_nullable = 'NO'
+                """, String.class, table);
+        return parents.stream().anyMatch(parent -> sql.contains("FROM " + parent + " WHERE"));
     }
 }
