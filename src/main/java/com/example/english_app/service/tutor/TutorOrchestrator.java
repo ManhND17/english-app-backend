@@ -194,7 +194,7 @@ public class TutorOrchestrator {
 
     private void finish(Job job, AnswerStream stream, TutorMessageStatus status, String content, ArrayNode citations,
             ArrayNode actions, Integer inputTokens, Integer outputTokens) {
-        Usage usage = new Usage(inputTokens, outputTokens, stream.latencyMillis(), properties.getModel());
+        Usage usage = new Usage(inputTokens, outputTokens, stream.latencyMillis(), properties.answerModel());
         if (!writer.finish(job.assistantMessageId(), status, content, citations, actions, usage)) {
             return;
         }
@@ -214,7 +214,7 @@ public class TutorOrchestrator {
         }
         try {
             if (writer.finish(job.assistantMessageId(), TutorMessageStatus.FAILED, stream.visible(), null, null,
-                    new Usage(null, null, stream.latencyMillis(), properties.getModel()))) {
+                    new Usage(null, null, stream.latencyMillis(), properties.answerModel()))) {
                 events.error(job.user().id(), job.assistantMessageId(), code);
             }
         } catch (RuntimeException e) {
