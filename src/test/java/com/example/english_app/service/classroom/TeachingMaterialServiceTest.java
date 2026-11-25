@@ -1,5 +1,6 @@
 package com.example.english_app.service.classroom;
 
+import org.springframework.context.ApplicationEventPublisher;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.TeachingMaterial;
 import com.example.english_app.entity.enums.FileType;
@@ -42,6 +43,7 @@ class TeachingMaterialServiceTest {
     @Mock private StoredFileStore storedFileStore;
     @Mock private FileContentValidator contentValidator;
     @org.mockito.Mock private com.example.english_app.service.notification.AnnouncementService announcementService;
+    @Mock private ApplicationEventPublisher events;
     @InjectMocks private TeachingMaterialService service;
 
     @Test

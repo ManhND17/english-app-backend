@@ -82,7 +82,9 @@ public class AccountDataPurgeService {
             "DELETE FROM leaderboard_exclusions WHERE user_id = ?",
             "DELETE FROM league_members WHERE user_id = ?",
             "DELETE FROM league_user_tiers WHERE user_id = ?",
-            "DELETE FROM ai_limit_hits WHERE user_id = ?"
+            "DELETE FROM ai_limit_hits WHERE user_id = ?",
+            // Messages, attachments and their chunks go with the conversation (ON DELETE CASCADE).
+            "DELETE FROM ai_conversation WHERE user_id = ?"
     );
 
     private static final List<String> DELETE_ACCOUNT_RECORDS_SQL = List.of(

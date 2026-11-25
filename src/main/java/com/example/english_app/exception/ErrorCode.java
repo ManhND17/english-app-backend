@@ -249,6 +249,22 @@ public enum ErrorCode {
     SETTING_INVALID(9481, "Giá trị cấu hình không hợp lệ", HttpStatus.BAD_REQUEST),
     SETTING_VERSION_CONFLICT(9482, "Cấu hình vừa được người khác thay đổi, vui lòng tải lại rồi thử lại", HttpStatus.CONFLICT),
 
+    // AI tutor
+    TUTOR_CONVERSATION_NOT_FOUND(9500, "Hội thoại không tồn tại", HttpStatus.NOT_FOUND),
+    TUTOR_MESSAGE_TOO_LONG(9501, "Câu hỏi quá dài", HttpStatus.BAD_REQUEST),
+    TUTOR_BUSY_ANSWERING(9502, "Gia sư AI đang trả lời câu trước, vui lòng chờ", HttpStatus.CONFLICT),
+    TUTOR_OVERLOADED(9503, "Gia sư AI đang bận, vui lòng thử lại sau ít giây", HttpStatus.SERVICE_UNAVAILABLE),
+    TUTOR_AI_UNAVAILABLE(9504, "Gia sư AI tạm thời không trả lời được, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
+    TUTOR_DOCUMENT_NOT_FOUND(9505, "Tài liệu không tồn tại", HttpStatus.NOT_FOUND),
+    TUTOR_DOCUMENT_NOT_READY(9506, "Đang xử lý tài liệu, vui lòng thử lại sau ít phút", HttpStatus.CONFLICT),
+    TUTOR_DOCUMENT_NO_TEXT(9507, "Không đọc được chữ trong tài liệu này", HttpStatus.UNPROCESSABLE_ENTITY),
+    TUTOR_FILE_NOT_SUPPORTED(9508, "Chỉ hỗ trợ file PDF, DOCX, PPTX hoặc TXT", HttpStatus.BAD_REQUEST),
+    TUTOR_FILE_TOO_LARGE(9509, "File vượt quá dung lượng cho phép (10 MB)", HttpStatus.BAD_REQUEST),
+    TUTOR_ATTACHMENT_LIMIT(9510, "Mỗi hội thoại chỉ đính kèm tối đa 3 file", HttpStatus.CONFLICT),
+    TUTOR_MESSAGE_NOT_FOUND(9511, "Tin nhắn không tồn tại", HttpStatus.NOT_FOUND),
+    TUTOR_DISABLED(9512, "Gia sư AI đang tạm tắt", HttpStatus.SERVICE_UNAVAILABLE),
+    TUTOR_DAILY_LIMIT_REACHED(9513, "Bạn đã hỏi hết số câu hôm nay, vui lòng quay lại ngày mai", HttpStatus.TOO_MANY_REQUESTS),
+
     // Vocabulary review sessions (adaptive v2)
     VOCABULARY_REVIEW_NOTHING_DUE(9600, "Không có từ nào đến hạn ôn", HttpStatus.NOT_FOUND),
     VOCABULARY_REVIEW_SESSION_NOT_FOUND(9601, "Phiên ôn từ vựng không tồn tại", HttpStatus.NOT_FOUND),

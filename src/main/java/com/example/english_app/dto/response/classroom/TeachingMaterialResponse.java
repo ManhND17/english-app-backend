@@ -19,4 +19,9 @@ public class TeachingMaterialResponse {
     private Boolean isLivePresenting;
     private LocalDateTime uploadedAt;
     private LocalDateTime updatedAt;
+    /**
+     * Whether the AI tutor can answer about this material: PENDING, PROCESSING, READY, NO_TEXT, FAILED or UNSUPPORTED;
+     * null when the tutor is off.
+     */
+    private String aiStatus;
 }

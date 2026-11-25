@@ -346,6 +346,20 @@ chat:
   page-size-max: ${CHAT_PAGE_SIZE_MAX:100}
   attachment-url-prefix: ${CHAT_ATTACHMENT_URL_PREFIX:https://res.cloudinary.com/}
 
+tutor:
+  # Off until the feature has passed testing on production (docs/ai_tutor/ai_tutor_plan.md §10).
+  enabled: ${TUTOR_ENABLED:false}
+  # Same Gemini key as speaking practice (gemini.api-key) unless TUTOR_GEMINI_API_KEY gives the tutor its own quota.
+  api-key: ${TUTOR_GEMINI_API_KEY:${gemini.api-key:}}
+  model: ${TUTOR_MODEL:gemini-3.5-flash}
+  answer-thinking-level: ${TUTOR_ANSWER_THINKING_LEVEL:minimal}
+  embedding-model: ${TUTOR_EMBEDDING_MODEL:gemini-embedding-001}
+  max-concurrent-answers: ${TUTOR_MAX_CONCURRENT_ANSWERS:32}
+  daily-limit: ${TUTOR_DAILY_LIMIT:}
+  reindex-cron: ${TUTOR_REINDEX_CRON:0 0 * * * *}
+  worker:
+    enabled: ${TUTOR_WORKER_ENABLED:true}
+
 realtime:
   ws:
     ticket-ttl-seconds: ${REALTIME_WS_TICKET_TTL_SECONDS:30}

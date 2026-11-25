@@ -1,5 +1,11 @@
 package com.example.english_app.service.classroom;
 
+import com.example.english_app.service.tutor.TutorDocumentService;
+import java.util.HashMap;
+import org.springframework.beans.factory.ObjectProvider;
+import com.example.english_app.event.TeachingMaterialChangedEvent;
+import com.example.english_app.event.TeachingMaterialChangedEvent.Change;
+import org.springframework.context.ApplicationEventPublisher;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
@@ -54,6 +60,9 @@ public class TeachingMaterialService {
     private final StoredFileStore storedFileStore;
     private final FileContentValidator contentValidator;
     private final AnnouncementService announcementService;
+    private final ApplicationEventPublisher events;
+    // Looked up on use: the tutor reads materials through this service, so a direct reference would be circular.
+    private final ObjectProvider<TutorDocumentService> tutorDocuments;
 
     /** Cloudinary's free plan limit for raw files (Word, PowerPoint, Excel, PDF). */
     private static final long MAX_FILE_SIZE_BYTES = 10L * 1024 * 1024;
@@ -128,6 +137,7 @@ public class TeachingMaterialService {
                 .build();
 
         TeachingMaterial savedMaterial = teachingMaterialRepository.save(material);
+        events.publishEvent(new TeachingMaterialChangedEvent(savedMaterial.getId(), Change.CREATED));
         if (course != null) {
             announcementService.notifyCourseStudents(course, NotificationType.NEW_MATERIAL, "Tài liệu mới",
                     "Khóa học " + course.getName() + " có tài liệu mới: " + savedMaterial.getTitle(),
@@ -142,10 +152,18 @@ public class TeachingMaterialService {
         Course course = courseRepository.findById(courseId)
                 .orElseThrow(() -> ErrorCode.COURSE_NOT_FOUND.toException());
         courseAccessService.requireCourseViewer(actorId, course);
-        return teachingMaterialRepository.findAllByCourseId(courseId)
-                .stream()
+        List<TeachingMaterial> materials = teachingMaterialRepository.findAllByCourseId(courseId);
+        List<TeachingMaterialResponse> responses = materials.stream()
                 .map(classroomMapper::toTeachingMaterialResponse)
                 .collect(Collectors.toList());
+        TutorDocumentService tutor = tutorDocuments == null ? null : tutorDocuments.getIfAvailable();
+        if (tutor != null) {
+            Map<Long, FileType> fileTypes = new HashMap<>();
+            materials.forEach(material -> fileTypes.put(material.getId(), material.getFileType()));
+            Map<Long, String> statuses = tutor.aiStatuses(fileTypes);
+            responses.forEach(response -> response.setAiStatus(statuses.get(response.getId())));
+        }
+        return responses;
     }
 
     @Transactional
@@ -160,6 +178,7 @@ public class TeachingMaterialService {
         // Lessons of the syllabus pointing at it (foreign key without ON DELETE) keep existing, without the material.
         syllabusItemRepository.detachMaterial(material.getId());
         teachingMaterialRepository.delete(material);
+        events.publishEvent(new TeachingMaterialChangedEvent(material.getId(), Change.DELETED));
         storedFileStore.queueMaterialDeletion(material.getId(), material.getFileUrl(),
                 material.getCloudinaryPublicId(), material.getCloudinaryResourceType());
     }
@@ -179,7 +198,9 @@ public class TeachingMaterialService {
             material.setTitle(title.trim());
         }
 
-        return classroomMapper.toTeachingMaterialResponse(teachingMaterialRepository.save(material));
+        TeachingMaterial saved = teachingMaterialRepository.save(material);
+        events.publishEvent(new TeachingMaterialChangedEvent(saved.getId(), Change.RENAMED));
+        return classroomMapper.toTeachingMaterialResponse(saved);
     }
 
     /**
@@ -222,6 +243,7 @@ public class TeachingMaterialService {
             material.setTitle(title.trim());
         }
         TeachingMaterial saved = teachingMaterialRepository.save(material);
+        events.publishEvent(new TeachingMaterialChangedEvent(saved.getId(), Change.FILE_REPLACED));
         storedFileStore.queueMaterialDeletion(material.getId(), oldUrl, oldPublicId, oldResourceType);
         return classroomMapper.toTeachingMaterialResponse(saved);
     }
@@ -269,6 +291,17 @@ public class TeachingMaterialService {
             throw ErrorCode.MATERIAL_NOT_FOUND.toException();
         }
         courseAccessService.requireCourseViewer(actorId, material.getCourse());
+        return fetchContent(material);
+    }
+
+    /** The stored file of a material for the AI tutor's background reader; access is checked when a user asks. */
+    public byte[] contentForTutor(Long materialId) {
+        TeachingMaterial material = teachingMaterialRepository.findById(materialId)
+                .orElseThrow(() -> ErrorCode.MATERIAL_NOT_FOUND.toException());
+        return fetchContent(material).bytes();
+    }
+
+    private MaterialContent fetchContent(TeachingMaterial material) {
         HttpResponse<byte[]> response = fetch(material, material.getFileUrl());
         if (isDeliveryBlocked(response.statusCode()) && signedDownloadPossible(material)) {
             // Cloudinary blocks public delivery of PDFs stored as images (HTTP 401); the signed API link is allowed.
