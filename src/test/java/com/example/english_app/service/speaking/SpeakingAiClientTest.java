@@ -77,12 +77,13 @@ class SpeakingAiClientTest {
                  "cefr":"A2","goal":"Order a drink; Ask for the price"}"""));
         assertThat(a2).contains("You are Alex, a barista in this situation: a cafe in New York")
                 .contains("1. Order a drink\n2. Ask for the price")
-                .contains("at most 30 words")
+                .contains("1-3 short sentences, at most 25 words in total")
+                .contains("You lead the conversation")
                 .contains("text-to-speech")
                 .doesNotContain("%s");
 
         String b2 = SpeakingAiClient.replyInstructions(mapper.readTree("{\"cefr\":\"B2\",\"goal\":\"\"}"));
-        assertThat(b2).contains("at most 80 words").contains("(no specific goals)");
+        assertThat(b2).contains("at most 45 words in total").contains("(no specific goals)");
     }
 
     @Test
