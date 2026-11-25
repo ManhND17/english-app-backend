@@ -523,5 +523,16 @@ Những điểm code khác hoặc chi tiết hơn các mục trên:
 | Khóa API | `tutor.api-key` = `TUTOR_GEMINI_API_KEY`, không đặt thì dùng `gemini.api-key` | Cho phép tách quota khỏi luyện nói |
 | `tutor.enabled` | Interceptor trả 503 cho `/api/v1/tutor/**` và `/api/v1/admin/tutor/**` | |
 | Job | `TutorJob`: nạp kho + quét tài liệu mỗi giờ; câu trả lời treo quá 5 phút → `FAILED` (mỗi phút); xóa file hết hạn 03:20 | |
+| Embedding theo lô nhỏ | `tutor.embedding-batch-size` (`TUTOR_EMBEDDING_BATCH_SIZE`, mặc định 20); 429 thì chờ đúng `retryDelay` Gemini trả (tối đa 65 giây, 6 lần); `retryDelay` dài hơn (hết quota ngày) thì dừng ngay, job mỗi giờ nạp tiếp từ chỗ dừng | Lô 100 câu vượt quota theo phút ngay một mình |
+| Embedding câu hỏi | Thử lại 1 lần sau 1 giây; vẫn lỗi thì trả lời không có nguồn | Người hỏi không phải chờ quota |
+| Log mỗi câu trả lời | `Tutor answer {id}: {n} sources, prepared in {ms}, first text after {ms}, tokens {in}/{out}` | Đo độ trễ khi chạy bộ đánh giá |
 
-**Kiểm thử đã chạy:** unit test (verifier, prompt, chia đoạn, tách chữ PDF/DOCX/PPTX/XLSX/TXT, gom delta, kiểm file, phân quyền controller); test tích hợp Postgres + pgvector cho truy vấn lọc quyền (`KbChunkStorePostgresIntegrationTest`); chạy app thật với Gemini giả: nạp 3.142 đoạn, hỏi đáp học viên/giáo viên, idempotency, dừng, 409 khi đang trả lời, file đính kèm, tóm tắt dùng lại bản lưu, cô lập file giữa người dùng, thống kê. **Chưa chạy với Gemini thật** (khóa trong cấu hình local không hợp lệ) và chưa có bộ đánh giá chất lượng câu trả lời.
+**Chạy với Gemini thật (key production, 25/11/2026):**
+
+| Kết quả | |
+|---|---|
+| Chất lượng | Học viên hỏi vì sao hay sai present perfect: AI nhắc đúng 2 câu sai thật ở Bài luyện #6, trích dẫn và hành động đúng id. Giáo viên hỏi cách dạy: trả lời theo hướng dạy, không có dữ liệu học viên |
+| Độ trễ chữ đầu tiên | Chuẩn bị (embedding + truy hồi + dữ liệu học) 0,45–0,9 giây. Câu đầu sau khi khởi động 6,4 giây; các câu sau ~1,9 giây. Gọi thẳng Gemini: `thinkingLevel=minimal` 1,3 giây, không đặt 3,8 giây (~500 token suy nghĩ) |
+| **Quota** | Key đang ở **gói Free**: `EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier` = **1.000 văn bản/ngày**, mỗi đoạn và mỗi câu hỏi tính một lượt. Kho 3.142 đoạn cần hơn 3 ngày, và trong lúc đó câu hỏi không còn quota để tìm nguồn. Production cần **bật billing** cho project Gemini (gemini-embedding-001 khoảng 0,15 USD / 1 triệu token: cả kho chỉ vài cent) hoặc dùng key trả phí riêng qua `TUTOR_GEMINI_API_KEY`. Hạn mức sinh câu trả lời của gói Free cũng giới hạn số câu mỗi ngày, trái với ĐT D3 |
+
+**Kiểm thử đã chạy:** unit test (verifier, prompt, chia đoạn, tách chữ PDF/DOCX/PPTX/XLSX/TXT, gom delta, kiểm file, phân quyền controller); test tích hợp Postgres + pgvector cho truy vấn lọc quyền (`KbChunkStorePostgresIntegrationTest`); chạy app thật với Gemini giả: nạp 3.142 đoạn, hỏi đáp học viên/giáo viên, idempotency, dừng, 409 khi đang trả lời, file đính kèm, tóm tắt dùng lại bản lưu, cô lập file giữa người dùng, thống kê. Chưa có bộ đánh giá chất lượng câu trả lời (p95 độ trễ, tỉ lệ trích dẫn đúng).

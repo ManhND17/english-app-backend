@@ -126,11 +126,15 @@ public class TutorOrchestrator {
                 : CompletableFuture.completedFuture(null);
         List<RetrievedChunk> sources = retrieve(job, snapshot, bound, attachments ? conversation.getId() : null);
         LearnerSnapshot learner = join(snapshot);
+        long preparedMillis = (System.nanoTime() - job.receivedNanos()) / 1_000_000;
         AskContext context = new AskContext(job.user(), learner, bound == null ? null : bound.getTitle(),
                 attachments, conversation.getSummary(), history(conversation, job.userMessageId()), sources);
         Result result = llm.stream(prompts.ask(context, job.question()), properties.getAnswerTimeout(),
                 stream::accept);
         stream.flush();
+        log.info("Tutor answer {}: {} sources, prepared in {} ms, first text after {} ms, tokens {}/{}",
+                job.assistantMessageId(), sources.size(), preparedMillis, stream.latencyMillis(), result.inputTokens(),
+                result.outputTokens());
         VerifiedAnswer verified = verifier.verify(result.text(), sources, learner);
         finish(job, stream, result.stopped() ? TutorMessageStatus.CANCELLED : TutorMessageStatus.COMPLETED,
                 verified.content(), verified.citations(), verified.actions(), result.inputTokens(),

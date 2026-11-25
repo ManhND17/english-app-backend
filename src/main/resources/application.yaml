@@ -354,6 +354,7 @@ tutor:
   model: ${TUTOR_MODEL:gemini-3.5-flash}
   answer-thinking-level: ${TUTOR_ANSWER_THINKING_LEVEL:minimal}
   embedding-model: ${TUTOR_EMBEDDING_MODEL:gemini-embedding-001}
+  embedding-batch-size: ${TUTOR_EMBEDDING_BATCH_SIZE:20}
   max-concurrent-answers: ${TUTOR_MAX_CONCURRENT_ANSWERS:32}
   daily-limit: ${TUTOR_DAILY_LIMIT:}
   reindex-cron: ${TUTOR_REINDEX_CRON:0 0 * * * *}
