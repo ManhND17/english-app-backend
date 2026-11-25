@@ -12,6 +12,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +23,11 @@ import org.springframework.stereotype.Component;
 public class EmbeddingClient {
 
     static final int MAX_BATCH = 100;
-    private static final int MAX_TRIES = 4;
+    private static final int MAX_TRIES = 6;
+    private static final int QUERY_TRIES = 2;
+    private static final long MAX_WAIT_SECONDS = 65;
+    // "retryDelay": "34s" in the RetryInfo detail of a 429 answer.
+    private static final Pattern RETRY_DELAY = Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+)(?:\\.\\d+)?s\"");
 
     private final TutorProperties properties;
     private final ObjectMapper objectMapper;
@@ -34,17 +40,20 @@ public class EmbeddingClient {
 
     public List<float[]> embedDocuments(List<String> texts) {
         List<float[]> vectors = new ArrayList<>(texts.size());
-        for (int from = 0; from < texts.size(); from += MAX_BATCH) {
-            vectors.addAll(embed(texts.subList(from, Math.min(texts.size(), from + MAX_BATCH)), "RETRIEVAL_DOCUMENT"));
+        int batch = Math.min(MAX_BATCH, properties.getEmbeddingBatchSize());
+        for (int from = 0; from < texts.size(); from += batch) {
+            vectors.addAll(embed(texts.subList(from, Math.min(texts.size(), from + batch)), "RETRIEVAL_DOCUMENT",
+                    MAX_TRIES));
         }
         return vectors;
     }
 
     public float[] embedQuery(String text) {
-        return embed(List.of(text), "RETRIEVAL_QUERY").getFirst();
+        // Someone is waiting for the answer: one quick retry, then the answer goes on without sources.
+        return embed(List.of(text), "RETRIEVAL_QUERY", QUERY_TRIES).getFirst();
     }
 
-    private List<float[]> embed(List<String> texts, String taskType) {
+    private List<float[]> embed(List<String> texts, String taskType, int maxTries) {
         if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
             throw new TutorAiException("Tutor Gemini API key is not configured");
         }
@@ -75,12 +84,15 @@ public class EmbeddingClient {
                 return vectors(response.body(), texts.size());
             }
             boolean retryable = response.statusCode() == 429 || response.statusCode() >= 500;
-            if (!retryable || attempt == MAX_TRIES) {
-                String error = response.body() == null ? "" : response.body();
+            String error = response.body() == null ? "" : response.body();
+            long wait = maxTries == QUERY_TRIES ? 1 : waitSeconds(error, attempt);
+            if (!retryable || attempt >= maxTries || wait < 0) {
                 throw new TutorAiException("Gemini embedding returned HTTP " + response.statusCode() + ": "
                         + error.substring(0, Math.min(300, error.length())));
             }
-            pause(attempt);
+            log.info("Gemini embedding answered HTTP {}; retrying in {}s (attempt {}/{})", response.statusCode(), wait,
+                    attempt, maxTries);
+            pause(wait);
         }
     }
 
@@ -119,9 +131,23 @@ public class EmbeddingClient {
         }
     }
 
-    private static void pause(int attempt) {
+    /**
+     * Seconds to wait before trying again: what Gemini asks for after a per-minute quota, otherwise a growing backoff.
+     * A longer delay means a daily quota (1,000 texts on the free tier): -1, so the run ends at once and the next
+     * hourly run continues from there.
+     */
+    static long waitSeconds(String errorBody, int attempt) {
+        Matcher matcher = RETRY_DELAY.matcher(errorBody == null ? "" : errorBody);
+        if (matcher.find()) {
+            long seconds = Long.parseLong(matcher.group(1)) + 1;
+            return seconds > MAX_WAIT_SECONDS ? -1 : seconds;
+        }
+        return Math.min(MAX_WAIT_SECONDS, 2L << attempt);
+    }
+
+    private static void pause(long seconds) {
         try {
-            Thread.sleep(1000L << attempt);
+            Thread.sleep(seconds * 1000);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new TutorAiException("Gemini embedding interrupted", e);

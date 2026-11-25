@@ -35,6 +35,11 @@ public class TutorProperties {
     @Min(1)
     private int embeddingDimensions = 768;
 
+    /** Texts per embedding call; a large batch can exceed a per-minute token quota on its own and never pass. */
+    @Min(1)
+    @Max(100)
+    private int embeddingBatchSize = 20;
+
     @NotBlank
     private String apiBaseUrl = "https://generativelanguage.googleapis.com/v1beta";
 
