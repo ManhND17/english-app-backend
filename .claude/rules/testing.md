@@ -22,4 +22,5 @@ paths:
 | Response DTO mobile dùng | Contract test field quan trọng |
 
 - Chạy `./mvnw test -Dtest=<Class>` cho class liên quan trước khi báo hoàn thành; báo trung thực nếu không chạy được.
-- CI chạy `mvn verify` (test + Checkstyle) cho PR vào `main` và trước khi deploy; vẫn chạy test liên quan ở local trước khi push.
+- CI chạy `mvn verify` (test + Checkstyle) cho PR vào `main` và trước khi deploy, **kèm PostgreSQL pgvector** nên các `*PostgresIntegrationTest` cũng chạy; vẫn chạy test liên quan ở local trước khi push (lệnh dựng DB ở `CLAUDE.md`).
+- Migration, SQL native, truy vấn pgvector/full-text → viết hoặc cập nhật `*PostgresIntegrationTest`: mock không bắt được lỗi SQL.

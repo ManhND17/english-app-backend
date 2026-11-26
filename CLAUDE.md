@@ -13,6 +13,9 @@ docker compose up -d postgres redis         # DB 5433, Redis 6379
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ./mvnw test                                  # toàn bộ test
 ./mvnw test -Dtest=TeacherCourseAuthorizationContractTest   # một class
+# Test *PostgresIntegrationTest (bị bỏ qua nếu thiếu biến môi trường; CI luôn chạy):
+docker run -d --name pg-test -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55440:5432 pgvector/pgvector:pg17 -c max_connections=500
+ONBOARDING_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:55440/postgres ./mvnw test -Dtest='*PostgresIntegrationTest'
 ./mvnw -q compile                            # kiểm tra biên dịch nhanh
 ./mvnw checkstyle:check@comment-policy      # Checkstyle: TODO/FIXME, thụt lề comment (cũng chạy trong mvn verify)
 ```
