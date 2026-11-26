@@ -12,6 +12,9 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      # Turns on the *PostgresIntegrationTest classes (they are skipped without it).
+      ONBOARDING_TEST_JDBC_URL: jdbc:postgresql://127.0.0.1:55440/postgres
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -23,6 +26,18 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      - name: Run tests (includes Checkstyle)
-        run: mvn -B verify
+      # Not a service container: services cannot pass server options, and every cached test context
+      # keeps its own connection pool, which outgrows the default max_connections of 100.
+      - name: Start PostgreSQL with pgvector
+        run: |
+          docker run -d --name pg-test -e POSTGRES_PASSWORD=postgres -p 127.0.0.1:55440:5432 \
+            pgvector/pgvector:pg17 -c max_connections=500
+          for attempt in $(seq 1 30); do
+            docker exec pg-test pg_isready -h 127.0.0.1 -U postgres && exit 0
+            sleep 2
+          done
+          docker logs pg-test
+          exit 1
 
+      - name: Run tests (unit, PostgreSQL integration, Checkstyle)
+        run: mvn -B verify
