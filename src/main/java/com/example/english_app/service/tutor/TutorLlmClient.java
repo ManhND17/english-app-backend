@@ -39,8 +39,14 @@ public class TutorLlmClient {
     public record Turn(boolean fromModel, String text) {
     }
 
+    /** How many output tokens a request may use: tutor.max-answer-tokens or tutor.max-summary-tokens. */
+    public enum Budget {
+        ANSWER,
+        SUMMARY
+    }
+
     /** {@code fast} applies the Gemini thinking level, used for answers the user waits on. */
-    public record Request(String system, List<Turn> contents, boolean fast) {
+    public record Request(String system, List<Turn> contents, boolean fast, Budget budget) {
     }
 
     public record Result(String text, Integer inputTokens, Integer outputTokens, boolean stopped) {
@@ -193,6 +199,10 @@ public class TutorLlmClient {
         return text.toString();
     }
 
+    private int maxTokens(Request request) {
+        return request.budget() == Budget.SUMMARY ? properties.getMaxSummaryTokens() : properties.getMaxAnswerTokens();
+    }
+
     private HttpResponse<InputStream> sendOpenAi(Request request, Duration timeout) {
         TutorProperties.OpenAi openAi = properties.getOpenai();
         requireKey(openAi.getApiKey());
@@ -206,6 +216,7 @@ public class TutorLlmClient {
         body.put("messages", messages);
         body.put("stream", true);
         body.put("stream_options", Map.of("include_usage", true));
+        body.put("max_tokens", maxTokens(request));
         HttpRequest httpRequest = HttpRequest.newBuilder(URI.create(openAi.getBaseUrl() + "/chat/completions"))
                 .timeout(timeout)
                 .header("Authorization", "Bearer " + openAi.getApiKey())
@@ -244,6 +255,8 @@ public class TutorLlmClient {
         config.put("responseMimeType", "text/plain");
         if (withThinking) {
             config.put("thinkingConfig", Map.of("thinkingLevel", gemini.getAnswerThinkingLevel()));
+            // Gemini counts thinking tokens in this budget, so it is set only where thinking is kept minimal.
+            config.put("maxOutputTokens", maxTokens(request));
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", request.system()))));

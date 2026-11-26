@@ -379,6 +379,10 @@ tutor:
     answer-thinking-level: ${TUTOR_GEMINI_THINKING_LEVEL:minimal}
     embedding-model: ${TUTOR_GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
   max-concurrent-answers: ${TUTOR_MAX_CONCURRENT_ANSWERS:32}
+  per-minute-limit: ${TUTOR_PER_MINUTE_LIMIT:10}
+  max-answer-tokens: ${TUTOR_MAX_ANSWER_TOKENS:1200}
+  max-summary-tokens: ${TUTOR_MAX_SUMMARY_TOKENS:4000}
+  # Cap for everyone on top of each plan's tutor_daily_limit; empty = no cap.
   daily-limit: ${TUTOR_DAILY_LIMIT:}
   reindex-cron: ${TUTOR_REINDEX_CRON:0 0 * * * *}
   worker:

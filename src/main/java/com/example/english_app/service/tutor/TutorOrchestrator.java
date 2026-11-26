@@ -220,6 +220,9 @@ public class TutorOrchestrator {
             if (writer.finish(job.assistantMessageId(), TutorMessageStatus.FAILED, written, null, null,
                     new Usage(null, null, stream.latencyMillis(), properties.answerModel()))) {
                 events.error(job.target(), code, written);
+                if (code == ErrorCode.TUTOR_AI_UNAVAILABLE) {
+                    guard.refundQuestion(job.user().id());
+                }
             }
         } catch (RuntimeException e) {
             log.error("Cannot record failed tutor answer: messageId={}", job.assistantMessageId(), e);

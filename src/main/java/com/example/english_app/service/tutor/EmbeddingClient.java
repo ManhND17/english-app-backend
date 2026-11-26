@@ -32,6 +32,7 @@ public class EmbeddingClient {
     private static final int MAX_TRIES = 6;
     private static final int QUERY_TRIES = 2;
     private static final long MAX_WAIT_SECONDS = 65;
+    private static final Duration DOCUMENT_TIMEOUT = Duration.ofSeconds(60);
     // "retryDelay": "34s" in the RetryInfo detail of a Gemini 429 answer.
     private static final Pattern RETRY_DELAY = Pattern.compile("\"retryDelay\"\\s*:\\s*\"(\\d+)(?:\\.\\d+)?s\"");
 
@@ -60,7 +61,8 @@ public class EmbeddingClient {
 
     private List<float[]> embed(List<String> texts, boolean query, int maxTries) {
         boolean openAi = properties.getEmbeddingProvider() == Provider.OPENAI;
-        HttpRequest request = openAi ? openAiRequest(texts) : geminiRequest(texts, query);
+        Duration timeout = query ? properties.getQueryEmbeddingTimeout() : DOCUMENT_TIMEOUT;
+        HttpRequest request = openAi ? openAiRequest(texts, timeout) : geminiRequest(texts, query, timeout);
         for (int attempt = 1; ; attempt++) {
             HttpResponse<String> response = send(request);
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
@@ -79,7 +81,7 @@ public class EmbeddingClient {
         }
     }
 
-    private HttpRequest openAiRequest(List<String> texts) {
+    private HttpRequest openAiRequest(List<String> texts, Duration timeout) {
         TutorProperties.OpenAi openAi = properties.getOpenai();
         requireKey(openAi.getApiKey());
         Map<String, Object> body = Map.of(
@@ -87,7 +89,7 @@ public class EmbeddingClient {
                 "input", texts,
                 "dimensions", properties.getEmbeddingDimensions());
         return HttpRequest.newBuilder(URI.create(openAi.getBaseUrl() + "/embeddings"))
-                .timeout(Duration.ofSeconds(60))
+                .timeout(timeout)
                 .header("Authorization", "Bearer " + openAi.getApiKey())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json(body)))
@@ -95,7 +97,7 @@ public class EmbeddingClient {
     }
 
     /** Chunks and questions use different task types, as the Gemini model expects. */
-    private HttpRequest geminiRequest(List<String> texts, boolean query) {
+    private HttpRequest geminiRequest(List<String> texts, boolean query, Duration timeout) {
         TutorProperties.Gemini gemini = properties.getGemini();
         requireKey(gemini.getApiKey());
         String model = "models/" + gemini.getEmbeddingModel();
@@ -107,7 +109,7 @@ public class EmbeddingClient {
                         "outputDimensionality", properties.getEmbeddingDimensions()))
                 .toList();
         return HttpRequest.newBuilder(URI.create(gemini.getApiBaseUrl() + "/" + model + ":batchEmbedContents"))
-                .timeout(Duration.ofSeconds(60))
+                .timeout(timeout)
                 .header("x-goog-api-key", gemini.getApiKey())
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json(Map.of("requests", requests))))

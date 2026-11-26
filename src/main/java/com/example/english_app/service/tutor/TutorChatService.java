@@ -44,6 +44,7 @@ public class TutorChatService {
     static final int MAX_PAGE_SIZE = 50;
     /** The answer's client id is the question's plus this suffix, so a retried request finds both messages. */
     static final String ANSWER_SUFFIX = ":a";
+    static final String DOCUMENT_REMOVED = "Tài liệu của cuộc trò chuyện này đã bị xóa";
 
     private final TutorConversationRepository conversations;
     private final TutorMessageRepository messages;
@@ -60,6 +61,7 @@ public class TutorChatService {
         TutorConversation conversation = conversations.save(TutorConversation.builder()
                 .userId(user.id())
                 .documentId(document == null ? null : document.getId())
+                .documentTitle(document == null ? null : TutorText.shorten(document.getTitle(), 300))
                 .title(document == null ? null : TutorText.shorten(document.getTitle(), 120))
                 .updatedAt(now)
                 .build());
@@ -130,6 +132,9 @@ public class TutorChatService {
      */
     public TutorSendMessageResponse send(TutorUser user, long conversationId, TutorSendMessageRequest request) {
         TutorConversation conversation = owned(user, conversationId);
+        if (documentRemoved(conversation)) {
+            throw new AppException(ErrorCode.TUTOR_DOCUMENT_NOT_FOUND, DOCUMENT_REMOVED);
+        }
         TutorMessageMode mode = request.getMode() == null ? TutorMessageMode.ASK : request.getMode();
         TutorSendMessageResponse repeated = repeated(conversationId, request.getClientMessageId());
         if (repeated != null) {
@@ -140,28 +145,50 @@ public class TutorChatService {
         if (mode == TutorMessageMode.SUMMARY) {
             question = "Tóm tắt tài liệu «" + document.getTitle() + "»";
         }
-        guard.countQuestion(user.id());
-        TutorGuard.Slot slot = guard.acquire(user.id());
+        TutorGuard.Slot slot = acquire(user, conversationId, request.getClientMessageId());
+        if (slot == null) {
+            return repeated(conversationId, request.getClientMessageId());
+        }
         long received = System.nanoTime();
         TutorMessage[] saved;
+        boolean counted = false;
         try {
+            guard.checkRate(user.id());
+            guard.countQuestion(user.id(), guard.quota(user));
+            counted = true;
             String content = question;
             saved = transactions.execute(status -> store(conversation.getId(), mode, document, content,
                     request.getClientMessageId()));
-        } catch (DataIntegrityViolationException e) {
+        } catch (RuntimeException e) {
             guard.release(slot);
-            TutorSendMessageResponse raced = repeated(conversationId, request.getClientMessageId());
+            if (counted) {
+                guard.refundQuestion(user.id());
+            }
+            TutorSendMessageResponse raced = e instanceof DataIntegrityViolationException
+                    ? repeated(conversationId, request.getClientMessageId()) : null;
             if (raced != null) {
                 return raced;
             }
-            throw e;
-        } catch (RuntimeException e) {
-            guard.release(slot);
             throw e;
         }
         orchestrator.start(new TutorOrchestrator.Job(user, conversation.getId(), saved[0].getId(), saved[1].getId(),
                 mode, question, document == null ? null : document.getId(), received, slot));
         return new TutorSendMessageResponse(saved[0].getId(), saved[1].getId(), TutorMessageStatus.STREAMING);
+    }
+
+    /**
+     * @return {@code null} when the user's lock is held by the first copy of this very request (a double tap or a
+     *         retry), which has already stored the question
+     */
+    private TutorGuard.Slot acquire(TutorUser user, long conversationId, String clientMessageId) {
+        try {
+            return guard.acquire(user.id());
+        } catch (AppException e) {
+            if (e.getErrorCode() == ErrorCode.TUTOR_BUSY_ANSWERING && repeated(conversationId, clientMessageId) != null) {
+                return null;
+            }
+            throw e;
+        }
     }
 
     private TutorMessage[] store(long conversationId, TutorMessageMode mode, TutorDocument document, String question,
@@ -245,6 +272,11 @@ public class TutorChatService {
         return document;
     }
 
+    /** The material was deleted: answering now would quietly turn it into a free conversation. */
+    static boolean documentRemoved(TutorConversation conversation) {
+        return conversation.getDocumentTitle() != null && conversation.getDocumentId() == null;
+    }
+
     private TutorConversation owned(TutorUser user, long conversationId) {
         return conversations.findByIdAndUserId(conversationId, user.id())
                 .orElseThrow(ErrorCode.TUTOR_CONVERSATION_NOT_FOUND::toException);
@@ -256,6 +288,7 @@ public class TutorChatService {
                 .id(conversation.getId())
                 .title(conversation.getTitle())
                 .document(document == null ? null : documentService.toResponse(document))
+                .documentRemoved(documentRemoved(conversation))
                 .attachments(attachments == null ? null
                         : attachments.stream().map(documentService::toResponse).toList())
                 .createdAt(conversation.getCreatedAt())

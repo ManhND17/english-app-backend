@@ -1,8 +1,8 @@
 package com.example.english_app.aspect;
 
-import org.aspectj.lang.JoinPoint;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
-import org.aspectj.lang.annotation.Before;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -37,8 +37,8 @@ public class RateLimitAspect {
     private final SpeakingQuotaIdentity speakingQuota;
     private final AiLimitHitStore limitHitStore;
 
-    @Before("@annotation(rateLimitedAi)")
-    public void checkRateLimit(JoinPoint joinPoint, RateLimitedAi rateLimitedAi) {
+    @Around("@annotation(rateLimitedAi)")
+    public Object checkRateLimit(ProceedingJoinPoint joinPoint, RateLimitedAi rateLimitedAi) throws Throwable {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()) {
             throw new AppException(ErrorCode.INVALID_TOKEN);
@@ -54,7 +54,7 @@ public class RateLimitAspect {
                 throw ErrorCode.INVALID_REQUEST.toException();
             }
             if (speakingQuota.committed(user.getId(), request.getRequestURI(), key)) {
-                return;
+                return joinPoint.proceed();
             }
         }
 
@@ -62,7 +62,7 @@ public class RateLimitAspect {
         Integer limit = limits.dailyAiLimit();
         if (limit == null) {
             log.info("User {} is on a paid plan, bypassing AI rate limit", email);
-            return;
+            return joinPoint.proceed();
         }
 
         boolean isAllowed = rateLimiterService.checkAndIncrementUsage(email, limit);
@@ -73,6 +73,19 @@ public class RateLimitAspect {
             throw new AppException(ErrorCode.QUOTA_EXCEEDED, LimitDetails.daily(LimitType.AI_DAILY, limits.plan(),
                     limit, planLimits.upgradeFor(limits.plan(), AiPlanLimits.Limits::dailyAiLimit)));
         }
+        try {
+            return joinPoint.proceed();
+        } catch (Throwable e) {
+            if (serverFault(e)) {
+                rateLimiterService.refund(email);
+            }
+            throw e;
+        }
+    }
+
+    /** The learner keeps the turn when the server or the AI failed, not when the request itself was wrong. */
+    static boolean serverFault(Throwable e) {
+        return !(e instanceof AppException app) || app.getErrorCode().getHttpStatus().is5xxServerError();
     }
 
     /** Only feeds the admin's statistics, so a failure here must not change the learner's answer. */

@@ -61,7 +61,7 @@ class TutorStateContractTest {
 
     @Test
     void configTellsTheLimitsAndWhetherTheTutorIsOn() throws Exception {
-        when(guard.config()).thenReturn(new TutorConfigResponse(false, 1000, null,
+        when(guard.config(STUDENT)).thenReturn(new TutorConfigResponse(false, 1000, null,
                 new TutorConfigResponse.Attachment(List.of(TutorFileType.PDF), 10_485_760, 3, 7)));
 
         mvc.perform(get("/api/v1/tutor/config"))

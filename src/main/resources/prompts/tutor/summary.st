@@ -4,7 +4,7 @@ Nội dung tài liệu nằm trong khối TÀI LIỆU, có dấu [[page n]] ở 
 
 Bản tóm tắt gồm đúng các phần:
 ## Ý chính
-Các ý chính theo từng phần của tài liệu, mỗi ý ghi trang/slide, ví dụ "(trang 3–4)".
+Các ý chính theo từng phần của tài liệu, mỗi ý ghi {unit}, ví dụ "({unit} 3–4)".
 ## Từ vựng và ngữ pháp trọng tâm
 Các từ, cụm từ, điểm ngữ pháp quan trọng, kèm nghĩa hoặc cách dùng ngắn.
 ## Câu hỏi ôn tập

@@ -377,12 +377,17 @@
             "type" : "string"
           },
           "page" : {
-            "description" : "Chỉ có với OPEN_MATERIAL khi chỉ tới một trang",
+            "description" : "Chỉ có với OPEN_MATERIAL khi chỉ tới một vị trí",
             "format" : "int32",
             "type" : "integer"
           },
           "type" : {
             "enum" : [ "OPEN_EXERCISE", "OPEN_GRAMMAR", "OPEN_VOCABULARY", "OPEN_MATERIAL" ],
+            "type" : "string"
+          },
+          "unit" : {
+            "description" : "Đơn vị của page; có khi có page",
+            "enum" : [ "PAGE", "SLIDE", "SHEET", "SECTION" ],
             "type" : "string"
           }
         },
@@ -432,7 +437,7 @@
             "type" : "integer"
           },
           "page" : {
-            "description" : "Trang/slide đầu của đoạn được trích; không có khi nguồn không chia trang",
+            "description" : "Vị trí đầu của đoạn được trích, theo unit; không có khi nguồn không chia trang",
             "format" : "int32",
             "type" : "integer"
           },
@@ -447,6 +452,11 @@
             "type" : "string"
           },
           "title" : {
+            "type" : "string"
+          },
+          "unit" : {
+            "description" : "Đơn vị của page: PAGE (PDF), SLIDE (PPTX), SHEET (XLSX), SECTION (DOCX, TXT tự chia đoạn); có khi có page",
+            "enum" : [ "PAGE", "SLIDE", "SHEET", "SECTION" ],
             "type" : "string"
           }
         },
@@ -493,6 +503,10 @@
           "document" : {
             "$ref" : "#/components/schemas/TutorDocumentResponse",
             "description" : "Tài liệu khóa học gắn với hội thoại; null khi hỏi tự do"
+          },
+          "documentRemoved" : {
+            "description" : "true khi tài liệu khóa học của hội thoại đã bị xóa: vẫn xem được lịch sử, gửi câu hỏi mới trả 404 mã 9505",
+            "type" : "boolean"
           },
           "id" : {
             "format" : "int64",

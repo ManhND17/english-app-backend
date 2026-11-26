@@ -1,5 +1,6 @@
 package com.example.english_app.dto.response.tutor;
 
+import com.example.english_app.entity.enums.TutorPageUnit;
 import com.example.english_app.repository.tutor.KbSourceType;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -17,9 +18,12 @@ public record TutorCitationResponse(
         long sourceId,
         @Schema(description = "Chỉ có với MATERIAL", nullable = true) Long courseId,
         String title,
-        @Schema(description = "Trang/slide đầu của đoạn được trích; không có khi nguồn không chia trang",
+        @Schema(description = "Vị trí đầu của đoạn được trích, theo unit; không có khi nguồn không chia trang",
                 nullable = true)
-        Integer page) {
+        Integer page,
+        @Schema(description = "Đơn vị của page: PAGE (PDF), SLIDE (PPTX), SHEET (XLSX), SECTION (DOCX, TXT tự chia "
+                + "đoạn); có khi có page", nullable = true)
+        TutorPageUnit unit) {
 
     /** The stored JSON array as typed items; empty when the answer has none or failed. */
     public static List<TutorCitationResponse> list(JsonNode stored, ObjectMapper mapper) {

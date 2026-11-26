@@ -5,6 +5,8 @@ import com.example.english_app.config.TutorProperties;
 import com.example.english_app.entity.enums.TutorDocumentKind;
 import com.example.english_app.entity.enums.TutorDocumentStatus;
 import com.example.english_app.entity.tutor.TutorDocument;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.tutor.KbChunk;
 import com.example.english_app.repository.tutor.KbChunkStore;
 import com.example.english_app.repository.tutor.KbSourceType;
@@ -13,13 +15,20 @@ import com.example.english_app.service.tutor.DocumentChunker.Piece;
 import com.example.english_app.service.tutor.TextExtractor.Extracted;
 import com.example.english_app.service.tutor.port.MaterialContentPort;
 import jakarta.annotation.PreDestroy;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -43,7 +52,9 @@ public class DocumentProcessor {
     private final TutorProperties properties;
     private final TransactionTemplate transactions;
     private final ExecutorService workers;
+    private final ExecutorService extraction;
     private final Map<Long, byte[]> attachmentBytes = new ConcurrentHashMap<>();
+    private final AtomicLong pendingBytes = new AtomicLong();
 
     public DocumentProcessor(TutorDocumentRepository documents, KbChunkStore chunks, EmbeddingClient embeddings,
             TextExtractor extractor, MaterialContentPort materials, TutorEvents events, TutorProperties properties,
@@ -62,6 +73,11 @@ public class DocumentProcessor {
             thread.setDaemon(true);
             return thread;
         });
+        this.extraction = Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "tutor-extract-" + counter.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     public boolean active() {
@@ -74,12 +90,37 @@ public class DocumentProcessor {
         }
     }
 
+    /**
+     * Makes room for an upload's bytes, which stay in memory until read; call before storing the document, and
+     * {@link #release} if it is not enqueued after all.
+     *
+     * @throws com.example.english_app.exception.AppException TUTOR_OVERLOADED past tutor.attachment.max-pending-bytes
+     */
+    public void reserve(long size) {
+        if (pendingBytes.addAndGet(size) > properties.getAttachment().getMaxPendingBytes()) {
+            pendingBytes.addAndGet(-size);
+            throw new AppException(ErrorCode.TUTOR_OVERLOADED, TutorGuard.RETRY_BUSY);
+        }
+    }
+
+    public void release(long size) {
+        pendingBytes.addAndGet(-size);
+    }
+
+    /** The bytes must have been {@link #reserve reserved}; they are released once the file is read. */
     public void enqueueAttachment(long documentId, byte[] bytes) {
         attachmentBytes.put(documentId, bytes);
         if (active()) {
             workers.execute(() -> process(documentId));
         } else {
-            attachmentBytes.remove(documentId);
+            dropBytes(documentId);
+        }
+    }
+
+    private void dropBytes(long documentId) {
+        byte[] bytes = attachmentBytes.remove(documentId);
+        if (bytes != null) {
+            release(bytes.length);
         }
     }
 
@@ -98,22 +139,25 @@ public class DocumentProcessor {
     }
 
     void process(long documentId) {
-        Integer claimed = transactions.execute(status -> documents.claim(documentId, AppTimeZone.now(),
-                TutorDocumentStatus.PENDING, TutorDocumentStatus.PROCESSING));
-        if (claimed == null || claimed == 0) {
-            return;
-        }
-        TutorDocument document = documents.findById(documentId).orElse(null);
-        if (document == null) {
-            return;
-        }
         try {
-            read(document);
-        } catch (Exception e) {
-            log.warn("Tutor document processing failed: documentId={}, kind={}", documentId, document.getKind(), e);
-            finish(documentId, TutorDocumentStatus.FAILED, failure(e), null);
+            Integer claimed = transactions.execute(status -> documents.claim(documentId, AppTimeZone.now(),
+                    TutorDocumentStatus.PENDING, TutorDocumentStatus.PROCESSING));
+            if (claimed == null || claimed == 0) {
+                return;
+            }
+            TutorDocument document = documents.findById(documentId).orElse(null);
+            if (document == null) {
+                return;
+            }
+            try {
+                read(document);
+            } catch (Exception e) {
+                log.warn("Tutor document processing failed: documentId={}, kind={}", documentId, document.getKind(),
+                        e);
+                finish(documentId, TutorDocumentStatus.FAILED, failure(e), null);
+            }
         } finally {
-            attachmentBytes.remove(documentId);
+            dropBytes(documentId);
         }
     }
 
@@ -130,7 +174,8 @@ public class DocumentProcessor {
             return;
         }
         TutorProperties.Document limits = properties.getDocument();
-        Extracted extracted = extractor.extract(document.getFileType(), bytes, limits.getMaxPages(), limits.getMaxChars());
+        Extracted extracted = extractWithin(limits.getExtractionTimeout(),
+                () -> extractor.extract(document.getFileType(), bytes, limits.getMaxPages(), limits.getMaxChars()));
         Extraction result = new Extraction(hash, extracted.pages().size(), extracted.chars(), extracted.truncated(),
                 extracted.marked());
         if (letters(extracted) < limits.getMinTextChars()) {
@@ -235,6 +280,19 @@ public class DocumentProcessor {
         return count;
     }
 
+    /** A crafted or broken file can keep a parser busy for minutes; the worker moves on after the timeout. */
+    private Extracted extractWithin(Duration timeout, Callable<Extracted> read) throws Exception {
+        Future<Extracted> future = extraction.submit(read);
+        try {
+            return future.get(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw new TimeoutException("Reading the file took longer than " + timeout.toSeconds() + "s");
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof Exception cause ? cause : e;
+        }
+    }
+
     private static String failure(Exception e) {
         String message = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
         return message.length() > 255 ? message.substring(0, 255) : message;
@@ -243,5 +301,6 @@ public class DocumentProcessor {
     @PreDestroy
     public void close() {
         workers.shutdownNow();
+        extraction.shutdownNow();
     }
 }

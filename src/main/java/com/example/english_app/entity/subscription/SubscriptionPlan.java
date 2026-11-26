@@ -41,6 +41,10 @@ public class SubscriptionPlan {
     @Column(name = "custom_session_turn_limit")
     private Integer customSessionTurnLimit;
 
+    /** AI tutor questions a day for a student on this plan; null = unlimited. */
+    @Column(name = "tutor_daily_limit")
+    private Integer tutorDailyLimit;
+
     @Column(columnDefinition = "TEXT")
     private String description;
 

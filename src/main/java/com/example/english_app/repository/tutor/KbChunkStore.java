@@ -1,5 +1,6 @@
 package com.example.english_app.repository.tutor;
 
+import com.example.english_app.entity.enums.TutorFileType;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import com.example.english_app.config.AppTimeZone;
@@ -114,51 +115,65 @@ public class KbChunkStore {
         return stale == null || stale == 0;
     }
 
+    /**
+     * @param queryVector the question's embedding; {@code null} when embedding failed, leaving the keyword search
+     */
     public List<RetrievedChunk> search(ChunkScope scope, float[] queryVector, String keywordQuery, int pool) {
+        boolean semantic = queryVector != null;
+        boolean keywords = keywordQuery != null && !keywordQuery.isBlank();
+        if (!semantic && !keywords) {
+            return List.of();
+        }
         return inTransaction(() -> {
-            MapSqlParameterSource params = new MapSqlParameterSource()
-                    .addValue("vector", vectorLiteral(queryVector))
-                    .addValue("pool", pool)
-                    .addValue("model", properties.embeddingModelId());
-            String where = "(" + scopeCondition(scope, params) + ") AND embedding_model = :model";
-            if (!scope.narrow() && supportsIterativeScan()) {
-                // HNSW filters after scanning; without this a selective scope could return fewer rows than asked.
-                jdbc.getJdbcTemplate().execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
+            MapSqlParameterSource params = new MapSqlParameterSource().addValue("pool", pool);
+            String where = "(" + scopeCondition(scope, params) + ")";
+            String semanticCte = "semantic AS (SELECT NULL::bigint AS id, NULL::bigint AS rank WHERE false)";
+            if (semantic) {
+                params.addValue("vector", vectorLiteral(queryVector)).addValue("model", properties.embeddingModelId());
+                if (!scope.narrow() && supportsIterativeScan()) {
+                    // HNSW filters after scanning; without this a selective scope could return fewer rows than asked.
+                    jdbc.getJdbcTemplate().execute("SET LOCAL hnsw.iterative_scan = relaxed_order");
+                }
+                // "+ 0" keeps a narrow scope off the HNSW index: an exact scan of one document is cheap and complete.
+                String distanceOrder = scope.narrow() ? "(embedding <=> CAST(:vector AS vector)) + 0"
+                        : "embedding <=> CAST(:vector AS vector)";
+                // Only vectors of the current model are comparable; keywords work whatever model wrote the chunk.
+                semanticCte = """
+                        semantic AS (
+                            SELECT id, row_number() OVER (ORDER BY distance) AS rank FROM (
+                                SELECT id, embedding <=> CAST(:vector AS vector) AS distance
+                                FROM kb_chunk
+                                WHERE %s AND embedding_model = :model
+                                ORDER BY %s
+                                LIMIT :pool) s)
+                        """.formatted(where, distanceOrder);
             }
-            // "+ 0" keeps a narrow scope off the HNSW index: an exact scan of one document is cheap and complete.
-            String distanceOrder = scope.narrow() ? "(embedding <=> CAST(:vector AS vector)) + 0"
-                    : "embedding <=> CAST(:vector AS vector)";
-            boolean keywords = keywordQuery != null && !keywordQuery.isBlank();
+            String keywordCte = "keyword AS (SELECT NULL::bigint AS id, NULL::bigint AS rank WHERE false)";
             if (keywords) {
                 params.addValue("keywords", keywordQuery);
+                keywordCte = """
+                        keyword AS (
+                            SELECT id, row_number() OVER (ORDER BY score DESC) AS rank FROM (
+                                SELECT id, ts_rank(tsv, query) AS score
+                                FROM kb_chunk, to_tsquery('simple', tutor_unaccent(:keywords)) query
+                                WHERE %s AND tsv @@ query
+                                ORDER BY score DESC
+                                LIMIT :pool) k)
+                        """.formatted(where);
             }
-            String keywordCte = keywords ? """
-                    , keyword AS (
-                        SELECT id, row_number() OVER (ORDER BY score DESC) AS rank FROM (
-                            SELECT id, ts_rank(tsv, query) AS score
-                            FROM kb_chunk, to_tsquery('simple', tutor_unaccent(:keywords)) query
-                            WHERE (%s) AND tsv @@ query
-                            ORDER BY score DESC
-                            LIMIT :pool) k)
-                    """.formatted(where) : ", keyword AS (SELECT NULL::bigint AS id, NULL::bigint AS rank WHERE false)";
             String sql = """
-                    WITH semantic AS (
-                        SELECT id, row_number() OVER (ORDER BY distance) AS rank FROM (
-                            SELECT id, embedding <=> CAST(:vector AS vector) AS distance
-                            FROM kb_chunk
-                            WHERE (%s)
-                            ORDER BY %s
-                            LIMIT :pool) s)
+                    WITH %s,
                     %s
                     SELECT c.id, c.source_type, c.source_id, c.ref_id, c.document_id, c.course_id, c.title,
-                           c.page_from, c.page_to, c.cefr, c.grammar_code, c.content,
+                           c.page_from, c.page_to, c.cefr, c.grammar_code, c.content, d.file_type,
                            COALESCE(1.0 / (%d + s.rank), 0) + COALESCE(1.0 / (%d + k.rank), 0) AS score
                     FROM kb_chunk c
+                    LEFT JOIN kb_document d ON d.id = c.document_id
                     LEFT JOIN semantic s ON s.id = c.id
                     LEFT JOIN keyword k ON k.id = c.id
                     WHERE s.id IS NOT NULL OR k.id IS NOT NULL
                     ORDER BY score DESC, c.id
-                    """.formatted(where, distanceOrder, keywordCte, RRF_K, RRF_K);
+                    """.formatted(semanticCte, keywordCte, RRF_K, RRF_K);
             return jdbc.query(sql, params, KbChunkStore::retrieved);
         });
     }
@@ -184,7 +199,7 @@ public class KbChunkStore {
                     SELECT code, min(depth) AS depth FROM related WHERE code NOT IN (:codes) GROUP BY code
                 )
                 SELECT c.id, c.source_type, c.source_id, c.ref_id, c.document_id, c.course_id, c.title,
-                       c.page_from, c.page_to, c.cefr, c.grammar_code, c.content, 0 AS score
+                       c.page_from, c.page_to, c.cefr, c.grammar_code, c.content, NULL AS file_type, 0 AS score
                 FROM kb_chunk c JOIN nearest n ON n.code = c.grammar_code
                 WHERE c.source_type = 'GRAMMAR_POINT'
                 ORDER BY n.depth, c.id
@@ -294,6 +309,7 @@ public class KbChunkStore {
                 row.getString("cefr"),
                 row.getString("grammar_code"),
                 row.getString("content"),
+                row.getString("file_type") == null ? null : TutorFileType.valueOf(row.getString("file_type")),
                 row.getDouble("score"));
     }
 }

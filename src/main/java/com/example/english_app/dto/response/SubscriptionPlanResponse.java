@@ -22,6 +22,8 @@ public class SubscriptionPlanResponse {
     private Integer aiPromptLimit;
     private Integer customScenarioLimit;
     private Integer customSessionTurnLimit;
+    /** AI tutor questions a day; null = unlimited. */
+    private Integer tutorDailyLimit;
     private String description;
     private String googleProductId;
     private LocalDateTime createdAt;
@@ -37,6 +39,7 @@ public class SubscriptionPlanResponse {
                 .aiPromptLimit(entity.getAiPromptLimit())
                 .customScenarioLimit(entity.getCustomScenarioLimit())
                 .customSessionTurnLimit(entity.getCustomSessionTurnLimit())
+                .tutorDailyLimit(entity.getTutorDailyLimit())
                 .description(entity.getDescription())
                 .googleProductId(entity.getGoogleProductId())
                 .createdAt(entity.getCreatedAt())

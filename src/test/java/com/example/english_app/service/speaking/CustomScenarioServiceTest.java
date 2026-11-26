@@ -46,7 +46,7 @@ class CustomScenarioServiceTest {
         when(access.userId()).thenReturn(7L);
         when(access.user()).thenReturn(user);
         when(users.findByIdForUpdate(7L)).thenReturn(Optional.of(user));
-        when(planLimits.of(user)).thenReturn(new AiPlanLimits.Limits(PlanName.BASIC, 5, 3, 10));
+        when(planLimits.of(user)).thenReturn(new AiPlanLimits.Limits(PlanName.BASIC, 5, 3, 10, null));
         when(scenarios.save(any())).thenAnswer(call -> call.getArgument(0));
     }
 

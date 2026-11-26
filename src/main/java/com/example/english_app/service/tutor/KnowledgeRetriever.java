@@ -12,9 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /** Hybrid search (meaning + keywords, merged by reciprocal rank) limited to what the asker may read. */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class KnowledgeRetriever {
@@ -38,7 +40,7 @@ public class KnowledgeRetriever {
      */
     public List<RetrievedChunk> retrieve(TutorUser user, String learnerCefr, String question, Long documentId,
             Long conversationWithAttachments) {
-        float[] vector = embeddings.embedQuery(question);
+        float[] vector = queryVector(question);
         String keywords = TutorText.keywordQuery(question);
         Map<Long, RetrievedChunk> found = new LinkedHashMap<>();
         List<ChunkScope> narrow = new ArrayList<>();
@@ -71,6 +73,16 @@ public class KnowledgeRetriever {
             }
         }
         return new ArrayList<>(found.values());
+    }
+
+    /** {@code null} when embedding fails: the keyword search still finds sources, under the same access rules. */
+    private float[] queryVector(String question) {
+        try {
+            return embeddings.embedQuery(question);
+        } catch (RuntimeException e) {
+            log.warn("Question embedding failed, searching by keywords only: {}", e.toString());
+            return null;
+        }
     }
 
     private static void addBest(Map<Long, RetrievedChunk> found, List<RetrievedChunk> candidates, TutorUser user,

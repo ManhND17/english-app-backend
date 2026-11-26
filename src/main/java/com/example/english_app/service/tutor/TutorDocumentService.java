@@ -190,15 +190,22 @@ public class TutorDocumentService {
             throw ErrorCode.TUTOR_ATTACHMENT_LIMIT.toException();
         }
         LocalDateTime now = AppTimeZone.now();
-        TutorDocument document = transactions.execute(status -> documents.save(TutorDocument.builder()
-                .kind(TutorDocumentKind.ATTACHMENT)
-                .conversationId(conversation.getId())
-                .ownerId(user.id())
-                .title(TutorText.shorten(fileName(file.getOriginalFilename()), 300))
-                .fileType(type)
-                .status(TutorDocumentStatus.PENDING)
-                .expiresAt(now.plus(properties.getAttachment().getTtl()))
-                .build()));
+        processor.reserve(bytes.length);
+        TutorDocument document;
+        try {
+            document = transactions.execute(status -> documents.save(TutorDocument.builder()
+                    .kind(TutorDocumentKind.ATTACHMENT)
+                    .conversationId(conversation.getId())
+                    .ownerId(user.id())
+                    .title(TutorText.shorten(fileName(file.getOriginalFilename()), 300))
+                    .fileType(type)
+                    .status(TutorDocumentStatus.PENDING)
+                    .expiresAt(now.plus(properties.getAttachment().getTtl()))
+                    .build()));
+        } catch (RuntimeException e) {
+            processor.release(bytes.length);
+            throw e;
+        }
         processor.enqueueAttachment(document.getId(), bytes);
         return toResponse(document);
     }

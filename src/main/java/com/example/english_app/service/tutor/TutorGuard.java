@@ -6,8 +6,10 @@ import com.example.english_app.dto.response.limit.LimitDetails;
 import com.example.english_app.dto.response.limit.RetryDetails;
 import com.example.english_app.dto.response.tutor.TutorConfigResponse;
 import com.example.english_app.entity.enums.LimitType;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.tutor.port.TutorPlanPort;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +19,10 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
-/** Technical limits of the tutor (spec §6); there is no question quota unless tutor.daily-limit is set. */
+/**
+ * Limits of the tutor: one answer at a time per user, a bounded number per instance, questions per minute, and
+ * questions per day from the student's plan (subscription_plans.tutor_daily_limit) capped by tutor.daily-limit.
+ */
 @Component
 public class TutorGuard {
 
@@ -29,15 +34,30 @@ public class TutorGuard {
     private static final DefaultRedisScript<Long> RELEASE_IF_OWNER = new DefaultRedisScript<>(
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
             Long.class);
+    // A refund after midnight would otherwise push the new day's counter below zero.
+    private static final DefaultRedisScript<Long> DECREMENT_IF_POSITIVE = new DefaultRedisScript<>(
+            "if tonumber(redis.call('get', KEYS[1]) or '0') > 0 then return redis.call('decr', KEYS[1]) "
+                    + "else return 0 end",
+            Long.class);
 
     private final StringRedisTemplate redis;
     private final TutorProperties properties;
+    private final TutorPlanPort plans;
     private final Semaphore answers;
 
-    public TutorGuard(StringRedisTemplate redis, TutorProperties properties) {
+    public TutorGuard(StringRedisTemplate redis, TutorProperties properties, TutorPlanPort plans) {
         this.redis = redis;
         this.properties = properties;
+        this.plans = plans;
         this.answers = new Semaphore(properties.getMaxConcurrentAnswers());
+    }
+
+    /**
+     * @param dailyLimit questions per day; {@code null} = unlimited
+     * @param plan the student's plan; {@code null} for teachers and administrators
+     * @param upgradeTo a plan with more questions, offered when the plan's own limit is the one reached
+     */
+    public record Quota(Integer dailyLimit, PlanName plan, PlanName upgradeTo) {
     }
 
     /** Held while one answer is written; released through {@link #release}. */
@@ -86,27 +106,61 @@ public class TutorGuard {
         releaseUserLock(slot.userId(), slot.token());
     }
 
-    /** Counts a question against tutor.daily-limit when one is configured (spec D3: none by default). */
-    public void countQuestion(long userId) {
-        Integer limit = properties.getDailyLimit();
-        if (limit == null) {
+    public Quota quota(TutorUser user) {
+        Integer cap = properties.getDailyLimit();
+        if (!user.student()) {
+            return new Quota(cap, null, null);
+        }
+        TutorPlanPort.StudentQuota student = plans.studentQuota(user.id());
+        if (student.dailyLimit() == null || (cap != null && cap <= student.dailyLimit())) {
+            return new Quota(cap, student.plan(), null);
+        }
+        return new Quota(student.dailyLimit(), student.plan(), student.upgradeTo());
+    }
+
+    /** @throws AppException TUTOR_RATE_LIMIT past tutor.per-minute-limit questions in this clock minute */
+    public void checkRate(long userId) {
+        int limit = properties.getPerMinuteLimit();
+        if (limit <= 0) {
             return;
         }
-        String key = dailyKey(userId);
-        Long used = redis.opsForValue().increment(key);
-        redis.expire(key, Duration.ofDays(2));
-        if (used != null && used > limit) {
-            redis.opsForValue().decrement(key);
-            throw new AppException(ErrorCode.TUTOR_DAILY_LIMIT_REACHED,
-                    LimitDetails.daily(LimitType.TUTOR_DAILY, null, limit, null));
+        String key = "tutor:minute:" + userId + ":" + System.currentTimeMillis() / 60_000;
+        Long count = redis.opsForValue().increment(key);
+        if (count != null && count == 1) {
+            redis.expire(key, Duration.ofMinutes(2));
+        }
+        if (count != null && count > limit) {
+            throw new AppException(ErrorCode.TUTOR_RATE_LIMIT, RetryDetails.untilNextMinute());
         }
     }
 
+    /**
+     * Counts every question, so usage can be shown even without a limit; a refused one is not counted.
+     *
+     * @throws AppException TUTOR_DAILY_LIMIT_REACHED
+     */
+    public void countQuestion(long userId, Quota quota) {
+        String key = dailyKey(userId);
+        Long used = redis.opsForValue().increment(key);
+        redis.expire(key, Duration.ofDays(2));
+        Integer limit = quota.dailyLimit();
+        if (limit != null && used != null && used > limit) {
+            redis.opsForValue().decrement(key);
+            throw new AppException(ErrorCode.TUTOR_DAILY_LIMIT_REACHED,
+                    LimitDetails.daily(LimitType.TUTOR_DAILY, quota.plan(), limit, quota.upgradeTo()));
+        }
+    }
+
+    /** Gives a question back when the server, not the user, made it fail. */
+    public void refundQuestion(long userId) {
+        redis.execute(DECREMENT_IF_POSITIVE, List.of(dailyKey(userId)));
+    }
+
     /** The limits the app applies before sending; answered even while the tutor is turned off. */
-    public TutorConfigResponse config() {
+    public TutorConfigResponse config(TutorUser user) {
         TutorProperties.Attachment attachment = properties.getAttachment();
         return new TutorConfigResponse(properties.isEnabled(), properties.getMaxMessageChars(),
-                properties.getDailyLimit(), new TutorConfigResponse.Attachment(TutorDocumentService.ATTACHMENT_TYPES,
+                quota(user).dailyLimit(), new TutorConfigResponse.Attachment(TutorDocumentService.ATTACHMENT_TYPES,
                         attachment.getMaxBytes(), attachment.getMaxPerConversation(), attachment.getTtl().toDays()));
     }
 
@@ -114,18 +168,9 @@ public class TutorGuard {
         return properties.isEnabled();
     }
 
-    /** Questions a day per user; {@code null} = unlimited. */
-    public Integer dailyLimit() {
-        return properties.getDailyLimit();
-    }
-
-    /** Questions counted today; always 0 while there is no daily limit, since nothing is counted then. */
     public int questionsToday(long userId) {
-        if (properties.getDailyLimit() == null) {
-            return 0;
-        }
         String used = redis.opsForValue().get(dailyKey(userId));
-        return used == null ? 0 : Math.min(Integer.parseInt(used), properties.getDailyLimit());
+        return used == null ? 0 : Math.max(0, Integer.parseInt(used));
     }
 
     public void requestCancel(long messageId) {
