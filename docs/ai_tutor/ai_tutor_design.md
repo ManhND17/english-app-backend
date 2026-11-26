@@ -553,3 +553,21 @@ Những điểm code khác hoặc chi tiết hơn các mục trên:
 **Azure OpenAI (25/11/2026):** `gpt-4.1-mini` trả lời qua toàn bộ luồng: chữ đầu tiên 2,0 giây (gồm 0,7 giây chuẩn bị), lưu `model = gpt-4.1-mini` và số token. Gọi thẳng: chữ đầu tiên 1,76 giây.
 
 **Kiểm thử đã chạy:** unit test (verifier, prompt, chia đoạn, tách chữ PDF/DOCX/PPTX/XLSX/TXT, gom delta, kiểm file, phân quyền controller); test tích hợp Postgres + pgvector cho truy vấn lọc quyền (`KbChunkStorePostgresIntegrationTest`); chạy app thật với Gemini giả: nạp 3.142 đoạn, hỏi đáp học viên/giáo viên, idempotency, dừng, 409 khi đang trả lời, file đính kèm, tóm tắt dùng lại bản lưu, cô lập file giữa người dùng, thống kê. Chưa có bộ đánh giá chất lượng câu trả lời (p95 độ trễ, tỉ lệ trích dẫn đúng).
+
+## 11. Theo dõi và cấu hình bổ sung (26/11/2026)
+
+Metrics ở `/actuator/metrics/<tên>` (đã mở sẵn `health,metrics`):
+
+| Tên | Loại | Ý nghĩa |
+|---|---|---|
+| `tutor.answer.prepare` | timer, tag `model` | Từ lúc nhận câu hỏi tới lúc có prompt (tìm nguồn + dữ liệu học) |
+| `tutor.answer.first_text` | timer, tag `model` | Từ lúc nhận câu hỏi tới chữ đầu tiên (TTFT), có p50/p95 |
+| `tutor.answers` | counter, tag `mode`, `status`, `code`, `model` | Kết quả mỗi câu trả lời (`COMPLETED`, `CANCELLED`, `FAILED` kèm mã lỗi) |
+| `tutor.requests.refused` | counter, tag `code` | Bị từ chối bởi giới hạn: 9502, 9503, 9513, 9514 |
+| `tutor.retrieval.keyword_only` | counter | Embedding câu hỏi lỗi, chỉ tìm theo từ khóa |
+| `tutor.answers.active` | gauge | Câu trả lời đang viết trên instance |
+| `tutor.attachments.pending_bytes` | gauge | Bytes file đính kèm đang chờ đọc trong RAM |
+
+Cấu hình thêm từ đợt 2–4 (biến môi trường): `TUTOR_PER_MINUTE_LIMIT` (10), `TUTOR_MAX_ANSWER_TOKENS` (1200), `TUTOR_MAX_SUMMARY_TOKENS` (4000), `TUTOR_QUERY_REWRITE` (true), `TUTOR_DAILY_LIMIT` (giới hạn chung, trống). Giới hạn câu hỏi theo gói: cột `subscription_plans.tutor_daily_limit`, sửa ở màn gói cước trên web.
+
+Hành vi thêm ở đợt 4: hỏi từ màn kết quả bài (`context.type = EXERCISE_RESULT`, server tự đọc câu đã nộp qua `ExercisePort`); với học viên, đáp án và lời giải của bài luyện chưa nộp bị bỏ khỏi nguồn trước khi gửi AI; câu hỏi nối tiếp ngắn được tìm nguồn cùng câu hỏi trước (`FollowUpQuestions`); cache dữ liệu học bị xóa sau mỗi sự kiện học (`TutorSnapshotInvalidationConsumer`).
