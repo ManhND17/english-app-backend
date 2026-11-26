@@ -35,14 +35,26 @@ public class KnowledgeRetriever {
     private final CourseAccessPort courseAccess;
     private final TutorMetrics metrics;
 
+    /** Which parts of the search run; production runs all of them, the evaluation switches parts off to measure them. */
+    public record RetrievalOptions(boolean vector, boolean keywords, boolean cefrBoost, boolean relations) {
+
+        public static final RetrievalOptions ALL = new RetrievalOptions(true, true, true, true);
+    }
+
     /**
      * @param documentId a course material the conversation is about, already checked as readable
      * @param conversationWithAttachments the conversation id when it has ready attachments, otherwise null
      */
     public List<RetrievedChunk> retrieve(TutorUser user, String learnerCefr, String question, Long documentId,
             Long conversationWithAttachments) {
-        float[] vector = queryVector(question);
-        String keywords = TutorText.keywordQuery(question);
+        return retrieve(user, learnerCefr, question, documentId, conversationWithAttachments, RetrievalOptions.ALL);
+    }
+
+    public List<RetrievedChunk> retrieve(TutorUser user, String learnerCefr, String question, Long documentId,
+            Long conversationWithAttachments, RetrievalOptions options) {
+        float[] vector = options.vector() ? queryVector(question) : null;
+        String keywords = options.keywords() ? TutorText.keywordQuery(question) : null;
+        String boostCefr = options.cefrBoost() ? learnerCefr : null;
         Map<Long, RetrievedChunk> found = new LinkedHashMap<>();
         List<ChunkScope> narrow = new ArrayList<>();
         if (documentId != null) {
@@ -53,14 +65,17 @@ public class KnowledgeRetriever {
         }
         if (narrow.isEmpty()) {
             ChunkScope scope = ChunkScope.libraryAndMaterials(courseAccess.readableCourseIds(user.id(), user.role()));
-            addBest(found, chunks.search(scope, vector, keywords, POOL), user, learnerCefr, FREE_LIMIT);
+            addBest(found, chunks.search(scope, vector, keywords, POOL), user, boostCefr, FREE_LIMIT);
         } else {
             int perScope = Math.max(1, DOCUMENT_LIMIT / narrow.size());
             for (ChunkScope scope : narrow) {
-                addBest(found, chunks.search(scope, vector, keywords, POOL), user, learnerCefr, perScope);
+                addBest(found, chunks.search(scope, vector, keywords, POOL), user, boostCefr, perScope);
             }
-            addBest(found, chunks.search(ChunkScope.library(), vector, keywords, POOL), user, learnerCefr,
+            addBest(found, chunks.search(ChunkScope.library(), vector, keywords, POOL), user, boostCefr,
                     LIBRARY_WITH_DOCUMENT_LIMIT);
+        }
+        if (!options.relations()) {
+            return new ArrayList<>(found.values());
         }
         Set<String> codes = new LinkedHashSet<>();
         found.values().stream().map(RetrievedChunk::grammarCode).filter(code -> code != null).forEach(codes::add);
