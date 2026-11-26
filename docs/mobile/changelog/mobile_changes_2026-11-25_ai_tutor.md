@@ -1,5 +1,7 @@
 # Thay đổi API cho Mobile — Gia sư AI (chatbox) (25/11/2026)
 
+> Bổ sung 26/11/2026: `mobile_changes_2026-11-26_ai_tutor_v2.md` (`/tutor/config`, `/tutor/messages/{id}`, sự kiện kết thúc mang đủ trạng thái, lỗi giới hạn có `data`).
+
 > Base path: `/api/v1`, header `Authorization: Bearer <access-token>`. Mọi response bọc trong `ApiResponse<T>` (`success`, `message`, `data`, `timestamp`). Đặc tả: `docs/ai_tutor/ai_tutor_spec.md`; thiết kế: `docs/ai_tutor/ai_tutor_design.md` §5.
 
 ## Tóm tắt
