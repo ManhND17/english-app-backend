@@ -593,6 +593,29 @@
         },
         "type" : "object"
       },
+      "TutorMessageContext" : {
+        "description" : "Câu hỏi mở từ màn kết quả bài luyện kỹ năng: server tự đọc đề, câu trả lời của học viên, đáp án và lời giải của đúng câu đó (không tin dữ liệu từ app)",
+        "properties" : {
+          "attemptId" : {
+            "description" : "id lần làm bài đã nộp (GET /skill-exercises/attempts/{attemptId})",
+            "example" : 812,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "itemId" : {
+            "description" : "id câu trong bài",
+            "example" : 4410,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "type" : {
+            "enum" : [ "EXERCISE_RESULT" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "attemptId", "itemId", "type" ],
+        "type" : "object"
+      },
       "TutorMessageResponse" : {
         "properties" : {
           "actions" : {
@@ -662,6 +685,10 @@
             "example" : "Khi nào dùng present perfect?",
             "maxLength" : 1000,
             "type" : "string"
+          },
+          "context" : {
+            "$ref" : "#/components/schemas/TutorMessageContext",
+            "description" : "Chỉ dùng với ASK của học viên; bỏ trống khi hỏi trong chat"
           },
           "documentId" : {
             "description" : "Chỉ dùng với SUMMARY: file đính kèm hoặc tài liệu cần tóm tắt; bỏ trống thì tóm tắt tài liệu gắn với hội thoại",

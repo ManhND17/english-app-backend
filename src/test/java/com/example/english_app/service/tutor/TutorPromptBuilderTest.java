@@ -7,6 +7,7 @@ import com.example.english_app.repository.tutor.RetrievedChunk;
 import com.example.english_app.service.tutor.TutorLlmClient.Request;
 import com.example.english_app.service.tutor.TutorLlmClient.Turn;
 import com.example.english_app.service.tutor.TutorPromptBuilder.AskContext;
+import com.example.english_app.service.tutor.port.ExercisePort;
 import com.example.english_app.service.tutor.port.LearnerDataPort.GrammarErrors;
 import com.example.english_app.service.tutor.port.LearnerDataPort.LearnerSnapshot;
 import com.example.english_app.service.tutor.port.LearnerDataPort.Mistake;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,6 +53,37 @@ class TutorPromptBuilderTest {
     }
 
     @Test
+    void anUnsubmittedExerciseReachesTheModelWithoutItsAnswer() {
+        String indexed = KnowledgeIndexer.exerciseContent(345, "Since and for", "[\"I ___ here since 2020.\"]", "[]",
+                "have lived", "Dùng present perfect với since.", "Present perfect");
+        RetrievedChunk exercise = new RetrievedChunk(3, KbSourceType.EXERCISE_ITEM, 4410, 345, null, null,
+                "Since and for", null, null, "B1", null, indexed, null, 0.03);
+        AskContext context = new AskContext(new TutorUser(5, Role.STUDENT), snapshot, null, false, null, List.of(),
+                List.of(exercise), null, Set.of(345L));
+
+        Request request = builder.ask(context, "Câu này đáp án là gì?");
+
+        assertThat(request.contents().getLast().text())
+                .contains("I ___ here since 2020.", "Điểm ngữ pháp: Present perfect", TutorPromptBuilder.UNSOLVED)
+                .doesNotContain("Đáp án đúng: have lived", "Dùng present perfect với since.");
+        assertThat(request.system()).contains("không nói đáp án");
+    }
+
+    @Test
+    void aResultScreenQuestionCarriesTheItemFromTheDatabase() {
+        ExercisePort.ResultItem item = new ExercisePort.ResultItem(345, "Since and for", "Present perfect",
+                "I ___ here since 2020.", "am living", "have lived", false, "Since + mốc thời gian dùng present perfect.");
+        AskContext context = new AskContext(new TutorUser(5, Role.STUDENT), snapshot, null, false, null, List.of(),
+                List.of(), item, Set.of());
+
+        Request request = builder.ask(context, "Sao mình sai câu này?");
+
+        assertThat(request.contents().getLast().text()).contains("CÂU NGƯỜI HỎI ĐANG XEM", "Bài luyện id=345",
+                "\"am living\" (sai)", "Đáp án đúng: \"have lived\"", "Since + mốc thời gian");
+        assertThat(request.system()).contains("câu trả lời của họ sai ở đâu");
+    }
+
+    @Test
     void aWordDocumentHasSectionsNotPages() {
         RetrievedChunk docx = new RetrievedChunk(2, KbSourceType.ATTACHMENT, 70, 70, 70L, null, "notes.docx", 3, 3,
                 null, null, "text", TutorFileType.DOCX, 0.03);
@@ -80,6 +113,6 @@ class TutorPromptBuilderTest {
     }
 
     private AskContext context(Role role, LearnerSnapshot learner) {
-        return new AskContext(new TutorUser(5, role), learner, null, false, null, List.of(), sources);
+        return new AskContext(new TutorUser(5, role), learner, null, false, null, List.of(), sources, null, Set.of());
     }
 }

@@ -107,6 +107,10 @@ public class DocumentProcessor {
         pendingBytes.addAndGet(-size);
     }
 
+    public long pendingBytes() {
+        return pendingBytes.get();
+    }
+
     /** The bytes must have been {@link #reserve reserved}; they are released once the file is read. */
     public void enqueueAttachment(long documentId, byte[] bytes) {
         attachmentBytes.put(documentId, bytes);

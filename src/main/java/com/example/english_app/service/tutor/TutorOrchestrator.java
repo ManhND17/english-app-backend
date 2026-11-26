@@ -10,6 +10,7 @@ import com.example.english_app.entity.tutor.TutorDocument;
 import com.example.english_app.entity.tutor.TutorMessage;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.repository.tutor.KbSourceType;
 import com.example.english_app.repository.tutor.RetrievedChunk;
 import com.example.english_app.repository.tutor.TutorConversationRepository;
 import com.example.english_app.repository.tutor.TutorDocumentRepository;
@@ -18,16 +19,20 @@ import com.example.english_app.service.tutor.TutorAnswerVerifier.VerifiedAnswer;
 import com.example.english_app.service.tutor.TutorLlmClient.Result;
 import com.example.english_app.service.tutor.TutorMessageWriter.Usage;
 import com.example.english_app.service.tutor.TutorPromptBuilder.AskContext;
+import com.example.english_app.service.tutor.port.ExercisePort;
 import com.example.english_app.service.tutor.port.LearnerDataPort.LearnerSnapshot;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import jakarta.annotation.PreDestroy;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -38,8 +43,10 @@ import org.springframework.stereotype.Service;
 public class TutorOrchestrator {
 
     /** Everything an answer needs; the request thread has already checked ownership, limits and document state. */
+    /** @param resultItem the result-screen item the question is about; null for a question asked in the chat */
     public record Job(TutorUser user, long conversationId, long userMessageId, long assistantMessageId,
-            TutorMessageMode mode, String question, Long documentId, long receivedNanos, TutorGuard.Slot slot) {
+            TutorMessageMode mode, String question, Long documentId, ExercisePort.ResultItem resultItem,
+            long receivedNanos, TutorGuard.Slot slot) {
 
         TutorEvents.Target target() {
             return new TutorEvents.Target(user.id(), conversationId, assistantMessageId);
@@ -61,6 +68,8 @@ public class TutorOrchestrator {
     private final TutorDocumentRepository documents;
     private final TutorProperties properties;
     private final ObjectMapper objectMapper;
+    private final ExercisePort exercises;
+    private final TutorMetrics metrics;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     public TutorOrchestrator(KnowledgeRetriever retriever, LearnerSnapshotService snapshots,
@@ -68,7 +77,7 @@ public class TutorOrchestrator {
             TutorEvents events, TutorGuard guard, DocumentSummarizer summarizer,
             ConversationSummarizer conversationSummarizer, TutorConversationRepository conversations,
             TutorMessageRepository messages, TutorDocumentRepository documents, TutorProperties properties,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper, ExercisePort exercises, TutorMetrics metrics) {
         this.retriever = retriever;
         this.snapshots = snapshots;
         this.prompts = prompts;
@@ -84,6 +93,8 @@ public class TutorOrchestrator {
         this.documents = documents;
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.exercises = exercises;
+        this.metrics = metrics;
     }
 
     public void start(Job job) {
@@ -128,18 +139,23 @@ public class TutorOrchestrator {
         CompletableFuture<LearnerSnapshot> snapshot = job.user().student()
                 ? CompletableFuture.supplyAsync(() -> snapshots.forStudent(job.user().id()), executor)
                 : CompletableFuture.completedFuture(null);
-        List<RetrievedChunk> sources = retrieve(job, snapshot, bound, attachments ? conversation.getId() : null);
+        List<TutorMessage> history = history(conversation, job.userMessageId());
+        List<RetrievedChunk> sources = retrieve(job, snapshot, bound, attachments ? conversation.getId() : null,
+                searchQuery(job, history));
         LearnerSnapshot learner = join(snapshot);
         long preparedMillis = (System.nanoTime() - job.receivedNanos()) / 1_000_000;
         AskContext context = new AskContext(job.user(), learner, bound == null ? null : bound.getTitle(),
-                attachments, conversation.getSummary(), history(conversation, job.userMessageId()), sources);
+                attachments, conversation.getSummary(), history, sources, job.resultItem(),
+                unsolvedExercises(job.user(), sources));
         Result result = llm.stream(prompts.ask(context, job.question()), properties.getAnswerTimeout(),
                 stream::accept);
         stream.flush();
         log.info("Tutor answer {}: {} sources, prepared in {} ms, first text after {} ms, tokens {}/{}",
                 job.assistantMessageId(), sources.size(), preparedMillis, stream.latencyMillis(), result.inputTokens(),
                 result.outputTokens());
-        VerifiedAnswer verified = verifier.verify(result.text(), sources, learner);
+        metrics.timing(preparedMillis, stream.latencyMillis());
+        VerifiedAnswer verified = verifier.verify(result.text(), sources, learner,
+                job.resultItem() == null ? null : job.resultItem().exerciseId());
         finish(job, stream, result.stopped() ? TutorMessageStatus.CANCELLED : TutorMessageStatus.COMPLETED,
                 verified.content(), verified.citations(), verified.actions(), result.inputTokens(),
                 result.outputTokens());
@@ -154,12 +170,58 @@ public class TutorOrchestrator {
                 outcome.text(), none, none, outcome.inputTokens(), outcome.outputTokens());
     }
 
+    /**
+     * What the sources are searched with: a short follow-up is joined to the question before it, and a result-screen
+     * question to the item it is about.
+     */
+    private String searchQuery(Job job, List<TutorMessage> history) {
+        String query = job.question();
+        if (properties.isQueryRewrite()) {
+            String previous = history.stream()
+                    .filter(message -> message.getRole() == TutorMessageRole.USER)
+                    .reduce((first, second) -> second)
+                    .map(TutorMessage::getContent)
+                    .orElse(null);
+            query = FollowUpQuestions.searchQuery(query, previous);
+        }
+        ExercisePort.ResultItem item = job.resultItem();
+        if (item != null) {
+            query = query + "\n" + item.question() + (item.grammarName() == null ? "" : "\n" + item.grammarName());
+        }
+        return query;
+    }
+
+    /**
+     * Exercises among the sources that the student has not submitted: their answers are kept from the model, so asking
+     * the tutor is not a way round doing them. If the check fails, every one is treated as unsubmitted.
+     */
+    private Set<Long> unsolvedExercises(TutorUser user, List<RetrievedChunk> sources) {
+        if (!user.student()) {
+            return Set.of();
+        }
+        Set<Long> given = sources.stream()
+                .filter(chunk -> chunk.sourceType() == KbSourceType.EXERCISE_ITEM)
+                .map(RetrievedChunk::refId)
+                .collect(Collectors.toSet());
+        if (given.isEmpty()) {
+            return given;
+        }
+        try {
+            Set<Long> unsolved = new HashSet<>(given);
+            unsolved.removeAll(exercises.submittedExercises(user.id(), given));
+            return unsolved;
+        } catch (RuntimeException e) {
+            log.warn("Cannot read submitted exercises, hiding every answer: studentId={}", user.id(), e);
+            return given;
+        }
+    }
+
     private List<RetrievedChunk> retrieve(Job job, CompletableFuture<LearnerSnapshot> snapshot, TutorDocument bound,
-            Long conversationWithAttachments) {
+            Long conversationWithAttachments, String searchQuery) {
         Long documentId = bound != null && bound.getStatus() == TutorDocumentStatus.READY ? bound.getId() : null;
         try {
             LearnerSnapshot learner = join(snapshot);
-            return retriever.retrieve(job.user(), learner == null ? null : learner.cefr(), job.question(), documentId,
+            return retriever.retrieve(job.user(), learner == null ? null : learner.cefr(), searchQuery, documentId,
                     conversationWithAttachments);
         } catch (RuntimeException e) {
             // Answer without sources rather than not at all; the prompt then says nothing was found.
@@ -209,6 +271,7 @@ public class TutorOrchestrator {
             events.actions(job.target(), actions);
         }
         events.done(job.target(), status, content, citations, actions, inputTokens, outputTokens);
+        metrics.answered(job.mode(), status, null);
     }
 
     private void fail(Job job, AnswerStream stream, ErrorCode code, Exception cause) {
@@ -220,6 +283,7 @@ public class TutorOrchestrator {
             if (writer.finish(job.assistantMessageId(), TutorMessageStatus.FAILED, written, null, null,
                     new Usage(null, null, stream.latencyMillis(), properties.answerModel()))) {
                 events.error(job.target(), code, written);
+                metrics.answered(job.mode(), TutorMessageStatus.FAILED, code);
                 if (code == ErrorCode.TUTOR_AI_UNAVAILABLE) {
                     guard.refundQuestion(job.user().id());
                 }
