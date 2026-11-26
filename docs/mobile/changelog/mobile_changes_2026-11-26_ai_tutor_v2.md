@@ -32,7 +32,7 @@ Gọi khi mở màn gia sư (và khi app khởi động nếu cần ẩn lối v
 {
   "enabled": true,
   "maxMessageChars": 1000,
-  "dailyLimit": null,
+  "dailyLimit": 20,
   "attachment": { "fileTypes": ["PDF", "DOCX", "PPTX", "TXT"], "maxBytes": 10485760, "maxPerConversation": 3, "retentionDays": 7 }
 }
 ```
@@ -40,7 +40,7 @@ Gọi khi mở màn gia sư (và khi app khởi động nếu cần ẩn lối v
 |---|---|
 | `enabled` | `false`: mọi API gia sư khác trả 503 code 9512; ẩn hoặc làm mờ lối vào. Endpoint này vẫn trả 200 |
 | `maxMessageChars` | Chặn ở ô nhập; quá giới hạn server trả 9501 |
-| `dailyLimit` | Số câu mỗi ngày; `null` = không giới hạn |
+| `dailyLimit` | Số câu mỗi ngày của **người đang gọi** (theo gói của học viên); `null` = không giới hạn |
 | `attachment` | Lọc file khi chọn: loại, dung lượng (byte), số file mỗi hội thoại, số ngày giữ |
 
 ## 2. `GET /tutor/messages/{messageId}`

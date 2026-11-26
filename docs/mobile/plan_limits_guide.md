@@ -75,7 +75,7 @@ Gọi khi mở màn luyện nói, phát âm, kịch bản, gia sư để hiện 
   "features": [
     { "feature": "AI_DAILY", "limit": 10, "used": 7, "remaining": 3, "resetAt": "2026-11-27T00:00:00" },
     { "feature": "CUSTOM_SCENARIO", "limit": 3, "used": 1, "remaining": 2, "resetAt": null },
-    { "feature": "TUTOR_DAILY", "limit": null, "used": 0, "remaining": null, "resetAt": "2026-11-27T00:00:00" }
+    { "feature": "TUTOR_DAILY", "limit": 20, "used": 4, "remaining": 16, "resetAt": "2026-11-27T00:00:00" }
   ]
 }
 ```

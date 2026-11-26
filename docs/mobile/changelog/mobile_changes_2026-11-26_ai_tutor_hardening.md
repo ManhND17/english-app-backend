@@ -43,7 +43,7 @@ Action `OPEN_MATERIAL` chỉ còn `page` khi vị trí đó nằm trong phần t
 ## 3. Giới hạn câu hỏi gia sư
 
 - **Theo phút (mới, 9514, HTTP 429):** quá 10 câu/phút (cấu hình server). `data = { "retryAfterSeconds": 37 }`, header `Retry-After`. Xử lý như nhóm B trong `plan_limits_guide.md`: toast, khóa nút gửi tới khi hết thời gian.
-- **Theo ngày (9513):** mỗi gói có `tutorDailyLimit` (admin đặt; `null` = không giới hạn, **hiện mọi gói đều để trống**). Với học viên, `data` có `currentPlan` và `upgradeTo` (gói thấp nhất cho hỏi nhiều hơn) để hiện nút nâng cấp:
+- **Theo ngày (9513):** mỗi gói có `tutorDailyLimit` (admin đặt; `null` = không giới hạn). Hiện đang đặt: Basic 20, Premium 50, Pro Max 200 câu mỗi ngày, admin có thể đổi nên app không được ghi cứng các số này. Với học viên, `data` có `currentPlan` và `upgradeTo` (gói thấp nhất cho hỏi nhiều hơn) để hiện nút nâng cấp:
   ```json
   { "limitType": "TUTOR_DAILY", "currentPlan": "BASIC", "limit": 20, "used": 20,
     "resetAt": "2026-11-27T00:00:00", "upgradeTo": "PREMIUM" }
