@@ -571,3 +571,15 @@ Metrics ở `/actuator/metrics/<tên>` (đã mở sẵn `health,metrics`):
 Cấu hình thêm từ đợt 2–4 (biến môi trường): `TUTOR_PER_MINUTE_LIMIT` (10), `TUTOR_MAX_ANSWER_TOKENS` (1200), `TUTOR_MAX_SUMMARY_TOKENS` (4000), `TUTOR_QUERY_REWRITE` (true), `TUTOR_DAILY_LIMIT` (giới hạn chung, trống). Giới hạn câu hỏi theo gói: cột `subscription_plans.tutor_daily_limit`, sửa ở màn gói cước trên web.
 
 Hành vi thêm ở đợt 4: hỏi từ màn kết quả bài (`context.type = EXERCISE_RESULT`, server tự đọc câu đã nộp qua `ExercisePort`); với học viên, đáp án và lời giải của bài luyện chưa nộp bị bỏ khỏi nguồn trước khi gửi AI; câu hỏi nối tiếp ngắn được tìm nguồn cùng câu hỏi trước (`FollowUpQuestions`); cache dữ liệu học bị xóa sau mỗi sự kiện học (`TutorSnapshotInvalidationConsumer`).
+
+## 12. Bộ đánh giá chất lượng (26/11/2026)
+
+Hướng dẫn chạy, thang chấm và giới hạn: `docs/ai_tutor/eval/README.md`. Tóm tắt:
+
+- Bộ câu hỏi versioned (`dataset-v1.json`, 68 câu, tách TUNING/TEST; `security-v1.json`, 8 câu), nguồn "vàng" bám mã ngữ pháp và từ vựng có trong dữ liệu seed; hồ sơ học viên là giả lập.
+- Sáu biến thể M1–M6 (model một mình → + vector → + từ khóa/RRF → + trình độ và dữ liệu học → + quan hệ ngữ pháp → + viết lại câu hỏi). `KnowledgeRetriever.retrieve(..., RetrievalOptions)` cho phép tắt từng thành phần; mặc định bật hết nên hành vi production không đổi.
+- Bộ chạy nằm trong mã test (`service/tutor/eval`), dựng các thành phần bằng tay, chỉ đọc, không khởi động job nền; chạy theo yêu cầu bằng `-Dtutor.eval.run=true`.
+- Số liệu tự động: Recall@5, MRR, trích dẫn đúng, độ chính xác trích dẫn, kiểm tra theo quy tắc, TTFT p50/p95 (tách lần gọi nguội), token, lỗi, truy cập trái quyền. Chấm tay qua phiếu `grading-sheet.csv`: đúng nội dung, có nguồn đỡ, hợp trình độ.
+- `EvalDatasetTest` giữ bộ câu hỏi hợp lệ (mọi nguồn vàng có trong seed, tỷ lệ TUNING/TEST, mỗi nhóm có câu TEST); các test khác khóa cách tính số liệu và đường chạy.
+- **Chưa có số liệu thật**: bộ công cụ đã được kiểm bằng test và một lần chạy nối dây (không có khóa model), nhưng chưa chạy với Azure OpenAI; kết quả đầu tiên cần nhóm chạy trên môi trường có khóa và chấm tay.
+
