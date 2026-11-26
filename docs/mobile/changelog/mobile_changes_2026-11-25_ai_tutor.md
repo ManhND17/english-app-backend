@@ -133,7 +133,7 @@ Dùng kết nối WebSocket hiện có (`POST /realtime/ticket` rồi `ws(s)://<
 | 409 | 9510 | Đã đủ 3 file trong hội thoại | Ẩn nút đính kèm |
 | 404 | 9511 | Dừng một tin không có / không phải của mình | Bỏ qua |
 | 503 | 9512 | Gia sư AI đang tắt | Ẩn chatbox |
-| 429 | 9513 | Hết số câu trong ngày (chỉ khi server đặt giới hạn; mặc định không giới hạn) | Báo quay lại ngày mai |
+| 429 | 9513 | Hết số câu trong ngày (theo gói của học viên; xem `mobile_changes_2026-11-26_ai_tutor_hardening.md`) | Báo quay lại ngày mai |
 
 ## Hành động cần làm phía mobile
 - [ ] Màn danh sách hội thoại và màn chat gia sư AI (REST mục 1).
