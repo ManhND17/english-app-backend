@@ -6,6 +6,7 @@ import java.util.function.Function;
 import org.springframework.stereotype.Component;
 
 import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 
@@ -67,11 +68,16 @@ public class AiPlanLimits {
     }
 
     private Optional<Limits> find(PlanName name) {
-        return planRepository.findByName(name).map(plan -> new Limits(plan.getName(),
+        return planRepository.findByName(name).map(AiPlanLimits::limitsOf);
+    }
+
+    /** The limits a plan really gives: stored values, with the defaults where none is set. */
+    public static Limits limitsOf(SubscriptionPlan plan) {
+        return new Limits(plan.getName(),
                 plan.getName() != PlanName.BASIC ? null : valueOr(plan.getAiPromptLimit(), DEFAULT_DAILY_AI_LIMIT),
                 valueOr(plan.getCustomScenarioLimit(), DEFAULT_CUSTOM_SCENARIO_LIMIT),
                 valueOr(plan.getCustomSessionTurnLimit(), DEFAULT_CUSTOM_SESSION_TURN_LIMIT),
-                plan.getTutorDailyLimit()));
+                plan.getTutorDailyLimit());
     }
 
     private static int valueOr(Integer value, int fallback) {

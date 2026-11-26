@@ -6,6 +6,7 @@ import com.example.english_app.dto.request.billing.PubSubPushRequest;
 import com.example.english_app.dto.response.billing.StoreSubscriptionResponse;
 import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.exception.AppException;
@@ -66,6 +67,19 @@ class GooglePlayBillingServiceTest {
         properties.setAccountIdSalt("salt");
         service = new GooglePlayBillingService(properties, client, pushVerifier, sync, storeSubscriptionRepository,
                 planRepository, objectMapper);
+    }
+
+    @Test
+    void theProductListShowsTheDescriptionWithTheLimitsFilledIn() {
+        SubscriptionPlan premium = SubscriptionPlan.builder().id(2L).name(PlanName.PREMIUM).googleProductId("premium")
+                .durationDays(30).tutorDailyLimit(50).customScenarioLimit(20).customSessionTurnLimit(20)
+                .description("Hỏi gia sư AI {tutorDailyLimit:câu} mỗi ngày.").build();
+        when(planRepository.findAllByGoogleProductIdIsNotNullOrderByPriceAsc()).thenReturn(List.of(premium));
+
+        var products = service.products(1L).getProducts();
+
+        assertThat(products).extracting(product -> product.getDescription())
+                .containsExactly("Hỏi gia sư AI 50 câu mỗi ngày.");
     }
 
     @Test
