@@ -24,7 +24,7 @@ Mọi lỗi có cùng body:
 | 8116 | 403 | Hết lượt nói trong một phiên kịch bản tự tạo | `SESSION_TURNS` |
 | 9451 | 403 | Nhắn tin cần học viên có gói Pro Max | `FEATURE_PLAN` |
 | 9407 | 409 | Khóa học yêu cầu gói cao hơn | `COURSE_PLAN` |
-| 9513 | 429 | Hết số câu hỏi gia sư AI trong ngày (chỉ khi server bật giới hạn) | `TUTOR_DAILY` |
+| 9513 | 429 | Hết số câu hỏi gia sư AI trong ngày: theo gói của học viên (`tutorDailyLimit` của gói) hoặc giới hạn chung của server | `TUTOR_DAILY` |
 
 `data` (`LimitDetails`):
 ```json
@@ -35,12 +35,12 @@ Mọi lỗi có cùng body:
 | Field | Ý nghĩa | Hiển thị |
 |---|---|---|
 | `limitType` | Loại giới hạn (bảng trên) | Chọn icon/tiêu đề |
-| `currentPlan` | Gói hiện tại; `null` khi giới hạn không theo gói (`SESSION_TURNS`, `TUTOR_DAILY`, `FEATURE_PLAN`) | |
+| `currentPlan` | Gói hiện tại; `null` khi giới hạn không theo gói (`SESSION_TURNS`, `FEATURE_PLAN`, `TUTOR_DAILY` của giáo viên) | |
 | `limit`, `used` | Số lượt; `null` với `FEATURE_PLAN`, `COURSE_PLAN` | "Đã dùng 10/10 lượt hôm nay" |
 | `resetAt` | Lúc lượt được làm mới, giờ Việt Nam; `null` khi không tự làm mới | "Lượt mới lúc 00:00" |
 | `upgradeTo` | Gói **thấp nhất** gỡ được giới hạn; `null` khi nâng gói không giúp được | Nút **"Nâng cấp lên {upgradeTo}"** mở màn mua gói; `null` thì chỉ có nút "Đã hiểu" |
 
-Ví dụ `upgradeTo = null`: `SESSION_TURNS` (giới hạn cố định từ lúc bắt đầu phiên, nên kết thúc phiên để nhận đánh giá), `TUTOR_DAILY`, `9451` khi người gửi là giáo viên, gói cao nhất.
+Ví dụ `upgradeTo = null`: `SESSION_TURNS` (giới hạn cố định từ lúc bắt đầu phiên, nên kết thúc phiên để nhận đánh giá), `TUTOR_DAILY` khi giới hạn chung của server là thứ chặn, `9451` khi người gửi là giáo viên, gói cao nhất.
 
 Ví dụ khác:
 ```json
@@ -56,6 +56,7 @@ Ví dụ khác:
 | 9455 | 429 | Gửi tin nhắn chat quá nhanh |
 | 9502 | 409 | Gia sư AI đang trả lời câu trước |
 | 9503 | 503 | Gia sư AI quá tải |
+| 9514 | 429 | Hỏi gia sư AI quá nhanh (mặc định quá 10 câu/phút) |
 
 `data` (`RetryDetails`): `{ "retryAfterSeconds": 20 }`, cùng giá trị trong header `Retry-After`.
 
@@ -79,7 +80,7 @@ Gọi khi mở màn luyện nói, phát âm, kịch bản, gia sư để hiện 
 }
 ```
 - `feature` dùng cùng giá trị với `data.limitType` của lỗi, nên một bảng ánh xạ dùng được cho cả hai.
-- `limit = null` / `remaining = null`: không giới hạn (gói trả phí với `AI_DAILY`; gia sư khi server chưa bật giới hạn).
+- `limit = null` / `remaining = null`: không giới hạn (gói trả phí với `AI_DAILY`; gia sư khi gói không đặt giới hạn). `used` của `TUTOR_DAILY` luôn là số câu đã hỏi hôm nay, kể cả khi không giới hạn.
 - `TUTOR_DAILY` chỉ có khi gia sư AI đang bật.
 - Chat không phải giới hạn đếm được: dùng `plan` (`PRO_MAX` mới nhắn tin được).
-- `usedToday` có thể lớn hơn `dailyLimit` (lượt bị từ chối vẫn được đếm); hiển thị theo `remainingToday` / `remaining`.
+- Lượt bị từ chối không bị đếm. Lượt hỏng do lỗi phía server (AI hoặc chuyển giọng nói lỗi, quá thời gian) được **hoàn lại**; lỗi do yêu cầu sai (4xx) thì không.

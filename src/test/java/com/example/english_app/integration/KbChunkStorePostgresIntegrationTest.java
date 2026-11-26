@@ -1,6 +1,7 @@
 package com.example.english_app.integration;
 
 import com.example.english_app.config.TutorProperties;
+import com.example.english_app.entity.enums.TutorFileType;
 import com.example.english_app.repository.tutor.ChunkScope;
 import com.example.english_app.repository.tutor.KbChunk;
 import com.example.english_app.repository.tutor.KbChunkStore;
@@ -122,13 +123,31 @@ class KbChunkStorePostgresIntegrationTest {
     }
 
     @Test
-    void vectorsOfAnotherEmbeddingModelAreNeitherSearchedNorKept() {
+    void vectorsOfAnotherEmbeddingModelAreNeitherComparedNorKept() {
         jdbc.update("UPDATE kb_chunk SET embedding_model = 'gemini:gemini-embedding-001:768' WHERE source_id = 1");
 
-        List<RetrievedChunk> found = store.search(ChunkScope.library(), axis(0), "present | perfect", 20);
+        List<RetrievedChunk> found = store.search(ChunkScope.library(), axis(0), null, 20);
 
         assertThat(found).extracting(RetrievedChunk::sourceId).doesNotContain(1L);
         assertThat(store.hashesOf(KbSourceType.GRAMMAR_POINT)).doesNotContainKey(KbChunkStore.key(1, 0));
+    }
+
+    @Test
+    void keywordsStillFindChunksWhileTheyAreReEmbedded() {
+        jdbc.update("UPDATE kb_chunk SET embedding_model = 'gemini:gemini-embedding-001:768' WHERE source_id = 1");
+
+        List<RetrievedChunk> found = store.search(ChunkScope.library(), axis(5), "present | perfect", 20);
+
+        assertThat(found).extracting(RetrievedChunk::sourceId).contains(1L);
+    }
+
+    @Test
+    void withoutAQuestionVectorKeywordsAloneFindSourcesUnderTheSameAccessRules() {
+        List<RetrievedChunk> found = store.search(ChunkScope.libraryAndMaterials(Set.of(COURSE_A)), null,
+                "present | perfect", 20);
+
+        assertThat(found).extracting(RetrievedChunk::sourceId).contains(1L, 10L).doesNotContain(11L, 20L, 21L);
+        assertThat(store.search(ChunkScope.library(), null, " ", 20)).isEmpty();
     }
 
     @Test
@@ -146,6 +165,8 @@ class KbChunkStorePostgresIntegrationTest {
 
         assertThat(store.embeddedWithCurrentModel(document)).isTrue();
         assertThat(store.documentsWithOtherModel()).doesNotContain(document);
+        assertThat(store.search(ChunkScope.attachments(conversation), axis(3), "since", 5))
+                .extracting(RetrievedChunk::fileType).containsOnly(TutorFileType.TXT);
 
         jdbc.update("UPDATE kb_chunk SET embedding_model = 'gemini:gemini-embedding-001:768' WHERE document_id = ?",
                 document);

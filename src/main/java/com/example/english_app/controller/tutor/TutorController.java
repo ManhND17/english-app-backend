@@ -51,7 +51,7 @@ public class TutorController {
                     + "gia sư khác trả 503 mã 9512.")
     @GetMapping("/config")
     public ResponseEntity<ApiResponse<TutorConfigResponse>> config() {
-        return ResponseEntity.ok(ApiResponse.success(guard.config()));
+        return ResponseEntity.ok(ApiResponse.success(guard.config(access.current())));
     }
 
     @Operation(summary = "Tạo hội thoại",

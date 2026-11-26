@@ -1,6 +1,7 @@
 package com.example.english_app.service.tutor;
 
 import com.example.english_app.entity.enums.Role;
+import com.example.english_app.entity.enums.TutorFileType;
 import com.example.english_app.repository.tutor.KbSourceType;
 import com.example.english_app.repository.tutor.RetrievedChunk;
 import com.example.english_app.service.tutor.TutorLlmClient.Request;
@@ -27,7 +28,7 @@ class TutorPromptBuilderTest {
             Map.of("LEARNING", 5), 2, List.of(), List.of());
 
     private final List<RetrievedChunk> sources = List.of(new RetrievedChunk(1, KbSourceType.MATERIAL, 9, 41, 9L, 7L,
-            "Unit 3.pdf", 4, 5, null, null, "Present perfect with since and for", 0.03));
+            "Unit 3.pdf", 4, 5, null, null, "Present perfect with since and for", TutorFileType.PDF, 0.03));
 
     @Test
     void aStudentsQuestionCarriesTheirOwnMistakes() {
@@ -47,6 +48,14 @@ class TutorPromptBuilderTest {
                     .doesNotContain("DỮ LIỆU HỌC CỦA BẠN", "am living");
             assertThat(request.system()).as(role.name()).contains("dashboard");
         }
+    }
+
+    @Test
+    void aWordDocumentHasSectionsNotPages() {
+        RetrievedChunk docx = new RetrievedChunk(2, KbSourceType.ATTACHMENT, 70, 70, 70L, null, "notes.docx", 3, 3,
+                null, null, "text", TutorFileType.DOCX, 0.03);
+
+        assertThat(TutorPromptBuilder.sourceLabel(docx)).isEqualTo("File đính kèm «notes.docx» · đoạn 3");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.example.english_app.dto.response.tutor;
 
 import com.example.english_app.entity.enums.TutorActionType;
+import com.example.english_app.entity.enums.TutorPageUnit;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -14,7 +15,8 @@ public record TutorActionResponse(
         @Schema(description = "Id màn hình cần mở theo type", example = "345") long id,
         @Schema(example = "Luyện 10 câu Present perfect") String label,
         @Schema(description = "Chỉ có với OPEN_MATERIAL", nullable = true) Long courseId,
-        @Schema(description = "Chỉ có với OPEN_MATERIAL khi chỉ tới một trang", nullable = true) Integer page) {
+        @Schema(description = "Chỉ có với OPEN_MATERIAL khi chỉ tới một vị trí", nullable = true) Integer page,
+        @Schema(description = "Đơn vị của page; có khi có page", nullable = true) TutorPageUnit unit) {
 
     public static List<TutorActionResponse> list(JsonNode stored, ObjectMapper mapper) {
         return stored == null || !stored.isArray() ? List.of()

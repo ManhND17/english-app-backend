@@ -33,6 +33,10 @@ public class TutorConversation {
     @Column(name = "document_id")
     private Long documentId;
 
+    /** Title of the course material the conversation was opened on; kept after the material is deleted. */
+    @Column(name = "document_title", length = 300)
+    private String documentTitle;
+
     @Column(length = 120)
     private String title;
 

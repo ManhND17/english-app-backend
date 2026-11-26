@@ -24,8 +24,10 @@ public class AiPlanLimits {
 
     /**
      * @param dailyAiLimit AI requests per day; {@code null} means unlimited (every paid plan)
+     * @param tutorDailyLimit AI tutor questions per day; {@code null} means unlimited
      */
-    public record Limits(PlanName plan, Integer dailyAiLimit, int customScenarioLimit, int customSessionTurnLimit) {
+    public record Limits(PlanName plan, Integer dailyAiLimit, int customScenarioLimit, int customSessionTurnLimit,
+            Integer tutorDailyLimit) {
     }
 
     public Limits of(User user) {
@@ -68,7 +70,8 @@ public class AiPlanLimits {
         return planRepository.findByName(name).map(plan -> new Limits(plan.getName(),
                 plan.getName() != PlanName.BASIC ? null : valueOr(plan.getAiPromptLimit(), DEFAULT_DAILY_AI_LIMIT),
                 valueOr(plan.getCustomScenarioLimit(), DEFAULT_CUSTOM_SCENARIO_LIMIT),
-                valueOr(plan.getCustomSessionTurnLimit(), DEFAULT_CUSTOM_SESSION_TURN_LIMIT)));
+                valueOr(plan.getCustomSessionTurnLimit(), DEFAULT_CUSTOM_SESSION_TURN_LIMIT),
+                plan.getTutorDailyLimit()));
     }
 
     private static int valueOr(Integer value, int fallback) {

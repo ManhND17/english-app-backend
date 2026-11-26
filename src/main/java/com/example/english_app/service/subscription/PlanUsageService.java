@@ -8,6 +8,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;
 import com.example.english_app.service.tutor.TutorGuard;
+import com.example.english_app.service.tutor.TutorUser;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,8 +37,9 @@ public class PlanUsageService {
         features.add(FeatureUsage.of(LimitType.CUSTOM_SCENARIO, limits.customScenarioLimit(), (int) scenarioCount,
                 null));
         if (tutor.enabled()) {
-            features.add(FeatureUsage.of(LimitType.TUTOR_DAILY, tutor.dailyLimit(), tutor.questionsToday(user.getId()),
-                    resetAt));
+            TutorUser asker = new TutorUser(user.getId(), user.getRole());
+            features.add(FeatureUsage.of(LimitType.TUTOR_DAILY, tutor.quota(asker).dailyLimit(),
+                    tutor.questionsToday(user.getId()), resetAt));
         }
         return AiUsageResponse.builder()
                 .plan(limits.plan())

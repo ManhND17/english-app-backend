@@ -24,6 +24,6 @@ class KnowledgeRetrieverTest {
     }
 
     private static RetrievedChunk chunk(KbSourceType type, String cefr) {
-        return new RetrievedChunk(1, type, 1, 1, null, null, "t", null, null, cefr, null, "c", 0.03);
+        return new RetrievedChunk(1, type, 1, 1, null, null, "t", null, null, cefr, null, "c", null, 0.03);
     }
 }

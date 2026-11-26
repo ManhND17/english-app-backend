@@ -264,6 +264,7 @@ public enum ErrorCode {
     TUTOR_MESSAGE_NOT_FOUND(9511, "Tin nhắn không tồn tại", HttpStatus.NOT_FOUND),
     TUTOR_DISABLED(9512, "Gia sư AI đang tạm tắt", HttpStatus.SERVICE_UNAVAILABLE),
     TUTOR_DAILY_LIMIT_REACHED(9513, "Bạn đã hỏi hết số câu hôm nay, vui lòng quay lại ngày mai", HttpStatus.TOO_MANY_REQUESTS),
+    TUTOR_RATE_LIMIT(9514, "Bạn đang hỏi quá nhanh, vui lòng chờ ít giây", HttpStatus.TOO_MANY_REQUESTS),
 
     // Vocabulary review sessions (adaptive v2)
     VOCABULARY_REVIEW_NOTHING_DUE(9600, "Không có từ nào đến hạn ôn", HttpStatus.NOT_FOUND),

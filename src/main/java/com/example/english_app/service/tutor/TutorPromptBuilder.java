@@ -2,8 +2,10 @@ package com.example.english_app.service.tutor;
 
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.TutorMessageRole;
+import com.example.english_app.entity.enums.TutorPageUnit;
 import com.example.english_app.entity.tutor.TutorMessage;
 import com.example.english_app.repository.tutor.RetrievedChunk;
+import com.example.english_app.service.tutor.TutorLlmClient.Budget;
 import com.example.english_app.service.tutor.TutorLlmClient.Request;
 import com.example.english_app.service.tutor.TutorLlmClient.Turn;
 import com.example.english_app.service.tutor.port.LearnerDataPort.LearnerSnapshot;
@@ -51,26 +53,28 @@ public class TutorPromptBuilder {
         }
         last.append("\nCÂU HỎI:\n").append(question);
         turns.add(new Turn(false, last.toString()));
-        return new Request(systemText.strip(), mergeSameRole(turns), true);
+        return new Request(systemText.strip(), mergeSameRole(turns), true, Budget.ANSWER);
     }
 
-    public Request summary(Role role, String title, String text) {
-        return new Request(summary.replace("{audience}", audience(role)),
-                List.of(new Turn(false, "Tên tài liệu: " + title + "\n\nTÀI LIỆU:\n" + text)), true);
+    public Request summary(Role role, String title, String text, TutorPageUnit unit) {
+        return new Request(summary.replace("{audience}", audience(role)).replace("{unit}", unit.word()),
+                List.of(new Turn(false, "Tên tài liệu: " + title + "\n\nTÀI LIỆU:\n" + text)), true, Budget.SUMMARY);
     }
 
     public Request summaryPart(String pages, String text) {
-        return new Request(summaryPart.replace("{pages}", pages), List.of(new Turn(false, "TÀI LIỆU:\n" + text)), false);
+        return new Request(summaryPart.replace("{pages}", pages), List.of(new Turn(false, "TÀI LIỆU:\n" + text)),
+                false, Budget.SUMMARY);
     }
 
-    public Request summaryFromParts(Role role, String title, List<String> parts) {
+    public Request summaryFromParts(Role role, String title, List<String> parts, TutorPageUnit unit) {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < parts.size(); i++) {
             text.append("[[phần ").append(i + 1).append("]]\n").append(parts.get(i)).append("\n\n");
         }
-        return new Request(summary.replace("{audience}", audience(role))
+        return new Request(summary.replace("{audience}", audience(role)).replace("{unit}", unit.word())
                 + "\nKhối TÀI LIỆU ở đây là các bản tóm tắt từng phần của tài liệu, đã ghi sẵn số trang.",
-                List.of(new Turn(false, "Tên tài liệu: " + title + "\n\nTÀI LIỆU:\n" + text)), true);
+                List.of(new Turn(false, "Tên tài liệu: " + title + "\n\nTÀI LIỆU:\n" + text)), true,
+                Budget.SUMMARY);
     }
 
     public Request conversationSummary(String previous, List<TutorMessage> messages) {
@@ -82,7 +86,7 @@ public class TutorPromptBuilder {
             text.append(message.getRole() == TutorMessageRole.USER ? "Người học: " : "Gia sư: ")
                     .append(TutorText.shorten(message.getContent(), HISTORY_MESSAGE_CHARS)).append('\n');
         }
-        return new Request(conversationSummary, List.of(new Turn(false, text.toString())), false);
+        return new Request(conversationSummary, List.of(new Turn(false, text.toString())), false, Budget.ANSWER);
     }
 
     static String sourceLabel(RetrievedChunk chunk) {
@@ -113,10 +117,11 @@ public class TutorPromptBuilder {
         if (chunk.pageFrom() == null) {
             return "";
         }
+        String unit = " · " + chunk.unit().word() + " ";
         if (chunk.pageTo() == null || chunk.pageTo().equals(chunk.pageFrom())) {
-            return " · trang " + chunk.pageFrom();
+            return unit + chunk.pageFrom();
         }
-        return " · trang " + chunk.pageFrom() + "–" + chunk.pageTo();
+        return unit + chunk.pageFrom() + "–" + chunk.pageTo();
     }
 
     static String snapshot(LearnerSnapshot s) {
@@ -189,11 +194,12 @@ public class TutorPromptBuilder {
         List<String> lines = new ArrayList<>();
         if (context.documentTitle() != null) {
             lines.add("Cuộc trò chuyện này gắn với tài liệu khóa học «" + context.documentTitle()
-                    + "». Trả lời dựa trên các đoạn của tài liệu trong khối TÀI LIỆU, ghi trang/slide khi trích.");
+                    + "». Trả lời dựa trên các đoạn của tài liệu trong khối TÀI LIỆU, ghi vị trí (trang, slide hoặc đoạn) khi "
+                    + "trích, đúng như ghi trong khối TÀI LIỆU.");
         }
         if (context.hasAttachments()) {
             lines.add("Người hỏi đã gửi file vào cuộc trò chuyện. Câu hỏi về file thì trả lời dựa trên các đoạn "
-                    + "«File đính kèm» trong khối TÀI LIỆU, ghi trang khi trích.");
+                    + "«File đính kèm» trong khối TÀI LIỆU, ghi vị trí (trang, slide hoặc đoạn) khi trích.");
         }
         return String.join("\n", lines);
     }

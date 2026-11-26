@@ -1,5 +1,6 @@
 package com.example.english_app.integration;
 
+import com.example.english_app.config.AdaptiveAssessmentProperties;
 import com.example.english_app.config.AdaptiveEloProperties;
 import com.example.english_app.config.AdaptiveKalmanProperties;
 import com.example.english_app.config.AdaptiveLearnerProperties;
@@ -49,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         LearningEventQueueStore.class, LearningEventOutboxService.class, LearningActivityEvents.class,
         StudyTimeConsumer.class, AdaptiveStudyTimeProperties.class, LearnerModelConsumer.class,
         LearnerProfileService.class, AdaptiveLearnerProperties.class, SkillMasteryModels.class,
-        AdaptiveEloProperties.class, AdaptiveKalmanProperties.class,
+        AdaptiveEloProperties.class, AdaptiveKalmanProperties.class, AdaptiveAssessmentProperties.class,
         LearningEventProcessorPostgresIntegrationTest.Json.class})
 @EnabledIfEnvironmentVariable(
         named = "ONBOARDING_TEST_JDBC_URL",

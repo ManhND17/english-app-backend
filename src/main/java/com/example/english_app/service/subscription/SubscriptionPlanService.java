@@ -52,6 +52,7 @@ public class SubscriptionPlanService {
                 .aiPromptLimit(request.getAiPromptLimit())
                 .customScenarioLimit(request.getCustomScenarioLimit())
                 .customSessionTurnLimit(request.getCustomSessionTurnLimit())
+                .tutorDailyLimit(tutorDailyLimit(request.getTutorDailyLimit()))
                 .description(request.getDescription())
                 .build();
 
@@ -79,6 +80,9 @@ public class SubscriptionPlanService {
         if (request.getCustomSessionTurnLimit() != null) {
             plan.setCustomSessionTurnLimit(request.getCustomSessionTurnLimit());
         }
+        if (request.getTutorDailyLimit() != null) {
+            plan.setTutorDailyLimit(tutorDailyLimit(request.getTutorDailyLimit()));
+        }
         plan.setDescription(request.getDescription());
         if (request.getGoogleProductId() != null) {
             String productId = request.getGoogleProductId().trim();
@@ -104,6 +108,9 @@ public class SubscriptionPlanService {
         }
         subscriptionPlanRepository.delete(plan);
     }
+
+    /** -1 in a request means unlimited, stored as null. */
+    private static Integer tutorDailyLimit(Integer requested) {
+        return requested == null || requested < 0 ? null : requested;
+    }
 }
-
-

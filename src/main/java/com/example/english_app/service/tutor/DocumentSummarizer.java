@@ -1,6 +1,7 @@
 package com.example.english_app.service.tutor;
 
 import com.example.english_app.config.TutorProperties;
+import com.example.english_app.entity.enums.TutorPageUnit;
 import com.example.english_app.entity.tutor.TutorDocument;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.tutor.TutorDocumentRepository;
@@ -81,21 +82,22 @@ public class DocumentSummarizer {
         if (text == null || text.isBlank()) {
             throw ErrorCode.TUTOR_DOCUMENT_NO_TEXT.toException();
         }
+        TutorPageUnit unit = TutorPageUnit.of(document.getFileType());
         int inputTokens = 0;
         int outputTokens = 0;
         Result result;
         if (text.length() <= properties.getDocument().getSummaryDirectMaxChars()) {
-            result = llm.stream(prompts.summary(user.role(), document.getTitle(), text), remaining(deadline),
+            result = llm.stream(prompts.summary(user.role(), document.getTitle(), text, unit), remaining(deadline),
                     stream::accept);
         } else {
-            List<Result> parts = summarizeParts(split(text), deadline);
+            List<Result> parts = summarizeParts(split(text, unit), deadline);
             List<String> partTexts = new ArrayList<>();
             for (Result part : parts) {
                 partTexts.add(part.text());
                 inputTokens += tokens(part.inputTokens());
                 outputTokens += tokens(part.outputTokens());
             }
-            result = llm.stream(prompts.summaryFromParts(user.role(), document.getTitle(), partTexts),
+            result = llm.stream(prompts.summaryFromParts(user.role(), document.getTitle(), partTexts, unit),
                     remaining(deadline), stream::accept);
         }
         inputTokens += tokens(result.inputTokens());
@@ -137,7 +139,7 @@ public class DocumentSummarizer {
     }
 
     /** Groups of {@link #PAGES_PER_PART} pages as {label, text}, cut at the [[page n]] markers. */
-    static List<String[]> split(String marked) {
+    static List<String[]> split(String marked, TutorPageUnit unit) {
         List<int[]> starts = new ArrayList<>();
         Matcher matcher = PAGE_MARK.matcher(marked);
         while (matcher.find()) {
@@ -151,7 +153,7 @@ public class DocumentSummarizer {
         for (int i = 0; i < starts.size(); i += PAGES_PER_PART) {
             int last = Math.min(starts.size(), i + PAGES_PER_PART) - 1;
             int end = last + 1 < starts.size() ? starts.get(last + 1)[0] : marked.length();
-            String label = "trang " + starts.get(i)[1] + "–" + starts.get(last)[1];
+            String label = unit.word() + " " + starts.get(i)[1] + "–" + starts.get(last)[1];
             parts.add(new String[] {label, marked.substring(starts.get(i)[0], end)});
         }
         return parts;

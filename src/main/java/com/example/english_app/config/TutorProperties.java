@@ -55,6 +55,19 @@ public class TutorProperties {
     private Duration answerTimeout = Duration.ofSeconds(60);
     private Duration summaryTimeout = Duration.ofSeconds(120);
 
+    /** Part of the answer's time budget; past it the answer searches by keywords only. */
+    private Duration queryEmbeddingTimeout = Duration.ofSeconds(5);
+
+    /** Output tokens of one answer; a summary gets its own, larger budget. */
+    @Min(100)
+    private int maxAnswerTokens = 1200;
+    @Min(100)
+    private int maxSummaryTokens = 4000;
+
+    /** Questions per user per minute, on top of one answer at a time; 0 turns it off. */
+    @Min(0)
+    private int perMinuteLimit = 10;
+
     /** Turns (question + answer) of history sent with a question. */
     @Min(0)
     private int historyTurns = 6;
@@ -68,7 +81,10 @@ public class TutorProperties {
 
     private Duration learnerSnapshotTtl = Duration.ofMinutes(5);
 
-    /** Empty = unlimited questions per day (spec D3). */
+    /**
+     * Questions per day for every user, an operational cap on top of the student's plan limit
+     * (subscription_plans.tutor_daily_limit); empty = no cap.
+     */
     private Integer dailyLimit;
 
     @NotBlank
@@ -152,6 +168,8 @@ public class TutorProperties {
         /** Fewer letters than this on the whole document means a scan without text. */
         @Min(0)
         private int minTextChars = 200;
+        /** Reading the text of one file; a file that takes longer is marked FAILED. */
+        private Duration extractionTimeout = Duration.ofSeconds(60);
     }
 
     @Getter
@@ -162,5 +180,8 @@ public class TutorProperties {
         @Min(1)
         private int maxPerConversation = 3;
         private Duration ttl = Duration.ofDays(7);
+        /** Uploaded bytes held in memory until read, per instance; uploads past it get 503 TUTOR_OVERLOADED. */
+        @Min(1)
+        private long maxPendingBytes = 100L * 1024 * 1024;
     }
 }

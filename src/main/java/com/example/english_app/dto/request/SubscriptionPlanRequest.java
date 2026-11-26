@@ -31,6 +31,10 @@ public class SubscriptionPlanRequest {
     @Min(value = 1, message = "Custom session turn limit must be >= 1")
     private Integer customSessionTurnLimit;
 
+    /** AI tutor questions a day; omitted = unchanged, -1 = unlimited. */
+    @Min(value = -1, message = "Giới hạn câu hỏi gia sư AI phải >= 0, hoặc -1 để không giới hạn")
+    private Integer tutorDailyLimit;
+
     private String description;
 
     /** Google Play subscription product id; omitted = unchanged, blank = not sold on Google Play. */

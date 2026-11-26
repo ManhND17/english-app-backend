@@ -10,7 +10,7 @@ import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
 
-import org.aspectj.lang.JoinPoint;
+import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -130,10 +130,10 @@ class IpaControllerTest {
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken("Student@Example.com", "", List.of()));
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(student));
-        when(planLimits.of(student)).thenReturn(new AiPlanLimits.Limits(PlanName.BASIC, 10, 3, 10));
+        when(planLimits.of(student)).thenReturn(new AiPlanLimits.Limits(PlanName.BASIC, 10, 3, 10, null));
         when(rateLimiter.checkAndIncrementUsage("student@example.com", 10)).thenReturn(false);
 
-        assertThatThrownBy(() -> aspect.checkRateLimit(mock(JoinPoint.class), annotation))
+        assertThatThrownBy(() -> aspect.checkRateLimit(mock(ProceedingJoinPoint.class), annotation))
                 .isInstanceOfSatisfying(AppException.class,
                         ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.QUOTA_EXCEEDED));
     }

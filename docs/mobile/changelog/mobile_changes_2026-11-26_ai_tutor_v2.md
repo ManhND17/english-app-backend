@@ -1,5 +1,7 @@
 # Thay đổi API cho Mobile — Gia sư AI v2 và lỗi giới hạn gói (26/11/2026)
 
+> Bổ sung cùng ngày: `mobile_changes_2026-11-26_ai_tutor_hardening.md` (đợt 2: `documentRemoved`, `unit`, mã 9514, giới hạn gia sư theo gói).
+
 > Base path: `/api/v1`, header `Authorization: Bearer <access-token>`. Mọi response bọc trong `ApiResponse<T>` (`success`, `message`, `data`, `timestamp`). Bản này chỉ ghi phần **thêm/đổi** so với `mobile_changes_2026-11-25_ai_tutor.md`.
 >
 > **Nguồn sự thật:** REST = `docs/ai_tutor/openapi-tutor.json` (sinh từ code, có test chặn lệch); realtime = `docs/ai_tutor/realtime-tutor.md`; lỗi giới hạn = `docs/mobile/plan_limits_guide.md`.

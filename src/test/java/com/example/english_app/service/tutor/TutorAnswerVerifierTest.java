@@ -1,5 +1,6 @@
 package com.example.english_app.service.tutor;
 
+import com.example.english_app.entity.enums.TutorFileType;
 import com.example.english_app.repository.tutor.KbSourceType;
 import com.example.english_app.repository.tutor.RetrievedChunk;
 import com.example.english_app.service.tutor.port.LearnerDataPort.HardWord;
@@ -96,8 +97,43 @@ class TutorAnswerVerifierTest {
         assertThat(actions).extracting(node -> node.get("id").asLong()).containsExactly(12L, 345L, 41L);
     }
 
+    @Test
+    void citationNumbersWithoutASourceAreDroppedFromTheFinalText() {
+        String raw = "Dùng have/has + V3 [1]. Ví dụ khác [7]. Xem thêm [2, 9].";
+
+        assertThat(verifier.verify(raw, sources, null).content())
+                .isEqualTo("Dùng have/has + V3 [1]. Ví dụ khác. Xem thêm [2].");
+    }
+
+    @Test
+    void aMaterialPageTheModelWasNotShownIsDropped() {
+        String raw = "<action type=\"OPEN_MATERIAL\" id=\"41\" page=\"4\">Trang 4</action>"
+                + "<action type=\"OPEN_MATERIAL\" id=\"41\" page=\"30\">Trang 30</action>";
+        List<RetrievedChunk> twoPages = List.of(chunk(KbSourceType.MATERIAL, 41, 7L, 4),
+                new RetrievedChunk(99, KbSourceType.MATERIAL, 41, 41, null, 7L, "t41", 5, 6, null, null, "content",
+                        TutorFileType.PPTX, 0.03));
+
+        ArrayNode first = verifier.verify(raw.substring(0, raw.indexOf("<action", 1)), twoPages, null).actions();
+        ArrayNode made = verifier.verify(raw.substring(raw.indexOf("<action", 1)), twoPages, null).actions();
+
+        assertThat(first.get(0).get("page").asInt()).isEqualTo(4);
+        assertThat(made.get(0).has("page")).isFalse();
+        assertThat(made.get(0).get("courseId").asLong()).isEqualTo(7);
+    }
+
+    @Test
+    void aCitedPageSaysWhatKindOfPageItIs() {
+        List<RetrievedChunk> slides = List.of(new RetrievedChunk(1, KbSourceType.MATERIAL, 9, 41, 9L, 7L, "Unit 3",
+                4, 4, null, null, "content", TutorFileType.PPTX, 0.03));
+
+        ArrayNode citations = verifier.verify("Slide này nói về since/for [1].", slides, null).citations();
+
+        assertThat(citations.get(0).get("page").asInt()).isEqualTo(4);
+        assertThat(citations.get(0).get("unit").asText()).isEqualTo("SLIDE");
+    }
+
     private static RetrievedChunk chunk(KbSourceType type, long refId, Long courseId, Integer page) {
         return new RetrievedChunk(refId, type, refId, refId, null, courseId, "t" + refId, page, page, "B1", null,
-                "content", 0.03);
+                "content", null, 0.03);
     }
 }
