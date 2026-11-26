@@ -2,6 +2,7 @@ package com.example.english_app.dto.response;
 
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,12 +25,16 @@ public class SubscriptionPlanResponse {
     private Integer customSessionTurnLimit;
     /** AI tutor questions a day; null = unlimited. */
     private Integer tutorDailyLimit;
+    @Schema(description = "Mô tả đã điền số giới hạn của gói: đây là chữ hiển thị cho người dùng")
     private String description;
+    @Schema(description = "Mô tả gốc còn nguyên biến như {tutorDailyLimit:câu}; màn sửa gói của admin dùng trường này")
+    private String descriptionTemplate;
     private String googleProductId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
-    public static SubscriptionPlanResponse fromEntity(SubscriptionPlan entity) {
+    /** @param description the template with the plan's limits filled in */
+    public static SubscriptionPlanResponse fromEntity(SubscriptionPlan entity, String description) {
         if (entity == null) return null;
         return SubscriptionPlanResponse.builder()
                 .id(entity.getId())
@@ -40,7 +45,8 @@ public class SubscriptionPlanResponse {
                 .customScenarioLimit(entity.getCustomScenarioLimit())
                 .customSessionTurnLimit(entity.getCustomSessionTurnLimit())
                 .tutorDailyLimit(entity.getTutorDailyLimit())
-                .description(entity.getDescription())
+                .description(description)
+                .descriptionTemplate(entity.getDescription())
                 .googleProductId(entity.getGoogleProductId())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())

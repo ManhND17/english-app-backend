@@ -28,19 +28,24 @@ public class SubscriptionPlanService {
     @Transactional(readOnly = true)
     public Page<SubscriptionPlanResponse> getAllPlans(PlanName name, Pageable pageable) {
         return subscriptionPlanRepository.findByName(name, pageable)
-                .map(SubscriptionPlanResponse::fromEntity);
+                .map(SubscriptionPlanService::toResponse);
     }
 
     @Transactional(readOnly = true)
     public SubscriptionPlanResponse getPlanById(Long id) {
         SubscriptionPlan plan = subscriptionPlanRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PLAN_NOT_FOUND));
-        return SubscriptionPlanResponse.fromEntity(plan);
+        return toResponse(plan);
+    }
+
+    private static SubscriptionPlanResponse toResponse(SubscriptionPlan plan) {
+        return SubscriptionPlanResponse.fromEntity(plan, PlanDescriptionTemplate.render(plan));
     }
 
     @Transactional
     @AdminAudited(action = AdminAuditAction.PLAN_CREATED, targetId = "#result.id", targetLabel = "#result.name.name()", detail = "'Giá ' + #result.price + ' · ' + #result.durationDays + ' ngày'")
     public SubscriptionPlanResponse createPlan(SubscriptionPlanRequest request) {
+        PlanDescriptionTemplate.validate(request.getDescription());
         if (subscriptionPlanRepository.findByName(request.getName()).isPresent()) {
             throw new AppException(ErrorCode.PLAN_ALREADY_EXISTS);
         }
@@ -56,12 +61,13 @@ public class SubscriptionPlanService {
                 .description(request.getDescription())
                 .build();
 
-        return SubscriptionPlanResponse.fromEntity(subscriptionPlanRepository.save(plan));
+        return toResponse(subscriptionPlanRepository.save(plan));
     }
 
     @Transactional
     @AdminAudited(action = AdminAuditAction.PLAN_UPDATED, targetId = "#id", targetLabel = "#result.name.name()", detail = "'Giá ' + #result.price + ' · ' + #result.durationDays + ' ngày'")
     public SubscriptionPlanResponse updatePlan(Long id, SubscriptionPlanRequest request) {
+        PlanDescriptionTemplate.validate(request.getDescription());
         SubscriptionPlan plan = subscriptionPlanRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PLAN_NOT_FOUND));
 
@@ -93,7 +99,7 @@ public class SubscriptionPlanService {
             plan.setGoogleProductId(productId.isEmpty() ? null : productId);
         }
 
-        return SubscriptionPlanResponse.fromEntity(subscriptionPlanRepository.save(plan));
+        return toResponse(subscriptionPlanRepository.save(plan));
     }
 
     @Transactional

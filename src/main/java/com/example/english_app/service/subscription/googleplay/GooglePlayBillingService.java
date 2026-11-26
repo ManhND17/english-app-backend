@@ -11,6 +11,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
+import com.example.english_app.service.subscription.PlanDescriptionTemplate;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -62,7 +63,7 @@ public class GooglePlayBillingService {
                         .plan(plan.getName())
                         .productId(plan.getGoogleProductId())
                         .durationDays(plan.getDurationDays())
-                        .description(plan.getDescription())
+                        .description(PlanDescriptionTemplate.render(plan))
                         .build())
                 .toList();
         return GooglePlayProductsResponse.builder()
