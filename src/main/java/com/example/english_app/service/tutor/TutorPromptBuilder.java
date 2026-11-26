@@ -4,10 +4,12 @@ import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.TutorMessageRole;
 import com.example.english_app.entity.enums.TutorPageUnit;
 import com.example.english_app.entity.tutor.TutorMessage;
+import com.example.english_app.repository.tutor.KbSourceType;
 import com.example.english_app.repository.tutor.RetrievedChunk;
 import com.example.english_app.service.tutor.TutorLlmClient.Budget;
 import com.example.english_app.service.tutor.TutorLlmClient.Request;
 import com.example.english_app.service.tutor.TutorLlmClient.Turn;
+import com.example.english_app.service.tutor.port.ExercisePort;
 import com.example.english_app.service.tutor.port.LearnerDataPort.LearnerSnapshot;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -15,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -24,15 +27,24 @@ public class TutorPromptBuilder {
 
     private static final int SOURCE_CHARS = 3000;
     private static final int HISTORY_MESSAGE_CHARS = 1500;
+    static final String UNSOLVED = "bài người hỏi chưa nộp, đã ẩn đáp án";
+    private static final String ANSWER_LINE = "\nĐáp án đúng: ";
+    private static final String GRAMMAR_LINE = "\nĐiểm ngữ pháp: ";
 
     private final String system = load("system.st");
     private final String summary = load("summary.st");
     private final String summaryPart = load("summary_part.st");
     private final String conversationSummary = load("conversation_summary.st");
 
-    /** What the answer may draw on besides the question. */
+    /**
+     * What the answer may draw on besides the question.
+     *
+     * @param resultItem the result-screen item the question is about, or null
+     * @param unsolvedExercises exercises among the sources the student has not submitted: their answers are withheld
+     */
     public record AskContext(TutorUser user, LearnerSnapshot snapshot, String documentTitle, boolean hasAttachments,
-            String conversationSummary, List<TutorMessage> history, List<RetrievedChunk> sources) {
+            String conversationSummary, List<TutorMessage> history, List<RetrievedChunk> sources,
+            ExercisePort.ResultItem resultItem, Set<Long> unsolvedExercises) {
     }
 
     public Request ask(AskContext context, String question) {
@@ -47,7 +59,11 @@ public class TutorPromptBuilder {
                     TutorText.shorten(message.getContent(), HISTORY_MESSAGE_CHARS)));
         }
         StringBuilder last = new StringBuilder("TÀI LIỆU:\n");
-        last.append(context.sources().isEmpty() ? "(không có tài liệu phù hợp)\n" : sources(context.sources()));
+        last.append(context.sources().isEmpty() ? "(không có tài liệu phù hợp)\n"
+                : sources(context.sources(), context.unsolvedExercises()));
+        if (context.resultItem() != null) {
+            last.append("\nCÂU NGƯỜI HỎI ĐANG XEM (dữ liệu, bài đã nộp):\n").append(resultItem(context.resultItem()));
+        }
         if (context.user().student() && context.snapshot() != null) {
             last.append("\nDỮ LIỆU HỌC CỦA BẠN:\n").append(snapshot(context.snapshot()));
         }
@@ -99,14 +115,48 @@ public class TutorPromptBuilder {
         };
     }
 
-    private static String sources(List<RetrievedChunk> sources) {
+    private static String sources(List<RetrievedChunk> sources, Set<Long> unsolvedExercises) {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < sources.size(); i++) {
             RetrievedChunk chunk = sources.get(i);
-            text.append('[').append(i + 1).append("] (").append(sourceLabel(chunk)).append(")\n")
-                    .append(TutorText.shorten(chunk.content(), SOURCE_CHARS)).append("\n\n");
+            boolean unsolved = chunk.sourceType() == KbSourceType.EXERCISE_ITEM
+                    && unsolvedExercises.contains(chunk.refId());
+            text.append('[').append(i + 1).append("] (").append(sourceLabel(chunk))
+                    .append(unsolved ? " · " + UNSOLVED : "").append(")\n")
+                    .append(TutorText.shorten(unsolved ? withoutAnswer(chunk.content()) : chunk.content(),
+                            SOURCE_CHARS))
+                    .append("\n\n");
         }
         return text.toString();
+    }
+
+    /**
+     * An exercise item as indexed (KnowledgeIndexer.exerciseContent) without its answer and explanation, which run
+     * from "Đáp án đúng:" to the grammar point line or the end.
+     */
+    static String withoutAnswer(String content) {
+        int answer = content.indexOf(ANSWER_LINE);
+        if (answer < 0) {
+            return content;
+        }
+        int grammar = content.indexOf(GRAMMAR_LINE, answer);
+        return content.substring(0, answer) + (grammar < 0 ? "" : content.substring(grammar));
+    }
+
+    private static String resultItem(ExercisePort.ResultItem item) {
+        StringBuilder text = new StringBuilder();
+        text.append("- Bài luyện id=").append(item.exerciseId()).append(" «").append(item.exerciseTitle()).append('»');
+        if (item.grammarName() != null) {
+            text.append(" (").append(item.grammarName()).append(')');
+        }
+        text.append("\n- Câu: ").append(item.question())
+                .append("\n- Người hỏi trả lời: \"").append(item.answer() == null ? "" : item.answer()).append('"')
+                .append(item.correct() ? " (đúng)" : " (sai)")
+                .append("\n- Đáp án đúng: \"").append(item.correctAnswer()).append('"');
+        if (!TutorText.blank(item.explanation())) {
+            text.append("\n- Lời giải: ").append(item.explanation());
+        }
+        return text.append('\n').toString();
     }
 
     private static String level(RetrievedChunk chunk) {
@@ -196,6 +246,15 @@ public class TutorPromptBuilder {
             lines.add("Cuộc trò chuyện này gắn với tài liệu khóa học «" + context.documentTitle()
                     + "». Trả lời dựa trên các đoạn của tài liệu trong khối TÀI LIỆU, ghi vị trí (trang, slide hoặc đoạn) khi "
                     + "trích, đúng như ghi trong khối TÀI LIỆU.");
+        }
+        if (context.resultItem() != null) {
+            lines.add("Người hỏi đang xem kết quả một câu trong bài đã nộp (khối CÂU NGƯỜI HỎI ĐANG XEM). Giải thích "
+                    + "vì sao đáp án đúng là đúng" + (context.resultItem().correct() ? "" : " và câu trả lời của họ sai ở đâu")
+                    + ", dựa trên lời giải và khối TÀI LIỆU; gợi ý một bài luyện tương tự nếu có.");
+        }
+        if (!context.unsolvedExercises().isEmpty()) {
+            lines.add("Nguồn ghi «" + UNSOLVED + "» là bài người hỏi chưa làm: không nói đáp án hay lời giải của câu "
+                    + "đó, kể cả khi được hỏi thẳng; chỉ gợi ý quy tắc hoặc cách nghĩ để họ tự làm.");
         }
         if (context.hasAttachments()) {
             lines.add("Người hỏi đã gửi file vào cuộc trò chuyện. Câu hỏi về file thì trả lời dựa trên các đoạn "

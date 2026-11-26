@@ -64,6 +64,9 @@ public class TutorProperties {
     @Min(100)
     private int maxSummaryTokens = 4000;
 
+    /** Searches a short follow-up ("ví dụ khác?") together with the question before it. */
+    private boolean queryRewrite = true;
+
     /** Questions per user per minute, on top of one answer at a time; 0 turns it off. */
     @Min(0)
     private int perMinuteLimit = 10;

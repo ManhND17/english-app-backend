@@ -101,6 +101,11 @@ public class TutorGuard {
         return new Slot(userId, token);
     }
 
+    /** Answers being written on this instance now. */
+    public int activeAnswers() {
+        return properties.getMaxConcurrentAnswers() - answers.availablePermits();
+    }
+
     public void release(Slot slot) {
         answers.release();
         releaseUserLock(slot.userId(), slot.token());

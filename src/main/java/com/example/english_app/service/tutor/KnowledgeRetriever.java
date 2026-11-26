@@ -33,6 +33,7 @@ public class KnowledgeRetriever {
     private final KbChunkStore chunks;
     private final EmbeddingClient embeddings;
     private final CourseAccessPort courseAccess;
+    private final TutorMetrics metrics;
 
     /**
      * @param documentId a course material the conversation is about, already checked as readable
@@ -81,6 +82,7 @@ public class KnowledgeRetriever {
             return embeddings.embedQuery(question);
         } catch (RuntimeException e) {
             log.warn("Question embedding failed, searching by keywords only: {}", e.toString());
+            metrics.keywordOnlySearch();
             return null;
         }
     }

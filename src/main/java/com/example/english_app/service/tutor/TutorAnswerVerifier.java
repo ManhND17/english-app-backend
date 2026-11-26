@@ -37,8 +37,14 @@ public class TutorAnswerVerifier {
     }
 
     public VerifiedAnswer verify(String raw, List<RetrievedChunk> sources, LearnerSnapshot snapshot) {
+        return verify(raw, sources, snapshot, null);
+    }
+
+    /** @param contextExerciseId the exercise of the result-screen item asked about, which may be opened too */
+    public VerifiedAnswer verify(String raw, List<RetrievedChunk> sources, LearnerSnapshot snapshot,
+            Long contextExerciseId) {
         return new VerifiedAnswer(withValidCitations(visible(raw), sources.size()), citations(raw, sources),
-                actions(raw, sources, snapshot));
+                actions(raw, sources, snapshot, contextExerciseId));
     }
 
     /**
@@ -102,7 +108,7 @@ public class TutorAnswerVerifier {
         return citations;
     }
 
-    ArrayNode actions(String raw, List<RetrievedChunk> sources, LearnerSnapshot snapshot) {
+    ArrayNode actions(String raw, List<RetrievedChunk> sources, LearnerSnapshot snapshot, Long contextExerciseId) {
         ArrayNode actions = objectMapper.createArrayNode();
         Set<String> seen = new HashSet<>();
         Matcher matcher = ACTION.matcher(raw);
@@ -111,7 +117,10 @@ public class TutorAnswerVerifier {
             long id = Long.parseLong(matcher.group(2));
             Integer page = matcher.group(3) == null ? null : Integer.valueOf(matcher.group(3));
             String label = TutorText.shorten(matcher.group(4), 80);
-            if (label.isEmpty() || !seen.add(type + ":" + id) || !opens(type, id, sources, snapshot)) {
+            boolean contextExercise = "OPEN_EXERCISE".equals(type) && contextExerciseId != null
+                    && contextExerciseId == id;
+            if (label.isEmpty() || !seen.add(type + ":" + id)
+                    || !(contextExercise || opens(type, id, sources, snapshot))) {
                 continue;
             }
             ObjectNode action = actions.addObject();

@@ -1,6 +1,7 @@
 package com.example.english_app.service.tutor;
 
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.dto.request.tutor.TutorMessageContext;
 import com.example.english_app.dto.request.tutor.TutorSendMessageRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.tutor.TutorActionResponse;
@@ -20,6 +21,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.tutor.TutorConversationRepository;
 import com.example.english_app.repository.tutor.TutorMessageRepository;
+import com.example.english_app.service.tutor.port.ExercisePort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -53,6 +55,8 @@ public class TutorChatService {
     private final TutorGuard guard;
     private final TransactionTemplate transactions;
     private final ObjectMapper objectMapper;
+    private final ExercisePort exercises;
+    private final TutorMetrics metrics;
 
     @Transactional
     public TutorConversationResponse create(TutorUser user, Long materialId) {
@@ -141,6 +145,7 @@ public class TutorChatService {
             return repeated;
         }
         String question = mode == TutorMessageMode.ASK ? question(request) : null;
+        ExercisePort.ResultItem resultItem = resultItem(user, mode, request.getContext());
         TutorDocument document = targetDocument(user, conversation, mode, request.getDocumentId());
         if (mode == TutorMessageMode.SUMMARY) {
             question = "Tóm tắt tài liệu «" + document.getTitle() + "»";
@@ -164,6 +169,7 @@ public class TutorChatService {
             if (counted) {
                 guard.refundQuestion(user.id());
             }
+            recordRefusal(e);
             TutorSendMessageResponse raced = e instanceof DataIntegrityViolationException
                     ? repeated(conversationId, request.getClientMessageId()) : null;
             if (raced != null) {
@@ -172,7 +178,7 @@ public class TutorChatService {
             throw e;
         }
         orchestrator.start(new TutorOrchestrator.Job(user, conversation.getId(), saved[0].getId(), saved[1].getId(),
-                mode, question, document == null ? null : document.getId(), received, slot));
+                mode, question, document == null ? null : document.getId(), resultItem, received, slot));
         return new TutorSendMessageResponse(saved[0].getId(), saved[1].getId(), TutorMessageStatus.STREAMING);
     }
 
@@ -187,8 +193,30 @@ public class TutorChatService {
             if (e.getErrorCode() == ErrorCode.TUTOR_BUSY_ANSWERING && repeated(conversationId, clientMessageId) != null) {
                 return null;
             }
+            recordRefusal(e);
             throw e;
         }
+    }
+
+    private void recordRefusal(RuntimeException e) {
+        if (e instanceof AppException app) {
+            metrics.refused(app.getErrorCode());
+        }
+    }
+
+    /**
+     * The item of a submitted attempt the question is about, read from the database: the app sends only ids, and only
+     * the student's own submitted attempt counts.
+     */
+    private ExercisePort.ResultItem resultItem(TutorUser user, TutorMessageMode mode, TutorMessageContext context) {
+        if (context == null) {
+            return null;
+        }
+        if (mode != TutorMessageMode.ASK || !user.student()) {
+            throw ErrorCode.TUTOR_CONTEXT_NOT_FOUND.toException();
+        }
+        return exercises.submittedItem(user.id(), context.getAttemptId(), context.getItemId())
+                .orElseThrow(ErrorCode.TUTOR_CONTEXT_NOT_FOUND::toException);
     }
 
     private TutorMessage[] store(long conversationId, TutorMessageMode mode, TutorDocument document, String question,

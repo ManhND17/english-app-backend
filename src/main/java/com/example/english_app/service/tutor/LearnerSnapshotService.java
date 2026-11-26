@@ -20,8 +20,21 @@ public class LearnerSnapshotService {
     private final ObjectMapper objectMapper;
     private final TutorProperties properties;
 
+    /** Called after the student learns something, so the next question sees it instead of the 5-minute cache. */
+    public void evict(long studentId) {
+        try {
+            redis.delete(key(studentId));
+        } catch (RuntimeException e) {
+            log.warn("Cannot evict cached learner snapshot: studentId={}", studentId, e);
+        }
+    }
+
+    private static String key(long studentId) {
+        return "tutor:snapshot:" + studentId;
+    }
+
     public LearnerSnapshot forStudent(long studentId) {
-        String key = "tutor:snapshot:" + studentId;
+        String key = key(studentId);
         try {
             String cached = redis.opsForValue().get(key);
             if (cached != null) {

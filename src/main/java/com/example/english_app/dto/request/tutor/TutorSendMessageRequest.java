@@ -2,6 +2,7 @@ package com.example.english_app.dto.request.tutor;
 
 import com.example.english_app.entity.enums.TutorMessageMode;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -24,6 +25,10 @@ public class TutorSendMessageRequest {
             + "tài liệu gắn với hội thoại", nullable = true)
     @Positive(message = "Tài liệu không hợp lệ")
     private Long documentId;
+
+    @Schema(description = "Chỉ dùng với ASK của học viên; bỏ trống khi hỏi trong chat", nullable = true)
+    @Valid
+    private TutorMessageContext context;
 
     @Schema(description = "Client tự sinh (vd UUID), giữ nguyên khi gửi lại để không bị trả lời hai lần",
             minLength = 8, maxLength = 90, pattern = "[A-Za-z0-9_-]+", example = "3f1c2a9e-5b7d-4e21-9a0c-8d6f4b2e1a77")

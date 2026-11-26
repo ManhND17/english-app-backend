@@ -1,6 +1,10 @@
 package com.example.english_app.service.tutor;
 
+import com.example.english_app.config.TutorProperties;
+import com.example.english_app.dto.request.tutor.TutorMessageContext;
 import com.example.english_app.dto.request.tutor.TutorSendMessageRequest;
+import com.example.english_app.entity.enums.TutorContextType;
+import org.mockito.ArgumentCaptor;
 import com.example.english_app.dto.response.tutor.TutorSendMessageResponse;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.TutorMessageRole;
@@ -11,7 +15,9 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.tutor.TutorConversationRepository;
 import com.example.english_app.repository.tutor.TutorMessageRepository;
+import com.example.english_app.service.tutor.port.ExercisePort;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,8 +43,10 @@ class TutorChatServiceTest {
     private final TutorOrchestrator orchestrator = mock(TutorOrchestrator.class);
     private final TutorGuard guard = mock(TutorGuard.class);
     private final TransactionTemplate transactions = mock(TransactionTemplate.class);
+    private final ExercisePort exercises = mock(ExercisePort.class);
     private final TutorChatService service = new TutorChatService(conversations, messages,
-            mock(TutorDocumentService.class), orchestrator, guard, transactions, new ObjectMapper());
+            mock(TutorDocumentService.class), orchestrator, guard, transactions, new ObjectMapper(), exercises,
+            new TutorMetrics(new SimpleMeterRegistry(), new TutorProperties()));
     private final TutorSendMessageRequest request = new TutorSendMessageRequest();
 
     @BeforeEach
@@ -85,6 +93,54 @@ class TutorChatServiceTest {
         assertThatThrownBy(() -> service.send(STUDENT, 40L, request)).isInstanceOf(IllegalStateException.class);
         verify(guard).release(slot);
         verify(guard).refundQuestion(5L);
+    }
+
+    @Test
+    void aResultScreenQuestionNeedsTheStudentsOwnSubmittedAttempt() {
+        request.setContext(context(812L, 4410L));
+        when(exercises.submittedItem(5L, 812L, 4410L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.send(STUDENT, 40L, request))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TUTOR_CONTEXT_NOT_FOUND));
+        verify(guard, never()).acquire(anyLong());
+    }
+
+    @Test
+    void teachersHaveNoResultScreenToAskFrom() {
+        when(conversations.findByIdAndUserId(40L, 6L)).thenReturn(Optional.of(conversation(null, null)));
+        request.setContext(context(812L, 4410L));
+
+        assertThatThrownBy(() -> service.send(new TutorUser(6, Role.TEACHER), 40L, request))
+                .isInstanceOfSatisfying(AppException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.TUTOR_CONTEXT_NOT_FOUND));
+        verifyNoInteractions(exercises);
+    }
+
+    @Test
+    void theItemReadFromTheDatabaseGoesToTheAnswer() {
+        ExercisePort.ResultItem item = new ExercisePort.ResultItem(345, "Since and for", null, "I ___ here.",
+                "am living", "have lived", false, "Since + mốc thời gian.");
+        request.setContext(context(812L, 4410L));
+        when(exercises.submittedItem(5L, 812L, 4410L)).thenReturn(Optional.of(item));
+        when(messages.findByConversationIdAndClientMessageId(40L, CLIENT_ID)).thenReturn(Optional.empty());
+        when(guard.acquire(5L)).thenReturn(new TutorGuard.Slot(5L, "token"));
+        when(transactions.execute(any())).thenReturn(new TutorMessage[] {message(986L, TutorMessageRole.USER),
+                message(987L, TutorMessageRole.ASSISTANT)});
+
+        service.send(STUDENT, 40L, request);
+
+        ArgumentCaptor<TutorOrchestrator.Job> job = ArgumentCaptor.forClass(TutorOrchestrator.Job.class);
+        verify(orchestrator).start(job.capture());
+        assertThat(job.getValue().resultItem()).isEqualTo(item);
+    }
+
+    private static TutorMessageContext context(long attemptId, long itemId) {
+        TutorMessageContext context = new TutorMessageContext();
+        context.setType(TutorContextType.EXERCISE_RESULT);
+        context.setAttemptId(attemptId);
+        context.setItemId(itemId);
+        return context;
     }
 
     @Test

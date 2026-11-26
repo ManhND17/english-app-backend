@@ -98,6 +98,16 @@ class TutorAnswerVerifierTest {
     }
 
     @Test
+    void theExerciseOnTheResultScreenMayBeOpenedButNoOtherUnseenOne() {
+        String raw = "<action type=\"OPEN_EXERCISE\" id=\"900\">Làm lại bài</action>"
+                + "<action type=\"OPEN_EXERCISE\" id=\"901\">Bài khác</action>";
+
+        ArrayNode actions = verifier.verify(raw, sources, null, 900L).actions();
+
+        assertThat(actions).extracting(node -> node.get("id").asLong()).containsExactly(900L);
+    }
+
+    @Test
     void citationNumbersWithoutASourceAreDroppedFromTheFinalText() {
         String raw = "Dùng have/has + V3 [1]. Ví dụ khác [7]. Xem thêm [2, 9].";
 
