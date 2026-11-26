@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
  * useful. Such a follow-up is searched together with the question before it; the model still gets the question as
  * written. Rules only, no extra model call.
  */
-final class FollowUpQuestions {
+public final class FollowUpQuestions {
 
     private static final int SHORT_WORDS = 4;
     // Accents are removed first, so "vi du khac" also matches "ví dụ khác".
@@ -22,7 +22,7 @@ final class FollowUpQuestions {
     }
 
     /** The text to search sources with; {@code previousQuestion} is the asker's question just before, if any. */
-    static String searchQuery(String question, String previousQuestion) {
+    public static String searchQuery(String question, String previousQuestion) {
         if (previousQuestion == null || previousQuestion.isBlank() || !isFollowUp(question)) {
             return question;
         }
