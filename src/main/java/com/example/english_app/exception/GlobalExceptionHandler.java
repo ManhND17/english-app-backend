@@ -1,9 +1,11 @@
 package com.example.english_app.exception;
 
 import com.example.english_app.dto.response.ErrorResponse;
+import com.example.english_app.dto.response.limit.RetryDetails;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BindException;
@@ -49,7 +51,13 @@ public class GlobalExceptionHandler {
             log.warn("AppException [{}] on {}: {}", errorCode.getCode(), request.getRequestURI(), message);
         }
 
-        return error(errorCode, message, request, ex.getData());
+        ResponseEntity<ErrorResponse> response = error(errorCode, message, request, ex.getData());
+        if (ex.getData() instanceof RetryDetails retry) {
+            return ResponseEntity.status(response.getStatusCode())
+                    .header(HttpHeaders.RETRY_AFTER, String.valueOf(retry.retryAfterSeconds()))
+                    .body(response.getBody());
+        }
+        return response;
     }
 
     /**

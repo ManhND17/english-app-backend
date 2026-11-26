@@ -264,6 +264,9 @@ public class TutorDocumentService {
         };
     }
 
+    public static final List<TutorFileType> ATTACHMENT_TYPES =
+            List.of(TutorFileType.PDF, TutorFileType.DOCX, TutorFileType.PPTX, TutorFileType.TXT);
+
     /** By content, not by the name or Content-Type the client sent. */
     static TutorFileType attachmentType(String fileName, byte[] bytes) {
         String extension = extension(fileName);

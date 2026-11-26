@@ -11,7 +11,7 @@ final class AnswerStream {
 
     private static final long CANCEL_CHECK_NANOS = Duration.ofMillis(300).toNanos();
 
-    private final long userId;
+    private final TutorEvents.Target target;
     private final long messageId;
     private final TutorEvents events;
     private final TutorMessageWriter writer;
@@ -29,10 +29,10 @@ final class AnswerStream {
     private long lastCancelCheck;
     private Long firstTextNanos;
 
-    AnswerStream(long userId, long messageId, long startedNanos, TutorEvents events, TutorMessageWriter writer,
+    AnswerStream(TutorEvents.Target target, long startedNanos, TutorEvents events, TutorMessageWriter writer,
             LongPredicate cancelRequested, Duration flushInterval, int flushChars, Duration saveInterval) {
-        this.userId = userId;
-        this.messageId = messageId;
+        this.target = target;
+        this.messageId = target.messageId();
         this.startedNanos = startedNanos;
         this.events = events;
         this.writer = writer;
@@ -87,7 +87,7 @@ final class AnswerStream {
 
     private void flush(String visible) {
         if (visible.length() > sentLength) {
-            events.delta(userId, messageId, ++seq, visible.substring(sentLength));
+            events.delta(target, ++seq, visible.substring(sentLength));
             sentLength = visible.length();
         }
     }

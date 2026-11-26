@@ -2,8 +2,15 @@ package com.example.english_app.service.speaking;
 
 import com.example.english_app.annotation.RateLimitedAi;
 import com.example.english_app.aspect.RateLimitAspect;
+import com.example.english_app.controller.speaking.MySpeakingScenarioController;
 import com.example.english_app.controller.speaking.SpeakingSessionController;
+import com.example.english_app.dto.request.ScenarioSuggestRequest;
+import com.example.english_app.dto.response.limit.LimitDetails;
+import com.example.english_app.entity.enums.LimitType;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.exception.AppException;
+import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.subscription.AiLimitHitStore;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.integration.AiRateLimiterService;
@@ -16,6 +23,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.List;
 import java.util.Optional;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 class SpeakingQuotaAspectTest {
@@ -39,5 +50,29 @@ class SpeakingQuotaAspectTest {
                 com.example.english_app.dto.request.StartSessionRequest.class).getAnnotation(RateLimitedAi.class);
         aspect.checkRateLimit(mock(JoinPoint.class), annotation);
         verifyNoInteractions(limiter, plans);
+    }
+
+    @Test void theQuotaErrorTellsTheLimitTheResetAndTheUpgrade() throws Exception {
+        var limiter = mock(AiRateLimiterService.class);
+        var users = mock(UserRepository.class);
+        var plans = mock(AiPlanLimits.class);
+        var aspect = new RateLimitAspect(limiter, users, plans, mock(HttpServletRequest.class),
+                mock(SpeakingQuotaIdentity.class), mock(AiLimitHitStore.class));
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken("learner@example.test", "", List.of()));
+        User user = User.builder().id(7L).build();
+        when(users.findByEmail("learner@example.test")).thenReturn(Optional.of(user));
+        when(plans.of(user)).thenReturn(new AiPlanLimits.Limits(PlanName.BASIC, 10, 3, 10));
+        when(plans.upgradeFor(eq(PlanName.BASIC), any())).thenReturn(PlanName.PREMIUM);
+        when(limiter.checkAndIncrementUsage("learner@example.test", 10)).thenReturn(false);
+        RateLimitedAi annotation = MySpeakingScenarioController.class
+                .getMethod("suggest", ScenarioSuggestRequest.class).getAnnotation(RateLimitedAi.class);
+
+        assertThatThrownBy(() -> aspect.checkRateLimit(mock(JoinPoint.class), annotation))
+                .isInstanceOfSatisfying(AppException.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo(ErrorCode.QUOTA_EXCEEDED);
+                    assertThat(e.getData()).isEqualTo(new LimitDetails(LimitType.AI_DAILY, PlanName.BASIC, 10, 10,
+                            LimitDetails.startOfTomorrow(), PlanName.PREMIUM));
+                });
     }
 }

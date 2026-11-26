@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import com.example.english_app.dto.response.limit.RetryDetails;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 
@@ -138,7 +139,7 @@ public class IpaTtsService {
                         }
                     }
                     if (count > rateLimitPerMinute) {
-                        throw ErrorCode.RATE_LIMIT_EXCEEDED.toException();
+                        throw new AppException(ErrorCode.RATE_LIMIT_EXCEEDED, RetryDetails.untilNextMinute());
                     }
                 }
                 return;
@@ -157,7 +158,7 @@ public class IpaTtsService {
 
         AtomicInteger counter = inMemoryRateLimits.computeIfAbsent(key, k -> new AtomicInteger(0));
         if (counter.incrementAndGet() > rateLimitPerMinute) {
-            throw ErrorCode.RATE_LIMIT_EXCEEDED.toException();
+            throw new AppException(ErrorCode.RATE_LIMIT_EXCEEDED, RetryDetails.untilNextMinute());
         }
     }
 

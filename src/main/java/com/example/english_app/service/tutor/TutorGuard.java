@@ -2,6 +2,11 @@ package com.example.english_app.service.tutor;
 
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.config.TutorProperties;
+import com.example.english_app.dto.response.limit.LimitDetails;
+import com.example.english_app.dto.response.limit.RetryDetails;
+import com.example.english_app.dto.response.tutor.TutorConfigResponse;
+import com.example.english_app.entity.enums.LimitType;
+import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import java.time.Duration;
 import java.util.List;
@@ -19,6 +24,8 @@ public class TutorGuard {
     private static final Duration USER_LOCK_TTL = Duration.ofSeconds(130);
     private static final Duration CANCEL_TTL = Duration.ofMinutes(5);
     private static final long PERMIT_WAIT_MILLIS = 2000;
+    /** Suggested wait after 9502/9503; an answer usually finishes within this time. */
+    static final RetryDetails RETRY_BUSY = new RetryDetails(5);
     private static final DefaultRedisScript<Long> RELEASE_IF_OWNER = new DefaultRedisScript<>(
             "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
             Long.class);
@@ -58,7 +65,7 @@ public class TutorGuard {
         String token = UUID.randomUUID().toString();
         Boolean locked = redis.opsForValue().setIfAbsent(userLockKey(userId), token, USER_LOCK_TTL);
         if (!Boolean.TRUE.equals(locked)) {
-            throw ErrorCode.TUTOR_BUSY_ANSWERING.toException();
+            throw new AppException(ErrorCode.TUTOR_BUSY_ANSWERING, RETRY_BUSY);
         }
         boolean permitted;
         try {
@@ -69,7 +76,7 @@ public class TutorGuard {
         }
         if (!permitted) {
             releaseUserLock(userId, token);
-            throw ErrorCode.TUTOR_OVERLOADED.toException();
+            throw new AppException(ErrorCode.TUTOR_OVERLOADED, RETRY_BUSY);
         }
         return new Slot(userId, token);
     }
@@ -85,13 +92,40 @@ public class TutorGuard {
         if (limit == null) {
             return;
         }
-        String key = "tutor:daily:" + userId + ":" + AppTimeZone.now().toLocalDate();
+        String key = dailyKey(userId);
         Long used = redis.opsForValue().increment(key);
         redis.expire(key, Duration.ofDays(2));
         if (used != null && used > limit) {
             redis.opsForValue().decrement(key);
-            throw ErrorCode.TUTOR_DAILY_LIMIT_REACHED.toException();
+            throw new AppException(ErrorCode.TUTOR_DAILY_LIMIT_REACHED,
+                    LimitDetails.daily(LimitType.TUTOR_DAILY, null, limit, null));
         }
+    }
+
+    /** The limits the app applies before sending; answered even while the tutor is turned off. */
+    public TutorConfigResponse config() {
+        TutorProperties.Attachment attachment = properties.getAttachment();
+        return new TutorConfigResponse(properties.isEnabled(), properties.getMaxMessageChars(),
+                properties.getDailyLimit(), new TutorConfigResponse.Attachment(TutorDocumentService.ATTACHMENT_TYPES,
+                        attachment.getMaxBytes(), attachment.getMaxPerConversation(), attachment.getTtl().toDays()));
+    }
+
+    public boolean enabled() {
+        return properties.isEnabled();
+    }
+
+    /** Questions a day per user; {@code null} = unlimited. */
+    public Integer dailyLimit() {
+        return properties.getDailyLimit();
+    }
+
+    /** Questions counted today; always 0 while there is no daily limit, since nothing is counted then. */
+    public int questionsToday(long userId) {
+        if (properties.getDailyLimit() == null) {
+            return 0;
+        }
+        String used = redis.opsForValue().get(dailyKey(userId));
+        return used == null ? 0 : Math.min(Integer.parseInt(used), properties.getDailyLimit());
     }
 
     public void requestCancel(long messageId) {
@@ -104,6 +138,10 @@ public class TutorGuard {
 
     private void releaseUserLock(long userId, String token) {
         redis.execute(RELEASE_IF_OWNER, List.of(userLockKey(userId)), token);
+    }
+
+    private static String dailyKey(long userId) {
+        return "tutor:daily:" + userId + ":" + AppTimeZone.now().toLocalDate();
     }
 
     private static String userLockKey(long userId) {

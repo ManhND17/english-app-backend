@@ -1,0 +1,1258 @@
+{
+  "components" : {
+    "schemas" : {
+      "AiFeatureUsage" : {
+        "properties" : {
+          "feature" : {
+            "enum" : [ "AI_DAILY", "TUTOR_DAILY", "CUSTOM_SCENARIO", "SESSION_TURNS", "FEATURE_PLAN", "COURSE_PLAN" ],
+            "type" : "string"
+          },
+          "limit" : {
+            "description" : "null = không giới hạn",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remaining" : {
+            "description" : "null = không giới hạn",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "resetAt" : {
+            "description" : "null khi không tự làm mới theo ngày",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "used" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "AiUsageResponse" : {
+        "properties" : {
+          "customScenarioCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "customScenarioLimit" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "customSessionTurnLimit" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "dailyLimit" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "features" : {
+            "description" : "Lượt của từng loại giới hạn; feature trùng limitType trong data của lỗi hết lượt",
+            "items" : {
+              "$ref" : "#/components/schemas/AiFeatureUsage"
+            },
+            "type" : "array"
+          },
+          "plan" : {
+            "enum" : [ "BASIC", "PREMIUM", "PRO_MAX" ],
+            "type" : "string"
+          },
+          "remainingToday" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "resetAt" : {
+            "description" : "Lúc các lượt theo ngày được làm mới (0 giờ hôm sau, giờ Việt Nam)",
+            "example" : "2026-11-27T00:00:00",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "usedToday" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseAiUsageResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AiUsageResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseListTutorMessageResponse" : {
+        "properties" : {
+          "data" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TutorMessageResponse"
+            },
+            "type" : "array"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponsePageResponseTutorConversationResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseTutorConversationResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseTutorConfigResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TutorConfigResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseTutorConversationResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TutorConversationResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseTutorDocumentResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TutorDocumentResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseTutorMessageResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TutorMessageResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseTutorSendMessageResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TutorSendMessageResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseTutorUsageResponse" : {
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/TutorUsageResponse"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApiResponseVoid" : {
+        "properties" : {
+          "data" : {
+            "type" : "object"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "success" : {
+            "type" : "boolean"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ErrorResponse" : {
+        "properties" : {
+          "code" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "data" : {
+            "description" : "Chi tiết theo mã lỗi, không có khi mã đó không kèm chi tiết. Lỗi hết lượt theo gói: LimitDetails. Lỗi gửi quá nhanh hoặc hệ thống bận: RetryDetails (kèm header Retry-After)",
+            "type" : "object"
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "status" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "timestamp" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        }
+      },
+      "LimitDetails" : {
+        "description" : "data của lỗi hết lượt theo gói (6001, 8116, 8117, 9407, 9451, 9513)",
+        "properties" : {
+          "currentPlan" : {
+            "description" : "Gói hiện tại của người dùng; null khi giới hạn không theo gói",
+            "enum" : [ "BASIC", "PREMIUM", "PRO_MAX" ],
+            "type" : "string"
+          },
+          "limit" : {
+            "description" : "Giới hạn; null khi không phải giới hạn đếm được",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "limitType" : {
+            "enum" : [ "AI_DAILY", "TUTOR_DAILY", "CUSTOM_SCENARIO", "SESSION_TURNS", "FEATURE_PLAN", "COURSE_PLAN" ],
+            "type" : "string"
+          },
+          "resetAt" : {
+            "description" : "Lúc lượt được làm mới (giờ Việt Nam); null khi không tự làm mới",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "upgradeTo" : {
+            "description" : "Gói thấp nhất gỡ được giới hạn này; null khi nâng gói không giúp được",
+            "enum" : [ "BASIC", "PREMIUM", "PRO_MAX" ],
+            "type" : "string"
+          },
+          "used" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }
+      },
+      "PageResponseTutorConversationResponse" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TutorConversationResponse"
+            },
+            "type" : "array"
+          },
+          "currentPage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pageSize" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "RetryDetails" : {
+        "description" : "data của lỗi gửi quá nhanh hoặc hệ thống bận (4029, 9455, 9502, 9503)",
+        "properties" : {
+          "retryAfterSeconds" : {
+            "description" : "Số giây nên chờ trước khi thử lại",
+            "example" : 20,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }
+      },
+      "TutorActionResponse" : {
+        "description" : "Bước tiếp theo gợi ý dưới câu trả lời (tối đa 2)",
+        "properties" : {
+          "courseId" : {
+            "description" : "Chỉ có với OPEN_MATERIAL",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "id" : {
+            "description" : "Id màn hình cần mở theo type",
+            "example" : 345,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "label" : {
+            "example" : "Luyện 10 câu Present perfect",
+            "type" : "string"
+          },
+          "page" : {
+            "description" : "Chỉ có với OPEN_MATERIAL khi chỉ tới một trang",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "type" : {
+            "enum" : [ "OPEN_EXERCISE", "OPEN_GRAMMAR", "OPEN_VOCABULARY", "OPEN_MATERIAL" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorAttachmentConfig" : {
+        "properties" : {
+          "fileTypes" : {
+            "description" : "Loại file được gửi vào hội thoại",
+            "items" : {
+              "enum" : [ "PDF", "DOCX", "PPTX", "XLSX", "TXT" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "maxBytes" : {
+            "example" : 10485760,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "maxPerConversation" : {
+            "example" : 3,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "retentionDays" : {
+            "description" : "File tự xóa sau số ngày này",
+            "example" : 7,
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorCitationResponse" : {
+        "description" : "Nguồn được trích bằng [n] trong content",
+        "properties" : {
+          "courseId" : {
+            "description" : "Chỉ có với MATERIAL",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "n" : {
+            "description" : "Số trong ngoặc vuông ở content",
+            "example" : 1,
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "page" : {
+            "description" : "Trang/slide đầu của đoạn được trích; không có khi nguồn không chia trang",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sourceId" : {
+            "description" : "Id dùng để mở màn hình, không phải id câu hỏi: id bài luyện, điểm ngữ pháp, từ vựng; materialId với MATERIAL; id tài liệu (documentId) với ATTACHMENT",
+            "example" : 345,
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sourceType" : {
+            "enum" : [ "GRAMMAR_POINT", "EXERCISE_ITEM", "VOCABULARY", "MATERIAL", "ATTACHMENT" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorConfigResponse" : {
+        "properties" : {
+          "attachment" : {
+            "$ref" : "#/components/schemas/TutorAttachmentConfig"
+          },
+          "dailyLimit" : {
+            "description" : "Câu hỏi mỗi ngày; null = không giới hạn",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "enabled" : {
+            "description" : "false: mọi API gia sư khác trả 503 mã 9512; ẩn hoặc khóa lối vào gia sư",
+            "type" : "boolean"
+          },
+          "maxMessageChars" : {
+            "description" : "Độ dài tối đa của content khi hỏi (ASK)",
+            "example" : 1000,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorConversationResponse" : {
+        "properties" : {
+          "attachments" : {
+            "description" : "File đã gửi vào hội thoại; null ở danh sách hội thoại, có ở chi tiết",
+            "items" : {
+              "$ref" : "#/components/schemas/TutorDocumentResponse"
+            },
+            "type" : "array"
+          },
+          "createdAt" : {
+            "description" : "Giờ Việt Nam, không có offset",
+            "example" : "2026-11-26T09:15:30",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "document" : {
+            "$ref" : "#/components/schemas/TutorDocumentResponse",
+            "description" : "Tài liệu khóa học gắn với hội thoại; null khi hỏi tự do"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "title" : {
+            "description" : "Tên tài liệu hoặc đầu câu hỏi đầu tiên; null khi chưa hỏi gì",
+            "type" : "string"
+          },
+          "updatedAt" : {
+            "description" : "Lần hoạt động gần nhất; danh sách sắp theo trường này",
+            "example" : "2026-11-26T09:20:02",
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorCreateConversationRequest" : {
+        "properties" : {
+          "materialId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorDocumentResponse" : {
+        "properties" : {
+          "conversationId" : {
+            "description" : "Chỉ có với ATTACHMENT",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "courseId" : {
+            "description" : "Chỉ có với MATERIAL",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "expiresAt" : {
+            "description" : "Lúc file đính kèm bị xóa; null với MATERIAL",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "fileType" : {
+            "enum" : [ "PDF", "DOCX", "PPTX", "XLSX", "TXT" ],
+            "type" : "string"
+          },
+          "hasSummary" : {
+            "description" : "Đã có bản tóm tắt dùng lại được (tóm tắt lại sẽ nhanh)",
+            "type" : "boolean"
+          },
+          "id" : {
+            "description" : "Id tài liệu (documentId), dùng cho SUMMARY và GET /tutor/documents/{id}",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "kind" : {
+            "enum" : [ "MATERIAL", "ATTACHMENT" ],
+            "type" : "string"
+          },
+          "materialId" : {
+            "description" : "Chỉ có với MATERIAL",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "pageCount" : {
+            "description" : "Số trang/slide/đoạn đã đọc; null khi chưa đọc xong",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
+            "description" : "Chỉ hỏi/tóm tắt được khi READY; NO_TEXT và FAILED là trạng thái cuối",
+            "enum" : [ "PENDING", "PROCESSING", "READY", "NO_TEXT", "FAILED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "truncated" : {
+            "description" : "true khi tài liệu dài quá giới hạn và chỉ phần đầu được dùng",
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorMessageResponse" : {
+        "properties" : {
+          "actions" : {
+            "description" : "Luôn là mảng; rỗng với câu hỏi, câu trả lời đang viết hoặc lỗi",
+            "items" : {
+              "$ref" : "#/components/schemas/TutorActionResponse"
+            },
+            "type" : "array"
+          },
+          "citations" : {
+            "description" : "Luôn là mảng; rỗng với câu hỏi, câu trả lời đang viết hoặc lỗi",
+            "items" : {
+              "$ref" : "#/components/schemas/TutorCitationResponse"
+            },
+            "type" : "array"
+          },
+          "content" : {
+            "description" : "Markdown đơn giản. Với câu trả lời STREAMING là phần đã lưu (có thể chậm hơn delta tới ~2 giây); bản cuối đến qua tutor.done. Không nối delta vào chuỗi này",
+            "type" : "string"
+          },
+          "conversationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "description" : "Giờ Việt Nam, không có offset",
+            "example" : "2026-11-26T09:15:30",
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "documentId" : {
+            "description" : "Tài liệu được tóm tắt/hỏi trong lượt này",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "mode" : {
+            "enum" : [ "ASK", "SUMMARY" ],
+            "type" : "string"
+          },
+          "role" : {
+            "enum" : [ "USER", "ASSISTANT" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "STREAMING", "COMPLETED", "CANCELLED", "FAILED" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorSendMessageRequest" : {
+        "properties" : {
+          "clientMessageId" : {
+            "description" : "Client tự sinh (vd UUID), giữ nguyên khi gửi lại để không bị trả lời hai lần",
+            "example" : "3f1c2a9e-5b7d-4e21-9a0c-8d6f4b2e1a77",
+            "maxLength" : 90,
+            "minLength" : 8,
+            "pattern" : "[A-Za-z0-9_-]+",
+            "type" : "string"
+          },
+          "content" : {
+            "description" : "Bắt buộc với ASK, bỏ qua với SUMMARY. Tối đa maxMessageChars của GET /tutor/config (mặc định 1000); dài hơn trả 9501",
+            "example" : "Khi nào dùng present perfect?",
+            "maxLength" : 1000,
+            "type" : "string"
+          },
+          "documentId" : {
+            "description" : "Chỉ dùng với SUMMARY: file đính kèm hoặc tài liệu cần tóm tắt; bỏ trống thì tóm tắt tài liệu gắn với hội thoại",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "mode" : {
+            "default" : "ASK",
+            "description" : "Mặc định ASK",
+            "enum" : [ "ASK", "SUMMARY" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "clientMessageId" ],
+        "type" : "object"
+      },
+      "TutorSendMessageResponse" : {
+        "properties" : {
+          "assistantMessageId" : {
+            "description" : "Id câu trả lời; các sự kiện tutor.* mang messageId này",
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "description" : "STREAMING khi vừa gửi; khi gửi lại cùng clientMessageId là trạng thái hiện tại của câu trả lời cũ",
+            "enum" : [ "STREAMING", "COMPLETED", "CANCELLED", "FAILED" ],
+            "type" : "string"
+          },
+          "userMessageId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorUsageByRole" : {
+        "properties" : {
+          "inputTokens" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "outputTokens" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "questions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "role" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorUsageDay" : {
+        "properties" : {
+          "date" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "failed" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inputTokens" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "outputTokens" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "questions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "summaries" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorUsageResponse" : {
+        "properties" : {
+          "byRole" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TutorUsageByRole"
+            },
+            "type" : "array"
+          },
+          "days" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TutorUsageDay"
+            },
+            "type" : "array"
+          },
+          "documents" : {
+            "additionalProperties" : {
+              "format" : "int64",
+              "type" : "integer"
+            },
+            "type" : "object"
+          },
+          "failureRate" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "from" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "to" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "topUsers" : {
+            "items" : {
+              "$ref" : "#/components/schemas/TutorUsageTopUser"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
+      "TutorUsageTopUser" : {
+        "properties" : {
+          "fullName" : {
+            "type" : "string"
+          },
+          "inputTokens" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "outputTokens" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "questions" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      }
+    },
+    "securitySchemes" : {
+      "bearerAuth" : {
+        "bearerFormat" : "JWT",
+        "description" : "Nhập Access Token vào đây (Không cần thêm chữ Bearer)",
+        "in" : "header",
+        "scheme" : "bearer",
+        "type" : "http"
+      }
+    }
+  },
+  "info" : {
+    "title" : "NexLingo API: AI tutor and plan limits",
+    "version" : "v1"
+  },
+  "openapi" : "3.1.0",
+  "paths" : {
+    "/api/v1/admin/tutor/reindex" : {
+      "post" : {
+        "description" : "Chạy nền: nhúng lại ngữ pháp, bài luyện, từ vựng đã đổi và quét tài liệu khóa học chưa đọc.",
+        "operationId" : "reindex",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Nạp lại kho học liệu ngay",
+        "tags" : [ "Admin AI Tutor" ]
+      }
+    },
+    "/api/v1/admin/tutor/usage" : {
+      "get" : {
+        "description" : "Số câu hỏi, lần tóm tắt, token theo ngày và theo vai trò; 10 người hỏi nhiều nhất; tỉ lệ câu trả lời lỗi; số tài liệu theo trạng thái. Mặc định 30 ngày gần nhất.",
+        "operationId" : "usage",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorUsageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Thống kê gia sư AI",
+        "tags" : [ "Admin AI Tutor" ]
+      }
+    },
+    "/api/v1/me/ai-usage" : {
+      "get" : {
+        "operationId" : "aiUsage",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAiUsageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Lượt AI đã dùng hôm nay và giới hạn của gói",
+        "tags" : [ "My Speaking Scenarios" ]
+      }
+    },
+    "/api/v1/tutor/config" : {
+      "get" : {
+        "description" : "Gọi khi mở màn gia sư. Vẫn trả 200 khi gia sư đang tắt (enabled=false), trong khi mọi API gia sư khác trả 503 mã 9512.",
+        "operationId" : "config",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorConfigResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Giới hạn và trạng thái bật/tắt của gia sư",
+        "tags" : [ "AI Tutor" ]
+      }
+    },
+    "/api/v1/tutor/conversations" : {
+      "get" : {
+        "description" : "Mới hoạt động nhất trước; size tối đa 50. attachments là null ở danh sách, xem ở chi tiết.",
+        "operationId" : "listConversations",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "default" : 0,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 20,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseTutorConversationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Danh sách hội thoại của tôi",
+        "tags" : [ "AI Tutor" ]
+      },
+      "post" : {
+        "description" : "Trả 201. Bỏ trống body hoặc materialId để hỏi tự do; có materialId thì hội thoại gắn với tài liệu khóa học đó (phải có quyền xem khóa học). Lỗi: 9505 không có tài liệu hoặc không có quyền.",
+        "operationId" : "createConversation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TutorCreateConversationRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorConversationResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "summary" : "Tạo hội thoại",
+        "tags" : [ "AI Tutor" ]
+      }
+    },
+    "/api/v1/tutor/conversations/{conversationId}" : {
+      "delete" : {
+        "description" : "Xóa cả tin nhắn và file đính kèm của hội thoại.",
+        "operationId" : "deleteConversation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "conversationId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Xóa hội thoại",
+        "tags" : [ "AI Tutor" ]
+      },
+      "get" : {
+        "description" : "Gồm tài liệu gắn kèm và các file đính kèm.",
+        "operationId" : "getConversation",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "conversationId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorConversationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Chi tiết hội thoại",
+        "tags" : [ "AI Tutor" ]
+      }
+    },
+    "/api/v1/tutor/conversations/{conversationId}/attachments" : {
+      "post" : {
+        "description" : "PDF, DOCX, PPTX hoặc TXT, tối đa 10 MB, tối đa 3 file mỗi hội thoại; chỉ người gửi dùng được, tự xóa sau 7 ngày. Trả 202; trạng thái đọc file đến qua sự kiện tutor.document. Lỗi: 9508 sai loại file, 9509 quá dung lượng, 9510 đủ số file.",
+        "operationId" : "uploadAttachment",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "conversationId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "properties" : {
+                  "file" : {
+                    "format" : "binary",
+                    "type" : "string"
+                  }
+                },
+                "required" : [ "file" ],
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorDocumentResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Đính kèm file vào hội thoại",
+        "tags" : [ "AI Tutor" ]
+      }
+    },
+    "/api/v1/tutor/conversations/{conversationId}/messages" : {
+      "get" : {
+        "description" : "Cũ trước, mới sau; size tối đa 50. Gửi beforeId = id nhỏ nhất đã có để tải các tin cũ hơn. Câu trả lời đang STREAMING trả phần đã lưu; bản cuối đến qua sự kiện tutor.done.",
+        "operationId" : "getMessages",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "conversationId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "beforeId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "default" : 30,
+            "format" : "int32",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTutorMessageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Lịch sử tin nhắn",
+        "tags" : [ "AI Tutor" ]
+      },
+      "post" : {
+        "description" : "Trả 202 ngay với id câu hỏi và id câu trả lời; câu trả lời đến dần qua sự kiện realtime tutor.delta, tutor.citations, tutor.actions rồi đúng một sự kiện kết thúc tutor.done hoặc tutor.error. Gửi lại cùng clientMessageId thì nhận lại đúng hai id cũ (status là trạng thái hiện tại). Lỗi: 9500 không có hội thoại, 9501 câu hỏi quá dài, 9502 đang trả lời câu trước, 9503 quá tải, 9505/9506 tài liệu không có hoặc chưa xử lý xong, 9513 hết lượt trong ngày.",
+        "operationId" : "sendMessage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "conversationId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TutorSendMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorSendMessageResponse"
+                }
+              }
+            },
+            "description" : "Accepted"
+          }
+        },
+        "summary" : "Gửi câu hỏi hoặc yêu cầu tóm tắt",
+        "tags" : [ "AI Tutor" ]
+      }
+    },
+    "/api/v1/tutor/documents/{documentId}" : {
+      "get" : {
+        "description" : "Tài liệu khóa học hoặc file đính kèm mà tôi có quyền xem.",
+        "operationId" : "getDocument",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "documentId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorDocumentResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Trạng thái tài liệu",
+        "tags" : [ "AI Tutor" ]
+      }
+    },
+    "/api/v1/tutor/messages/{messageId}" : {
+      "get" : {
+        "description" : "Dùng để đối chiếu khi mất sự kiện realtime, vd chờ quá lâu không thấy tutor.done. Lỗi: 9511 không có tin hoặc không phải của tôi.",
+        "operationId" : "getMessage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "messageId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTutorMessageResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Một tin nhắn",
+        "tags" : [ "AI Tutor" ]
+      }
+    },
+    "/api/v1/tutor/messages/{messageId}/cancel" : {
+      "post" : {
+        "description" : "Phần đã viết được lưu với trạng thái CANCELLED và đến qua tutor.done. Gọi lại khi câu trả lời đã xong thì không có tác dụng.",
+        "operationId" : "cancelMessage",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "messageId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "summary" : "Dừng câu trả lời đang viết",
+        "tags" : [ "AI Tutor" ]
+      }
+    }
+  },
+  "security" : [ {
+    "bearerAuth" : [ ]
+  } ]
+}

@@ -9,10 +9,15 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/** tutor.enabled=false turns every tutor endpoint into 503 TUTOR_DISABLED, without touching the rest of the API. */
+/**
+ * tutor.enabled=false turns every tutor endpoint but GET /tutor/config into 503 TUTOR_DISABLED, without touching the
+ * rest of the API.
+ */
 @Configuration
 @RequiredArgsConstructor
 public class TutorWebConfig implements WebMvcConfigurer {
+
+    public static final String CONFIG_PATH = "/api/v1/tutor/config";
 
     private final TutorProperties properties;
 
@@ -26,6 +31,8 @@ public class TutorWebConfig implements WebMvcConfigurer {
                 }
                 return true;
             }
-        }).addPathPatterns("/api/v1/tutor/**", "/api/v1/admin/tutor/**");
+        }).addPathPatterns("/api/v1/tutor/**", "/api/v1/admin/tutor/**")
+                // The app reads enabled=false from here to hide the tutor instead of meeting 503 later.
+                .excludePathPatterns(CONFIG_PATH);
     }
 }

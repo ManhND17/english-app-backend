@@ -4,14 +4,17 @@ import com.example.english_app.config.ClassroomProperties;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.classroom.Course;
 import com.example.english_app.entity.classroom.EnrollmentRequest;
+import com.example.english_app.dto.response.limit.LimitDetails;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ClassStudentStatus;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.EnrollmentRequestStatus;
+import com.example.english_app.entity.enums.LimitType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.user.User;
+import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.classroom.CourseStudentRepository;
@@ -132,7 +135,8 @@ public class EnrollmentEligibilityService {
     public void requireEligiblePlan(Long studentId, Course course) {
         PlanName required = normalizeRequiredPlan(course.getRequiredPlan());
         if (!planAccessService.canAttend(studentId, required)) {
-            throw ErrorCode.COURSE_PLAN_REQUIRED.toException();
+            throw new AppException(ErrorCode.COURSE_PLAN_REQUIRED, new LimitDetails(LimitType.COURSE_PLAN,
+                    planAccessService.currentPlan(studentId), null, null, null, required));
         }
     }
 

@@ -19,8 +19,10 @@ import com.example.english_app.dto.response.AiUsageResponse;
 import com.example.english_app.dto.response.CustomScenarioResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.ScenarioSuggestResponse;
+import com.example.english_app.dto.response.limit.LimitDetails;
 import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.LimitType;
 import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
@@ -28,8 +30,8 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.integration.AiRateLimiterService;
 import com.example.english_app.service.subscription.AiPlanLimits;
+import com.example.english_app.service.subscription.PlanUsageService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -56,7 +58,7 @@ public class CustomScenarioService {
     private final LearnerProfileRepository profiles;
     private final SpeakingAccess access;
     private final AiPlanLimits planLimits;
-    private final AiRateLimiterService usage;
+    private final PlanUsageService planUsage;
     private final SpeakingAiClient ai;
     private final SpeakingJson json;
     private final ObjectMapper objectMapper;
@@ -78,8 +80,12 @@ public class CustomScenarioService {
         Long userId = access.userId();
         // Serializes concurrent creates of the same learner, so the plan limit cannot be passed twice at once.
         User user = users.findByIdForUpdate(userId).orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
-        if (scenarios.countByOwnerIdAndDeletedAtIsNull(userId) >= planLimits.of(user).customScenarioLimit()) {
-            throw ErrorCode.CUSTOM_SCENARIO_LIMIT_REACHED.toException();
+        AiPlanLimits.Limits limits = planLimits.of(user);
+        long owned = scenarios.countByOwnerIdAndDeletedAtIsNull(userId);
+        if (owned >= limits.customScenarioLimit()) {
+            throw new AppException(ErrorCode.CUSTOM_SCENARIO_LIMIT_REACHED, new LimitDetails(LimitType.CUSTOM_SCENARIO,
+                    limits.plan(), limits.customScenarioLimit(), (int) owned, null,
+                    planLimits.upgradeFor(limits.plan(), AiPlanLimits.Limits::customScenarioLimit)));
         }
 
         CustomScenarioRequest clean = validUserInput(request, userId);
@@ -155,18 +161,7 @@ public class CustomScenarioService {
 
     @Transactional(readOnly = true)
     public AiUsageResponse usage() {
-        User user = access.user();
-        AiPlanLimits.Limits limits = planLimits.of(user);
-        int used = usage.usedToday(user.getEmail());
-        return AiUsageResponse.builder()
-                .plan(limits.plan())
-                .dailyLimit(limits.dailyAiLimit())
-                .usedToday(used)
-                .remainingToday(limits.dailyAiLimit() == null ? null : Math.max(0, limits.dailyAiLimit() - used))
-                .customScenarioCount(scenarios.countByOwnerIdAndDeletedAtIsNull(user.getId()))
-                .customScenarioLimit(limits.customScenarioLimit())
-                .customSessionTurnLimit(limits.customSessionTurnLimit())
-                .build();
+        return planUsage.usage(access.user());
     }
 
     /** {@code null} when the AI answer does not have the expected shape or breaks the create rules. */

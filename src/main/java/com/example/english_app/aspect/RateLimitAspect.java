@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 
 import com.example.english_app.annotation.RateLimitedAi;
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.dto.response.limit.LimitDetails;
+import com.example.english_app.entity.enums.LimitType;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
@@ -56,7 +58,8 @@ public class RateLimitAspect {
             }
         }
 
-        Integer limit = planLimits.of(user).dailyAiLimit();
+        AiPlanLimits.Limits limits = planLimits.of(user);
+        Integer limit = limits.dailyAiLimit();
         if (limit == null) {
             log.info("User {} is on a paid plan, bypassing AI rate limit", email);
             return;
@@ -67,7 +70,8 @@ public class RateLimitAspect {
         if (!isAllowed) {
             log.warn("User {} exceeded AI quota limit of {}", email, limit);
             recordLimitHit(user.getId());
-            throw new AppException(ErrorCode.QUOTA_EXCEEDED);
+            throw new AppException(ErrorCode.QUOTA_EXCEEDED, LimitDetails.daily(LimitType.AI_DAILY, limits.plan(),
+                    limit, planLimits.upgradeFor(limits.plan(), AiPlanLimits.Limits::dailyAiLimit)));
         }
     }
 

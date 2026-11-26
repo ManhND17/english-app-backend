@@ -40,6 +40,10 @@ public class TutorOrchestrator {
     /** Everything an answer needs; the request thread has already checked ownership, limits and document state. */
     public record Job(TutorUser user, long conversationId, long userMessageId, long assistantMessageId,
             TutorMessageMode mode, String question, Long documentId, long receivedNanos, TutorGuard.Slot slot) {
+
+        TutorEvents.Target target() {
+            return new TutorEvents.Target(user.id(), conversationId, assistantMessageId);
+        }
     }
 
     private final KnowledgeRetriever retriever;
@@ -92,7 +96,7 @@ public class TutorOrchestrator {
     }
 
     void run(Job job) {
-        AnswerStream stream = new AnswerStream(job.user().id(), job.assistantMessageId(), job.receivedNanos(), events,
+        AnswerStream stream = new AnswerStream(job.target(), job.receivedNanos(), events,
                 writer, guard::cancelRequested, properties.getDeltaFlushInterval(), properties.getDeltaFlushChars(),
                 properties.getContentSaveInterval());
         try {
@@ -198,14 +202,13 @@ public class TutorOrchestrator {
         if (!writer.finish(job.assistantMessageId(), status, content, citations, actions, usage)) {
             return;
         }
-        long userId = job.user().id();
         if (!citations.isEmpty()) {
-            events.citations(userId, job.assistantMessageId(), citations);
+            events.citations(job.target(), citations);
         }
         if (!actions.isEmpty()) {
-            events.actions(userId, job.assistantMessageId(), actions);
+            events.actions(job.target(), actions);
         }
-        events.done(userId, job.assistantMessageId(), status, content, inputTokens, outputTokens);
+        events.done(job.target(), status, content, citations, actions, inputTokens, outputTokens);
     }
 
     private void fail(Job job, AnswerStream stream, ErrorCode code, Exception cause) {
@@ -213,9 +216,10 @@ public class TutorOrchestrator {
             log.warn("Tutor answer failed: messageId={}, cause={}", job.assistantMessageId(), cause.toString());
         }
         try {
-            if (writer.finish(job.assistantMessageId(), TutorMessageStatus.FAILED, stream.visible(), null, null,
+            String written = stream.visible();
+            if (writer.finish(job.assistantMessageId(), TutorMessageStatus.FAILED, written, null, null,
                     new Usage(null, null, stream.latencyMillis(), properties.answerModel()))) {
-                events.error(job.user().id(), job.assistantMessageId(), code);
+                events.error(job.target(), code, written);
             }
         } catch (RuntimeException e) {
             log.error("Cannot record failed tutor answer: messageId={}", job.assistantMessageId(), e);
