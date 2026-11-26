@@ -56,10 +56,13 @@ Mỗi câu trả lời kết thúc bằng **đúng một** trong hai sự kiện
 | citation `n` | Số trong `[n]` của `content` |
 | citation `sourceType` | `GRAMMAR_POINT`, `EXERCISE_ITEM`, `VOCABULARY`, `MATERIAL`, `ATTACHMENT` |
 | citation `sourceId` | Id dùng để **mở màn hình**: id điểm ngữ pháp, bài luyện, từ vựng; `materialId` với `MATERIAL`; `documentId` của file với `ATTACHMENT` |
-| citation `courseId`, `page` | Chỉ có khi áp dụng (`courseId` với `MATERIAL`; `page` khi nguồn chia trang). Field vắng mặt thay vì `null` |
+| citation `courseId`, `page`, `unit` | Chỉ có khi áp dụng (`courseId` với `MATERIAL`; `page` và `unit` khi nguồn chia vị trí). Field vắng mặt thay vì `null` |
+| `unit` | Đơn vị của `page`: `PAGE` (PDF, hiện "trang"), `SLIDE` (PPTX), `SHEET` (XLSX), `SECTION` (DOCX, TXT: server tự chia, hiện "đoạn") |
 | action `type` | `OPEN_EXERCISE`, `OPEN_GRAMMAR`, `OPEN_VOCABULARY`, `OPEN_MATERIAL`; render theo enum, bỏ qua giá trị lạ |
 | action `id` | Id màn hình cần mở theo `type` |
-| action `courseId`, `page` | Chỉ với `OPEN_MATERIAL`; `page` khi chỉ tới một trang |
+| action `courseId`, `page`, `unit` | Chỉ với `OPEN_MATERIAL`; `page` chỉ có khi vị trí nằm trong phần tài liệu AI đã đọc, nếu không thì mở từ đầu |
+
+Mọi `[n]` trong `content` cuối đều có citation tương ứng; số không có nguồn đã bị bỏ khỏi `content` của `tutor.done` (có thể vẫn thấy thoáng qua trong `tutor.delta`).
 
 ## 2. Quy tắc phía client
 
@@ -68,7 +71,7 @@ Mỗi câu trả lời kết thúc bằng **đúng một** trong hai sự kiện
 1. Ghép `tutor.delta` theo `seq` (1, 2, 3…): chỉ nối khi đã có đủ các `seq` trước, giữ tạm các `seq` đến sớm.
 2. Nhận `tutor.done` hoặc `tutor.error`: **thay toàn bộ** nội dung, trích dẫn, gợi ý bằng dữ liệu trong sự kiện; chốt tin; bỏ mọi sự kiện của tin đó đến sau.
 3. Mở lại hội thoại có tin `STREAMING`: hiện `content` từ REST, **không** nối delta vào (REST lưu mỗi ~2 giây nên không biết đã gồm tới `seq` nào); chờ sự kiện kết thúc.
-4. Đối chiếu khi mất sự kiện: nếu tin vẫn `STREAMING` mà quá **5 giây** không có sự kiện nào của nó (hoặc vừa kết nối lại WebSocket), gọi `GET /api/v1/tutor/messages/{messageId}`. Trạng thái khác `STREAMING` thì chốt theo REST như bước 2. Câu trả lời bị cắt sau 60 giây (tóm tắt: 120 giây). Nếu server khởi động lại giữa chừng, tin có thể còn `STREAMING` tới lúc job dọn chuyển sang `FAILED` (job chạy mỗi giờ), nên tin còn `STREAMING` quá 3 phút thì app coi là lỗi và cho "Thử lại".
+4. Đối chiếu khi mất sự kiện: nếu tin vẫn `STREAMING` mà quá **5 giây** không có sự kiện nào của nó (hoặc vừa kết nối lại WebSocket), gọi `GET /api/v1/tutor/messages/{messageId}`. Trạng thái khác `STREAMING` thì chốt theo REST như bước 2. Câu trả lời bị cắt sau 60 giây (tóm tắt: 120 giây). Nếu server khởi động lại giữa chừng, job chạy **mỗi phút** chuyển tin không được ghi thêm trong 5 phút sang `FAILED` và gửi `tutor.error` (code 9504). Tin còn `STREAMING` quá 3 phút thì app có thể coi là lỗi và cho "Thử lại" sớm hơn.
 5. Lọc sự kiện theo `conversationId` khi người dùng đang ở hội thoại khác (chỉ cập nhật badge/danh sách).
 
 ## 3. Thời gian và định dạng
