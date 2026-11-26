@@ -5,9 +5,12 @@ import com.example.english_app.entity.chat.ChatConversation;
 import com.example.english_app.entity.chat.ChatConversationMember;
 import com.example.english_app.entity.chat.ChatMessage;
 import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.dto.response.limit.LimitDetails;
+import com.example.english_app.dto.response.limit.RetryDetails;
 import com.example.english_app.entity.enums.ChatConversationType;
 import com.example.english_app.entity.enums.ChatMemberRole;
 import com.example.english_app.entity.enums.ChatMessageKind;
+import com.example.english_app.entity.enums.LimitType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
@@ -15,6 +18,7 @@ import com.example.english_app.event.chat.ChatConversationChangedEvent;
 import com.example.english_app.event.chat.ChatMessageCreatedEvent;
 import com.example.english_app.event.chat.ChatMessageUpdatedEvent;
 import com.example.english_app.event.chat.ChatReadEvent;
+import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.chat.ChatConversationMemberRepository;
 import com.example.english_app.repository.chat.ChatConversationRepository;
@@ -196,7 +200,7 @@ public class ChatService {
         if (!chatAccessService.canChat(currentUserId, counterpartId)) {
             String reason = chatAccessService.cannotChatReason(currentUserId, counterpartId);
             if (ChatAccessService.REASON_PLAN_REQUIRED.equals(reason)) {
-                throw ErrorCode.CHAT_PLAN_REQUIRED.toException();
+                throw planRequired(currentUser);
             }
             throw ErrorCode.CHAT_NOT_ALLOWED.toException();
         }
@@ -360,7 +364,7 @@ public class ChatService {
 
         // 5. Rate limit
         if (!rateLimiterService.tryAcquire(currentUserId)) {
-            throw ErrorCode.CHAT_RATE_LIMIT.toException();
+            throw new AppException(ErrorCode.CHAT_RATE_LIMIT, RetryDetails.untilNextMinute());
         }
 
         ChatMessage replyTo = null;
@@ -536,7 +540,7 @@ public class ChatService {
     private void requireCanSend(ChatConversation conversation, User sender) {
         if (conversation.isGroup()) {
             if (!chatAccessService.canSendInGroup(sender)) {
-                throw ErrorCode.CHAT_PLAN_REQUIRED.toException();
+                throw planRequired(sender);
             }
             return;
         }
@@ -545,10 +549,16 @@ public class ChatService {
         if (!chatAccessService.canChat(studentId, teacherId)) {
             String reason = chatAccessService.cannotChatReason(studentId, teacherId);
             if (ChatAccessService.REASON_PLAN_REQUIRED.equals(reason)) {
-                throw ErrorCode.CHAT_PLAN_REQUIRED.toException();
+                throw planRequired(sender);
             }
             throw ErrorCode.CONVERSATION_READ_ONLY.toException();
         }
+    }
+
+    /** Chat needs the student to hold Pro Max; only a student can act on the upgrade button. */
+    private static AppException planRequired(User actor) {
+        return new AppException(ErrorCode.CHAT_PLAN_REQUIRED, new LimitDetails(LimitType.FEATURE_PLAN, null, null,
+                null, null, actor.getRole() == Role.STUDENT ? PlanName.PRO_MAX : null));
     }
 
     private void ensureMember(ChatConversation conversation, User user) {

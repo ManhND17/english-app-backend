@@ -12,7 +12,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.integration.AiRateLimiterService;
+import com.example.english_app.service.subscription.PlanUsageService;
 import com.example.english_app.service.subscription.AiPlanLimits;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.Validation;
@@ -38,7 +38,7 @@ class CustomScenarioServiceTest {
     final ObjectMapper mapper = new ObjectMapper();
     final SpeakingJson json = new SpeakingJson(mapper);
     final CustomScenarioService service = new CustomScenarioService(scenarios, users, profiles, access, planLimits,
-            mock(AiRateLimiterService.class), ai, json, mapper,
+            mock(PlanUsageService.class), ai, json, mapper,
             Validation.buildDefaultValidatorFactory().getValidator());
     final User user = User.builder().id(7L).email("learner@test.invalid").build();
 

@@ -218,8 +218,8 @@ public class DocumentProcessor {
             return documents.save(document);
         });
         if (saved != null && saved.getKind() == TutorDocumentKind.ATTACHMENT && saved.getOwnerId() != null) {
-            events.document(saved.getOwnerId(), saved.getId(), status, saved.getPageCount(),
-                    Boolean.TRUE.equals(saved.getTruncated()));
+            events.document(saved.getOwnerId(), saved.getId(), saved.getConversationId(), status,
+                    saved.getPageCount(), Boolean.TRUE.equals(saved.getTruncated()));
         }
     }
 

@@ -390,3 +390,7 @@ realtime:
     heartbeat-seconds: ${REALTIME_WS_HEARTBEAT_SECONDS:25}
     max-sessions-per-user: ${REALTIME_WS_MAX_SESSIONS_PER_USER:5}
 
+
+springdoc:
+  # Every endpoint answers JSON; without this the spec lists responses as */*.
+  default-produces-media-type: application/json

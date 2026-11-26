@@ -363,6 +363,8 @@ Hai người cùng yêu cầu tóm tắt một tài liệu chưa có bản lưu:
 
 ## 5. API
 
+> **Từ 26/11/2026, hợp đồng chính thức:** REST = `openapi-tutor.json` (sinh từ code, `TutorOpenApiContractTest` chặn lệch); sự kiện = `realtime-tutor.md`; lỗi giới hạn gói = `docs/mobile/plan_limits_guide.md`. Mục này giữ thiết kế ban đầu; chỗ nào khác hai file trên thì theo hai file đó.
+
 ### 5.1 REST (prefix `/api/v1`, mọi vai trò đã đăng nhập)
 
 | Method | Đường dẫn | Mô tả |
@@ -375,6 +377,8 @@ Hai người cùng yêu cầu tóm tắt một tài liệu chưa có bản lưu:
 | DELETE | `/tutor/conversations/{id}` | Xóa hội thoại |
 | POST | `/tutor/conversations/{id}/attachments` | Tải file (multipart `file`); trả 202 `{ documentId, status }` |
 | GET | `/tutor/documents/{id}` | Trạng thái tài liệu (người có quyền) |
+| GET | `/tutor/config` | Giới hạn và `enabled`; vẫn trả 200 khi gia sư tắt (26/11) |
+| GET | `/tutor/messages/{id}` | Một tin nhắn, để đối chiếu khi mất sự kiện (26/11) |
 | POST | `/admin/tutor/reindex` | `ADMIN`: nạp lại kho học liệu ngay |
 | GET | `/admin/tutor/usage?from&to` | `ADMIN`: thống kê (mục 5.5) |
 
@@ -387,11 +391,11 @@ Thay đổi API có sẵn (thêm trường, không phá client cũ): danh sách 
 | `content` | string | Có với `ASK` | 1–1.000 ký tự |
 | `mode` | string | Không | `ASK` (mặc định), `SUMMARY` |
 | `documentId` | number | Có với `SUMMARY` nếu hội thoại không gắn tài liệu | Tài liệu cần tóm tắt (tài liệu gắn kèm hoặc file đính kèm của hội thoại) |
-| `clientMessageId` | string | Có | 8–100 ký tự `[A-Za-z0-9_-]`, client tự sinh |
+| `clientMessageId` | string | Có | 8–90 ký tự `[A-Za-z0-9_-]`, client tự sinh |
 
 Phản hồi 202: `{ "userMessageId": 986, "assistantMessageId": 987, "status": "STREAMING" }`.
 
-**Tải file đính kèm:** PDF, DOCX, PPTX, TXT; ≤ 10 MB; ≤ 3 file mỗi hội thoại; lưu Cloudinary thư mục `tutor-attachments`.
+**Tải file đính kèm:** PDF, DOCX, PPTX, TXT; ≤ 10 MB; ≤ 3 file mỗi hội thoại; không lưu file gốc, chỉ giữ chữ đã đọc (mục 10).
 
 ### 5.2 Sự kiện WebSocket (kênh realtime hiện có)
 
@@ -400,8 +404,10 @@ Phản hồi 202: `{ "userMessageId": 986, "assistantMessageId": 987, "status": 
 | `tutor.delta` | `{ "messageId": 987, "seq": 3, "text": "Present perfect dùng khi…" }` |
 | `tutor.citations` | `{ "messageId": 987, "items": [{ "n": 1, "sourceType": "MATERIAL", "sourceId": 41, "title": "Unit 3.pdf", "page": 4 }] }` |
 | `tutor.actions` | `{ "messageId": 987, "items": [{ "type": "OPEN_EXERCISE", "id": 345, "label": "Luyện 10 câu Present perfect" }] }` |
-| `tutor.done` | `{ "messageId": 987, "status": "COMPLETED", "content": "…toàn văn…", "inputTokens": 1200, "outputTokens": 350 }` |
-| `tutor.error` | `{ "messageId": 987, "code": 9504, "message": "…" }` |
+| `tutor.done` | `{ "messageId": 987, "conversationId": 55, "status": "COMPLETED", "content": "…toàn văn…", "citations": […], "actions": […], "inputTokens": 1200, "outputTokens": 350 }` |
+| `tutor.error` | `{ "messageId": 987, "conversationId": 55, "status": "FAILED", "code": 9504, "message": "…", "content": "phần đã viết" }` |
+
+Mọi sự kiện về tin nhắn có `conversationId` (26/11).
 | `tutor.document` | `{ "documentId": 55, "status": "READY", "pageCount": 12, "truncated": false }` |
 
 Server gửi theo thứ tự: nhiều `tutor.delta` → `tutor.citations` → `tutor.actions` → `tutor.done`, hoặc `tutor.error`. **Client có thể nhận sai thứ tự** (kênh realtime xử lý mỗi tin Redis trên một thread riêng), nên client phải:

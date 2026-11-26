@@ -131,10 +131,13 @@ Chi tiết request/response CRUD nằm trong tài liệu Module 3. Các điểm 
 - `POST /api/v1/me/speaking-scenarios/suggest`: trừ một lượt AI, không tự lưu; timeout
   phía app nên khoảng 60 giây.
 - `GET /api/v1/me/ai-usage`: trả `dailyLimit`, `usedToday`, `remainingToday`,
-  `customScenarioCount`, `customScenarioLimit`, `customSessionTurnLimit`.
+  `customScenarioCount`, `customScenarioLimit`, `customSessionTurnLimit`, `resetAt`, `features[]`
+  (từ 26/11, xem `docs/mobile/plan_limits_guide.md`).
 
 Mã lỗi chính: `6001` hết quota AI, `8101` scenario không tồn tại/không thuộc user,
 `8102` trùng tên, `8117` đạt giới hạn scenario, `8118` AI trả suggestion không hợp lệ.
+Lỗi hết lượt (`6001`, `8116`, `8117`) có `data` dạng `LimitDetails` để hiện nút nâng cấp: xem
+`docs/mobile/plan_limits_guide.md`.
 
 ## 6. Subscription và speaking session
 

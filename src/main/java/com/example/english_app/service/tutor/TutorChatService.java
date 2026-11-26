@@ -3,6 +3,8 @@ package com.example.english_app.service.tutor;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.tutor.TutorSendMessageRequest;
 import com.example.english_app.dto.response.PageResponse;
+import com.example.english_app.dto.response.tutor.TutorActionResponse;
+import com.example.english_app.dto.response.tutor.TutorCitationResponse;
 import com.example.english_app.dto.response.tutor.TutorConversationResponse;
 import com.example.english_app.dto.response.tutor.TutorDocumentResponse;
 import com.example.english_app.dto.response.tutor.TutorMessageResponse;
@@ -18,6 +20,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.tutor.TutorConversationRepository;
 import com.example.english_app.repository.tutor.TutorMessageRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,6 +51,7 @@ public class TutorChatService {
     private final TutorOrchestrator orchestrator;
     private final TutorGuard guard;
     private final TransactionTemplate transactions;
+    private final ObjectMapper objectMapper;
 
     @Transactional
     public TutorConversationResponse create(TutorUser user, Long materialId) {
@@ -93,6 +97,13 @@ public class TutorChatService {
         List<TutorMessageResponse> result = new ArrayList<>(newestFirst.stream().map(this::toResponse).toList());
         Collections.reverse(result);
         return result;
+    }
+
+    /** One message of mine, e.g. to settle an answer whose final event never arrived. */
+    @Transactional(readOnly = true)
+    public TutorMessageResponse message(TutorUser user, long messageId) {
+        return messages.findOwned(messageId, user.id()).map(this::toResponse)
+                .orElseThrow(ErrorCode.TUTOR_MESSAGE_NOT_FOUND::toException);
     }
 
     @Transactional
@@ -260,8 +271,8 @@ public class TutorChatService {
                 .mode(message.getMode())
                 .documentId(message.getDocumentId())
                 .content(message.getContent())
-                .citations(message.getCitations())
-                .actions(message.getActions())
+                .citations(TutorCitationResponse.list(message.getCitations(), objectMapper))
+                .actions(TutorActionResponse.list(message.getActions(), objectMapper))
                 .status(message.getStatus())
                 .createdAt(message.getCreatedAt())
                 .build();

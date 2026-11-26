@@ -8,6 +8,7 @@ import com.example.english_app.dto.response.ipa.SyllableScoreDto;
 import com.example.english_app.entity.ipa.IpaExampleWord;
 import com.example.english_app.entity.ipa.IpaPhoneme;
 import com.example.english_app.entity.ipa.PronunciationPracticeLog;
+import com.example.english_app.dto.response.limit.RetryDetails;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
@@ -227,7 +228,7 @@ public class IpaPronunciationServiceImpl implements IpaPronunciationService {
         String key = studentId + ":m:" + minuteSlot;
         int currentCount = burstCounters.computeIfAbsent(key, ignored -> new AtomicInteger(0)).incrementAndGet();
         if (currentCount > maxAttemptsPerMinute) {
-            throw ErrorCode.RATE_LIMIT_EXCEEDED.toException();
+            throw new AppException(ErrorCode.RATE_LIMIT_EXCEEDED, RetryDetails.untilNextMinute());
         }
     }
 

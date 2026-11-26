@@ -3,6 +3,8 @@ package com.example.english_app.service.speaking;
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import java.time.LocalDate;
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.dto.response.limit.LimitDetails;
+import com.example.english_app.entity.enums.LimitType;
 import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.entity.speaking.SpeakingSession;
@@ -233,9 +235,11 @@ public class SpeakingStore {
             throw ErrorCode.SPEAKING_CONFLICT.toException();
         }
         Integer turnLimit = studentTurnLimit(s);
-        if (turnLimit != null
-                && spoken(history).stream().filter(t -> t.getSpeaker() == SpeakerRole.STUDENT).count() >= turnLimit) {
-            throw ErrorCode.SPEAKING_TURN_LIMIT_REACHED.toException();
+        long studentTurns = spoken(history).stream().filter(t -> t.getSpeaker() == SpeakerRole.STUDENT).count();
+        if (turnLimit != null && studentTurns >= turnLimit) {
+            // The limit is fixed when the session starts, so upgrading now would not add turns to it.
+            throw new AppException(ErrorCode.SPEAKING_TURN_LIMIT_REACHED, new LimitDetails(LimitType.SESSION_TURNS,
+                    null, turnLimit, (int) studentTurns, null, null));
         }
 
         int nextTurnIndex = history.stream()
