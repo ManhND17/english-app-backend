@@ -51,7 +51,7 @@ public class CourseSyllabusCandidateSource implements TodayPlanCandidateSource {
                     objectMapper.createObjectNode().put("topicId", first.getTopic().getId()),
                     objectMapper.createObjectNode().put("route", "VOCABULARY_TOPIC")
                             .put("topicId", first.getTopic().getId()),
-                    RecommendationReasonCode.CLASS_SYLLABUS,
+                    RecommendationReasonCode.COURSE_SYLLABUS,
                     objectMapper.createObjectNode().put("courseId", course.getId()),
                     null,
                     5,

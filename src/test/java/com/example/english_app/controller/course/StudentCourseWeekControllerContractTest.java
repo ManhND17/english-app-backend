@@ -58,7 +58,7 @@ class StudentCourseWeekControllerContractTest {
                 .thenReturn(Optional.of(User.builder().id(10L).email("student@example.com").build()));
         when(weekService.getPublishedWeekDetailsForStudent(15L, 10L)).thenReturn(List.of(
                 CourseWeekDetailResponse.builder()
-                        .week(CourseWeekResponse.builder().id(45L).classId(15L).weekNumber((short) 2)
+                        .week(CourseWeekResponse.builder().id(45L).courseId(15L).weekNumber((short) 2)
                                 .status(CourseWeekStatus.PUBLISHED).build())
                         .activities(List.of(CourseWeekActivityResponse.builder()
                                 .id(121L).activityType(CourseActivityType.VOCABULARY).assignmentId(340L)

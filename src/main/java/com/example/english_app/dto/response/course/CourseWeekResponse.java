@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class CourseWeekResponse {
     private Long id;
-    private Long classId;
+    private Long courseId;
     private Short weekNumber;
     private LocalDate startDate;
     private String title;

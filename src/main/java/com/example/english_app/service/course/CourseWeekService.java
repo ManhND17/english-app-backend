@@ -644,7 +644,7 @@ public class CourseWeekService {
     public CourseWeekResponse mapToResponse(CourseWeek week, int activityCount) {
         return CourseWeekResponse.builder()
                 .id(week.getId())
-                .classId(week.getCourse().getId())
+                .courseId(week.getCourse().getId())
                 .weekNumber(week.getWeekNumber())
                 .startDate(week.getStartDate())
                 .title(week.getTitle())

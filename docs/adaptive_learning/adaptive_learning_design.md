@@ -275,7 +275,7 @@ overall      = Σ(mastery × confidence) / Σ(confidence)   trên các kỹ năn
 | Âm yếu | Âm đã luyện, điểm TB < 60 (tối đa 3 âm yếu nhất) | `PRONUNCIATION` · `{phonemeId}` | `WEAK_PHONEME` `{phonemeId, avgScore}` | 3 |
 | Kỹ năng nói yếu | Speaking có mastery < 60, hoặc `focusSkills` chứa `SPEAKING`, hoặc `learningGoal = COMMUNICATION` | `SPEAKING` · `{scenarioId}` (kịch bản thuộc chủ đề tuần hiện tại, đúng CEFR, lâu chưa làm nhất) | `WEAK_SKILL` / `GOAL_FOCUS` `{skill}` | 8 |
 | Bài tập | Bài chưa nộp: đã quá hạn (P0), hạn < 24 giờ (P1), hoặc hạn trong 3 ngày (xếp theo điểm) | `ASSIGNMENT` · `{courseId, assignmentId}` | `ASSIGNMENT_OVERDUE` `{daysOverdue}` / `ASSIGNMENT_DUE` `{hoursRemaining}` | Từ vựng 5 · Phát âm 3 · Nói 8 |
-| Từ mới theo lịch lớp | Chủ đề tuần hiện tại của lớp (logic Daily Mission) còn từ chưa học | `VOCABULARY_TOPIC` · `{topicId}` | `CLASS_SYLLABUS` `{courseId}` | 5 |
+| Từ mới theo lịch khóa học | Chủ đề tuần hiện tại của khóa học (logic Daily Mission) còn từ chưa học | `VOCABULARY_TOPIC` · `{topicId}` | `COURSE_SYLLABUS` `{courseId}` | 5 |
 
 Không có nguồn cho Grammar/Reading/Listening (chưa có bài luyện).
 
@@ -401,7 +401,7 @@ Tất cả: `@PreAuthorize("hasRole('STUDENT')")`, học viên lấy từ token,
 ```
 
 - `type` và cấu trúc `target` theo bảng 6.1; `title` chỉ có khi hoạt động có tên nội dung thật (bài tập, chủ đề, kịch bản).
-- `reasonCode`: `SRS_DUE`, `ROADMAP_NEXT`, `WEAK_PHONEME`, `WEAK_SKILL`, `GOAL_FOCUS`, `ASSIGNMENT_OVERDUE`, `ASSIGNMENT_DUE`, `CLASS_SYLLABUS`, `KEEP_STREAK`.
+- `reasonCode`: `SRS_DUE`, `ROADMAP_NEXT`, `WEAK_PHONEME`, `WEAK_SKILL`, `GOAL_FOCUS`, `ASSIGNMENT_OVERDUE`, `ASSIGNMENT_DUE`, `COURSE_SYLLABUS`, `KEEP_STREAK`.
 - `priority`: `P0` / `P1` cho bài tập quá hạn / hạn < 24 giờ, `null` với mục xếp theo điểm. `estimatedMinutes` tổng chỉ vượt `budgetMinutes` khi có mục P0/P1.
 - `rulesVersion`: phiên bản bộ trọng số và luật đề xuất đang dùng (mục 9), để debug và so sánh khi đổi trọng số. Mobile tự dịch; có thể thêm `reason` (tiếng Việt) làm fallback.
 

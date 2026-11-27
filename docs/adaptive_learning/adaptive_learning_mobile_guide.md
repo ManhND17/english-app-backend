@@ -147,7 +147,7 @@ Mobile tự dịch theo mã; có thể chèn `reasonParams`. Gợi ý câu tiế
 | `GOAL_FOCUS` | `skill` | "Đúng mục tiêu bạn đã chọn" |
 | `ASSIGNMENT_OVERDUE` | `daysOverdue` | "Bài tập đã quá hạn {daysOverdue} ngày" |
 | `ASSIGNMENT_DUE` | `hoursRemaining` | "Bài tập còn {hoursRemaining} giờ" |
-| `CLASS_SYLLABUS` | `courseId` | "Theo lịch học của lớp" |
+| `COURSE_SYLLABUS` | `courseId` | "Theo lịch học của khóa học" |
 | `KEEP_STREAK` | `streak` | "Học một chút để giữ chuỗi {streak} ngày" |
 
 Mã chưa biết → hiển thị câu chung "Gợi ý cho bạn".

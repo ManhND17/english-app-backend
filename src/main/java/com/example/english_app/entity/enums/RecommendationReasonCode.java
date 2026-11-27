@@ -8,7 +8,7 @@ public enum RecommendationReasonCode {
     GOAL_FOCUS,
     ASSIGNMENT_OVERDUE,
     ASSIGNMENT_DUE,
-    CLASS_SYLLABUS,
+    COURSE_SYLLABUS,
     /** A skill that is neither weak nor a goal, kept in practice so it does not fade. */
     SKILL_REFRESH,
     KEEP_STREAK
