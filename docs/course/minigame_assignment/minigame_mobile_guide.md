@@ -58,7 +58,7 @@ Flashcard (`/gamification/vocabulary-reviews/*`), tiến độ từ, daily missi
 | 5 | POST | `/vocabularies/minigames/rounds/{roundId}/complete` | Kết thúc lượt, xem kết quả |
 | 6 | GET | `/vocabularies/minigames/rounds?vocabularyId=&topicId=&page=&size=` | Lịch sử lượt chơi |
 | 7 | GET | `/vocabularies/topics/{topicId}/history` | Thống kê topic |
-| 8 | GET | `/student/assignments?status=ALL\|TODO\|SUBMITTED\|GRADED&page=&size=` | Danh sách bài tập mọi lớp (đã có, thêm `wordCount`) |
+| 8 | GET | `/student/assignments?status=ALL\|TODO\|SUBMITTED\|GRADED&page=&size=` | Danh sách bài tập mọi khóa học (đã có, thêm `wordCount`) |
 | 9 | GET | `/student/courses/{courseId}/assignments/{assignmentId}/vocabulary-progress` | Màn bài tập từ vựng |
 | 10 | POST | `/student/courses/{courseId}/assignments/{assignmentId}/submit` | Nộp bài |
 | 11 | GET | `/student/courses/{courseId}/assignments/{assignmentId}/my-submission` | Xem bài đã nộp, điểm, nhận xét |
@@ -92,7 +92,7 @@ Hai màn dùng **cùng một dạng response** (`WordListResponse`) nên dùng c
 - `words` **đã được sắp xếp sẵn**: `IN_PROGRESS` → `REPLAY_NEEDED` → `NOT_STARTED` → `COMPLETED`. App giữ nguyên thứ tự.
 - Chỉ có **từ chơi được** (đã xuất bản và đủ dữ liệu cho 4 game). Bấm vào bất kỳ từ nào trong danh sách đều bắt đầu được lượt.
 - `nextVocabularyId`: từ gợi ý cho nút **"Chơi từ tiếp theo"**; `null` khi đã xong hết.
-- `activeAssignments`: bài tập từ vựng **đang mở** của topic này (chưa được chấm, lớp còn hoạt động). Hiện dòng nhắc "Bạn có bài tập *{title}*: {done}/{total} từ", bấm vào mở màn bài tập (API 9) với `courseId`, `assignmentId`.
+- `activeAssignments`: bài tập từ vựng **đang mở** của topic này (chưa được chấm, khóa học còn hoạt động). Hiện dòng nhắc "Bạn có bài tập *{title}*: {done}/{total} từ", bấm vào mở màn bài tập (API 9) với `courseId`, `assignmentId`.
 - Ở màn này không có `topic.replayNeeded` và không có trạng thái `REPLAY_NEEDED`.
 - `404 / 8001`: topic không tồn tại hoặc đã bị tắt.
 
@@ -122,7 +122,7 @@ Hai màn dùng **cùng một dạng response** (`WordListResponse`) nên dùng c
 - **Nút Nộp** chỉ bật khi `assignment.canSubmit = true`.
 - `assignment.available = false`: topic bị tắt hoặc mọi từ đều bị ẩn. Hiện "Nội dung bài tập tạm thời không khả dụng", khoá nút chơi và nút nộp.
 - `assignment.submissionStatus`: `null` (chưa nộp), `SUBMITTED`/`LATE` (đã nộp, còn **nộp lại** được), `GRADED` (đã chấm, không nộp lại được).
-- Lỗi: `404 / 9005` bài không tồn tại, không thuộc lớp hoặc không phải bài từ vựng; `403 / 9007` học sinh không còn trong lớp; `403 / 9008` lớp đã bị tắt; `409 / 9013` gói của học sinh không còn đủ cho lớp.
+- Lỗi: `404 / 9005` bài không tồn tại, không thuộc khóa học hoặc không phải bài từ vựng; `403 / 9007` học sinh không còn trong khóa học; `403 / 9008` khóa học đã bị tắt; `409 / 9013` gói của học sinh không còn đủ cho khóa học.
 
 ### 4.3 Danh sách bài tập — `GET /student/assignments`
 
@@ -240,7 +240,7 @@ Cùng dạng response với 5.2 (lượt đang dở: `answered` + `currentQuesti
 | `409 / 9014` | Còn từ chưa hoàn thành (sau `assignedAt`) | Đọc `data.missingVocabularyIds`, gọi lại API 9, cuộn tới và tô nổi các từ đó |
 | `409 / 9015` | Topic bị tắt hoặc mọi từ bị ẩn | Hiện "Nội dung bài tập tạm thời không khả dụng", gọi lại API 9 |
 | `400 / 4001` | Bài đã được chấm (`GRADED`) | Gọi lại API 9 (`canSubmit` đã là `false`) |
-| `403 / 9007`, `403 / 9008`, `409 / 9013` | Không còn trong lớp, lớp bị tắt, gói không đủ | Quay về danh sách lớp, hiện `message` |
+| `403 / 9007`, `403 / 9008`, `409 / 9013` | Không còn trong khóa học bị tắt, gói không đủ | Quay về danh sách khóa học, hiện `message` |
 
 ### 6.2 Xem bài đã nộp — `GET .../assignments/{assignmentId}/my-submission`
 
@@ -292,11 +292,11 @@ Cùng dạng response với 5.2 (lượt đang dở: `answered` + `currentQuesti
 | 400 / 8012 | `MINIGAME_ROUND_EMPTY` | 5 | Chưa đủ 4 câu: gọi API 3, hiện câu còn lại |
 | 409 / 8015 | `MINIGAME_QUESTION_NOT_CURRENT` | 4 | Gọi API 3, hiện đúng câu hiện tại |
 | 400 / 8016 | `VOCABULARY_NOT_PLAYABLE` | 2 | Từ không còn chơi được: gọi lại danh sách từ |
-| 404 / 9005 | `ASSIGNMENT_NOT_FOUND` | 9, 10, 11 | Bài bị xoá hoặc không thuộc lớp: quay về danh sách bài |
+| 404 / 9005 | `ASSIGNMENT_NOT_FOUND` | 9, 10, 11 | Bài bị xoá hoặc không thuộc khóa học: quay về danh sách bài |
 | 404 / 9006 | `SUBMISSION_NOT_FOUND` | 11 | Chưa nộp |
-| 403 / 9007 | `STUDENT_NOT_IN_COURSE` | 9, 10, 11 | Quay về danh sách lớp |
-| 403 / 9008 | `COURSE_ACCESS_DENIED` | 9, 10, 11 | Lớp đã bị tắt: quay về danh sách lớp |
-| 409 / 9013 | `STUDENT_PLAN_TOO_LOW` | 9, 10, 11 | Gói hết hạn hoặc thấp hơn gói của lớp: mời gia hạn |
+| 403 / 9007 | `STUDENT_NOT_IN_COURSE` | 9, 10, 11 | Quay về danh sách khóa học |
+| 403 / 9008 | `COURSE_ACCESS_DENIED` | 9, 10, 11 | Khóa học đã bị tắt: quay về danh sách khóa học |
+| 409 / 9013 | `STUDENT_PLAN_TOO_LOW` | 9, 10, 11 | Gói hết hạn hoặc thấp hơn gói của khóa học: mời gia hạn |
 | 409 / 9014 | `VOCABULARY_ASSIGNMENT_INCOMPLETE` | 10 | `data.missingVocabularyIds` (mục 6.1) |
 | 409 / 9015 | `ASSIGNMENT_CONTENT_UNAVAILABLE` | 10 | Mục 6.1 |
 | 400 / 4000 | Lỗi validate | 2, 4 | Thiếu `vocabularyId`, `answer` rỗng, thiếu `attemptId` hoặc quá dài: lỗi của app |

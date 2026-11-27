@@ -114,7 +114,7 @@ Repository:
 
 | Repository | Thay đổi |
 |---|---|
-| ✏️ `MinigameRoundRepository` | `findOpenRound(studentId, vocabularyId)`; `summarizeWords(studentIds, topicId, cutoff)` trả `WordRoundSummary` theo học viên và từ (mục 7.2; một học viên hoặc cả lớp cùng một query); `findCompletedAfter(studentId, vocabularyIds, cutoff)` cho bản chụp; lịch sử lượt theo từ/topic (phân trang) |
+| ✏️ `MinigameRoundRepository` | `findOpenRound(studentId, vocabularyId)`; `summarizeWords(studentIds, topicId, cutoff)` trả `WordRoundSummary` theo học viên và từ (mục 7.2; một học viên hoặc cả khóa học cùng một query); `findCompletedAfter(studentId, vocabularyIds, cutoff)` cho bản chụp; lịch sử lượt theo từ/topic (phân trang) |
 | 🆕 `MinigameRoundQuestionRepository` | `findByRoundIdOrderByPosition`, `findByRoundIdAndAttemptId`, `findLatestCompletedRoundQuestions(...)` cho bản chụp |
 | ✏️ `VocabularyRepository` | `findPublishedPlayableByTopic(topicId)`; `findByIdInAndStatus(ids, PUBLISHED)`; chọn từ gây nhiễu `findDistractors(topicId, excludeId, cefrLevel, limit)` |
 | ✏️ `AssignmentRepository` | `findOpenVocabularyAssignmentsForTopic(studentId, topicId)` (cho dòng nhắc ở màn topic) |

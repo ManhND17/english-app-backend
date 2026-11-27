@@ -6,7 +6,7 @@
 | Ngày | 17/10/2026 |
 | Thuộc | Module 5 (Học thích ứng), hạng mục F8 mở rộng thêm Ngữ pháp |
 | Trạng thái | Đang triển khai. PR1: nền tảng dữ liệu và danh mục ngữ pháp (V89–V90). PR2: validator và Admin CRUD thủ công. PR3: sinh bản nháp bằng Gemini, validate và retry một lần. PR4: sinh audio Listening bằng Azure TTS, lưu Cloudinary và quản lý vòng đời file. Thiết kế ở [skill_practice_design.md](skill_practice_design.md), CSDL ở [skill_practice_database.md](skill_practice_database.md) |
-| Tài liệu liên quan | [../adaptive_learning/adaptive_learning_scope.md](../adaptive_learning/adaptive_learning_scope.md) (F8), [../adaptive_learning/adaptive_learning_design.md](../adaptive_learning/adaptive_learning_design.md), [../classroom/weekly_course/weekly_course_design.md](../classroom/weekly_course/weekly_course_design.md) (chức năng mới còn lại) |
+| Tài liệu liên quan | [../adaptive_learning/adaptive_learning_scope.md](../adaptive_learning/adaptive_learning_scope.md) (F8), [../adaptive_learning/adaptive_learning_design.md](../adaptive_learning/adaptive_learning_design.md), [../course/weekly_course/weekly_course_design.md](../course/weekly_course/weekly_course_design.md) (chức năng mới còn lại) |
 
 ---
 

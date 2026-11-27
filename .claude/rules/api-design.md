@@ -22,7 +22,7 @@ paths:
 - Không bao giờ nhận `userId`/`teacherId` của người gọi từ client — luôn lấy từ `SecurityContext`.
 
 ## DTO
-- Request: `XxxRequest`, response: `XxxResponse`, đặt trong sub-package domain (`dto/request/classroom`).
+- Request: `XxxRequest`, response: `XxxResponse`, đặt trong sub-package domain (`dto/request/course`).
 - Request DTO dùng Bean Validation (`@NotNull`, `@NotBlank`, `@Size(max=...)`, `@Positive`...) với message tiếng Việt.
 - Không lộ entity, không lộ field nhạy cảm (password hash, token, tokenVersion, providerId).
 - Enum trong JSON serialize bằng `name()`; thêm giá trị enum mới là thay đổi API → mobile phải biết.

@@ -54,7 +54,7 @@ Migration `V137__ai_tutor.sql` (đổi sang số kế tiếp nếu repo có migr
 | 4 | Thêm hai FK vòng (`kb_document.conversation_id`, `ai_conversation.document_id`) bằng `ALTER TABLE` sau khi tạo đủ bảng | Hai bảng trỏ nhau |
 | 5 | Index, seed `kb_relation` theo mã thật trong `grammar_points` | |
 
-Bảng khóa học trong DB vẫn tên `classes` (tên cũ từ khi còn gọi là lớp học, chưa đổi tên; entity `Course`); mọi FK khóa học dưới đây trỏ `classes(id)`, còn tên cột, field, API dùng `course_id` / `courseId`.
+Bảng khóa học trong DB là `courses` (đổi từ `classes` ở `V142`; entity `Course`); mọi FK khóa học dưới đây trỏ `courses(id)`, tên cột, field, API dùng `course_id` / `courseId`.
 
 ### 1.1 `kb_document` — tài liệu đã đọc (Mới)
 
@@ -65,7 +65,7 @@ Một dòng cho mỗi tài liệu khóa học hoặc file đính kèm được �
 | `id` | BIGSERIAL | PK | |
 | `kind` | VARCHAR(12) | NOT NULL | `MATERIAL` (tài liệu khóa học), `ATTACHMENT` (file gửi vào chatbox) |
 | `material_id` | BIGINT | FK `teaching_materials` ON DELETE CASCADE, unique | Chỉ `MATERIAL` |
-| `course_id` | BIGINT | FK `classes` ON DELETE CASCADE | Chỉ `MATERIAL`; dùng lọc quyền |
+| `course_id` | BIGINT | FK `courses` ON DELETE CASCADE | Chỉ `MATERIAL`; dùng lọc quyền |
 | `conversation_id` | BIGINT | FK `ai_conversation` ON DELETE CASCADE | Chỉ `ATTACHMENT` |
 | `owner_id` | BIGINT | FK `users` ON DELETE SET NULL | Người tải lên; cho phép NULL để xóa tài khoản giáo viên không vướng FK (file đính kèm đã xóa trước theo mục 1.6) |
 | `title` | VARCHAR(255) | NOT NULL | Tên tài liệu / tên file |

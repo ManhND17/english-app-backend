@@ -29,7 +29,7 @@ Cập nhật: 2026-10-09. Phase 1–3 đã xong (xem [Đánh giá hiện trạng
   đã lưu. Chỉ tính lại khi có hoạt động học mới hoặc quá 30 phút.
 - **Sửa ở:** `TodayPlanService.getTodayPlan`.
 - **Xong khi:** mở Today Plan 2 lần liên tiếp thì lần 2 không tính lại; API trả về không đổi định dạng.
-- **Ghi chú:** bài tập mới giao vẫn hiện ngay — backend so thời điểm tạo/sửa bài tập mới nhất của lớp với thời điểm lập
+- **Ghi chú:** bài tập mới giao vẫn hiện ngay — backend so thời điểm tạo/sửa bài tập mới nhất của khóa học với thời điểm lập
   kế hoạch, không cần sửa luồng giao bài.
 
 ### 3.3. API thời gian học (Dev B) ✅
@@ -63,7 +63,7 @@ Cập nhật: 2026-10-09. Phase 1–3 đã xong (xem [Đánh giá hiện trạng
 
 ## Phase 4 — Nghiệm thu
 
-**Chuẩn bị:** deploy bản mới nhất lên môi trường thử; tạo 1 học viên mới, 1 giáo viên, 1 lớp có 2 bài tập (1 bài đã
+**Chuẩn bị:** deploy bản mới nhất lên môi trường thử; tạo 1 học viên mới, 1 giáo viên, 1 khóa học có 2 bài tập (1 bài đã
 quá hạn, 1 bài hết hạn trong 10 giờ).
 
 **Chạy lần lượt và đánh dấu:**

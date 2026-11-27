@@ -70,7 +70,7 @@ Bản cài đầu (`FinalAssessmentServiceImpl`, có trong commit nền) đã l�
 | Ngày | Việc | Xong khi |
 |---|---|---|
 | 1 | `StrengthWeaknessRanker`, `RoadmapRecommender` (lớp thuần) + test đơn vị đủ nhánh ĐT §5.2, §6.1, N1, N2 | Test đơn vị xanh |
-| 2 | Số liệu `skills` (TK §4.1): trước / sau, `practiceScore`, `evidence`, `detail`, `overview`; `createPending`, `createSkipped` thật; `FinalReportController` + API đọc báo cáo (học viên, giáo viên) (TK §4.4) | Gọi `createPending` với dữ liệu mẫu ra đúng JSON TK §4.1; giáo viên khác lớp bị chặn |
+| 2 | Số liệu `skills` (TK §4.1): trước / sau, `practiceScore`, `evidence`, `detail`, `overview`; `createPending`, `createSkipped` thật; `FinalReportController` + API đọc báo cáo (học viên, giáo viên) (TK §4.4) | Gọi `createPending` với dữ liệu mẫu ra đúng JSON TK §4.1; giáo viên khác khóa học bị chặn |
 | 3 | Worker nhận xét (TK §4.3): prompt, `AiTextService.generateFinalFeedback`, validator, bản mẫu, quét PENDING, thông báo `FINAL_REPORT` | AI lỗi / JSON sai → `TEMPLATE`; chạy hai lần → một kết quả |
 | 4 | `RoadmapQueueService` (tách từ `PlacementTestService` sau khi rebase lên `main` đã có PR A); `NextRoadmapService`; `RoadmapGenerationService` / `RoadmapContentSnapshotService` (target, bậc theo kỹ năng, không lặp bài) (TK §5) | Xác nhận → đúng một phiên bản lộ trình mới, module đúng bậc kỹ năng, không lặp bài đã làm |
 | 4,5 | Thẻ web "Đánh giá cuối khóa" (TK §9); hoàn thiện mục báo cáo trong `final_assessment_mobile_guide.md` + `notifications_mobile_guide.md`; **PR B** | PR được duyệt |

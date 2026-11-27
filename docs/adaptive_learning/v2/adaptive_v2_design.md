@@ -45,7 +45,7 @@
 | P8 | Lộ trình tĩnh | `RoadmapGenerationService` chọn chủ đề theo CEFR + danh mục khảo sát, sinh một lần | Học viên đã vững vẫn phải học lại; điểm yếu không được bổ sung |
 | P9 | Mục tiêu chỉ chọn từ danh sách | `GoalSurveyParser` đọc mã cố định; `otherGoalText` không được dùng | Mục tiêu thật (phỏng vấn, du học…) không ảnh hưởng lộ trình |
 
-Bài kiểm tra xếp lớp CAT hiện nâng/hạ theo bậc CEFR (`CatScoreCalculator`), **không dùng IRT**; độ khó ban đầu của câu hỏi trong Elo (mục 3.2) lấy từ bậc CEFR.
+Bài kiểm tra xếp trình độ CAT hiện nâng/hạ theo bậc CEFR (`CatScoreCalculator`), **không dùng IRT**; độ khó ban đầu của câu hỏi trong Elo (mục 3.2) lấy từ bậc CEFR.
 
 ---
 
@@ -229,7 +229,7 @@ XP theo bài đúng và nhóm bài, không theo mức tự đánh giá: nhận d
 | α, β của K học viên | α = 1 logit (≈ 174 điểm), β = 0,05 | Giá trị thử ban đầu | Tìm lưới trên dữ liệu (mục 3.5) |
 | α, β của K câu hỏi | α = 0,5 logit (≈ 87 điểm), β = 0,05 | Giá trị thử ban đầu | Tìm lưới trên dữ liệu |
 | Độ khó khởi tạo theo CEFR | A1 800, A2 950, B1 1100, B2 1250, C1 1400, C2 1550 | **Thiết kế**: mỗi bậc 150 điểm, học viên cao hơn bài một bậc thì P ≈ 70% | Câu hỏi tự cập nhật theo câu trả lời thật; sau vài chục lượt không còn phụ thuộc giá trị đầu |
-| Năng lực khởi tạo | Theo CEFR kỹ năng hiện tại (bài xếp lớp), cùng thang | Kết quả bài xếp lớp | Tự cập nhật |
+| Năng lực khởi tạo | Theo CEFR kỹ năng hiện tại (bài xếp trình độ), cùng thang | Kết quả bài xếp trình độ | Tự cập nhật |
 
 `learner_skill_state.mastery` của Grammar/Reading/Listening = trung bình các mastery con có trọng số theo số câu đã trả lời (sửa §4.4 thiết kế cũ: "Grammar/Reading/Listening không có sự kiện luyện").
 
@@ -240,7 +240,7 @@ XP theo bài đúng và nhóm bài, không theo mức tự đánh giá: nhận d
 | Bước | Công thức | Ý nghĩa |
 |---|---|---|
 | Trạng thái | Ước lượng năng lực m (0–100) và phương sai v | Mastery và mức "chắc chắn đến đâu" |
-| Khởi tạo | m₀ = điểm bài xếp lớp (hoặc trung bình hệ thống), v₀ = 20² | Lúc đầu rất không chắc chắn |
+| Khởi tạo | m₀ = điểm bài xếp trình độ (hoặc trung bình hệ thống), v₀ = 20² | Lúc đầu rất không chắc chắn |
 | Dự đoán (trước mỗi lần đo) | v ← v + q · Δt, Δt: số ngày từ lần đo trước | Càng lâu không luyện, càng kém chắc (học thêm hoặc quên) |
 | Hệ số cập nhật | G = v / (v + r_nguồn) | Tự lớn khi còn ít dữ liệu, tự nhỏ khi đã chắc chắn; nguồn ít nhiễu được tin nhiều hơn |
 | Cập nhật | m ← m + G · (z − m); v ← (1 − G) · v; z: điểm lần này | |
@@ -312,7 +312,7 @@ density = value / estimatedMinutes
 | Thành phần | Cách tính | Ý nghĩa |
 |---|---|---|
 | `need` (0–1) | Từ vựng: 1 − R (xác suất còn nhớ, FSRS); ngữ pháp/đọc/nghe: 1 − mastery của **điểm kiến thức của chính bài** (Elo); phát âm: 1 − điểm trượt của âm | Khoảng trống kiến thức còn có thể lấp |
-| Co về trung bình | `need = c × need_học viên + (1 − c) × need_trung bình cả lớp/hệ thống`, `c` = độ tin (số câu đã trả lời) | Ít dữ liệu thì không kết luận vội (thay mặc định 0,5 cứng) |
+| Co về trung bình | `need = c × need_học viên + (1 − c) × need_trung bình cả khóa học/hệ thống`, `c` = độ tin (số câu đã trả lời) | Ít dữ liệu thì không kết luận vội (thay mặc định 0,5 cứng) |
 | `fit(P)` (0–1) | `exp(−(P − P*)² / (2σ²))`, P: xác suất làm đúng (Elo; từ vựng dùng R), P* = 0,85, σ = 0,15 | Bài vừa sức: không quá dễ, không quá khó |
 | `effect(type)` | Mức tăng mastery trung bình mỗi lần làm của từng loại hoạt động, **đo từ nhật ký**; chưa đủ dữ liệu thì bằng 1 cho mọi loại | Loại bài nào thực sự giúp tiến bộ hơn |
 | `spacing` (0–1) | `min(1, giờ kể từ lần luyện cùng điểm kiến thức / 24)`; từ vựng: 1 (FSRS đã lo khoảng cách) | Không dồn cùng một nội dung trong một ngày |

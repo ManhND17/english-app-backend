@@ -29,7 +29,7 @@ Swagger: `http://localhost:8080/swagger-ui.html`.
 - `config/*Properties` — tham số vận hành qua `@ConfigurationProperties`.
 - `scheduler/`, `event/`, `listener/` — job định kỳ, domain event, outbox.
 - `entity/enums/` — toàn bộ enum nghiệp vụ.
-- Domain: `classroom` (khóa học, tuần, bài tập, tuyển sinh, live session, review), `adaptive`, `assessment`, `practice`, `speaking`, `ipa`, `vocabulary`, `gamification`, `notification`, `subscription`, `onboarding`, `storage`, `auth`, `user`.
+- Domain: `course` (khóa học, tuần, bài tập, tuyển sinh, live session, review), `adaptive`, `assessment`, `practice`, `speaking`, `ipa`, `vocabulary`, `gamification`, `notification`, `subscription`, `onboarding`, `storage`, `auth`, `user`.
 
 ## Convention bắt buộc (tóm tắt — chi tiết trong `.claude/rules/`)
 - Response thành công: `ResponseEntity<ApiResponse<T>>` với `ApiResponse.success(...)`; danh sách phân trang dùng `PageResponse<T>`.

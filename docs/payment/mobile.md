@@ -130,6 +130,6 @@ Quy tắc gọi `completePurchase`: **chỉ khi verify thành công.** Riêng `s
 |---|---|
 | Khôi phục giao dịch | Nút "Khôi phục" → `restorePurchases()`; các giao dịch trả về đi qua (2) |
 | Quản lý / hủy gói | Mở `https://play.google.com/store/account/subscriptions?sku=<productId>&package=<packageName>` |
-| Sau khi có PRO_MAX | Hiển thị lớp và giáo viên qua `GET /api/v1/student/class-placement` (đang thiết kế, xem `docs/classroom/course_plan_tiers.md`) |
+| Sau khi có PRO_MAX | Hiển thị khóa học và giáo viên qua `GET /api/v1/student/course-placement` (đang thiết kế, xem `docs/course/course_plan_tiers.md`) |
 | VNPay | Không hiển thị VNPay hay link mua trên web trong app Android |
 | Test | Cài app từ Google Play, mua bằng tài khoản Google thật, tiền thật. Tài khoản trong *License testing* bị backend từ chối (7004). Hoàn tiền đơn thử trong Play Console → *Order management* |

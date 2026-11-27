@@ -159,15 +159,15 @@ Mỗi lượt chơi là **một mục lịch sử**, không tách thành từng 
 
 | Nội dung | Quy tắc |
 |---|---|
-| Ai giao | Giáo viên phụ trách lớp |
+| Ai giao | Giáo viên phụ trách khóa học |
 | Thông tin bài | Tiêu đề, mô tả, **loại bài** (từ vựng / phát âm / luyện nói), **nội dung** của bài, hạn nộp (không bắt buộc) |
-| Thông báo | Khi giao bài, mọi học viên đang học lớp nhận thông báo "Giáo viên vừa giao bài tập" (học viên có gói không còn phù hợp với lớp thì không nhận) |
+| Thông báo | Khi giao bài, mọi học viên đang học khóa học nhận thông báo "Giáo viên vừa giao bài tập" (học viên có gói không còn phù hợp với khóa học thì không nhận) |
 | Sửa / xoá bài | Được, nhưng **khi đã có bài nộp** thì không đổi được nội dung bài và không xoá được |
 | Trạng thái bài nộp | Nộp trước hạn: **Đã nộp**; quá hạn: **Nộp muộn**; giáo viên chấm xong: **Đã chấm** |
 | Nộp lại | Được nộp lại (thay kết quả cũ) cho tới khi giáo viên chấm; đã chấm thì không nộp lại được |
 | Thông báo khi nộp | Giáo viên nhận thông báo có bài nộp (ghi rõ nếu nộp muộn) |
 | Chấm bài | Giáo viên xem kết quả gốc của bài làm, **tự nhập điểm và nhận xét**. Học viên nhận thông báo "đã có điểm". Hệ thống **không tự cho điểm** |
-| Quyền | Học viên chỉ nộp được kết quả **của chính mình**, khi đang học lớp đó |
+| Quyền | Học viên chỉ nộp được kết quả **của chính mình**, khi đang học khóa học đó |
 
 ### 3.2 Bài tập từ vựng [Mới]
 

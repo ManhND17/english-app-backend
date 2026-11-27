@@ -30,5 +30,5 @@ paths:
 ## Transaction
 - `@Transactional` đặt ở service public method; method chỉ đọc dùng `@Transactional(readOnly = true)`.
 - Không gọi API ngoài (OpenAI, Azure, FCM, email, VNPay) bên trong transaction giữ lock — dùng event/outbox (`NotificationOutboxScheduler`, `LearningEventWorker`) hoặc tách bước.
-- Thao tác cạnh tranh (đếm chỗ trống lớp, thanh toán, điểm, streak) → khóa (`@Lock(PESSIMISTIC_WRITE)` / `@Version` / advisory lock) và test concurrency.
+- Thao tác cạnh tranh (đếm chỗ trống khóa học, thanh toán, điểm, streak) → khóa (`@Lock(PESSIMISTIC_WRITE)` / `@Version` / advisory lock) và test concurrency.
 - Endpoint thanh toán / webhook phải idempotent (xem `IdempotencyCleanupScheduler`).

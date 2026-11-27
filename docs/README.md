@@ -4,11 +4,11 @@ Tài liệu xếp theo chức năng. Mỗi chức năng có thể gồm: đặc 
 
 | Thư mục | Nội dung | Module cũ |
 |---|---|---|
-| [onboarding/](onboarding/) | Đăng ký đầu vào, bài kiểm tra xếp lớp, lộ trình tuần, lịch sử lộ trình và bài kiểm tra | Module 0 |
+| [onboarding/](onboarding/) | Đăng ký đầu vào, bài kiểm tra xếp trình độ, lộ trình tuần, lịch sử lộ trình và bài kiểm tra | Module 0 |
 | [pronunciation/](pronunciation/) | Phát âm IPA: 44 âm, từ ví dụ, cặp âm tối thiểu, quy tắc phát âm | Module 1 |
 | [vocabulary/](vocabulary/) | Chủ đề, từ vựng, ôn tập, gamification | Module 2 |
 | [speaking/](speaking/) | Luyện nói với AI, kịch bản tự tạo, tối ưu độ trễ | Module 3 |
-| [classroom/](classroom/) | Lớp học, khóa học theo tuần, bài tập mini-game, lớp theo gói, quản lý khóa học | Module 4 |
+| [course/](course/) | Khóa học theo tuần, bài tập mini-game, khóa học theo gói, quản lý khóa học | Module 4 |
 | [adaptive_learning/](adaptive_learning/) | Học thích ứng: mô hình năng lực, kế hoạch hôm nay, tiến bộ, mốc thành tích; [v2/](adaptive_learning/v2/) — cá nhân hóa v2 (ôn từ có kiểm tra, FSRS, Elo, gợi ý có căn cứ) | Module 5 |
 | [skill_practice/](skill_practice/) | Luyện Đọc, Nghe, Ngữ pháp | LRG |
 | [final_assessment/](final_assessment/) | Bài kiểm tra cuối khóa, báo cáo, lộ trình tiếp theo | |

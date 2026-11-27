@@ -1,6 +1,6 @@
 package com.example.english_app.entity.enums;
 
-/** A word's status in a word list; computed when read, never stored (docs/classroom/minigame_assignment/minigame_assignment_business.md). */
+/** A word's status in a word list; computed when read, never stored (docs/course/minigame_assignment/minigame_assignment_business.md). */
 public enum WordStatus {
     NOT_STARTED,
     IN_PROGRESS,

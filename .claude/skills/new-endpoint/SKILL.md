@@ -19,17 +19,17 @@ Dùng skill `flyway-migration`. Cập nhật entity tương ứng (LAZY, `EnumTy
 ## 3. DTO
 - `dto/request/<domain>/XxxRequest.java` — Lombok (`@Getter @Setter` hoặc `@Data` cho DTO), Bean Validation, message tiếng Việt.
 - `dto/response/<domain>/XxxResponse.java` — `@Builder`, chỉ field client cần.
-- Mapping entity → DTO đặt trong mapper của domain (`mapper/ClassroomMapper` …) hoặc private method trong service nếu chỉ dùng một chỗ.
+- Mapping entity → DTO đặt trong mapper của domain (`mapper/CourseMapper` …) hoặc private method trong service nếu chỉ dùng một chỗ.
 
 ## 4. ErrorCode
-- Thêm hằng vào `exception/ErrorCode.java` đúng nhóm số (1xxx auth, 2xxx user/permission, 4xxx request, 9xxx classroom… — xem nhóm lân cận), **không trùng code**: `grep -n "(<code>," src/main/java/**/exception/ErrorCode.java`.
+- Thêm hằng vào `exception/ErrorCode.java` đúng nhóm số (1xxx auth, 2xxx user/permission, 4xxx request, 9xxx course… — xem nhóm lân cận), **không trùng code**: `grep -n "(<code>," src/main/java/**/exception/ErrorCode.java`.
 - Message tiếng Việt, thân thiện, HttpStatus đúng ngữ nghĩa (404 not found, 409 conflict trạng thái, 422/400 validation, 403 quyền).
 
 ## 5. Service
 - `@Service @RequiredArgsConstructor`, `@Transactional` (đọc: `readOnly = true`).
 - Bước đầu tiên: kiểm tra quyền sở hữu (`courseAccessService.requireXxx(actorId, course)`).
 - Lỗi → `throw ErrorCode.XXX.toException()`.
-- Ngưỡng/giới hạn → `*Properties` (vd `ClassroomProperties`), không magic number.
+- Ngưỡng/giới hạn → `*Properties` (vd `CourseProperties`), không magic number.
 - Side effect bên ngoài (notification, email, AI) → publish event / outbox, không gọi trong transaction.
 
 ## 6. Controller

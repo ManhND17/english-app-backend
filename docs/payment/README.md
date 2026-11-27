@@ -36,7 +36,7 @@ Job đối soát hằng ngày bù cho thông báo bị mất.
 Nguyên tắc:
 
 - **Không tin dữ liệu app gửi lên.** App chỉ gửi mã giao dịch; trạng thái gói luôn lấy từ store.
-- **`user_subscriptions` là nguồn duy nhất xét quyền lợi.** VNPay, Google Play, Apple đều ghi vào đây, nên giới hạn AI và quyền vào lớp PRO MAX không phụ thuộc kênh mua.
+- **`user_subscriptions` là nguồn duy nhất xét quyền lợi.** VNPay, Google Play, Apple đều ghi vào đây, nên giới hạn AI và quyền vào khóa học PRO MAX không phụ thuộc kênh mua.
 - **Gói gắn với tài khoản NexLingo, không gắn với thiết bị.** Mỗi giao dịch store chỉ gắn với một tài khoản (`obfuscatedAccountId` trên Google, `appAccountToken` trên Apple).
 
 ## 3. Phí và thủ tục

@@ -1,4 +1,4 @@
-# Tích hợp Lớp học cho mobile (học viên)
+# Tích hợp Khóa học cho mobile (học viên)
 
 > **Cập nhật mới nhất (07/11 - 08/11/2026):** Toàn bộ tài liệu chi tiết các thay đổi mới nhất (Bảng xếp hạng, Đánh giá định kỳ Pro Max, Buổi học trực tuyến, Hàng đợi danh sách chờ `WAITLISTED`, Hạn nộp thông minh `customDeadlineAt`, và Cựu học viên) xem tại: **[mobile_changes_2026-11-07_to_11-08_classroom_full.md](../mobile/changelog/mobile_changes_2026-11-07_to_11-08_classroom_full.md)**.
 >
@@ -11,22 +11,22 @@
 
 ## 1. Tổng quan
 
-Giáo viên tạo lớp, **thêm học viên vào lớp** (học viên không tự tham gia), giao bài tập, đăng giáo trình và tài liệu. Học
+Giáo viên tạo khóa học, **thêm học viên vào khóa học** (học viên không tự tham gia), giao bài tập, đăng giáo trình và tài liệu. Học
 viên trên app:
 
 | Màn | Nội dung | API |
 |---|---|---|
-| Lớp của tôi | Các lớp đang học | `GET /student/courses` |
-| Chi tiết lớp | Thông tin lớp, giáo trình theo tuần, tài liệu, bài tập của lớp | `GET /student/courses/{courseId}`, `GET /courses/{courseId}/syllabus`, `/materials`, `GET /student/courses/{courseId}/assignments` |
-| Bài tập của tôi | Bài tập mọi lớp, lọc theo trạng thái, sắp theo hạn nộp | `GET /student/assignments` |
+| Khóa học của tôi | Các khóa học đang học | `GET /student/courses` |
+| Chi tiết khóa học | Thông tin khóa học, giáo trình theo tuần, tài liệu, bài tập của khóa học | `GET /student/courses/{courseId}`, `GET /courses/{courseId}/syllabus`, `/materials`, `GET /student/courses/{courseId}/assignments` |
+| Bài tập của tôi | Bài tập mọi khóa học, lọc theo trạng thái, sắp theo hạn nộp | `GET /student/assignments` |
 | Làm bài | Dùng màn luyện tập sẵn có (mini game, phát âm IPA, luyện nói AI, bài luyện kỹ năng) | xem mục 4 |
 | Nộp bài | Nộp kết quả vừa làm | `POST /student/courses/{courseId}/assignments/{assignmentId}/submit` |
 | Xem bài đã nộp | Kết quả, điểm và nhận xét của giáo viên | `GET .../{assignmentId}/my-submission` |
 
-**Điều kiện để vào lớp** (mọi API theo `courseId`, kiểm tra ở server):
-1. Lớp đang hoạt động (`isActive = true`).
-2. Học viên là thành viên **đang học** (`ACTIVE`) của lớp. Bị giáo viên chuyển sang tạm ngưng → 403 `STUDENT_NOT_IN_COURSE` (9007).
-3. **Gói hiện tại ≥ gói yêu cầu của lớp** (`requiredPlan`; gói cao hơn vào được lớp gói thấp hơn). Gói hết hạn hoặc hạ gói →
+**Điều kiện để vào khóa học** (mọi API theo `courseId`, kiểm tra ở server):
+1. Khóa học đang hoạt động (`isActive = true`).
+2. Học viên là thành viên **đang học** (`ACTIVE`) của khóa học. Bị giáo viên chuyển sang tạm ngưng → 403 `STUDENT_NOT_IN_COURSE` (9007).
+3. **Gói hiện tại ≥ gói yêu cầu của khóa học** (`requiredPlan`; gói cao hơn vào được khóa học gói thấp hơn). Gói hết hạn hoặc hạ gói →
    409 `STUDENT_PLAN_TOO_LOW` (9013); hệ thống cũng tự chuyển học viên sang tạm ngưng sau khi gói hết hạn. App nên mời gia hạn
    gói (route `SUBSCRIPTION`).
 
@@ -34,25 +34,25 @@ viên trên app:
 
 | API | Việc | Ghi chú |
 |---|---|---|
-| `GET /student/courses?page=&size=` | Lớp đang học (`ACTIVE`) | `PageResponse<CourseResponse>` |
-| `GET /student/courses/{courseId}` | Một lớp đang học, cùng dữ liệu với một phần tử danh sách | `CourseResponse`; dùng khi mở lớp từ thông báo `COURSE`. Lỗi 9001 / 9007 / 9008 / 9013 như mục 7 |
-| `GET /courses/{courseId}/syllabus?keyword=&weekNumber=&page=&size=` | Giáo trình của lớp | Sắp theo tuần, thứ tự |
+| `GET /student/courses?page=&size=` | Khóa học đang học (`ACTIVE`) | `PageResponse<CourseResponse>` |
+| `GET /student/courses/{courseId}` | Một khóa học đang học, cùng dữ liệu với một phần tử danh sách | `CourseResponse`; dùng khi mở khóa học từ thông báo `COURSE`. Lỗi 9001 / 9007 / 9008 / 9013 như mục 7 |
+| `GET /courses/{courseId}/syllabus?keyword=&weekNumber=&page=&size=` | Giáo trình của khóa học | Sắp theo tuần, thứ tự |
 | `GET /courses/{courseId}/syllabus/summary` | Số bài học, tuần cao nhất | Không theo bộ lọc |
-| `GET /courses/{courseId}/materials` | Tài liệu của lớp | Danh sách, không phân trang |
+| `GET /courses/{courseId}/materials` | Tài liệu của khóa học | Danh sách, không phân trang |
 | `GET /courses/{courseId}/materials/{materialId}/view` | Mở tài liệu (stream nội dung, kiểm tra quyền) | Dùng thay cho `fileUrl` |
 | `GET /courses/{courseId}/materials/{materialId}/download` | Tải tài liệu về máy | `Content-Disposition: attachment` |
-| `GET /student/assignments?status=ALL\|TODO\|SUBMITTED\|GRADED&page=&size=` | Bài tập của tôi ở mọi lớp | Có `courseName`; sắp theo hạn nộp gần nhất, bài không có hạn ở cuối |
-| `GET /student/courses/{courseId}/assignments?keyword=&page=&size=` | Bài tập của một lớp | |
+| `GET /student/assignments?status=ALL\|TODO\|SUBMITTED\|GRADED&page=&size=` | Bài tập của tôi ở mọi khóa học | Có `courseName`; sắp theo hạn nộp gần nhất, bài không có hạn ở cuối |
+| `GET /student/courses/{courseId}/assignments?keyword=&page=&size=` | Bài tập của một khóa học | |
 | `GET /student/courses/{courseId}/assignments/{assignmentId}/vocabulary-progress` | Bài từ vựng: danh sách từ, tiến độ, được nộp chưa | Chỉ cho `VOCABULARY` |
 | `POST /student/courses/{courseId}/assignments/{assignmentId}/submit` | Nộp bài | Body `{ "resultRefId": … }`, trừ bài từ vựng (không cần body) |
 | `GET /student/courses/{courseId}/assignments/{assignmentId}/my-submission` | Bài nộp của tôi + kết quả gốc | 404 `SUBMISSION_NOT_FOUND` (9006) nếu chưa nộp |
 
 Lọc `status` của `/student/assignments`: `TODO` = chưa nộp; `SUBMITTED` = đã nộp chờ chấm (gồm nộp trễ); `GRADED` = đã có điểm.
-Bài tập của lớp yêu cầu gói cao hơn gói hiện tại **không hiện** trong danh sách.
+Bài tập của khóa học yêu cầu gói cao hơn gói hiện tại **không hiện** trong danh sách.
 
 ## 3. Dữ liệu
 
-### 3.1 Lớp (`CourseResponse`)
+### 3.1 Khóa học (`CourseResponse`)
 
 ```json
 {
@@ -172,9 +172,9 @@ Hạn nộp chỉ đánh dấu nộp trễ, không khoá nút nộp.
 | Loại / `route` | Tham số `target` | Gửi khi | App mở |
 |---|---|---|---|
 | `ASSIGNMENT` | `courseId`, `assignmentId` | Bài tập mới; bài đổi hạn hoặc nội dung; bài sắp hết hạn; đã có điểm | Chi tiết bài tập |
-| `MATERIAL` | `courseId`, `materialId` | Lớp có tài liệu mới | Tài liệu của lớp |
-| `COURSE` | `courseId` | Được thêm vào lớp; giáo viên gửi thông báo cho lớp (loại `ANNOUNCEMENT`) | Màn lớp: gọi `GET /student/courses/{courseId}` để có thông tin lớp |
-| `SUBSCRIPTION` | – | Tạm rời lớp vì gói hết hạn | Màn gói cước |
+| `MATERIAL` | `courseId`, `materialId` | Khóa học có tài liệu mới | Tài liệu của khóa học |
+| `COURSE` | `courseId` | Được thêm vào khóa học; giáo viên gửi thông báo cho khóa học (loại `ANNOUNCEMENT`) | Màn khóa học: gọi `GET /student/courses/{courseId}` để có thông tin khóa học |
+| `SUBSCRIPTION` | – | Tạm rời khóa học vì gói hết hạn | Màn gói cước |
 
 Chi tiết push và cách parse `target`: [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md).
 
@@ -182,12 +182,12 @@ Chi tiết push và cách parse `target`: [notifications_mobile_guide.md](../not
 
 | `code` | HTTP | Tên | App nên làm |
 |---|---|---|---|
-| 9001 | 404 | `COURSE_NOT_FOUND` | Quay lại danh sách lớp |
+| 9001 | 404 | `COURSE_NOT_FOUND` | Quay lại danh sách khóa học |
 | 9003 | 404 | `MATERIAL_NOT_FOUND` | Tải lại danh sách tài liệu |
 | 9005 | 404 | `ASSIGNMENT_NOT_FOUND` | Bài đã bị xoá: tải lại danh sách |
 | 9006 | 404 | `SUBMISSION_NOT_FOUND` | Chưa nộp: hiện nút làm bài |
-| 9007 | 403 | `STUDENT_NOT_IN_COURSE` | Không còn trong lớp / đang tạm ngưng: ẩn lớp |
-| 9008 | 403 | `COURSE_ACCESS_DENIED` | Lớp đã ngừng hoạt động |
+| 9007 | 403 | `STUDENT_NOT_IN_COURSE` | Không còn trong khóa học / đang tạm ngưng: ẩn khóa học |
+| 9008 | 403 | `COURSE_ACCESS_DENIED` | Khóa học đã ngừng hoạt động |
 | 9012 | 502 | `MATERIAL_CONTENT_UNAVAILABLE` | Báo lỗi tải tài liệu, thử lại sau |
 | 9013 | 409 | `STUDENT_PLAN_TOO_LOW` | Mời nâng / gia hạn gói |
 | 9014 | 409 | `VOCABULARY_ASSIGNMENT_INCOMPLETE` | Hiện các từ còn thiếu (`data.missingVocabularyIds`) |
@@ -197,11 +197,11 @@ Chi tiết push và cách parse `target`: [notifications_mobile_guide.md](../not
 
 ## 8. Checklist
 
-- [ ] Màn "Lớp của tôi" và chi tiết lớp: giáo trình theo tuần, tài liệu (mở qua `/view`), bài tập của lớp.
+- [ ] Màn "Khóa học của tôi" và chi tiết khóa học: giáo trình theo tuần, tài liệu (mở qua `/view`), bài tập của khóa học.
 - [ ] Màn "Bài tập của tôi" với 4 bộ lọc, hiển thị hạn nộp, `courseName`, trạng thái từ `mySubmission`.
 - [ ] Làm bài theo từng `moduleType`, lưu `resultRefId` (`practiceId`, id phiên nói, `attemptId`) để nộp.
 - [ ] Bài từ vựng: màn tiến độ từ `vocabulary-progress`, "Chơi từ tiếp theo", nút nộp theo `canSubmit`.
 - [ ] Cảnh báo "lượt đầu tiên được tính" trước khi làm bài Đọc / Nghe / Ngữ pháp được giao.
 - [ ] Xem bài đã nộp: kết quả theo loại, điểm và nhận xét khi `GRADED` (cả nhận xét bằng audio).
 - [ ] Điều hướng thông báo `ASSIGNMENT`, `MATERIAL`, `COURSE`, `SUBSCRIPTION`.
-- [ ] Xử lý 9007 / 9013 (ẩn lớp, mời gia hạn gói) và các mã lỗi ở mục 7.
+- [ ] Xử lý 9007 / 9013 (ẩn khóa học, mời gia hạn gói) và các mã lỗi ở mục 7.

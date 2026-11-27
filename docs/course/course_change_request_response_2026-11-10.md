@@ -5,11 +5,11 @@
 ```text
 BE-01: FIXED (quy tắc: phương án A)
 Quy tắc full + waitlist: đầy chỗ => canRequest=false, POST trả 9409 và KHÔNG tạo yêu cầu. Học viên không tự vào danh sách chờ.
-  WAITLISTED do hệ thống gán cho yêu cầu PENDING đã gửi khi lớp vừa đầy (và job dọn dẹp hằng ngày). Admin duyệt thủ công;
+  WAITLISTED do hệ thống gán cho yêu cầu PENDING đã gửi khi khóa học vừa đầy (và job dọn dẹp hằng ngày). Admin duyệt thủ công;
   KHÔNG có tự động đẩy hàng chờ lên khi có chỗ, không có thứ tự ưu tiên ngoài thời gian tạo.
 Bug đã sửa: canRequest vẫn true khi requestStatus=WAITLISTED (bấm ra 9411) và không xét giới hạn 9413. Nay /available, /catalog và POST dùng chung EnrollmentEligibilityService.evaluate().
 Ví dụ GET available khi full: full=true, seatsLeft=0, canRequest=false, badgeLabel="Hết chỗ"
-Ví dụ POST khi full: HTTP 409, body {"timestamp":"...","status":409,"error":"Conflict","code":9409,"message":"Lớp học đã đủ sĩ số tối đa","path":"/api/v1/student/courses/{id}/enrollment-requests"} (đo trên runtime)
+Ví dụ POST khi full: HTTP 409, body {"timestamp":"...","status":409,"error":"Conflict","code":9409,"message":"Khóa học đã đủ sĩ số tối đa","path":"/api/v1/student/courses/{id}/enrollment-requests"} (đo trên runtime)
 Hủy WAITLISTED: YES (và PENDING), chính chủ; người khác 403
 Mã 9409 dùng cho: từ chối tạo yêu cầu (không bao giờ vừa tạo vừa lỗi)
 CEFR không kiểm tra ở POST (quyết định: chỉ để gợi ý). Đã chạy 6 POST song song cùng học viên trên Postgres thật: 1 thành công, 5 lỗi 409, DB chỉ có 1 yêu cầu mở.
@@ -18,7 +18,7 @@ BE-02: FIXED
 Phát hiện quan trọng: GET /courses/{id}/weeks* là TEACHER/ADMIN-only (class-level @PreAuthorize), học viên nhận 403.
   Tài liệu 07–08/11 chỉ cho mobile dùng route này => mobile chưa từng gọi được. Không có endpoint tuần nào cho STUDENT.
 Đã thêm: GET /student/courses/{courseId}/weeks (PUBLISHED-only, liveMeetingUrl luôn null, một request cho cả lộ trình).
-CourseWeekResponse field chính thức: id, courseId, weekNumber, startDate, title, goal, status, publishedAt, createdBy, activityCount, createdAt, updatedAt. (courseId/focusArea/endDate trong MD cũ KHÔNG tồn tại; classId, goal là tên thật.)
+CourseWeekResponse field chính thức: id, courseId, weekNumber, startDate, title, goal, status, publishedAt, createdBy, activityCount, createdAt, updatedAt. (focusArea/endDate trong MD cũ KHÔNG tồn tại; goal là tên thật. Field khóa học từng tên `classId`, nay là `courseId`.)
 CourseWeekActivityResponse: như cũ + hasAssignment, effectiveDeadlineAt (additive, nullable). description trong MD cũ = note.
 Cách xác định hasAssignment: activity.assignment != null (quan hệ trực tiếp, không suy từ assignmentId vì assignmentId bị ẩn khi bài chưa mở).
 Nguồn effectiveDeadlineAt theo user: gia hạn APPROVED của học viên, ngược lại assignment.deadlineAt; tính theo lô (3 truy vấn cho cả lộ trình).
@@ -98,7 +98,7 @@ Flyway áp dụng V102→V117 thành công, Hibernate `validate` đạt với 4 
    `UPDATE flyway_schema_history SET version='112', script='V112__teacher_student_chat.sql' WHERE version='112.1';` (chạy đúng thứ tự này).
    Production: cần kiểm tra `flyway_schema_history` trước khi deploy. Nếu prod chỉ có chat ở 112 thì không cần làm gì thêm, V118 sẽ chạy mới.
 2. **Thiếu bean `applicationTaskExecutor`**: Boot không tạo vì repo có `ScheduledThreadPoolExecutor` (cũng là `Executor`), nhưng `AdminLeaderboardService` và `AdminLeagueService` inject theo tên bean này. Đã sửa bằng `ApplicationTaskExecutorConfiguration` (cùng builder của Boot).
-3. `CourseRequest` có mặc định `maxStudents=30`, `isActive=true` nên PUT /admin/courses/{id} thiếu hai field này đặt lại sức chứa về 30 và bật lại khóa. Đã sửa: bỏ mặc định ở DTO, null nghĩa là giữ nguyên khi sửa; khi tạo vẫn dùng `classroom.default-max-students` và khóa mới hoạt động (có test).
+3. `CourseRequest` có mặc định `maxStudents=30`, `isActive=true` nên PUT /admin/courses/{id} thiếu hai field này đặt lại sức chứa về 30 và bật lại khóa. Đã sửa: bỏ mặc định ở DTO, null nghĩa là giữ nguyên khi sửa; khi tạo vẫn dùng `course.default-max-students` và khóa mới hoạt động (có test).
 
 ## Review cuối (workflow nhiều tác tử, 10/11/2026)
 8 reviewer song song (đồng thời, bảo mật, hợp đồng và đối chiếu tài liệu, persistence, quy tắc nghiệp vụ, chất lượng test, frontend, quy ước) tìm 32 ứng viên; mỗi ứng viên được 3 người phản biện độc lập kiểm chứng: 25 được xác nhận, 7 bị bác. Thêm một bước tìm khoảng trống so với yêu cầu gốc (BE-01..BE-08, T01..T16).
