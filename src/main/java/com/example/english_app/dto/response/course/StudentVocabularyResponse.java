@@ -13,7 +13,7 @@ import java.util.Map;
 @Data
 @Builder
 public class StudentVocabularyResponse {
-    /** Words the student has started, by SM-2 status (every status present, 0 when none). */
+    /** Words the student has started, by learning status (every status present, 0 when none). */
     private Map<LearningStatus, Long> statusCounts;
     private long totalWords;
     /** Words whose review is due now. */

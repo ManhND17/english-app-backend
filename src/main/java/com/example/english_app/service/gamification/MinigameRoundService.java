@@ -49,7 +49,7 @@ import com.example.english_app.service.systemsetting.config.MinigameXpConfig;
 
 /**
  * Word rounds: the backend builds four questions when a round starts, grades each answer (XP and streak right away)
- * and updates the word's SM-2 schedule once, when the round is completed.
+ * and updates the word's FSRS schedule once, when the round is completed.
  */
 @Service
 @RequiredArgsConstructor

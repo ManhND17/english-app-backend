@@ -49,7 +49,7 @@ public class AdminSystemSettingController {
         return ResponseEntity.ok(ApiResponse.success(systemSettingService.list()));
     }
 
-    @Operation(summary = "Tham số thuật toán học (SM-2, placement, adaptive): chỉ xem, không chỉnh sửa được")
+    @Operation(summary = "Tham số thuật toán học (FSRS, placement, adaptive): chỉ xem, không chỉnh sửa được")
     @GetMapping("/algorithms")
     public ResponseEntity<ApiResponse<AlgorithmParametersResponse>> algorithms() {
         return ResponseEntity.ok(ApiResponse.success(algorithmParametersService.parameters()));
