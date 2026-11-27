@@ -36,10 +36,6 @@ spring:
       ssl:
         enabled: ${REDIS_SSL:false}
 
-  ai:
-    openai:
-      api-key: ${SPRING_AI_OPENAI_API_KEY:${OPENAI_API_KEY:dummy-openai-key}}
-
   mail:
     host: smtp.gmail.com
     port: 587
