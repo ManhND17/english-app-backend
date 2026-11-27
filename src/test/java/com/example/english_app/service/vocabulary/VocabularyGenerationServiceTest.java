@@ -1,5 +1,7 @@
 package com.example.english_app.service.vocabulary;
 
+import com.example.english_app.entity.user.User;
+import com.example.english_app.service.user.ContentAuthorAccess;
 import org.mockito.ArgumentCaptor;
 import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.dto.response.AiVocabularyResponse;
@@ -34,13 +36,15 @@ class VocabularyGenerationServiceTest {
     final VocabularyRepository vocabularies = mock(VocabularyRepository.class);
     final TopicRepository topics = mock(TopicRepository.class);
     final VocabularyService vocabularyService = mock(VocabularyService.class);
+    final ContentAuthorAccess authorAccess = mock(ContentAuthorAccess.class);
     final VocabularyGenerationService service = new VocabularyGenerationService(text, images, tts, cloudinary,
-            vocabularies, topics, vocabularyService, new ObjectMapper());
+            vocabularies, topics, vocabularyService, new ObjectMapper(), authorAccess);
 
     final CloudinaryService.UploadedFile image = new CloudinaryService.UploadedFile("https://cdn/img.png", "images/apple_1", "image");
     final CloudinaryService.UploadedFile audio = new CloudinaryService.UploadedFile("https://cdn/a.mp3", "audio/apple_1", "video");
 
     @BeforeEach void setup() {
+        when(authorAccess.currentUser()).thenReturn(User.builder().id(2L).build());
         Topic topic = new Topic();
         topic.setNameEn("Food");
         when(topics.findById((short) 1)).thenReturn(Optional.of(topic));

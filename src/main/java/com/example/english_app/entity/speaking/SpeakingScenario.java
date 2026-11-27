@@ -71,6 +71,10 @@ public class SpeakingScenario {
     @Column(name = "owner_id")
     private Long ownerId;
 
+    /** Teacher or admin who created this system scenario; {@code null} for older rows, which only admins may change. */
+    @Column(name = "created_by")
+    private Long createdById;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 

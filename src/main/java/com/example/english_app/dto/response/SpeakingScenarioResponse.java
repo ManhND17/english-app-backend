@@ -21,4 +21,5 @@ public class SpeakingScenarioResponse {
     private Short topicId;
     private Boolean isActive;
     private ContentScope contentScope;
+    private Long createdById;
 }
