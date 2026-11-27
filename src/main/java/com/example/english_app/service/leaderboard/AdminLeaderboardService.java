@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -68,6 +69,12 @@ public class AdminLeaderboardService {
     public AdminLeaderboardPageResponse page(LeaderboardMetric metric, LeaderboardPeriod period,
                                              LocalDate from, LocalDate to, String search,
                                              int page, int size) {
+        return page(metric, period, from, to, search, page, size, Set.of());
+    }
+
+    public AdminLeaderboardPageResponse page(LeaderboardMetric metric, LeaderboardPeriod period,
+                                             LocalDate from, LocalDate to, String search,
+                                             int page, int size, Set<Long> myStudentIds) {
         int safeSize = Math.clamp(size, 1, MAX_PAGE_SIZE);
         int safePage = Math.max(page, 0);
         LeaderboardWindow window = LeaderboardWindow.resolve(period, from, to, LocalDate.now(clock));
@@ -76,7 +83,7 @@ public class AdminLeaderboardService {
         return new AdminLeaderboardPageResponse(metric, period, window.start(), window.end(), window.resetsAt(),
                 rows.isEmpty() ? 0 : rows.getFirst().totalParticipants(),
                 rows.isEmpty() ? 0 : rows.getFirst().matched(), safePage, safeSize,
-                rows.stream().map(AdminLeaderboardService::toEntry).toList());
+                rows.stream().map(row -> toEntry(row, myStudentIds.contains(row.userId()))).toList());
     }
 
     /** UTF-8 with a BOM so Excel reads Vietnamese names correctly. */
@@ -154,8 +161,8 @@ public class AdminLeaderboardService {
         return trimmed.length() > MAX_SEARCH_LENGTH ? trimmed.substring(0, MAX_SEARCH_LENGTH) : trimmed;
     }
 
-    private static AdminLeaderboardEntryResponse toEntry(RankedStudent row) {
+    private static AdminLeaderboardEntryResponse toEntry(RankedStudent row, boolean myStudent) {
         return new AdminLeaderboardEntryResponse(row.rank(), row.userId(), row.fullName(), row.email(),
-                row.avatarUrl(), row.score());
+                row.avatarUrl(), row.score(), myStudent);
     }
 }

@@ -10,6 +10,7 @@ import com.example.english_app.entity.enums.LeaderboardPeriod;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.leaderboard.AdminLeaderboardService;
+import com.example.english_app.service.leaderboard.GlobalLeaderboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -35,10 +36,12 @@ import java.util.List;
 public class AdminLeaderboardController {
 
     private final AdminLeaderboardService service;
+    private final GlobalLeaderboardService globalLeaderboardService;
     private final UserRepository userRepository;
 
     @Operation(summary = "Bảng xếp hạng toàn hệ thống có phân trang và tìm kiếm theo tên hoặc email")
     @GetMapping("/global")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<ApiResponse<AdminLeaderboardPageResponse>> global(
             @RequestParam(defaultValue = "XP") LeaderboardMetric metric,
             @RequestParam(defaultValue = "WEEKLY") LeaderboardPeriod period,
@@ -47,11 +50,13 @@ public class AdminLeaderboardController {
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return ResponseEntity.ok(ApiResponse.success(service.page(metric, period, from, to, q, page, size)));
+        return ResponseEntity.ok(ApiResponse.success(service.page(metric, period, from, to, q, page, size,
+                globalLeaderboardService.teacherStudentIds(currentUserId()))));
     }
 
     @Operation(summary = "Xuất bảng xếp hạng toàn hệ thống ra CSV")
     @GetMapping("/global/export")
+    @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     public ResponseEntity<byte[]> export(
             @RequestParam(defaultValue = "XP") LeaderboardMetric metric,
             @RequestParam(defaultValue = "WEEKLY") LeaderboardPeriod period,

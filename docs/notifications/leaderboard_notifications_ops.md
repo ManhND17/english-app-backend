@@ -16,7 +16,6 @@ Kết quả mỗi ngày nằm ở bảng `leaderboard_job_runs` (`SUCCESS`, `PAR
 | `leaderboard.notification.dry-run` | `false` | Bật thì vẫn xếp hạng, lưu snapshot và ghi log/đếm số sẽ gửi, nhưng không gửi |
 | `leaderboard.notification.cron` | `0 30 19 * * *` | Giờ chạy (giờ VN) |
 | `leaderboard.notification.course-metric` | `XP` | `XP` hoặc `STUDY_TIME` cho thông báo khóa học |
-| `leaderboard.global.mask-names` | `true` | Rút gọn tên người khác trên BXH toàn hệ thống |
 
 ## Triển khai an toàn
 
