@@ -25,7 +25,7 @@ Backend biết **học viên đang ở đâu, tiến bộ thế nào và nên h�
 | Speaking | Phiên hội thoại có điểm hoàn thành nhiệm vụ, lưu loát, ngữ điệu | Năng lực nói, thời gian học |
 | Roadmap | Lộ trình theo tuần/chủ đề sinh sau placement, **chưa có tiến độ** | Lộ trình dài hạn |
 | Bài tập | Học viên xem bài chưa làm, đã nộp, điểm | Bài sắp hết hạn |
-| Gamification | XP, streak, Daily Mission (gợi ý từ vựng theo lịch lớp) | Mốc streak |
+| Gamification | XP, streak, Daily Mission (gợi ý từ vựng theo lịch khóa học) | Mốc streak |
 
 ### Điểm còn thiếu
 
@@ -48,7 +48,7 @@ Backend biết **học viên đang ở đâu, tiến bộ thế nào và nên h�
 | F2 | Sự kiện học tập | Mỗi hoạt động học (ôn từ, lượt mini-game, luyện âm, phiên nói, placement, chấm bài) ghi một sự kiện, không bao giờ bị tính hai lần. Các chức năng khác đều cập nhật từ sự kiện này. | ✓ |
 | F3 | Hồ sơ năng lực | CEFR (theo placement) và điểm năng lực 0–100 từng kỹ năng, kèm độ tin cậy và xu hướng. Cập nhật liên tục cho **Vocabulary, Pronunciation, Speaking**; Grammar/Reading/Listening lấy theo placement. | ✓ |
 | F4 | Thời gian học | Số phút học mỗi ngày, tách phần đo thật và phần ước tính. | ✓ |
-| F5 | Today Plan | Danh sách hoạt động nên học hôm nay, tổng thời lượng **không vượt** số phút cho trước (trừ bài tập khẩn cấp), có lý do đề xuất. Nguồn đề xuất: từ đến hạn ôn, module roadmap tiếp theo, âm yếu, kỹ năng yếu, bài tập sắp/đã quá hạn, từ mới theo lịch lớp. Bài tập quá hạn và bài tập hạn < 24 giờ được ưu tiên cứng; các hoạt động khác xếp theo điểm đề xuất. | ✓ |
+| F5 | Today Plan | Danh sách hoạt động nên học hôm nay, tổng thời lượng **không vượt** số phút cho trước (trừ bài tập khẩn cấp), có lý do đề xuất. Nguồn đề xuất: từ đến hạn ôn, module roadmap tiếp theo, âm yếu, kỹ năng yếu, bài tập sắp/đã quá hạn, từ mới theo lịch khóa học. Bài tập quá hạn và bài tập hạn < 24 giờ được ưu tiên cứng; các hoạt động khác xếp theo điểm đề xuất. | ✓ |
 | F5a | Goal survey có cấu trúc | Goal survey lưu mục tiêu học (`COMMUNICATION` / `WORK` / `TRAVEL` / `EXAM` / `GENERAL`) và kỹ năng muốn tập trung (`VOCABULARY` / `SPEAKING` / `PRONUNCIATION` / `READING` / `LISTENING` / `GRAMMAR`) dạng mã cố định; thêm `otherGoalText` cho lựa chọn "Khác". | ✓ |
 | F6 | Tiến bộ theo ngày | Ảnh chụp năng lực và thời gian học mỗi ngày; tóm tắt hôm nay học bao lâu, kỹ năng nào tăng/giảm **do kết quả học mới** (điểm không tự giảm theo thời gian), mốc tiếp theo; lịch sử để vẽ biểu đồ. | |
 | F7 | Mốc (milestones) | Streak 7/14/30 ngày, hoàn thành module/tuần/roadmap, kỹ năng vượt 60/80 điểm, số hoạt động đã làm; thông báo khi đạt mốc. | |

@@ -132,7 +132,7 @@ Thang 0–100. Dự đoán: v += q·Δt (Δt = số ngày không luyện). Cập
 | Chỗ | Giá trị | Loại | Ý nghĩa |
 |---|---|---|---|
 | `SkillMasteryModels.CONFIDENCE_HALF_ANSWERS` | 20 | C | Độ tin cậy Elo = n / (n + 20): đạt 0,5 sau 20 câu |
-| `adaptive.learner.placement-confidence` | 0,3 | C | Độ tin cậy sau bài xếp lớp (giữ từ cấu hình cũ) |
+| `adaptive.learner.placement-confidence` | 0,3 | C | Độ tin cậy sau bài xếp trình độ (giữ từ cấu hình cũ) |
 | `adaptive.learner.final-test-confidence` | 0,8 | C | Độ tin cậy sau bài cuối khóa (giữ từ cấu hình cũ) |
 | Mastery từ vựng | trung bình R × 100 | A | Suy trực tiếp từ FSRS; độ tin cậy = số từ / (số từ + 20) |
 

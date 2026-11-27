@@ -1,8 +1,8 @@
 # Quản lý khóa học theo vai trò · Kế hoạch
 
 > Mục tiêu: admin quản lý khóa học trong **một tab "Khóa học"**; giáo viên làm mọi việc giảng dạy **bên trong khóa học mình phụ trách**.
-> Liên quan: [classroom_flow.md](classroom_flow.md) (luồng lớp học cũ, cần cập nhật), [course_plan_tiers.md](course_plan_tiers.md) (gói của lớp).
-> "Lộ trình" trong tài liệu này là **lộ trình của lớp** (`SyllabusItem`: tuần, bài, chủ đề, tài liệu gắn kèm), không phải lộ trình học cá nhân của học viên.
+> Liên quan: [course_flow.md](course_flow.md) (luồng khóa học cũ, cần cập nhật), [course_plan_tiers.md](course_plan_tiers.md) (gói của khóa học).
+> "Lộ trình" trong tài liệu này là **lộ trình của khóa học** (`SyllabusItem`: tuần, bài, chủ đề, tài liệu gắn kèm), không phải lộ trình học cá nhân của học viên.
 
 ---
 
@@ -25,11 +25,11 @@
 | Thêm, sửa, xóa, bật/tắt khóa học | ✅ | — | — |
 | Chọn hoặc đổi giáo viên của khóa | ✅ | — | — |
 | Thêm, xóa học viên, đổi trạng thái | ✅ | Xem | — |
-| Lộ trình lớp (thêm, sửa, xóa bài theo tuần) | ✅ | Xem | Xem (đã có) |
+| Lộ trình khóa học (thêm, sửa, xóa bài theo tuần) | ✅ | Xem | Xem (đã có) |
 | Tài liệu (tải lên, sửa, xóa) | ✅ | Xem, tải về | Xem (đã có) |
 | Ra bài tập (thêm, sửa, xóa) | Xem *(cần chốt)* | ✅ | Làm bài (đã có) |
 | Chấm điểm, nhận xét bằng chữ hoặc giọng nói | Xem *(cần chốt)* | ✅ | Xem kết quả (đã có) |
-| Nhật ký học tập, hồ sơ học viên | ✅ | ✅ (học viên lớp mình) | — |
+| Nhật ký học tập, hồ sơ học viên | ✅ | ✅ (học viên khóa học mình) | — |
 
 API của học viên (mobile) **không đổi**.
 
@@ -41,7 +41,7 @@ API của học viên (mobile) **không đổi**.
 |---|---|---|
 | Admin | Đào tạo | **Khóa học** (bỏ "Quản lý học viên", "Quản lý tài liệu & lộ trình") |
 | Admin | Học liệu & AI, Quản trị hệ thống | Giữ nguyên |
-| Giáo viên | Lớp học của tôi | **Khóa học của tôi**, **Chấm điểm** (hàng chờ bài nộp của mọi lớp, lối tắt) |
+| Giáo viên | Khóa học của tôi | **Khóa học của tôi**, **Chấm điểm** (hàng chờ bài nộp của mọi khóa học, lối tắt) |
 | Giáo viên | Khác | Tổng quan, Thông báo, Luyện nói AI, Kho học liệu: giữ nguyên. Bỏ các tab rời: học viên, nhật ký, tài liệu, giao bài |
 
 ### 3.2 Trang danh sách `/courses`
@@ -55,7 +55,7 @@ API của học viên (mobile) **không đổi**.
 
 | Tab | Admin | Giáo viên | Tái dùng từ |
 |---|---|---|---|
-| `overview` Tổng quan | Thông tin, sửa, đổi giáo viên, bật/tắt | Thông tin (chỉ xem), số liệu nhanh của lớp | `CourseFormModal`, `CourseDetailPage` |
+| `overview` Tổng quan | Thông tin, sửa, đổi giáo viên, bật/tắt | Thông tin (chỉ xem), số liệu nhanh của khóa học | `CourseFormModal`, `CourseDetailPage` |
 | `students` Học viên | Thêm, đổi trạng thái, xóa | Xem, mở hồ sơ học viên | `StudentManagementPage`, `AddStudentModal` |
 | `syllabus` Lộ trình | Thêm, sửa, xóa bài theo tuần | Xem | `ResourceManagementPage` (tab Lộ trình), `SyllabusFormModal` |
 | `materials` Tài liệu | Tải lên, sửa, xóa | Xem, tải về | `ResourceManagementPage` (tab Tài liệu), `MaterialFormModal` |
@@ -75,7 +75,7 @@ API của học viên (mobile) **không đổi**.
 | B2 | Quyền ghi tài liệu → **chỉ admin** | `TeachingMaterialController` POST/PUT/PUT file/DELETE như B1. Xem và tải về giữ nguyên |
 | B3 | Đổi trạng thái và xóa học viên → **chỉ admin** | `TeacherCourseController` PATCH `/students/{sid}/status` và DELETE `/students/{sid}` thêm `hasRole('ADMIN')`, giống POST thêm học viên |
 | B4 | `GET /api/v1/admin/courses/{id}` 🆕 | Trang chi tiết của admin không phải mượn API của giáo viên |
-| B5 | `PATCH /api/v1/admin/courses/{id}/teacher` 🆕 *(tùy chọn)* | Đổi giáo viên mà không gửi lại cả khóa học. Một khóa vẫn chỉ có một giáo viên (`classes.teacher_id` bắt buộc) |
+| B5 | `PATCH /api/v1/admin/courses/{id}/teacher` 🆕 *(tùy chọn)* | Đổi giáo viên mà không gửi lại cả khóa học. Một khóa vẫn chỉ có một giáo viên (`courses.teacher_id` bắt buộc) |
 | B6 | Số liệu cho thẻ khóa học của giáo viên | `GET /teacher/courses` trả thêm `pendingGradingCount` và `upcomingAssignmentCount` (hoặc thêm một endpoint `/summary` riêng) |
 | B7 | Cập nhật tài liệu | `flow.md`: lộ trình và tài liệu chuyển từ luồng giáo viên sang luồng admin |
 
@@ -109,8 +109,8 @@ Giai đoạn 1 nên đi cùng giai đoạn 2 trong một lần phát hành. Nế
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| 1 | Giáo viên có được thêm tài liệu riêng cho lớp mình không (ngoài tài liệu admin tạo)? | Bản đầu: không, chỉ admin |
-| 2 | Admin có được xem bài tập và điểm của lớp không? | Có, chỉ xem, để theo dõi chất lượng |
+| 1 | Giáo viên có được thêm tài liệu riêng cho khóa học mình không (ngoài tài liệu admin tạo)? | Bản đầu: không, chỉ admin |
+| 2 | Admin có được xem bài tập và điểm của khóa học không? | Có, chỉ xem, để theo dõi chất lượng |
 | 3 | Giáo viên có được đánh dấu học viên ngừng học không? | Không, báo admin xử lý |
 | 4 | Một khóa có nhiều giáo viên không? | Không, giữ một giáo viên như hiện tại |
-| 5 | Có giữ tab "Chấm điểm" chung cho mọi lớp ở sidebar giáo viên không? | Có, làm lối tắt vào hàng chờ chấm của tất cả các lớp |
+| 5 | Có giữ tab "Chấm điểm" chung cho mọi khóa học ở sidebar giáo viên không? | Có, làm lối tắt vào hàng chờ chấm của tất cả các khóa học |

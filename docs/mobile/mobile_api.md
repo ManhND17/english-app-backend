@@ -16,7 +16,7 @@ Contract chuyên biệt:
 - Custom speaking scenarios: [../speaking/custom_scenario_mobile_guide.md](../speaking/custom_scenario_mobile_guide.md)
 - Luyện Đọc · Nghe · Ngữ pháp: [../skill_practice/skill_practice_mobile_guide.md](../skill_practice/skill_practice_mobile_guide.md)
 - Thông báo và push: [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md)
-- Lớp học (lớp, giáo trình, tài liệu, bài tập, nộp bài): [classroom_mobile_guide.md](../classroom/classroom_mobile_guide.md)
+- Khóa học (tuần học, giáo trình, tài liệu, bài tập, nộp bài): [course_mobile_guide.md](../course/course_mobile_guide.md)
 - Chat Giáo viên – Học viên Pro Max (REST + WebSocket realtime + FCM): [../chat/chat_mobile_guide.md](../chat/chat_mobile_guide.md)
 - Kiểm tra cuối khóa, báo cáo và lộ trình tiếp theo: [../final_assessment/final_assessment_mobile_guide.md](../final_assessment/final_assessment_mobile_guide.md)
 - Lịch sử lộ trình và bài kiểm tra (xem lại từng câu): [student_history_mobile_guide.md](../onboarding/student_history_mobile_guide.md)
@@ -47,7 +47,7 @@ Contract chuyên biệt:
 | Speaking session responses | Thêm `studentTurnLimit` |
 | `/skill-exercises/**` | Mới: bài luyện Đọc, Nghe, Ngữ pháp (danh sách, làm bài, nộp, lịch sử) |
 | `GET /recommendations/today` | Thêm loại mục `SKILL_EXERCISE`, route `SKILL_EXERCISE` |
-| Bài tập lớp | Thêm `moduleType` `READING`, `LISTENING`, `GRAMMAR`, tự chấm khi nộp |
+| Bài tập khóa học | Thêm `moduleType` `READING`, `LISTENING`, `GRAMMAR`, tự chấm khi nộp |
 | `GET /notifications`, push FCM | Thêm `target` (nơi mở khi chạm), loại `ANNOUNCEMENT`; xem mục 7 |
 
 ## 3. Study time và roadmap history

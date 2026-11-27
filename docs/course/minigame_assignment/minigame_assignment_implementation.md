@@ -73,7 +73,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | ✏️ `…/controller/StudentGamificationController.java` | Xoá `GET /minigame-results`, `GET /minigame-results/{id}` |
 | ✏️ `…/service/gamification/GameficationService.java` | Xoá `procesGameSubmit`, `processMinigameSubmit`, `updateVocabularyProgressFromMinigame`, `getMinigameResults`, `getMinigameResult` |
 | 🗑️ `MinigameSubmitRequest`, `MinigameSubmitResponse`, `MinigameResultDetailResponse`, `MinigameResult`, `MinigameResultRepository` | Xoá |
-| ✏️ `…/service/classroom/AssignmentReferenceService.java` | `describeResult(VOCABULARY)`: bỏ `gameType`. (`validateResult` để Phase 4) |
+| ✏️ `…/service/course/AssignmentReferenceService.java` | `describeResult(VOCABULARY)`: bỏ `gameType`. (`validateResult` để Phase 4) |
 
 **Test**
 - 🆕 `MinigameQuestionsTest` (gồm cả chấm: hoa thường, khoảng trắng, dấu nháy): đủ 4 câu đúng thứ tự; đáp án đúng nằm trong lựa chọn; nhiễu không trùng nghĩa; Điền vào câu khoét đúng dạng biến đổi (*travelled*); từ thiếu audio/câu ví dụ → `8016`; topic thiếu nhiễu thì lấy theo CEFR.
@@ -96,7 +96,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 | ✏️ `MinigameRoundRepository` | `summarizeWords(studentId, topicId, cutoff)` → projection `WordRoundSummary(vocabularyId, completedAfterCutoff, lastCompletedAt, openRounds)` (TK 7.2); `findLatestCompletedScores(studentId, vocabularyIds)`; lịch sử phân trang theo `vocabularyId`/`topicId` |
 | ✏️ `VocabularyRepository` | `findPublishedByTopic(topicId)`, `findByIdInAndStatus(ids, status)` |
 | 🆕 `…/service/gamification/TopicProgressService.java` | `status(row, hasCutoff)` (hàm thuần); `buildWordList(studentId, topic, words, cutoff)` → `WordListResponse` (sắp xếp, `summary`, `nextVocabularyId`) |
-| ✏️ `AssignmentRepository` | `findOpenVocabularyAssignmentsForTopic(studentId, topicId)` (bài của lớp học viên đang `ACTIVE`, chưa được chấm) |
+| ✏️ `AssignmentRepository` | `findOpenVocabularyAssignmentsForTopic(studentId, topicId)` (bài của khóa học mà học viên đang `ACTIVE`, chưa được chấm) |
 | ✏️ `…/controller/MiniGameController.java` (base path `/api/v1/vocabularies`) | `GET /api/v1/vocabularies/topics/{topicId}/words`, `GET /api/v1/vocabularies/topics/{topicId}/history`; `GET /api/v1/vocabularies/minigames/rounds?vocabularyId=&topicId=` |
 | 🆕 DTO | `WordListResponse` (`Item` lồng bên trong), `ActiveAssignmentResponse`, `TopicHistoryResponse`, `WrongWordResponse` |
 
@@ -120,13 +120,13 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
 |---|---|
 | 🆕 `db/V84__vocabulary_assignment_word_list.sql` | TK mục 2 (chốt từ cho mọi bài `VOCABULARY` hiện có) |
 | 🆕 `db/V85__assignment_submission_snapshot.sql` | Cột `result_snapshot` |
-| ✏️ `…/entity/classroom/Assignment.java` | `List<Long> vocabularyIds` (`@JdbcTypeCode(SqlTypes.JSON)`), `LocalDateTime contentUpdatedAt` |
-| ✏️ `…/entity/classroom/AssignmentSubmission.java` | `JsonNode resultSnapshot` |
-| 🆕 `…/service/classroom/VocabularyAssignmentService.java` | `fixWords(assignment)` (chỉ từ chơi được, < 4 → `TOPIC_NOT_PLAYABLE`); `studentProgress(studentId, courseId, assignmentId)` (dùng `TopicProgressService.wordList`, `cutoff = contentUpdatedAt`); `teacherProgress(...)` (một query `summarizeWords` cho cả lớp); `snapshot(assignment, studentId, submittedAt)` → kiểm tra `available`, đủ từ, tạo snapshot (TK 7.3) |
+| ✏️ `…/entity/course/Assignment.java` | `List<Long> vocabularyIds` (`@JdbcTypeCode(SqlTypes.JSON)`), `LocalDateTime contentUpdatedAt` |
+| ✏️ `…/entity/course/AssignmentSubmission.java` | `JsonNode resultSnapshot` |
+| 🆕 `…/service/course/VocabularyAssignmentService.java` | `fixWords(assignment)` (chỉ từ chơi được, < 4 → `TOPIC_NOT_PLAYABLE`); `studentProgress(studentId, courseId, assignmentId)` (dùng `TopicProgressService.wordList`, `cutoff = contentUpdatedAt`); `teacherProgress(...)` (một query `summarizeWords` cho cả khóa học); `snapshot(assignment, studentId, submittedAt)` → kiểm tra `available`, đủ từ, tạo snapshot (TK 7.3) |
 | ✏️ `MinigameRoundRepository` | `summarizeWords` nhận danh sách học viên; `findCompletedAfter` (lượt hoàn thành sau mốc, mới nhất trước — cho snapshot) |
-| ✏️ `…/service/classroom/AssignmentService.java` | `create`: bài `VOCABULARY` → `validateTarget` + `fixWords`, đặt `contentUpdatedAt = now`; `update`: đổi `refId` (khi chưa có bài nộp) → chốt lại và đặt lại `contentUpdatedAt`; `AssignmentResponse.wordCount` |
-| ✏️ `…/service/classroom/AssignmentReferenceService.java` | `validateResult`: bài `VOCABULARY` không nhận kết quả đơn; `describeResult(submission)`: có `resultSnapshot` thì trả `vocabularySnapshot`, không thì đọc lượt cũ |
-| ✏️ `…/service/classroom/AssignmentSubmissionService.java` | `submitAssignment`: bài `VOCABULARY` gọi `VocabularyAssignmentService.submit` (giữ khoá `assignments FOR UPDATE`, thông báo giáo viên); `resultRefId = null` |
+| ✏️ `…/service/course/AssignmentService.java` | `create`: bài `VOCABULARY` → `validateTarget` + `fixWords`, đặt `contentUpdatedAt = now`; `update`: đổi `refId` (khi chưa có bài nộp) → chốt lại và đặt lại `contentUpdatedAt`; `AssignmentResponse.wordCount` |
+| ✏️ `…/service/course/AssignmentReferenceService.java` | `validateResult`: bài `VOCABULARY` không nhận kết quả đơn; `describeResult(submission)`: có `resultSnapshot` thì trả `vocabularySnapshot`, không thì đọc lượt cũ |
+| ✏️ `…/service/course/AssignmentSubmissionService.java` | `submitAssignment`: bài `VOCABULARY` gọi `VocabularyAssignmentService.submit` (giữ khoá `assignments FOR UPDATE`, thông báo giáo viên); `resultRefId = null` |
 | ✏️ `…/controller/StudentAssignmentController.java` | `GET /{assignmentId}/vocabulary-progress` |
 | ✏️ `…/controller/TeacherAssignmentController.java` | `GET /{assignmentId}/vocabulary-progress` |
 | ✏️ `…/service/gamification/TopicProgressService` + `MiniGameController` | Bổ sung `activeAssignments` (để trống ở Phase 3) |
@@ -193,7 +193,7 @@ Tạm thời trong Phase 1, `MinigameRoundService` cũ phải biên dịch đư�
    - Backup database.
    - Merge `manh-dev` vào `main`, deploy backend.
    - Phát hành app mobile mới ngay sau đó; thông báo học viên cập nhật app (app cũ báo lỗi khi chơi mini-game).
-5. **Sau phát hành:** cập nhật [classroom_flow.md](../classroom_flow.md) (API đang chạy), đổi các mục **[Mới]** trong NV thành **[Đã có]**.
+5. **Sau phát hành:** cập nhật [course_flow.md](../course_flow.md) (API đang chạy), đổi các mục **[Mới]** trong NV thành **[Đã có]**.
 
 **Hoàn thành khi:** học viên trên app mới chơi và nộp bài được; không còn request nào tới API đã xoá trong log sau vài ngày.
 

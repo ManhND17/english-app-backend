@@ -82,14 +82,14 @@ màn hình của mình (giống `navigation.route` của Kế hoạch hôm nay).
 | `route` | Tham số | Gửi khi | Mobile mở |
 |---|---|---|---|
 | `ASSIGNMENT` | `courseId`, `assignmentId` | Bài tập mới; bài đổi hạn nộp hoặc nội dung; bài sắp hết hạn | Chi tiết bài tập |
-| `MATERIAL` | `courseId`, `materialId` | Lớp có tài liệu mới | Tài liệu của lớp |
-| `COURSE` | `courseId` | Được thêm / duyệt vào lớp (học viên); lớp có học viên mới (giáo viên web) | Màn lớp học |
-| `AVAILABLE_COURSES` | `courseId` | Yêu cầu vào lớp bị từ chối hoặc tự động hủy | Danh sách lớp phù hợp / yêu cầu tham gia |
+| `MATERIAL` | `courseId`, `materialId` | Khóa học có tài liệu mới | Tài liệu của khóa học |
+| `COURSE` | `courseId` | Được thêm / duyệt vào khóa học (học viên); khóa học có học viên mới (giáo viên web) | Màn khóa học |
+| `AVAILABLE_COURSES` | `courseId` | Yêu cầu vào khóa học bị từ chối hoặc tự động hủy | Danh sách khóa học phù hợp / yêu cầu tham gia |
 | `ROADMAP` | – | Lộ trình đã tạo xong | Màn lộ trình |
 | `FINAL_TEST` | – | Hoàn thành lộ trình; nhắc 1 lần sau 3 ngày nếu chưa làm bài cuối khóa | Gọi `GET /final-test/eligibility`, mở màn bài kiểm tra cuối khóa (hoặc báo cáo nếu đã làm) |
 | `FINAL_REPORT` | `assessmentId` | Báo cáo cuối khóa đã có nhận xét (`READY`) | Màn báo cáo cuối khóa (`GET /final-test/reports/{assessmentId}`) |
 | `TODAY_PLAN` | – | Nhắc giữ chuỗi học | Kế hoạch hôm nay |
-| `SUBSCRIPTION` | – | Thanh toán thành công / gói kích hoạt; tạm rời lớp vì gói hết hạn | Màn gói cước |
+| `SUBSCRIPTION` | – | Thanh toán thành công / gói kích hoạt; tạm rời khóa học vì gói hết hạn | Màn gói cước |
 | `SUBMISSION`, `SKILL_EXERCISE_MANAGEMENT`, `ENROLLMENT_REQUESTS`, `COURSE_SUGGESTIONS` | – | Chỉ gửi cho giáo viên / quản trị viên (web) | Không dùng |
 
 Quy tắc:
@@ -97,7 +97,7 @@ Quy tắc:
 - `target` là `null`, hoặc `route` app chưa biết: hiển thị thông báo, **không** điều hướng, không crash. Backend sẽ
   thêm `route` mới theo đúng cấu trúc này.
 - Id là số (`long`). Tham số thiếu thì coi như `route` không mở được.
-- Nội dung đích có thể đã bị xóa (bài tập bị xóa, học viên rời lớp…): màn đích xử lý `404` như bình thường.
+- Nội dung đích có thể đã bị xóa (bài tập bị xóa, học viên rời khóa học…): màn đích xử lý `404` như bình thường.
 
 ## 5. Loại thông báo
 
@@ -106,10 +106,10 @@ Quy tắc:
 | `ASSIGNMENT` | Giáo viên giao bài mới; bài tập đổi hạn nộp hoặc nội dung (chỉ học viên chưa nộp) |
 | `ASSIGNMENT_DUE` | Bài chưa nộp sắp hết hạn (tự động); giáo viên bấm nhắc nộp bài |
 | `GRADE` | Giáo viên chấm hoặc chấm lại bài (lưu lại mà không đổi điểm / nhận xét thì không gửi) |
-| `NEW_MATERIAL` | Lớp có tài liệu mới |
+| `NEW_MATERIAL` | Khóa học có tài liệu mới |
 | `STREAK_REMINDER` | Sắp mất chuỗi học (tự động) |
 | `ANNOUNCEMENT` | Giáo viên / Admin gửi thông báo về sự kiện, lịch học… |
-| `SYSTEM` | Lời chào; lộ trình đã sẵn sàng; được thêm vào lớp; thanh toán / kích hoạt gói; tạm rời lớp vì gói; mốc chuỗi 7/14/30 ngày, hoàn thành tuần / lộ trình |
+| `SYSTEM` | Lời chào; lộ trình đã sẵn sàng; được thêm vào khóa học; thanh toán / kích hoạt gói; tạm rời khóa học vì gói; mốc chuỗi 7/14/30 ngày, hoàn thành tuần / lộ trình |
 
 `TEACHER_COMMENT` có trong danh sách loại nhưng hiện không gửi. Gặp `type` chưa biết: hiển thị như thông báo chung.
 
@@ -122,7 +122,7 @@ Quy tắc:
 | Nhắc giữ chuỗi | 20:00 mỗi ngày: chuỗi từ 3 ngày, hôm qua có học, hôm nay chưa học gì | Tối đa một lần mỗi ngày |
 | Lộ trình đã sẵn sàng | Khi tạo lộ trình chạy nền xong | Một lần cho mỗi phiên bản lộ trình |
 
-Học viên có gói không còn bao gồm lớp không nhận thông báo của lớp đó (bài mới, tài liệu, nhắc hạn).
+Học viên có gói không còn bao gồm khóa học không nhận thông báo của khóa học đó (bài mới, tài liệu, nhắc hạn).
 
 ## 7. Push FCM
 

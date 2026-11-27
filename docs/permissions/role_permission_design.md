@@ -3,9 +3,9 @@
 > **Tài liệu đặc tả kỹ thuật Backend (Database + Security Architecture + API + Access Matrix)**
 > **Ngày cập nhật:** 07/11/2026 | **Phiên bản:** 2.0 (Chuẩn hóa toàn diện ma trận CRUD & Phê duyệt)
 > **Tài liệu liên quan mật thiết:**
-> - [weekly_course_design.md](../classroom/weekly_course/weekly_course_design.md): Quản lý khóa học theo tuần, lộ trình học, bài tập, chấm điểm, gia hạn và nhận xét định kỳ.
-> - [course_management_plan.md](../classroom/course_management_plan.md): Tái cấu trúc trang quản trị khóa học cho Admin và Giáo viên.
-> - [teacher_student_chat_design.md](../chat/teacher_student_chat_design.md): Hệ thống chat và hỗ trợ giữa giáo viên và học viên lớp Pro Max.
+> - [weekly_course_design.md](../course/weekly_course/weekly_course_design.md): Quản lý khóa học theo tuần, lộ trình học, bài tập, chấm điểm, gia hạn và nhận xét định kỳ.
+> - [course_management_plan.md](../course/course_management_plan.md): Tái cấu trúc trang quản trị khóa học cho Admin và Giáo viên.
+> - [teacher_student_chat_design.md](../chat/teacher_student_chat_design.md): Hệ thống chat và hỗ trợ giữa giáo viên và học viên khóa học Pro Max.
 
 ---
 
@@ -22,11 +22,11 @@ Hệ thống English App áp dụng mô hình phân quyền kết hợp 3 tầng
           │ Luôn có mọi quyền             ▼
           │ (Wildcard '*')       ┌───────────────────────────────────────┐
           │                      │  TẦNG 2: QUYỀN CHỨC NĂNG (PERMISSION) │
-          │                      │  - Quyền mặc định dạy lớp của mình    │
+          │                      │  - Quyền mặc định dạy khóa học của mình    │
           │                      │  - Quyền soạn kho khóa học (mặc định) │
           │                      │  - Quyền biên soạn kho hệ thống (gán) │
           │                      │  - Quyền kiểm duyệt & xuất bản (gán)  │
-          │                      │  - Quyền lập kế hoạch mọi lớp (gán)   │
+          │                      │  - Quyền lập kế hoạch mọi khóa học (gán)   │
           │                      └──────────────────┬────────────────────┘
           │                                         │
           ▼                                         ▼
@@ -36,20 +36,20 @@ Hệ thống English App áp dụng mô hình phân quyền kết hợp 3 tầng
 │  - Chủ sở hữu: created_by == current_user (chỉ sửa nháp của mình)      │
 │  - Trạng thái: DRAFT ──▶ PENDING_REVIEW ──▶ PUBLISHED / REJECTED       │
 │  - Khóa dữ liệu: Đã dùng trong bài tập/lộ trình thì cấm sửa/đổi kho    │
-│  - Khóa học: Lớp kết thúc (ENDED) chỉ xem (Alumni Viewer)              │
+│  - Khóa học: Khóa học kết thúc (ENDED) chỉ xem (Alumni Viewer)              │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 1.1 Nguyên tắc cốt lõi
 1. **Giữ cố định 3 Vai trò hệ thống (`Role`):** `ADMIN`, `TEACHER`, `STUDENT`. Tuyệt đối không thêm role cố định mới ở bảng người dùng (như `CONTENT_CREATOR`, `REVIEWER`, `ACADEMIC_HEAD`) nhằm bảo toàn toàn bộ logic xác thực hiện tại, tránh làm xáo trộn hơn 70 vị trí kiểm tra `hasRole(...)`, router của frontend và navigation của app mobile.
 2. **Admin luôn có toàn quyền tuyệt đối (`*`):** Admin sở hữu quyền hạn tối cao trên toàn hệ thống mà không cần gán quyền lẻ và không thể bị tước quyền.
-3. **Giáo viên có sẵn "Quyền tự nhiên" giảng dạy lớp mình phụ trách:** Khi được gán làm giáo viên phụ trách một lớp học (`classes.teacher_id = user_id`), giáo viên mặc định có toàn quyền thao tác nghiệp vụ trong phạm vi lớp đó: lập lộ trình tuần, thêm hoạt động, xuất bản tuần để sinh bài tập, xem bài nộp, cho lại điểm (`override score`), phê duyệt gia hạn nộp bài, và viết nhận xét định kỳ.
+3. **Giáo viên có sẵn "Quyền tự nhiên" giảng dạy khóa học mình phụ trách:** Khi được gán làm giáo viên phụ trách một khóa học (`courses.teacher_id = user_id`), giáo viên mặc định có toàn quyền thao tác nghiệp vụ trong phạm vi khóa học đó: lập lộ trình tuần, thêm hoạt động, xuất bản tuần để sinh bài tập, xem bài nộp, cho lại điểm (`override score`), phê duyệt gia hạn nộp bài, và viết nhận xét định kỳ.
 4. **Phân biệt triệt để Hai Kho Học Liệu (`content_scope`):**
    - **Kho Hệ Thống (`SYSTEM`):** Dùng chung cho toàn nền tảng (học viên tự học, minigame, kiểm tra đầu vào, lộ trình cá nhân). Đòi hỏi tính chuẩn hóa cao nên bắt buộc phải trải qua quy trình kiểm duyệt nội dung nghiêm ngặt (`review_status`: `DRAFT` ➔ `PENDING_REVIEW` ➔ `PUBLISHED`). Giáo viên muốn soạn kho này phải được Admin cấp quyền chức năng tương ứng.
-   - **Kho Khóa Học (`COURSE`):** Dùng phục vụ giảng dạy trong các lớp học/khóa học (thông qua hoạt động tuần và bài tập). Giáo viên mặc định có quyền soạn kho này (`COURSE_CONTENT`) và nội dung khi tạo không cần qua hàng chờ duyệt của hệ thống (lưu là có thể giao ngay vào bài tập của lớp).
+   - **Kho Khóa Học (`COURSE`):** Dùng phục vụ giảng dạy trong các khóa học (thông qua hoạt động tuần và bài tập). Giáo viên mặc định có quyền soạn kho này (`COURSE_CONTENT`) và nội dung khi tạo không cần qua hàng chờ duyệt của hệ thống (lưu là có thể giao ngay vào bài tập của khóa học).
 5. **Học viên không có quyền chi tiết RBAC:** Quyền lợi học tập của học viên phụ thuộc vào:
    - Gói dịch vụ đã đăng ký (`FREE`/`BASIC`, `PREMIUM`, `PRO_MAX`).
-   - Lớp học đang tham gia hợp lệ (`class_students` trạng thái `ACTIVE`).
+   - Khóa học đang tham gia hợp lệ (`course_students` trạng thái `ACTIVE`).
    - Quyền cựu học viên (`Alumni Viewer`): khi khóa học kết thúc (`ENDED`), học viên vẫn giữ quyền xem lại toàn bộ bài giảng, học liệu kho khóa học đã giao, bài đã làm và nhận xét mà không phụ thuộc vào trạng thái gói tài khoản còn hạn hay không.
 6. **Thay đổi quyền có hiệu lực tức thì (Zero-delay Revocation):** Khi Admin thay đổi nhóm quyền, quyền lẻ hoặc vô hiệu hóa quyền của giáo viên, hệ thống lập tức tăng `users.token_version`. `ActiveAccountFilter` tại backend sẽ từ chối access token cũ ở ngay request tiếp theo, buộc client phải refresh token để nhận bộ quyền mới.
 
@@ -71,14 +71,14 @@ Mã quyền được định nghĩa dưới dạng Java enum `Permission` trong 
 | `CONTENT_PUBLISH` | Kiểm duyệt & Xuất bản | **Quyền Kiểm duyệt viên:** Xem hàng chờ duyệt (`PENDING_REVIEW`), Phê duyệt xuất bản (`PUBLISH`), Từ chối trả lại kèm lý do (`REJECT`), và sửa trực tiếp nội dung kho hệ thống do người khác tạo. | Toàn bộ endpoint duyệt và xuất bản học liệu hệ thống |
 | `COURSE_CONTENT` | Học liệu kho khóa học | Tạo, sửa, xóa học liệu trong **kho khóa học** (`COURSE`) gồm từ vựng, ngữ pháp, bài luyện tập, kịch bản nói. Chỉ sửa/xóa mục do chính mình tạo (`created_by`). Mặc định cấp cho mọi Giáo viên (có thể bị tắt qua `users.course_content_disabled`). | Các endpoint tạo/sửa học liệu với `contentScope = COURSE` |
 | `COURSE_CONTENT_ADMIN` | Quản trị kho khóa học | **Quyền Quản lý kho khóa học:** Xem, sửa, cập nhật, xóa **toàn bộ** học liệu trong kho khóa học (`COURSE`) bất kể ai là người tạo ban đầu. | Endpoint quản lý kho khóa học nâng cao |
-| `COURSE_PLAN_ANY` | Kế hoạch đào tạo | **Quyền Trưởng bộ môn:** Soạn thảo, chỉnh sửa lộ trình tuần (`course_weeks`), hoạt động ngày (`course_week_activities`) và xuất bản tuần cho **bất kỳ lớp học nào** trong hệ thống, không bị giới hạn chỉ ở lớp mình phụ trách. | `CourseWeekController`, `CourseActivityController` |
+| `COURSE_PLAN_ANY` | Kế hoạch đào tạo | **Quyền Trưởng bộ môn:** Soạn thảo, chỉnh sửa lộ trình tuần (`course_weeks`), hoạt động ngày (`course_week_activities`) và xuất bản tuần cho **bất kỳ khóa học nào** trong hệ thống, không bị giới hạn chỉ ở khóa học mình phụ trách. | `CourseWeekController`, `CourseActivityController` |
 
 > **Quyền tự nhiên của Giáo viên (không cần lưu trong DB):**
-> - Xem danh sách lớp mình dạy (`classes.teacher_id = me`).
-> - Soạn lộ trình tuần, thêm hoạt động và xuất bản tuần cho lớp mình dạy.
-> - Xem bài nộp của học viên trong lớp, cho lại điểm (`override score`), nhận xét văn bản & audio.
-> - Duyệt hoặc chủ động gia hạn nộp bài cho học viên lớp mình (`assignment_extensions`).
-> - Viết, yêu cầu AI soạn nháp và xuất bản nhận xét định kỳ (tuần, 4 tuần, cuối khóa) cho học viên lớp mình.
+> - Xem danh sách khóa học mình dạy (`courses.teacher_id = me`).
+> - Soạn lộ trình tuần, thêm hoạt động và xuất bản tuần cho khóa học mình dạy.
+> - Xem bài nộp của học viên trong khóa học, cho lại điểm (`override score`), nhận xét văn bản & audio.
+> - Duyệt hoặc chủ động gia hạn nộp bài cho học viên khóa học mình (`assignment_extensions`).
+> - Viết, yêu cầu AI soạn nháp và xuất bản nhận xét định kỳ (tuần, 4 tuần, cuối khóa) cho học viên khóa học mình.
 
 ---
 
@@ -91,8 +91,8 @@ Hệ thống seed sẵn 6 nhóm quyền chuẩn nhằm giúp Admin phân công c
 | `CONTENT_CREATOR_SYSTEM` <br>*(Tổ Biên soạn Học liệu Hệ thống)* | `CONTENT_VOCAB`<br>`CONTENT_EXERCISE`<br>`CONTENT_SPEAKING`<br>`CONTENT_IPA` | Dành cho giáo viên chuyên trách nghiên cứu phát triển nội dung tự học, bài tập kỹ năng và phát âm chung cho toàn bộ ứng dụng. |
 | `ASSESSMENT_COMMITTEE` <br>*(Hội đồng Khảo thí & Đề thi)* | `ASSESSMENT_AUTHOR` | Dành cho giáo viên chuyên xây dựng ngân hàng câu hỏi phân loại đầu vào và đề thi chuẩn hóa cuối khóa. |
 | `CONTENT_REVIEW_BOARD` <br>*(Ban Kiểm duyệt & Xuất bản)* | `CONTENT_PUBLISH` | Dành cho các chuyên gia học thuật, giáo viên cao cấp chịu trách nhiệm thẩm định chất lượng, duyệt hoặc từ chối bài soạn trước khi công khai. |
-| `COURSE_CONTENT_MANAGER` <br>*(Quản trị Kho Khóa học)* | `COURSE_CONTENT_ADMIN` | Dành cho người điều phối học liệu nội bộ của các lớp học, có quyền dọn dẹp, chỉnh sửa toàn bộ kho bài giảng chung giữa các lớp. |
-| `ACADEMIC_HEAD` <br>*(Trưởng Bộ môn / Điều phối Đào tạo)* | `COURSE_PLAN_ANY`<br>`COURSE_CONTENT_ADMIN`<br>`CONTENT_PUBLISH` | Dành cho Trưởng bộ môn hoặc Trưởng khoa đào tạo: được duyệt lộ trình và can thiệp kế hoạch học tập của mọi lớp, duyệt nội dung và quản lý kho học liệu. |
+| `COURSE_CONTENT_MANAGER` <br>*(Quản trị Kho Khóa học)* | `COURSE_CONTENT_ADMIN` | Dành cho người điều phối học liệu nội bộ của các khóa học, có quyền dọn dẹp, chỉnh sửa toàn bộ kho bài giảng chung giữa các khóa học. |
+| `ACADEMIC_HEAD` <br>*(Trưởng Bộ môn / Điều phối Đào tạo)* | `COURSE_PLAN_ANY`<br>`COURSE_CONTENT_ADMIN`<br>`CONTENT_PUBLISH` | Dành cho Trưởng bộ môn hoặc Trưởng khoa đào tạo: được duyệt lộ trình và can thiệp kế hoạch học tập của mọi khóa học, duyệt nội dung và quản lý kho học liệu. |
 | `FULL_CONTENT_SPECIALIST` <br>*(Chuyên viên Học thuật Toàn diện)* | `CONTENT_VOCAB`<br>`CONTENT_EXERCISE`<br>`CONTENT_SPEAKING`<br>`CONTENT_IPA`<br>`ASSESSMENT_AUTHOR`<br>`CONTENT_PUBLISH`<br>`COURSE_CONTENT_ADMIN`<br>`COURSE_PLAN_ANY` | Dành cho Phó giám đốc học thuật hoặc nhân sự chuyên trách quản trị toàn bộ nội dung giáo dục. |
 
 ---
@@ -109,9 +109,9 @@ Bảng dưới đây quy định chi tiết từng hành động nghiệp vụ (
 | 1.1 | | **Create** (Tạo mới) | `SYSTEM` | `ADMIN` hoặc có `CONTENT_VOCAB` | Tạo ở trạng thái `DRAFT`, gán `created_by = current_user`. |
 | 1.2 | | **Create** (Tạo mới) | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT` | Tạo ở trạng thái `PUBLISHED`, gán `created_by = current_user`. Không cần duyệt. |
 | 1.3 | | **Read** (Xem danh sách/chi tiết) | `SYSTEM` | Tất cả mọi người (kể cả Guest/Student) | Học viên/Guest chỉ thấy mục `PUBLISHED`. Tác giả thấy bản `DRAFT`/`REJECTED` của mình. Admin & người có `CONTENT_PUBLISH` thấy thêm `PENDING_REVIEW`. |
-| 1.4 | | **Read** (Xem trong lớp) | `COURSE` | Giáo viên & Học viên được giao | Học viên chỉ xem được khi mục đó đã được đưa vào bài tập của lớp mà học viên đang học (`requireAssigned`). Trả `404` nếu mở trực tiếp không qua bài tập. |
+| 1.4 | | **Read** (Xem trong khóa học) | `COURSE` | Giáo viên & Học viên được giao | Học viên chỉ xem được khi mục đó đã được đưa vào bài tập của khóa học mà học viên đang học (`requireAssigned`). Trả `404` nếu mở trực tiếp không qua bài tập. |
 | 1.5 | | **Update** (Chỉnh sửa) | `SYSTEM` | `ADMIN` hoặc có `CONTENT_PUBLISH`<br>---<br>Tác giả có `CONTENT_VOCAB` | - Admin / `CONTENT_PUBLISH`: Sửa được mọi mục bất kể ai tạo.<br>- Tác giả: **Chỉ sửa được mục do mình tạo** (`created_by == me`) khi ở trạng thái `DRAFT` hoặc `REJECTED`. Nếu mục đã `PUBLISHED`, tác giả sửa sẽ tạo bản chỉnh sửa chuyển về `PENDING_REVIEW`. |
-| 1.6 | | **Update** (Chỉnh sửa) | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT_ADMIN`<br>---<br>Tác giả có `COURSE_CONTENT` | - Admin / `COURSE_CONTENT_ADMIN`: Sửa được mọi mục.<br>- Tác giả: Chỉ sửa được mục do mình tạo (`created_by == me`).<br>- **Ràng buộc:** Nếu từ vựng/chủ đề đã có bài nộp trong bài tập của lớp thì cấm sửa các trường cốt lõi làm sai lệch kết quả chấm. |
+| 1.6 | | **Update** (Chỉnh sửa) | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT_ADMIN`<br>---<br>Tác giả có `COURSE_CONTENT` | - Admin / `COURSE_CONTENT_ADMIN`: Sửa được mọi mục.<br>- Tác giả: Chỉ sửa được mục do mình tạo (`created_by == me`).<br>- **Ràng buộc:** Nếu từ vựng/chủ đề đã có bài nộp trong bài tập của khóa học thì cấm sửa các trường cốt lõi làm sai lệch kết quả chấm. |
 | 1.7 | | **Delete** (Xóa) | `SYSTEM` | `ADMIN` hoặc có `CONTENT_PUBLISH`<br>---<br>Tác giả có `CONTENT_VOCAB` | Tác giả chỉ xóa được bản nháp của mình (`DRAFT`/`REJECTED`). Không được xóa mục đã xuất bản đang được dùng trong hệ thống. |
 | 1.8 | | **Delete** (Xóa) | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT_ADMIN`<br>---<br>Tác giả có `COURSE_CONTENT` | Chỉ xóa được khi mục **chưa từng được gán vào bất kỳ bài tập nào** (`assignments`). |
 | 1.9 | | **Submit Review** (Gửi duyệt) | `SYSTEM` | Tác giả có `CONTENT_VOCAB` | Chuyển trạng thái từ `DRAFT`/`REJECTED` sang `PENDING_REVIEW`. |
@@ -121,48 +121,48 @@ Bảng dưới đây quy định chi tiết từng hành động nghiệp vụ (
 | 2.1 | | **Create** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_EXERCISE` | Trạng thái ban đầu `DRAFT`, gán `created_by = current_user`. |
 | 2.2 | | **Create** | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT` | Trạng thái `PUBLISHED` (kho khóa học), gán `created_by = current_user`. |
 | 2.3 | | **Read** | `SYSTEM` / `COURSE` | Tương tự mục 1.3 và 1.4 | Tuân thủ nghiêm ngặt điều kiện trạng thái và quyền truy cập bài tập. |
-| 2.4 | | **Update** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_PUBLISH`<br>---<br>Tác giả có `CONTENT_EXERCISE` | Tác giả chỉ sửa được bài nháp của mình. Nếu bài tập đã được gắn vào lộ trình của lớp và có bài nộp thì cấm sửa (`9402 WEEK_ACTIVITY_LOCKED`). |
+| 2.4 | | **Update** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_PUBLISH`<br>---<br>Tác giả có `CONTENT_EXERCISE` | Tác giả chỉ sửa được bài nháp của mình. Nếu bài tập đã được gắn vào lộ trình của khóa học và có bài nộp thì cấm sửa (`9402 WEEK_ACTIVITY_LOCKED`). |
 | 2.5 | | **Update** | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT_ADMIN`<br>---<br>Tác giả có `COURSE_CONTENT` | Chỉ sửa được bài do mình tạo. Nếu đã có học viên nộp bài thì khóa không cho đổi đáp án hoặc câu hỏi cốt lõi. |
 | 2.6 | | **Delete** | `SYSTEM` / `COURSE` | Tương tự mục 1.7 và 1.8 | Không xóa được bài tập đã phát sinh kết quả làm bài của học viên. |
 | 2.7 | | **Approve / Reject** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_PUBLISH` | Thao tác trên hàng chờ duyệt bài tập kỹ năng và điểm ngữ pháp. |
 | **3** | **Kịch bản Luyện nói AI** (`speaking_scenarios`) |
 | 3.1 | | **Create / Update / Delete** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_SPEAKING` | Biên soạn kịch bản hội thoại AI dùng chung, avatar AI, prompt bối cảnh. Chủ sở hữu sửa nháp của mình. |
 | 3.2 | | **Approve / Reject** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_PUBLISH` | Duyệt kịch bản hội thoại AI đưa vào danh mục luyện nói công khai. |
-| 3.3 | | **Create / Update / Delete** | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT` | Soạn kịch bản nói riêng cho khóa học (luyện phỏng vấn, thuyết trình theo chủ đề lớp). |
+| 3.3 | | **Create / Update / Delete** | `COURSE` | `ADMIN` hoặc có `COURSE_CONTENT` | Soạn kịch bản nói riêng cho khóa học (luyện phỏng vấn, thuyết trình theo chủ đề khóa học). |
 | **4** | **Phát âm & Bảng âm IPA** (`ipa_example_words`) |
 | 4.1 | | **Create / Update / Delete** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_IPA` | Biên soạn từ ví dụ phát âm, âm vị IPA, audio mẫu. Chủ sở hữu sửa nháp của mình. |
 | 4.2 | | **Approve / Reject** | `SYSTEM` | `ADMIN` hoặc có `CONTENT_PUBLISH` | Duyệt từ phát âm vào thư viện chuẩn IPA của hệ thống. |
 | **5** | **Khảo thí & Đề thi** (`placement_questions`, `final_assessment`) |
 | 5.1 | | **Create / Update / Delete** | Toàn hệ thống | `ADMIN` hoặc có `ASSESSMENT_AUTHOR` | Soạn câu hỏi phân loại đầu vào, bộ đề kiểm tra cuối khóa, cấu hình thang điểm và tiêu chí đánh giá. |
 | 5.2 | | **Publish / Activate** | Toàn hệ thống | `ADMIN` hoặc có `CONTENT_PUBLISH` | Kích hoạt bộ đề thi chính thức cho học viên làm bài. |
-| **6** | **Quản trị Khóa học & Lớp học** (`classes`) |
-| 6.1 | | **Create / Update / Delete** | Toàn hệ thống | `ADMIN` | Tạo lớp, cấu hình `required_plan` (`PREMIUM`/`PRO_MAX`), cấu hình sĩ số tối đa `max_students`, ngày mở/đóng đăng ký. |
-| 6.2 | | **Change Status** (Đổi trạng thái) | Toàn hệ thống | `ADMIN` (hoặc chuyển tự động theo lịch) | Chuyển trạng thái lớp: `DRAFT` ➔ `ENROLLING` ➔ `IN_PROGRESS` ➔ `ENDED`. |
-| 6.3 | | **Assign Teacher** (Phân công GV) | Toàn hệ thống | `ADMIN` | Phân công hoặc thay đổi giáo viên phụ trách (`classes.teacher_id`). |
-| 6.4 | | **Read** (Xem thông tin lớp) | Toàn hệ thống | `ADMIN` / Giáo viên phụ trách / Học viên trong lớp | - Admin: Xem mọi lớp.<br>- Giáo viên: Xem các lớp mình được phân công.<br>- Học viên: Xem các lớp mình đang tham gia hoặc lớp đang mở đăng ký phù hợp với trình độ. |
-| **7** | **Duyệt Ghi danh vào Lớp** (`enrollment_requests`) |
-| 7.1 | | **Create Request** (Xin vào lớp) | Lớp học | Học viên có gói phù hợp (`PREMIUM`/`PRO_MAX`) | Học viên gửi yêu cầu vào lớp phù hợp với CEFR và gói dịch vụ. Chỉ được có 1 yêu cầu `PENDING` cho 1 lớp. |
-| 7.2 | | **Cancel Request** (Hủy yêu cầu) | Lớp học | Chính học viên đó | Hủy yêu cầu đang ở trạng thái `PENDING`. |
-| 7.3 | | **Approve / Reject Request** | Toàn hệ thống | `ADMIN` | Admin duyệt yêu cầu ghi danh: kiểm tra gói còn hạn, kiểm tra sĩ số lớp còn chỗ (`seatsLeft > 0`). Nếu duyệt: tạo bản ghi `class_students` `ACTIVE`. Nếu từ chối: gửi kèm `decision_note`. |
+| **6** | **Quản trị Khóa học** (`courses`) |
+| 6.1 | | **Create / Update / Delete** | Toàn hệ thống | `ADMIN` | Tạo khóa học, cấu hình `required_plan` (`PREMIUM`/`PRO_MAX`), cấu hình sĩ số tối đa `max_students`, ngày mở/đóng đăng ký. |
+| 6.2 | | **Change Status** (Đổi trạng thái) | Toàn hệ thống | `ADMIN` (hoặc chuyển tự động theo lịch) | Chuyển trạng thái khóa học: `DRAFT` ➔ `ENROLLING` ➔ `IN_PROGRESS` ➔ `ENDED`. |
+| 6.3 | | **Assign Teacher** (Phân công GV) | Toàn hệ thống | `ADMIN` | Phân công hoặc thay đổi giáo viên phụ trách (`courses.teacher_id`). |
+| 6.4 | | **Read** (Xem thông tin khóa học) | Toàn hệ thống | `ADMIN` / Giáo viên phụ trách / Học viên trong khóa học | - Admin: Xem mọi khóa học.<br>- Giáo viên: Xem các khóa học mình được phân công.<br>- Học viên: Xem các khóa học mình đang tham gia hoặc khóa học đang mở đăng ký phù hợp với trình độ. |
+| **7** | **Duyệt Ghi danh vào Khóa học** (`enrollment_requests`) |
+| 7.1 | | **Create Request** (Xin vào khóa học) | Khóa học | Học viên có gói phù hợp (`PREMIUM`/`PRO_MAX`) | Học viên gửi yêu cầu vào khóa học phù hợp với CEFR và gói dịch vụ. Chỉ được có 1 yêu cầu `PENDING` cho 1 khóa học. |
+| 7.2 | | **Cancel Request** (Hủy yêu cầu) | Khóa học | Chính học viên đó | Hủy yêu cầu đang ở trạng thái `PENDING`. |
+| 7.3 | | **Approve / Reject Request** | Toàn hệ thống | `ADMIN` | Admin duyệt yêu cầu ghi danh: kiểm tra gói còn hạn, kiểm tra sĩ số khóa học còn chỗ (`seatsLeft > 0`). Nếu duyệt: tạo bản ghi `course_students` `ACTIVE`. Nếu từ chối: gửi kèm `decision_note`. |
 | **8** | **Lộ trình Tuần & Hoạt động Ngày** (`course_weeks`, `course_week_activities`) |
-| 8.1 | | **Create / Update / Delete Week** | Lớp được phân công | Giáo viên phụ trách lớp đó | Thêm tuần học (`course_weeks`), sửa tiêu đề, mục tiêu, dời ngày. Chỉ xóa được tuần khi **chưa có học viên nào nộp bài** (`COURSE_WEEK_HAS_SUBMISSIONS`). |
-| 8.2 | | **Create / Update / Delete Week** | Bất kỳ lớp nào | `ADMIN` hoặc có `COURSE_PLAN_ANY` | Trưởng bộ môn hoặc Admin lập kế hoạch tuần cho lớp của giáo viên khác. |
-| 8.3 | | **Add / Edit Activity** (Thêm hoạt động) | Lớp học | GV phụ trách lớp / `ADMIN` / có `COURSE_PLAN_ANY` | Thêm hoạt động ngày (Từ vựng, Ngữ pháp, Bài đọc, Nghe, Nói, Phát âm, Tài liệu, hoặc Buổi học online `LIVE_SESSION`).<br>- **Ràng buộc:** Hoạt động `LIVE_SESSION` chỉ được phép thêm vào lớp `PRO_MAX` (`9408 LIVE_SESSION_NOT_ALLOWED`). Không đổi học liệu của hoạt động đã có bài nộp (`9402`). |
-| 8.4 | | **Publish Week** (Xuất bản tuần) | Lớp học | GV phụ trách lớp / `ADMIN` / có `COURSE_PLAN_ANY` | Xuất bản tuần học sang trạng thái `PUBLISHED`. **Hệ thống tự động sinh ra các bài tập (`assignments`)** tương ứng cho từng ngày với deadline 23:59 Chủ nhật. |
-| 8.5 | | **Copy Week / Suggest** | Lớp học | GV phụ trách lớp / `ADMIN` / có `COURSE_PLAN_ANY` | Gợi ý tuần học tự động từ kho học liệu (ưu tiên kho khóa học), hoặc sao chép tuần giữa các lớp. |
+| 8.1 | | **Create / Update / Delete Week** | Khóa học được phân công | Giáo viên phụ trách khóa học đó | Thêm tuần học (`course_weeks`), sửa tiêu đề, mục tiêu, dời ngày. Chỉ xóa được tuần khi **chưa có học viên nào nộp bài** (`COURSE_WEEK_HAS_SUBMISSIONS`). |
+| 8.2 | | **Create / Update / Delete Week** | Bất kỳ khóa học nào | `ADMIN` hoặc có `COURSE_PLAN_ANY` | Trưởng bộ môn hoặc Admin lập kế hoạch tuần cho khóa học của giáo viên khác. |
+| 8.3 | | **Add / Edit Activity** (Thêm hoạt động) | Khóa học | GV phụ trách khóa học / `ADMIN` / có `COURSE_PLAN_ANY` | Thêm hoạt động ngày (Từ vựng, Ngữ pháp, Bài đọc, Nghe, Nói, Phát âm, Tài liệu, hoặc Buổi học online `LIVE_SESSION`).<br>- **Ràng buộc:** Hoạt động `LIVE_SESSION` chỉ được phép thêm vào khóa học `PRO_MAX` (`9408 LIVE_SESSION_NOT_ALLOWED`). Không đổi học liệu của hoạt động đã có bài nộp (`9402`). |
+| 8.4 | | **Publish Week** (Xuất bản tuần) | Khóa học | GV phụ trách khóa học / `ADMIN` / có `COURSE_PLAN_ANY` | Xuất bản tuần học sang trạng thái `PUBLISHED`. **Hệ thống tự động sinh ra các bài tập (`assignments`)** tương ứng cho từng ngày với deadline 23:59 Chủ nhật. |
+| 8.5 | | **Copy Week / Suggest** | Khóa học | GV phụ trách khóa học / `ADMIN` / có `COURSE_PLAN_ANY` | Gợi ý tuần học tự động từ kho học liệu (ưu tiên kho khóa học), hoặc sao chép tuần giữa các khóa học. |
 | **9** | **Bài tập & Chấm điểm** (`assignments`, `assignment_submissions`) |
 | 9.1 | | **Auto Grade** (Chấm tự động) | Hệ thống | Background Job / Internal System | Hệ thống tự động chấm điểm khi học viên nộp bài, lưu điểm vào `auto_score` và `score`. |
-| 9.2 | | **View Submissions** (Xem bài nộp) | Lớp học | GV phụ trách lớp / `ADMIN` | Xem danh sách bài nộp của học viên, file đính kèm, câu trả lời, bản ghi âm nói. |
-| 9.3 | | **Override Score & Comment** (Cho lại điểm & Nhận xét) | Lớp học | Giáo viên phụ trách lớp đó | Giáo viên đánh giá lại bài nộp: ghi đè điểm chính thức `score`, lưu `score_overridden_by/at`, tăng `grading_revision`, gửi nhận xét text và audio. Hệ thống gửi thông báo cho học viên. |
+| 9.2 | | **View Submissions** (Xem bài nộp) | Khóa học | GV phụ trách khóa học / `ADMIN` | Xem danh sách bài nộp của học viên, file đính kèm, câu trả lời, bản ghi âm nói. |
+| 9.3 | | **Override Score & Comment** (Cho lại điểm & Nhận xét) | Khóa học | Giáo viên phụ trách khóa học đó | Giáo viên đánh giá lại bài nộp: ghi đè điểm chính thức `score`, lưu `score_overridden_by/at`, tăng `grading_revision`, gửi nhận xét text và audio. Hệ thống gửi thông báo cho học viên. |
 | **10** | **Gia hạn Nộp bài Cá nhân** (`assignment_extensions`) |
-| 10.1 | | **Request Extension** (Xin gia hạn) | Bài tập cá nhân | Học viên trong lớp | Học viên xin lùi hạn nộp bài trước khi hạn hiện tại kết thúc, tối đa lùi thêm 7 ngày. |
-| 10.2 | | **Approve / Reject Extension** | Lớp học | Giáo viên phụ trách lớp đó | Giáo viên duyệt hoặc từ chối yêu cầu gia hạn của học viên. |
-| 10.3 | | **Grant Extension Directly** (Chủ động gia hạn) | Lớp học | Giáo viên phụ trách lớp đó | Giáo viên chủ động gia hạn riêng cho một học viên mà không cần học viên gửi đơn xin trước. |
-| **11** | **Nhận xét Định kỳ** (`course_reviews` - Lớp Pro Max) |
-| 11.1 | | **View Pending Reviews** | Lớp học | GV phụ trách lớp (`ADMIN` xem toàn trường) | Xem danh sách nhận xét cần hoàn thành (Tuần, Khối 4 tuần, Cuối khóa) kèm đếm ngược hạn 3 ngày. |
-| 11.2 | | **Generate AI Draft** (AI soạn nháp) | Lớp học | Giáo viên phụ trách lớp đó | Gọi Azure OpenAI tổng hợp số liệu học tập và tạo bản nháp nhận xét tiếng Việt (`ai_draft = true`). |
-| 11.3 | | **Edit Draft & Publish Review** | Lớp học | Giáo viên phụ trách lớp đó | Chỉnh sửa nội dung nhận xét, chấm điểm kỹ năng và xuất bản (`PUBLISH`) gửi tới học viên. |
-| 11.4 | | **View Overdue Reviews** (Giám sát trễ hạn) | Toàn hệ thống | `ADMIN` | Xem danh sách các nhận xét bị quá hạn 3 ngày của toàn bộ các lớp để nhắc nhở giáo viên. |
+| 10.1 | | **Request Extension** (Xin gia hạn) | Bài tập cá nhân | Học viên trong khóa học | Học viên xin lùi hạn nộp bài trước khi hạn hiện tại kết thúc, tối đa lùi thêm 7 ngày. |
+| 10.2 | | **Approve / Reject Extension** | Khóa học | Giáo viên phụ trách khóa học đó | Giáo viên duyệt hoặc từ chối yêu cầu gia hạn của học viên. |
+| 10.3 | | **Grant Extension Directly** (Chủ động gia hạn) | Khóa học | Giáo viên phụ trách khóa học đó | Giáo viên chủ động gia hạn riêng cho một học viên mà không cần học viên gửi đơn xin trước. |
+| **11** | **Nhận xét Định kỳ** (`course_reviews` - Khóa học Pro Max) |
+| 11.1 | | **View Pending Reviews** | Khóa học | GV phụ trách khóa học (`ADMIN` xem toàn trường) | Xem danh sách nhận xét cần hoàn thành (Tuần, Khối 4 tuần, Cuối khóa) kèm đếm ngược hạn 3 ngày. |
+| 11.2 | | **Generate AI Draft** (AI soạn nháp) | Khóa học | Giáo viên phụ trách khóa học đó | Gọi Azure OpenAI tổng hợp số liệu học tập và tạo bản nháp nhận xét tiếng Việt (`ai_draft = true`). |
+| 11.3 | | **Edit Draft & Publish Review** | Khóa học | Giáo viên phụ trách khóa học đó | Chỉnh sửa nội dung nhận xét, chấm điểm kỹ năng và xuất bản (`PUBLISH`) gửi tới học viên. |
+| 11.4 | | **View Overdue Reviews** (Giám sát trễ hạn) | Toàn hệ thống | `ADMIN` | Xem danh sách các nhận xét bị quá hạn 3 ngày của toàn bộ các khóa học để nhắc nhở giáo viên. |
 | **12** | **Quản Trị Phân Quyền & Nhóm Quyền** (`permission_groups`, `user_permissions`) |
 | 12.1 | | **CRUD Permission Groups** | Toàn hệ thống | `ADMIN` | Thêm, xem, sửa, xóa các nhóm quyền hệ thống. |
 | 12.2 | | **Assign / Revoke Permissions** | Toàn hệ thống | `ADMIN` | Gán hoặc gỡ nhóm quyền, gán/gỡ quyền lẻ cho tài khoản `TEACHER`. Tắt quyền kho khóa học (`course_content_disabled`). Tự động tăng `token_version` để thu hồi phiên cũ ngay lập tức. |
@@ -208,13 +208,13 @@ Tất cả học liệu trong kho hệ thống bắt buộc tuân theo máy tr�
 2. **Quyền Chỉnh Sửa Bản Đang Xuất Bản:**
    - Người chỉ có quyền soạn thảo (`CONTENT_*`) không được sửa trực tiếp nội dung đã `PUBLISHED`. Nếu muốn sửa, hệ thống sẽ nhân bản một bản thảo sửa đổi (`DRAFT_UPDATE`) và gửi vào hàng chờ `PENDING_REVIEW`. Trong thời gian chờ duyệt, học viên và hệ thống vẫn sử dụng phiên bản `PUBLISHED` hiện tại.
    - Admin và người có quyền `CONTENT_PUBLISH` được phép chỉnh sửa trực tiếp nội dung đã `PUBLISHED`.
-3. **Khóa Học Liệu Khi Đang Được Sử Dụng:** Nếu một mục học liệu đã được gán vào hoạt động tuần (`course_week_activities`) của một lớp học và đã có học viên nộp bài (`assignment_submissions`), hệ thống cấm hoàn toàn hành động sửa đổi các câu hỏi/đáp án cốt lõi hoặc xóa mục đó (`9402 WEEK_ACTIVITY_LOCKED`).
+3. **Khóa Học Liệu Khi Đang Được Sử Dụng:** Nếu một mục học liệu đã được gán vào hoạt động tuần (`course_week_activities`) của một khóa học và đã có học viên nộp bài (`assignment_submissions`), hệ thống cấm hoàn toàn hành động sửa đổi các câu hỏi/đáp án cốt lõi hoặc xóa mục đó (`9402 WEEK_ACTIVITY_LOCKED`).
 
 ---
 
 ### 4.2 Quy trình học liệu kho khóa học (`COURSE`)
 
-1. **Tính Tự Do:** Học liệu kho khóa học do giáo viên soạn thảo để phục vụ giảng dạy lớp học. Không đi qua hàng chờ kiểm duyệt; trạng thái mặc định là `PUBLISHED` ngay khi lưu và có thể được chọn ngay vào lộ trình tuần của lớp.
+1. **Tính Tự Do:** Học liệu kho khóa học do giáo viên soạn thảo để phục vụ giảng dạy khóa học. Không đi qua hàng chờ kiểm duyệt; trạng thái mặc định là `PUBLISHED` ngay khi lưu và có thể được chọn ngay vào lộ trình tuần của khóa học.
 2. **Nguyên Tắc Sở Hữu:**
    - Giáo viên chỉ sửa và xóa được nội dung do chính mình tạo (`created_by == current_user`).
    - Giáo viên có quyền `COURSE_CONTENT_ADMIN` hoặc `ADMIN` có thể chỉnh sửa/dọn dẹp nội dung của bất kỳ giáo viên nào trong kho khóa học.
@@ -242,7 +242,7 @@ Tất cả học liệu trong kho hệ thống bắt buộc tuân theo máy tr�
              │          - deadline_at = 23:59 Chủ nhật của tuần
              │          - week_activity_id = id hoạt động (UNIQUE ràng buộc)
              ├── 3. Chuyển tuần sang trạng thái PUBLISHED
-             └── 4. Bắn thông báo đẩy (Notification) tới toàn bộ học viên ACTIVE của lớp
+             └── 4. Bắn thông báo đẩy (Notification) tới toàn bộ học viên ACTIVE của khóa học
 ```
 
 ---
@@ -484,7 +484,7 @@ Phân hệ phân quyền và kiểm duyệt dữ liệu sử dụng dải mã l�
 | **2106** | `TOKEN_REVOKED` | 401 Unauthorized | Phiên làm việc đã bị thu hồi do quyền của tài khoản vừa được Admin cập nhật (`token_version` tăng). | Tự động gọi API `/refresh-token` để lấy Access Token mới hoặc chuyển hướng về trang đăng nhập. |
 | **2107** | `CONTENT_REVIEW_REASON_REQUIRED` | 400 Bad Request | Từ chối duyệt học liệu nhưng không nhập lý do từ chối. | Yêu cầu người kiểm duyệt nhập lý do phản hồi cho tác giả. |
 
-*(Tham chiếu thêm các mã lỗi quản lý khóa học theo tuần từ `9401` đến `9412` trong [weekly_course_design.md](../classroom/weekly_course/weekly_course_design.md)).*
+*(Tham chiếu thêm các mã lỗi quản lý khóa học theo tuần từ `9401` đến `9412` trong [weekly_course_design.md](../course/weekly_course/weekly_course_design.md)).*
 
 ---
 
@@ -503,11 +503,11 @@ Kế hoạch triển khai được đồng bộ hóa với lộ trình phát tri
                                    │
                                    ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│ Giai đoạn 2: Tích hợp Lộ trình tuần & Bài tập lớp (Tuần 2)              │
+│ Giai đoạn 2: Tích hợp Lộ trình tuần & Bài tập khóa học (Tuần 2)              │
 │ - Cấp quyền COURSE_CONTENT cho giáo viên để soạn kho khóa học          │
 │ - Cấp quyền COURSE_PLAN_ANY cho Trưởng bộ môn lập kế hoạch tuần       │
 │ - Khóa kiểm soát dữ liệu bài tập đã có bài nộp (WEEK_ACTIVITY_LOCKED)   │
-│ - Đấu nối quyền tự nhiên của giáo viên lớp (chấm bài, gia hạn)        │
+│ - Đấu nối quyền tự nhiên của giáo viên khóa học (chấm bài, gia hạn)        │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
                                    ▼
@@ -547,13 +547,13 @@ Kế hoạch triển khai được đồng bộ hóa với lộ trình phát tri
    - T1 tạo Bài đọc với `content_scope = 'COURSE'` ➔ Lưu thành công ở trạng thái `PUBLISHED` ngay lập tức, không qua hàng chờ duyệt.
    - Admin bật cờ `course_content_disabled = true` cho T1 ➔ T1 tạo bài kho khóa học bị từ chối với lỗi `403 PERMISSION_DENIED`.
 2. **Khóa dữ liệu bài tập đã dùng:**
-   - Bài tập A trong kho khóa học đã được gán vào tuần 1 của Lớp 10A và học viên đã nộp bài.
+   - Bài tập A trong kho khóa học đã được gán vào tuần 1 của Khóa học 10A và học viên đã nộp bài.
    - T1 cố tình gọi API xóa Bài tập A ➔ Hệ thống chặn với lỗi `9402 WEEK_ACTIVITY_LOCKED`.
    - T1 cố đổi kho của Bài tập A sang `SYSTEM` ➔ Hệ thống chặn với lỗi `2105 CONTENT_SCOPE_LOCKED`.
 
-### 10.4 Kiểm thử Nghiệp vụ Lộ trình Tuần & Lớp học
-1. **Giáo viên dạy lớp:**
-   - T1 là giáo viên lớp IELTS 01. T1 tạo tuần học, thêm hoạt động ngày, xuất bản tuần, chấm điểm cho học viên lớp IELTS 01 ➔ Toàn bộ thành công mà không cần gán thêm quyền chi tiết.
-   - T1 cố tạo tuần học cho lớp IELTS 02 (do T2 phụ trách) ➔ Nhận lỗi `403 PERMISSION_DENIED`.
+### 10.4 Kiểm thử Nghiệp vụ Lộ trình Tuần & Khóa học
+1. **Giáo viên dạy khóa học:**
+   - T1 là giáo viên khóa học IELTS 01. T1 tạo tuần học, thêm hoạt động ngày, xuất bản tuần, chấm điểm cho học viên khóa học IELTS 01 ➔ Toàn bộ thành công mà không cần gán thêm quyền chi tiết.
+   - T1 cố tạo tuần học cho khóa học IELTS 02 (do T2 phụ trách) ➔ Nhận lỗi `403 PERMISSION_DENIED`.
 2. **Trưởng bộ môn (`COURSE_PLAN_ANY`):**
-   - T3 được gán quyền `COURSE_PLAN_ANY`. T3 gọi API tạo tuần học và xuất bản tuần cho cả lớp IELTS 01 và IELTS 02 ➔ Toàn bộ thành công.
+   - T3 được gán quyền `COURSE_PLAN_ANY`. T3 gọi API tạo tuần học và xuất bản tuần cho cả khóa học IELTS 01 và IELTS 02 ➔ Toàn bộ thành công.

@@ -288,7 +288,7 @@ createPending ──after commit──► FinalFeedbackWorker.generate(id)   (@A
 
 `FinalAssessmentResponse`: `id, roadmapVersion, status, skipped, placementSkipped, cefrBefore, cefrAfter, overview, skills[], strengths[], weaknesses[], feedback, feedbackSource, recommendation, nextRoadmapVersion, completedAt`. `PENDING` thì `feedback = null`, client hiện "Đang viết nhận xét…" và chờ thông báo / gọi lại.
 
-Giáo viên, Admin: `GET /api/v1/teacher/students/{studentId}/final-assessments` trong `TeacherStudentController`, dùng đúng kiểm tra quyền hiện có của controller này (giáo viên chỉ xem học viên trong lớp mình). Học viên chỉ đọc báo cáo của chính mình (`student_id = currentUser`, không thì 404).
+Giáo viên, Admin: `GET /api/v1/teacher/students/{studentId}/final-assessments` trong `TeacherStudentController`, dùng đúng kiểm tra quyền hiện có của controller này (giáo viên chỉ xem học viên trong khóa học mình). Học viên chỉ đọc báo cáo của chính mình (`student_id = currentUser`, không thì 404).
 
 ---
 

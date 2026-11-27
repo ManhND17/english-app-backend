@@ -1,12 +1,12 @@
 # Chat học sinh – giáo viên · Thiết kế
 
 > Phạm vi: Backend (DB + API + nền WebSocket dùng chung). Không mô tả giao diện mobile/web.
-> Liên quan: [course_plan_tiers.md](../classroom/course_plan_tiers.md) (gói lớp học), [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md) (FCM).
+> Liên quan: [course_plan_tiers.md](../course/course_plan_tiers.md) (gói khóa học), [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md) (FCM).
 > Các con số là giá trị mặc định của cấu hình, đổi được qua biến môi trường.
 
 **Đề xuất chốt (2026-11-07):**
-- Chat là quyền lợi của **lớp Pro Max** (quyền lợi đi theo loại lớp, xem [weekly_course_design.md](../classroom/weekly_course/weekly_course_design.md) mục 2): học viên của lớp Pro Max (bắt buộc có gói `PRO_MAX` còn hạn) chat với giáo viên của lớp đó.
-- Chỉ chat với giáo viên của một lớp đang hoạt động mà học sinh là thành viên `ACTIVE`.
+- Chat là quyền lợi của **khóa học Pro Max** (quyền lợi đi theo loại khóa học, xem [weekly_course_design.md](../course/weekly_course/weekly_course_design.md) mục 2): học viên của khóa học Pro Max (bắt buộc có gói `PRO_MAX` còn hạn) chat với giáo viên của khóa học đó.
+- Chỉ chat với giáo viên của một khóa học đang hoạt động mà học sinh là thành viên `ACTIVE`.
 - REST là nguồn dữ liệu chính, WebSocket chỉ để đẩy sự kiện realtime, FCM để báo khi app đóng.
 
 ---
@@ -28,10 +28,10 @@ Mobile/Web ──REST──▶ ChatController ──▶ ChatService ──▶ Po
 **Nguyên tắc:**
 1. **Gửi tin qua REST, không gửi qua WebSocket.** Kiểm tra quyền, idempotency, lưu DB và mã lỗi đi theo đúng một đường giống các API khác. Mất WebSocket thì vẫn gửi được.
 2. **WebSocket chỉ đẩy sự kiện một chiều (server → client)** và là kênh "best-effort". Mỗi lần kết nối lại, client gọi `GET .../messages?after={lastId}` để lấy bù, nên không mất tin.
-3. **Kiểm tra quyền ở mỗi request**, giống [course_plan_tiers.md](../classroom/course_plan_tiers.md) mục 6: gói hết hạn thì request kế tiếp bị chặn, gia hạn thì mở lại ngay. Không cần job.
-4. **Một hội thoại cho mỗi cặp (học sinh, giáo viên)**, không tách theo lớp: học sinh học nhiều lớp của cùng giáo viên vẫn chỉ có một luồng chat.
+3. **Kiểm tra quyền ở mỗi request**, giống [course_plan_tiers.md](../course/course_plan_tiers.md) mục 6: gói hết hạn thì request kế tiếp bị chặn, gia hạn thì mở lại ngay. Không cần job.
+4. **Một hội thoại cho mỗi cặp (học sinh, giáo viên)**, không tách theo khóa học: học sinh học nhiều khóa học của cùng giáo viên vẫn chỉ có một luồng chat.
 5. **Mất quyền thì hội thoại chuyển sang chỉ đọc**: lịch sử vẫn xem được, không gửi tin mới.
-6. **Nền WebSocket không biết gì về chat.** Nó chỉ có `sendToUser(userId, event)`, để các module khác (thông báo, lớp học, luyện nói) dùng lại.
+6. **Nền WebSocket không biết gì về chat.** Nó chỉ có `sendToUser(userId, event)`, để các module khác (thông báo, khóa học, luyện nói) dùng lại.
 
 ## 2. Điều kiện được chat
 
@@ -41,9 +41,9 @@ Mobile/Web ──REST──▶ ChatController ──▶ ChatService ──▶ Po
 |---|---|---|
 | 1 | Học sinh có role `STUDENT`, giáo viên có role `TEACHER` | `users.role` |
 | 2 | Gói hiện tại của học sinh bao gồm `PRO_MAX` | `PlanAccessService.currentPlan(studentId).covers(PlanName.PRO_MAX)` (gói `ACTIVE` và `end_date > now`) |
-| 3 | Học sinh là thành viên `ACTIVE` của ít nhất một lớp **loại `PRO_MAX`** (`classes.required_plan = PRO_MAX`), **đang hoạt động** và **chưa kết thúc** (`status <> ENDED`), do giáo viên đó dạy | Truy vấn mới trong `CourseStudentRepository` (lọc theo loại lớp, `is_active`, `status`) |
+| 3 | Học sinh là thành viên `ACTIVE` của ít nhất một khóa học **loại `PRO_MAX`** (`courses.required_plan = PRO_MAX`), **đang hoạt động** và **chưa kết thúc** (`status <> ENDED`), do giáo viên đó dạy | Truy vấn mới trong `CourseStudentRepository` (lọc theo loại khóa học, `is_active`, `status`) |
 
-- Học viên Pro Max học lớp Premium **không** được chat với giáo viên lớp đó (quyền lợi theo loại lớp). Giáo viên không cần gói.
+- Học viên Pro Max học khóa học Premium **không** được chat với giáo viên khóa học đó (quyền lợi theo loại khóa học). Giáo viên không cần gói.
 - Khóa kết thúc thì hội thoại chuyển chỉ đọc.
 - Gửi tin (cả hai phía) và tạo hội thoại đều yêu cầu `canChat = true`.
 - Xem danh sách và lịch sử hội thoại chỉ yêu cầu là người trong hội thoại (xem nguyên tắc 5).
@@ -97,7 +97,7 @@ Tất cả nằm dưới `/api/v1/chat`, cần đăng nhập, trả về `ApiRes
 
 | # | Method + đường dẫn | Mô tả | Quy tắc |
 |---|---|---|---|
-| 4.1 | `GET /contacts` | Học sinh: các giáo viên của lớp mình đang học. Giáo viên: học sinh của các lớp mình dạy. Mỗi người có cờ `canChat` | Học sinh chưa có `PRO_MAX` vẫn thấy danh sách, nhưng `canChat=false` và có `reason=PLAN_REQUIRED` để app mời nâng cấp |
+| 4.1 | `GET /contacts` | Học sinh: các giáo viên của khóa học mình đang học. Giáo viên: học sinh của các khóa học mình dạy. Mỗi người có cờ `canChat` | Học sinh chưa có `PRO_MAX` vẫn thấy danh sách, nhưng `canChat=false` và có `reason=PLAN_REQUIRED` để app mời nâng cấp |
 | 4.2 | `POST /conversations` body `{counterpartId}` | Lấy hoặc tạo hội thoại với người kia | Yêu cầu `canChat`. Gọi lại trả về hội thoại cũ |
 | 4.3 | `GET /conversations?page&size` | Danh sách hội thoại, mới nhất trước: người kia, tin cuối, `unreadCount`, `canSend` | `PageResponse`. `canSend` tính lại theo mục 2 |
 | 4.4 | `GET /conversations/{id}/messages?before={id}&size=30` | Lịch sử cũ hơn một tin (cuộn lên) | Chỉ người trong hội thoại. `size` tối đa `chat.page-size-max` |
@@ -121,7 +121,7 @@ Sau khi commit:
 
 **Có nên xây nền dùng chung không: nên, với điều kiện giữ thật mỏng.** Nền chỉ lo kết nối, xác thực, giữ kết nối sống và đưa sự kiện tới đúng người. Không có logic nghiệp vụ, không nhận lệnh nghiệp vụ từ client. Sau chat có thể dùng lại cho:
 - badge thông báo realtime;
-- thông báo của lớp (bài tập mới, điểm);
+- thông báo của khóa học (bài tập mới, điểm);
 - thay SSE của luyện nói về sau, nếu cần.
 
 ### 5.1 Lựa chọn kỹ thuật
@@ -212,7 +212,7 @@ Mọi sự kiện server gửi có cùng dạng:
 
 | Khóa | Mặc định | Ý nghĩa |
 |---|---|---|
-| `chat.required-plan` | `PRO_MAX` | Loại lớp và gói học sinh được chat |
+| `chat.required-plan` | `PRO_MAX` | Loại khóa học và gói học sinh được chat |
 | `chat.message-max-length` | `2000` | Ký tự mỗi tin |
 | `chat.page-size-max` | `100` | Số tin tối đa mỗi trang |
 | `chat.rate-limit.per-minute` | `20` | Số tin mỗi người gửi mỗi phút |
@@ -225,8 +225,8 @@ Mọi sự kiện server gửi có cùng dạng:
 
 | Mã | Tên | HTTP | Khi nào |
 |---|---|---|---|
-| 9451 | `CHAT_PLAN_REQUIRED` | 403 | Học sinh không có gói `PRO_MAX` còn hạn, hoặc không học lớp Pro Max nào của giáo viên đó |
-| 9452 | `CHAT_NOT_ALLOWED` | 403 | Hai người không cùng một lớp đang hoạt động, hoặc sai role |
+| 9451 | `CHAT_PLAN_REQUIRED` | 403 | Học sinh không có gói `PRO_MAX` còn hạn, hoặc không học khóa học Pro Max nào của giáo viên đó |
+| 9452 | `CHAT_NOT_ALLOWED` | 403 | Hai người không cùng một khóa học đang hoạt động, hoặc sai role |
 | 9453 | `CHAT_CONVERSATION_NOT_FOUND` | 404 | Không tồn tại hoặc không phải người trong hội thoại |
 | 9454 | `CHAT_MESSAGE_INVALID` | 400 | Rỗng, quá dài, hoặc link ảnh không hợp lệ |
 | 9455 | `CHAT_RATE_LIMITED` | 429 | Gửi quá giới hạn |
@@ -236,7 +236,7 @@ Mọi sự kiện server gửi có cùng dạng:
 
 | # | Câu hỏi | Đề xuất |
 |---|---|---|
-| 1 | ~~Học sinh `PRO_MAX` chat được với giáo viên của mọi lớp, hay chỉ lớp Pro Max?~~ | **Đã chốt:** chỉ lớp Pro Max |
+| 1 | ~~Học sinh `PRO_MAX` chat được với giáo viên của mọi khóa học, hay chỉ khóa học Pro Max?~~ | **Đã chốt:** chỉ khóa học Pro Max |
 | 2 | Khi học sinh hết gói, giáo viên còn được nhắn không? | Không. Hội thoại chỉ đọc cho cả hai phía |
 | 3 | Giáo viên có được bắt đầu hội thoại không? | Có, với học sinh đủ điều kiện (`canChat`) |
 | 4 | Có cho sửa, xóa, thu hồi tin không? | Bản đầu: không |
@@ -258,8 +258,8 @@ Giai đoạn 1 đã dùng được một mình. Giai đoạn 2 không đổi API
 
 - **Quyền:**
   - học sinh `PREMIUM` bị 9451;
-  - học sinh `PRO_MAX` nhưng không cùng lớp bị 9452;
-  - lớp đã tắt bị 9452;
+  - học sinh `PRO_MAX` nhưng không cùng khóa học bị 9452;
+  - khóa học đã tắt bị 9452;
   - gói hết hạn thì gửi bị 9451 nhưng vẫn xem được lịch sử;
   - người ngoài hội thoại bị 9453.
 - **Idempotency:** gửi hai lần cùng `clientMessageId` chỉ tạo một tin, và hai lần đều trả về cùng một tin. Tạo hội thoại hai lần trả cùng `id`.

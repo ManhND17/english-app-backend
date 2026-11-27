@@ -2,7 +2,7 @@
 
 Người học tự tạo kịch bản (tình huống, vai AI, mục tiêu) rồi luyện nói với AI theo kịch bản đó.
 
-- **Riêng tư:** chỉ người tạo mới xem và luyện được. Kịch bản không xuất hiện trong thư viện chung, lộ trình hay bài tập lớp.
+- **Riêng tư:** chỉ người tạo mới xem và luyện được. Kịch bản không xuất hiện trong thư viện chung, lộ trình hay bài tập khóa học.
 - **Có giới hạn AI:** giới hạn số kịch bản mỗi người, số lượt gọi AI mỗi ngày và số lượt nói mỗi phiên.
 
 ---
@@ -18,7 +18,7 @@ Người học tự tạo kịch bản (tình huống, vai AI, mục tiêu) rồ
 | `hint_phrases_json` | Bắt buộc 3–5 câu | Người học khó tự nghĩ |
 | Giới hạn AI | `@RateLimitedAi` trên `start`, `audio-input`, `text-input`: BASIC 5 lượt/ngày, PREMIUM không giới hạn (Redis) | Chưa giới hạn số kịch bản và số lượt nói mỗi phiên |
 | Bắt đầu phiên (`SpeakingStore.start`) | Chỉ kiểm tra kịch bản đang active | Chưa kiểm tra người bắt đầu có phải chủ kịch bản |
-| Lộ trình, Today Plan, bài tập lớp | Lấy kịch bản theo CEFR + topic, kiểm tra `existsById` | Sẽ lấy nhầm kịch bản riêng của người khác |
+| Lộ trình, Today Plan, bài tập khóa học | Lấy kịch bản theo CEFR + topic, kiểm tra `existsById` | Sẽ lấy nhầm kịch bản riêng của người khác |
 | Xoá kịch bản | Xoá cứng | Phiên cũ đang tham chiếu tới kịch bản (khoá ngoại) |
 
 ---
@@ -224,7 +224,7 @@ Kiểm tra:
 | Lượt AI mỗi ngày của BASIC | Giữ nguyên 5 (tính chung bắt đầu phiên, mỗi lượt nói, mỗi lần gợi ý) | `subscription_plans.ai_prompt_limit` |
 | XP kịch bản riêng | Cố định 10 (kịch bản hệ thống 20–30) | `SpeakingStore.CUSTOM_SCENARIO_XP` |
 | Kiểm duyệt khi lưu thẳng không qua `/suggest` | Chưa làm: kịch bản chỉ người tạo thấy; prompt hội thoại vẫn giữ các quy tắc cố định | Thêm một lần gọi kiểm duyệt trong `CustomScenarioService.create/update` |
-| Teacher tạo kịch bản riêng cho lớp | Để giai đoạn sau | – |
+| Teacher tạo kịch bản riêng cho khóa học | Để giai đoạn sau | – |
 
 Còn hạn chế:
 - `@RateLimitedAi` trừ lượt **trước** khi chạy, nên lần gửi bị chặn vì hết lượt nói trong phiên (`SPEAKING_TURN_LIMIT_REACHED`) hoặc `/suggest` bị lỗi AI vẫn bị trừ 1 lượt. App nên khoá nút ghi âm khi đã dùng đủ `studentTurnLimit`.

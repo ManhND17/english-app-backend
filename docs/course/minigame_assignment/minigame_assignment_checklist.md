@@ -100,7 +100,7 @@ Mỗi phase chỉ được merge khi **mọi mục "Nghiệm thu"** đã đánh 
 - [x] `Assignment`: `vocabularyIds`, `contentUpdatedAt`
 - [x] `AssignmentSubmission`: `resultSnapshot`
 - [x] `VocabularyAssignmentService`: `fixWords`, `studentProgress`, `teacherProgress`, `snapshot` (kiểm tra `available`, đủ từ, tạo bản chụp)
-- [x] `MinigameRoundRepository.summarizeWords` nhận danh sách học viên (một truy vấn cho cả lớp); `findCompletedAfter` lấy các lượt hoàn thành sau mốc
+- [x] `MinigameRoundRepository.summarizeWords` nhận danh sách học viên (một truy vấn cho cả khóa học); `findCompletedAfter` lấy các lượt hoàn thành sau mốc
 - [x] `AssignmentService`: giao bài chốt từ + đặt mốc; đổi topic chốt lại + đặt lại mốc; `wordCount`
 - [x] Chỉ chốt các từ **chơi được**; dưới 4 từ chơi được → `8017` (kiểm tra trong `fixWords`)
 - [x] `AssignmentReferenceService`: `validateResult` không nhận kết quả đơn cho bài `VOCABULARY`; `describeResult(submission)` đọc snapshot hoặc lượt cũ

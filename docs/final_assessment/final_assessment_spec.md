@@ -26,7 +26,7 @@ Các câu hỏi dưới đây có **đề xuất mặc định**; tài liệu vi
 | Q1 | Bài kiểm tra: dùng chung ngân hàng câu hỏi và thuật toán CAT của placement, hay soạn đề cố định riêng? | Dùng chung (cùng thang đo, so sánh được, không phải soạn đề) | Mục 4 |
 | Q2 | Được làm khi nào? | Khi hoàn thành 100% lộ trình hiện tại | Mục 3.1 |
 | Q3 | Làm lại? | **Đã chốt:** chỉ làm một lần cho mỗi phiên bản lộ trình, không làm lại | Mục 3.2 |
-| Q4 | Nhận xét do AI viết hay giáo viên viết? | AI viết cho mọi học viên, ngay khi nộp bài; giáo viên của lớp được thêm ghi chú riêng (tùy chọn). Không trừ lượt AI của gói. Phân tích ở mục 5.4 | Mục 5.3, 5.4 |
+| Q4 | Nhận xét do AI viết hay giáo viên viết? | AI viết cho mọi học viên, ngay khi nộp bài; giáo viên của khóa học được thêm ghi chú riêng (tùy chọn). Không trừ lượt AI của gói. Phân tích ở mục 5.4 | Mục 5.3, 5.4 |
 | Q5 | Lộ trình tiếp theo: tự tạo hay học viên xác nhận? | Học viên xác nhận, được sửa mục tiêu và số phút học mỗi ngày | Mục 6 |
 | Q6 | Có làm kèm việc đưa module Đọc / Nghe / Ngữ pháp vào lộ trình không? | **Đã có** (commit `09c4837`, PR #126). Còn 3 việc nhỏ để lộ trình sau bài cuối khóa dùng tốt, làm cùng chức năng này (kiểm tra lại 28/10: cả 3 vẫn chưa làm) | Mục 6.3 |
 
@@ -81,7 +81,7 @@ Lộ trình (schema v3, từ commit `09c4837`) có module Từ vựng, Nói, Ph�
 2. Cho học viên thấy tiến bộ: CEFR từng kỹ năng trước và sau.
 3. Chỉ ra 2–3 điểm mạnh, 2–3 điểm yếu **dựa trên số liệu**, kèm lời khuyên cụ thể.
 4. Đề xuất lộ trình tiếp theo (mục tiêu CEFR, kỹ năng cần tập trung, độ dài) và tạo được ngay khi học viên đồng ý.
-5. Giáo viên xem được báo cáo của học viên trong lớp.
+5. Giáo viên xem được báo cáo của học viên trong khóa học.
 
 ---
 
@@ -210,16 +210,16 @@ Prompt đặt số liệu dưới dạng JSON có nhãn rõ, yêu cầu trả đ
 
 | Tiêu chí | Giáo viên viết | AI viết (từ số liệu backend chọn) |
 |---|---|---|
-| Ai cũng có | Không: học viên tự học không thuộc lớp nào thì không có giáo viên | Có, mọi học viên |
+| Ai cũng có | Không: học viên tự học không thuộc khóa học nào thì không có giáo viên | Có, mọi học viên |
 | Thời gian | Chờ giáo viên rảnh (vài ngày), báo cáo treo `PENDING` | Vài giây sau khi nộp |
-| Tải cho giáo viên | Mỗi học viên xong lộ trình là một việc chấm; lớp đông thì dồn việc | Không |
-| Chất lượng, độ tin | Hiểu học viên, có thể nhắc chuyện trong lớp | Đều, nhưng có thể nói chung chung hoặc bịa nếu không ràng buộc; giảm bằng cách chỉ cho AI diễn đạt số liệu và kết luận đã tính (mục 5.2, 5.3) |
+| Tải cho giáo viên | Mỗi học viên xong lộ trình là một việc chấm; khóa học đông thì dồn việc | Không |
+| Chất lượng, độ tin | Hiểu học viên, có thể nhắc chuyện trong khóa học | Đều, nhưng có thể nói chung chung hoặc bịa nếu không ràng buộc; giảm bằng cách chỉ cho AI diễn đạt số liệu và kết luận đã tính (mục 5.2, 5.3) |
 | Chi phí | Công giáo viên | Một lần gọi AI mỗi lộ trình, không đáng kể |
 | Khi lỗi | Giáo viên quên → không có nhận xét | Có bản dự phòng theo mẫu, báo cáo luôn có nội dung |
 
-**Đề xuất:** AI viết nhận xét cho mọi học viên (mặc định). Nếu học viên đang ACTIVE trong một lớp, giáo viên của lớp thấy báo cáo trên trang chi tiết học viên và **có thể thêm một ghi chú riêng** (không sửa phần AI); ghi chú hiện trên báo cáo của học viên kèm tên giáo viên và gửi thông báo. Ghi chú giáo viên là tùy chọn, có thể làm ở giai đoạn sau mà không đổi dữ liệu khác (thêm cột `teacher_note`, `teacher_note_by`, `teacher_note_at` vào `course_assessments`).
+**Đề xuất:** AI viết nhận xét cho mọi học viên (mặc định). Nếu học viên đang ACTIVE trong một khóa học, giáo viên của khóa học thấy báo cáo trên trang chi tiết học viên và **có thể thêm một ghi chú riêng** (không sửa phần AI); ghi chú hiện trên báo cáo của học viên kèm tên giáo viên và gửi thông báo. Ghi chú giáo viên là tùy chọn, có thể làm ở giai đoạn sau mà không đổi dữ liệu khác (thêm cột `teacher_note`, `teacher_note_by`, `teacher_note_at` vào `course_assessments`).
 
-Không nên để giáo viên viết toàn bộ: học viên tự học sẽ không bao giờ có nhận xét, và báo cáo của học viên trong lớp phụ thuộc lịch giáo viên.
+Không nên để giáo viên viết toàn bộ: học viên tự học sẽ không bao giờ có nhận xét, và báo cáo của học viên trong khóa học phụ thuộc lịch giáo viên.
 
 ---
 
@@ -361,7 +361,7 @@ Ràng buộc: `UNIQUE (student_id, roadmap_version)`: mỗi phiên bản lộ tr
 - Chứng chỉ / giấy chứng nhận hoàn thành.
 - Giáo viên chấm tay hoặc sửa nhận xét của AI (giáo viên chỉ thêm ghi chú riêng, mục 5.4, giai đoạn sau).
 - Kỹ năng Viết.
-- Bài kiểm tra cuối khóa theo lớp (do giáo viên giao); đây là bài cá nhân theo lộ trình.
+- Bài kiểm tra cuối khóa theo khóa học (do giáo viên giao); đây là bài cá nhân theo lộ trình.
 
 ---
 
@@ -374,7 +374,7 @@ Ràng buộc: `UNIQUE (student_id, roadmap_version)`: mỗi phiên bản lộ tr
 5. AI lỗi hoặc trả JSON sai: báo cáo vẫn `READY` với `feedback_source = TEMPLATE`.
 6. Gợi ý lộ trình đúng luật ở 6.1; xác nhận thì tạo đúng một phiên bản lộ trình mới, `focusSkills` gồm các điểm yếu.
 7. Đã nộp bài thì không bắt đầu được bài mới cho cùng phiên bản lộ trình (5102); phiên hết hạn chưa nộp thì bắt đầu lại được.
-8. Giáo viên của lớp xem được báo cáo; giáo viên khác lớp và học viên khác không xem được.
+8. Giáo viên của khóa học xem được báo cáo; giáo viên khác khóa học và học viên khác không xem được.
 9. Xóa tài khoản xóa báo cáo và phiên làm bài.
 
 ---

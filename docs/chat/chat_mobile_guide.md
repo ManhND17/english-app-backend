@@ -4,7 +4,7 @@
 > - Thiết kế hệ thống: [teacher_student_chat_design.md](teacher_student_chat_design.md)
 > - Quy ước API chung: [mobile_api.md](../mobile/mobile_api.md)
 > - Tích hợp thông báo & Push FCM: [notifications_mobile_guide.md](../notifications/notifications_mobile_guide.md)
-> - Nghiệp vụ lớp học: [classroom_mobile_guide.md](../classroom/classroom_mobile_guide.md)
+> - Nghiệp vụ khóa học: [course_mobile_guide.md](../course/course_mobile_guide.md)
 >
 > Base path: `/api/v1`
 > Xác thực REST: `Authorization: Bearer <access-token>`
@@ -22,7 +22,7 @@
 | Trạng thái đã đọc | `isReadByCounterpart`, `studentLastReadId`, `teacherLastReadId` | Đã bỏ. Dùng `members[].lastReadId` trong `ChatConversationResponse` (mục 5). |
 | Cờ tin của mình | `isMine` | JSON trả về khóa **`mine`**, và giá trị tính theo người nhận request. Trong sự kiện WS giá trị này tính theo **người gửi** → client hãy tự so `senderId == currentUserId`. |
 | Lịch sử `GET .../messages` | Có lúc trả mới → cũ | Luôn trả **cũ → mới** (tăng dần theo `id`). |
-| Điều kiện chat 1-1 | Học viên phải học lớp Pro Max của giáo viên đó | Chỉ cần học viên có gói **Pro Max** còn hạn. Thêm quyền cho **Admin** (mục 1). |
+| Điều kiện chat 1-1 | Học viên phải học khóa học Pro Max của giáo viên đó | Chỉ cần học viên có gói **Pro Max** còn hạn. Thêm quyền cho **Admin** (mục 1). |
 | Mới | — | Chat nhóm, trả lời, sửa, thu hồi, tìm kiếm, nhảy tới tin cũ, đính kèm nhiều loại tệp, xóa đoạn chat phía mình, sự kiện `chat.message.updated` và `chat.conversation.updated`. |
 | Admin trong danh bạ | Không có | Giáo viên và học viên đều thấy toàn bộ admin trong danh bạ (học viên cần Pro Max để nhắn). |
 | Hiển thị chat cho học viên | Không quy định | Bắt buộc gọi `GET /chat/access` để ẩn/khóa chat (mục 1.4). |
@@ -53,8 +53,8 @@
 
 ### 1.3 Danh bạ (`GET /chat/contacts`)
 
-- Học viên: giáo viên các lớp đang học **và toàn bộ admin**. Học viên không có Pro Max vẫn thấy nhưng `canChat = false`, `cannotChatReason = PLAN_REQUIRED`.
-- Giáo viên: học viên các lớp mình đang dạy (`canChat = true` với người có Pro Max) **và toàn bộ admin** (luôn `canChat = true`).
+- Học viên: giáo viên các khóa học đang học **và toàn bộ admin**. Học viên không có Pro Max vẫn thấy nhưng `canChat = false`, `cannotChatReason = PLAN_REQUIRED`.
+- Giáo viên: học viên các khóa học mình đang dạy (`canChat = true` với người có Pro Max) **và toàn bộ admin** (luôn `canChat = true`).
 - Admin: toàn bộ giáo viên và học viên đang có Pro Max.
 - Danh bạ cũng là nguồn chọn thành viên khi tạo/thêm nhóm (chỉ lấy người có `canChat = true`).
 
@@ -131,7 +131,7 @@ App phải gọi API này để quyết định có hiện mục Chat cho học 
 {
   "id": 7,
   "type": "GROUP",
-  "name": "Lớp IELTS 6.5 - Tối T3",
+  "name": "Khóa học IELTS 6.5 - Tối T3",
   "avatarUrl": null,
   "memberCount": 4,
   "createdById": 15,
@@ -272,7 +272,7 @@ POST /chat/conversations/{id}/messages
 ### 4.6 Nhóm
 
 ```json
-POST /chat/groups            { "name": "Lớp IELTS 6.5 - Tối T3", "memberIds": [102, 103] }   → 201 ChatConversationResponse
+POST /chat/groups            { "name": "Khóa học IELTS 6.5 - Tối T3", "memberIds": [102, 103] }   → 201 ChatConversationResponse
 PATCH /chat/groups/{id}      { "name": "Tên mới" }                                            → ChatConversationResponse
 POST /chat/groups/{id}/members { "memberIds": [104] }                                         → ChatConversationResponse
 DELETE /chat/groups/{id}/members/{memberId}                                                   → 200, data = null

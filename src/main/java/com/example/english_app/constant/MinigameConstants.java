@@ -2,7 +2,7 @@ package com.example.english_app.constant;
 
 import java.util.List;
 
-/** Rules of word rounds and the SM-2 review schedule (docs/classroom/minigame_assignment/minigame_assignment_business.md). */
+/** Rules of word rounds and the SM-2 review schedule (docs/course/minigame_assignment/minigame_assignment_business.md). */
 public final class MinigameConstants {
 
     private MinigameConstants() {

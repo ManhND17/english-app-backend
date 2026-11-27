@@ -1,11 +1,11 @@
 # Kiến trúc Luồng Xử Lý (Flow Architecture) - Module 4
 
-*Tài liệu mô tả ĐẦY ĐỦ các luồng nghiệp vụ chuẩn và Đặc tả API (API Specification) chi tiết nhất cho hệ thống Học với Giáo viên & Quản lý Lớp học.*
+*Tài liệu mô tả ĐẦY ĐỦ các luồng nghiệp vụ chuẩn và Đặc tả API (API Specification) chi tiết nhất cho hệ thống Học với Giáo viên & Quản lý Khóa học.*
 
 ---
 
 ## 1. Luồng Quản lý Tài liệu & Syllabus (Admin Flow)
-**Admin** toàn quyền với lộ trình (Syllabus), tài liệu và học viên của lớp. **Giáo viên phụ trách** được thêm bài học lộ trình và tải tài liệu mới, nhưng chỉ sửa/xóa được mục **do chính mình thêm** (`syllabus_items.created_by`, `teaching_materials.teacher_id`); mục admin thêm (hoặc thêm trước khi có cột `created_by`) giáo viên chỉ xem, gọi API sửa/xóa nhận `403`. Học viên chỉ xem. Xem [course_management_plan.md](course_management_plan.md).
+**Admin** toàn quyền với lộ trình (Syllabus), tài liệu và học viên của khóa học. **Giáo viên phụ trách** được thêm bài học lộ trình và tải tài liệu mới, nhưng chỉ sửa/xóa được mục **do chính mình thêm** (`syllabus_items.created_by`, `teaching_materials.teacher_id`); mục admin thêm (hoặc thêm trước khi có cột `created_by`) giáo viên chỉ xem, gọi API sửa/xóa nhận `403`. Học viên chỉ xem. Xem [course_management_plan.md](course_management_plan.md).
 
 ```mermaid
 sequenceDiagram
@@ -32,7 +32,7 @@ sequenceDiagram
 
 ### 📦 Đặc tả API tương ứng
 
-Đọc (`GET`): admin, giáo viên phụ trách, học viên `ACTIVE` của lớp. Thêm (`POST`): admin hoặc giáo viên phụ trách. Sửa/xóa (`PUT`/`DELETE`): admin, hoặc giáo viên với mục do mình thêm. Response lộ trình có `createdById`, tài liệu có `teacherId` (người tải lên) để giao diện ẩn nút sửa/xóa.
+Đọc (`GET`): admin, giáo viên phụ trách, học viên `ACTIVE` của khóa học. Thêm (`POST`): admin hoặc giáo viên phụ trách. Sửa/xóa (`PUT`/`DELETE`): admin, hoặc giáo viên với mục do mình thêm. Response lộ trình có `createdById`, tài liệu có `teacherId` (người tải lên) để giao diện ẩn nút sửa/xóa.
 
 #### 1.1 Quản lý Syllabus (SyllabusController)
 - **`GET /api/v1/courses/{courseId}/syllabus`**: Lấy lộ trình.
