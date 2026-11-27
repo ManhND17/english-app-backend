@@ -11,12 +11,12 @@ Backend đổi tên toàn bộ "class/lớp" thành "course/khóa học". Chỉ 
 | BREAKING | `reasonCode` của mục gợi ý học hằng ngày | `CLASS_SYLLABUS` | `COURSE_SYLLABUS` |
 
 ## Làm gì để không bị lỗi
-Phát hành một bản app **nhận được cả hai tên**. Bản này chạy đúng với backend hiện tại lẫn backend mới, nên có thể phát hành trước khi backend deploy.
+Backend **đã chuyển sang tên mới** (đã merge vào `main`, tự deploy lên Azure). Phát hành sớm một bản app đọc được tên mới; nên đọc cả hai tên để vẫn chạy đúng nếu gặp backend cũ (môi trường thử, bản local).
 
 1. Tìm trong repo Flutter các chuỗi `classId`, `class_id`, `CLASS_SYLLABUS`, `classSyllabus`.
 2. Đọc tuần học: `json['courseId'] ?? json['classId']`.
 3. `reasonCode`: xử lý cả `COURSE_SYLLABUS` và `CLASS_SYLLABUS`; nhãn hiển thị là "Theo lịch học của khóa học". Nếu `reasonCode` được parse thành `enum`, giá trị lạ không được làm app lỗi hay mất mục gợi ý, mà phải rơi về hiển thị mặc định.
-4. Sau khi backend deploy và app đã cập nhật hết, có thể bỏ nhánh `classId` / `CLASS_SYLLABUS` cũ.
+4. Sau khi mọi người đã cập nhật app, có thể bỏ nhánh `classId` / `CLASS_SYLLABUS` cũ.
 
 ## 1. Tuần học của khóa
 Xuất hiện trong `week` của các response tuần học, ví dụ `GET /student/courses/{courseId}/weeks`.
@@ -39,4 +39,4 @@ Giá trị không đổi (là id của khóa học), chỉ đổi tên field.
 Các mã khác (`SRS_DUE`, `ROADMAP_NEXT`, `WEAK_PHONEME`, `WEAK_SKILL`, `GOAL_FOCUS`, `ASSIGNMENT_OVERDUE`, `ASSIGNMENT_DUE`, `KEEP_STREAK`) giữ nguyên. Kế hoạch hôm nay đã được tạo trước khi deploy sẽ được cập nhật sang mã mới cùng lúc.
 
 ## Lưu ý thứ tự
-Backend sẽ đổi sang tên mới khi deploy. App phiên bản cũ (chưa có bước trên) sẽ thiếu field tuần học và không nhận ra nhãn gợi ý cho tới khi cập nhật.
+Với backend mới, app phiên bản cũ (chưa có các bước trên) sẽ thiếu field tuần học (`classId` không còn) và không nhận ra nhãn gợi ý `COURSE_SYLLABUS` cho tới khi cập nhật.
