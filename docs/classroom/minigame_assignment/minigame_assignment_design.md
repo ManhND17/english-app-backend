@@ -106,7 +106,7 @@ ALTER TABLE assignment_submissions ADD COLUMN result_snapshot JSONB;  -- bản c
 | 🆕 Entity | `MinigameRoundQuestion` | Ánh xạ bảng `minigame_round_questions`; `prompt`, `options` dùng `@JdbcTypeCode(SqlTypes.JSON)` kiểu `JsonNode` (giống `LearnerProgressSnapshot`) |
 | ✏️ Entity | `Assignment` | Thêm `List<Long> vocabularyIds` (`@JdbcTypeCode(SqlTypes.JSON)`), `LocalDateTime contentUpdatedAt` |
 | ✏️ Entity | `AssignmentSubmission` | Thêm `JsonNode resultSnapshot` |
-| 🗑️ Entity | `MinigameResult` + `MinigameResultRepository` | Xoá khỏi code. Bảng `minigame_results` giữ trong DB làm dữ liệu lịch sử; có thể drop ở migration sau |
+| 🗑️ Entity | `MinigameResult` + `MinigameResultRepository` | Xoá khỏi code. Bảng `minigame_results` đã được drop ở `V143__drop_unused_tables.sql` |
 | — | `StudentVocabularyProgress` | Không đổi cột; đổi cách cập nhật (mục 6) |
 | 🆕 Enum | `WordStatus` | `NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`, `REPLAY_NEEDED` |
 

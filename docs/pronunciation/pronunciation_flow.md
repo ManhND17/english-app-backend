@@ -181,7 +181,7 @@ sequenceDiagram
 
     BE->>DB: Lưu nhật ký vào pronunciation_practice_logs
     BE->>Event: Publish PronunciationCompletedEvent (Async)
-    Note over Event: Tự động cộng XP và cập nhật DailyGoal ngầm không làm chậm response
+    Note over Event: Tự động cộng XP ngầm không làm chậm response
 
     BE-->>App: Trả về PronunciationResultResponse (kèm errorType, correctionHint, scoreLevel)
     App->>Student: Hiển thị giao diện Highlight trực quan (Âm nào đúng màu Xanh, âm sai màu Đỏ)
