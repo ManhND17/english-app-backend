@@ -8,6 +8,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -144,6 +145,7 @@ class OnboardingPostgresIntegrationTest {
                       AND skill = 'LISTENING'
                       AND is_active = false
                       AND content_json->>'publicationStatus' = 'APPROVED_PENDING_AUDIO'
+                      AND content_json->>'contentVersion' LIKE '2026-10-13.%'
                     """, Integer.class, level);
             assertThat(stagedListening).as("staged listening items for %s", level).isEqualTo(5);
 
@@ -154,12 +156,42 @@ class OnboardingPostgresIntegrationTest {
                           AND skill = ?
                           AND is_active = true
                           AND content_json->>'source' = 'NEXLINGO_ORIGINAL'
+                          AND content_json->>'contentVersion' LIKE '2026-10-13.%'
                         """, Integer.class, level, skill);
                 assertThat(publishedItems)
                         .as("published %s items for %s", skill, level)
                         .isEqualTo(5);
             }
         }
+    }
+
+    @Test
+    void expandedPlacementBankKeepsOnlyReviewedItemsWithPerLevelCapacity() {
+        Integer unreviewedItems = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM questions
+                WHERE COALESCE(content_json->>'source', '') <> 'NEXLINGO_ORIGINAL'
+                """, Integer.class);
+        assertThat(unreviewedItems).isZero();
+
+        Map<String, Integer> expectedPerSkill = Map.of(
+                "A1", 15, "A2", 20, "B1", 20, "B2", 20, "C1", 15, "C2", 10);
+        expectedPerSkill.forEach((level, expected) -> {
+            for (String skill : new String[]{"VOCABULARY", "GRAMMAR", "READING", "PRONUNCIATION"}) {
+                Integer published = jdbc.queryForObject("""
+                        SELECT COUNT(*) FROM questions
+                        WHERE cefr_level = ? AND skill = ? AND is_active = true
+                        """, Integer.class, level, skill);
+                assertThat(published).as("published %s items for %s", skill, level).isEqualTo(expected);
+            }
+            Integer stagedListening = jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM questions
+                    WHERE cefr_level = ? AND skill = 'LISTENING' AND is_active = false
+                      AND placement_audio_url IS NULL
+                      AND content_json->>'publicationStatus' = 'APPROVED_PENDING_AUDIO'
+                      AND content_json->>'voice' IN ('en-US-AriaNeural', 'en-US-GuyNeural')
+                    """, Integer.class, level);
+            assertThat(stagedListening).as("staged listening items for %s", level).isEqualTo(expected);
+        });
     }
 
     private static boolean columnExists(String table, String column) {

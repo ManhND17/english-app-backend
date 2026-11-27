@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -32,19 +33,76 @@ class PlacementQuestionBankMigrationTest {
                     + "(?<active>true|false), CURRENT_TIMESTAMP\\)",
             Pattern.DOTALL);
 
+    private static final String CURATED = "V78__curate_placement_question_bank.sql";
+
+    private static final List<String> EXPANSIONS = List.of(
+            "V146__expand_placement_bank_vocabulary.sql",
+            "V147__expand_placement_bank_grammar.sql",
+            "V148__expand_placement_bank_reading.sql",
+            "V149__expand_placement_bank_listening.sql",
+            "V150__expand_placement_bank_pronunciation.sql");
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final PlacementQuestionQualityValidator validator =
             new PlacementQuestionQualityValidator(objectMapper);
 
     @Test
     void everyCuratedItemPassesThePublicationGate() throws Exception {
-        String migration = migration();
+        String migration = migration(CURATED);
+        Set<String> fingerprints = new HashSet<>();
+        Map<String, Integer> byLevelAndSkill = new HashMap<>();
+        int total = passPublicationGate(migration, fingerprints, byLevelAndSkill);
+
+        assertThat(total).isEqualTo(150);
+        assertThat(fingerprints).hasSize(150);
+        for (CefrLevel level : CefrLevel.values()) {
+            for (Skill skill : Skill.values()) {
+                assertThat(byLevelAndSkill.get(level + "|" + skill))
+                        .as("%s %s item count", level, skill)
+                        .isEqualTo(5);
+            }
+        }
+        assertThat(migration).contains(
+                "SET is_active = false",
+                "COALESCE(content_json->>'source', '') <> 'NEXLINGO_ORIGINAL'",
+                "soundhelix.com");
+        assertThat(migration).doesNotContain(
+                "Marta said that she ___ tired",
+                "intended to ___ employees to use public transport",
+                "clear without ___ the complexity",
+                "Were it not for\",\"Had it not been for",
+                "whereas the revised model ___");
+    }
+
+    @Test
+    void expandedBankItemsPassThePublicationGateWithoutDuplicates() throws Exception {
+        Set<String> fingerprints = new HashSet<>();
+        Map<String, Integer> byLevelAndSkill = new HashMap<>();
+        passPublicationGate(migration(CURATED), fingerprints, byLevelAndSkill);
+        for (String expansion : EXPANSIONS) {
+            assertThat(passPublicationGate(migration(expansion), fingerprints, byLevelAndSkill))
+                    .as("items in %s", expansion)
+                    .isEqualTo(70);
+        }
+
+        assertThat(fingerprints).hasSize(500);
+        Map<CefrLevel, Integer> perSkill = new EnumMap<>(Map.of(
+                CefrLevel.A1, 15, CefrLevel.A2, 20, CefrLevel.B1, 20,
+                CefrLevel.B2, 20, CefrLevel.C1, 15, CefrLevel.C2, 10));
+        for (CefrLevel level : CefrLevel.values()) {
+            for (Skill skill : Skill.values()) {
+                assertThat(byLevelAndSkill.get(level + "|" + skill))
+                        .as("%s %s item count", level, skill)
+                        .isEqualTo(perSkill.get(level));
+            }
+        }
+    }
+
+    /** Listening rows must be staged for audio generation; every other row must pass the activation gate. */
+    private int passPublicationGate(String migration, Set<String> fingerprints,
+                                    Map<String, Integer> byLevelAndSkill) throws Exception {
         Matcher matcher = ITEM.matcher(migration);
         int total = 0;
-        Map<CefrLevel, Integer> listeningByLevel = new EnumMap<>(CefrLevel.class);
-        Map<String, Integer> byLevelAndSkill = new HashMap<>();
-        Set<String> fingerprints = new HashSet<>();
-
         while (matcher.find()) {
             total++;
             CefrLevel level = CefrLevel.valueOf(matcher.group("level"));
@@ -52,7 +110,7 @@ class PlacementQuestionBankMigrationTest {
             QuestionType type = QuestionType.valueOf(matcher.group("type"));
             boolean active = Boolean.parseBoolean(matcher.group("active"));
             Question question = Question.builder()
-                    .id((long) total)
+                    .id((long) fingerprints.size() + 1)
                     .cefrLevel(level)
                     .skill(skill)
                     .questionType(type)
@@ -81,45 +139,17 @@ class PlacementQuestionBankMigrationTest {
                 assertThat(active).isFalse();
                 assertThat(validator.isApprovedPendingAudio(question)).isTrue();
                 validator.validateListeningContent(question);
-                listeningByLevel.merge(level, 1, Integer::sum);
             } else {
                 assertThat(active).isTrue();
                 validator.validateForActivation(question);
             }
             byLevelAndSkill.merge(level + "|" + skill, 1, Integer::sum);
         }
-
-        assertThat(total).isEqualTo(150);
-        assertThat(fingerprints).hasSize(150);
-        assertThat(listeningByLevel).containsOnly(
-                Map.entry(CefrLevel.A1, 5),
-                Map.entry(CefrLevel.A2, 5),
-                Map.entry(CefrLevel.B1, 5),
-                Map.entry(CefrLevel.B2, 5),
-                Map.entry(CefrLevel.C1, 5),
-                Map.entry(CefrLevel.C2, 5));
-        for (CefrLevel level : CefrLevel.values()) {
-            for (Skill skill : Skill.values()) {
-                assertThat(byLevelAndSkill.get(level + "|" + skill))
-                        .as("%s %s item count", level, skill)
-                        .isEqualTo(5);
-            }
-        }
-        assertThat(migration).contains(
-                "SET is_active = false",
-                "COALESCE(content_json->>'source', '') <> 'NEXLINGO_ORIGINAL'",
-                "soundhelix.com");
-        assertThat(migration).doesNotContain(
-                "Marta said that she ___ tired",
-                "intended to ___ employees to use public transport",
-                "clear without ___ the complexity",
-                "Were it not for\",\"Had it not been for",
-                "whereas the revised model ___");
+        return total;
     }
 
-    private String migration() throws Exception {
-        try (InputStream stream = getClass().getClassLoader().getResourceAsStream(
-                "db/migration/V78__curate_placement_question_bank.sql")) {
+    private String migration(String file) throws Exception {
+        try (InputStream stream = getClass().getClassLoader().getResourceAsStream("db/migration/" + file)) {
             assertThat(stream).isNotNull();
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
