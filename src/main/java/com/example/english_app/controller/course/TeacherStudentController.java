@@ -117,7 +117,7 @@ public class TeacherStudentController {
     }
 
     @Operation(summary = "Từ vựng của học viên",
-            description = "Số từ theo trạng thái SM-2, số từ đến hạn ôn, các topic đã chơi mini-game, từ hay sai nhất.")
+            description = "Số từ theo mức ghi nhớ (FSRS), số từ đến hạn ôn, các topic đã chơi mini-game, từ hay sai nhất.")
     @GetMapping("/{studentId}/vocabulary")
     public ResponseEntity<ApiResponse<StudentVocabularyResponse>> vocabulary(@PathVariable Long studentId,
                                                                             Authentication authentication) {

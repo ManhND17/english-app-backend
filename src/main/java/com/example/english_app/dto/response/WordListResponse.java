@@ -56,7 +56,7 @@ public class WordListResponse {
         /** Score of the latest completed round; null if the word was never completed. */
         private Short lastScore;
         private LocalDateTime lastCompletedAt;
-        /** SM-2 status; null if the student never studied the word. */
+        /** Learning status; null if the student never studied the word. */
         private LearningStatus learningStatus;
     }
 }

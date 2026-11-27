@@ -81,7 +81,7 @@ public class StudentGamificationController {
 
     @Operation(
         summary = "Gửi kết quả đánh giá Flashcard/SRS (AGAIN / HARD / FAIR / GOOD / EASY)",
-        description = "Backend cập nhật SM-2, tính nextReviewAt và trả kết quả mới. " +
+        description = "Backend cập nhật lịch ôn FSRS, tính nextReviewAt và trả kết quả mới. " +
                       "Mobile chỉ gửi rating và hiển thị kết quả. " +
                       "Truyền attemptId để chống duplicate submit khi retry."
     )
