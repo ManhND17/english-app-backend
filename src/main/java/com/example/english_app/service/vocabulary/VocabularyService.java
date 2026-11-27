@@ -17,6 +17,7 @@ import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.gamification.MinigameQuestions;
+import com.example.english_app.service.user.ContentAuthorAccess;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ public class VocabularyService {
     private final ObjectMapper objectMapper;
     private final MinigameQuestions minigameQuestions;
     private final CourseContentAccess courseContentAccess;
+    private final ContentAuthorAccess authorAccess;
 
     public VocabularyResponse getById(Long id) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
@@ -91,11 +93,14 @@ public class VocabularyService {
             throw ErrorCode.VOCABULARY_ALREADY_EXISTS.toException();
         }
 
-        User createdBy = null;
-        if (request.getCreatedById() != null) {
-            createdBy = userRepository.findById(request.getCreatedById())
-                    .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-        }
+        User actor = authorAccess.currentUser();
+        boolean admin = ContentAuthorAccess.isAdmin(actor);
+        VocabularyStatus status = request.getStatus() != null ? request.getStatus() : VocabularyStatus.DRAFT;
+        requireAllowedStatus(admin, status);
+        User createdBy = admin && request.getCreatedById() != null
+                ? userRepository.findById(request.getCreatedById())
+                        .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException())
+                : actor;
         Topic topic = topicRepository.findById(request.getTopicId())
                 .orElseThrow(() -> ErrorCode.TOPIC_NOT_FOUND.toException());
 
@@ -112,9 +117,9 @@ public class VocabularyService {
                 .nuanceNote(request.getNuanceNote())
                 .exampleSentencesJson(request.getExampleSentencesJson())
                 .dialogueJson(request.getDialogueJson())
-                .status(request.getStatus())
+                .status(status)
                 .createdBy(createdBy)
-                .publishedAt(request.getPublishedAt())
+                .publishedAt(admin ? request.getPublishedAt() : null)
                 .build();
 
         return toResponse(vocabularyRepository.save(vocabulary), null);
@@ -124,6 +129,11 @@ public class VocabularyService {
     public VocabularyResponse update(Long id, VocabularyRequest request) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
+        User actor = authorAccess.currentUser();
+        boolean admin = ContentAuthorAccess.isAdmin(actor);
+        requireMayChange(actor, vocabulary);
+        VocabularyStatus status = request.getStatus() != null ? request.getStatus() : vocabulary.getStatus();
+        requireAllowedStatus(admin, status);
 
         boolean isWordChanged = !vocabulary.getWord().equals(request.getWord());
 
@@ -131,8 +141,8 @@ public class VocabularyService {
             throw ErrorCode.VOCABULARY_ALREADY_EXISTS.toException();
         }
 
-        User createdBy = vocabulary.getCreatedBy(); // Giữ nguyên người tạo nếu không truyền lên
-        if (request.getCreatedById() != null) {
+        User createdBy = vocabulary.getCreatedBy();
+        if (admin && request.getCreatedById() != null) {
             createdBy = userRepository.findById(request.getCreatedById())
                     .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
         }
@@ -151,9 +161,11 @@ public class VocabularyService {
         vocabulary.setNuanceNote(request.getNuanceNote());
         vocabulary.setExampleSentencesJson(request.getExampleSentencesJson());
         vocabulary.setDialogueJson(request.getDialogueJson());
-        vocabulary.setStatus(request.getStatus());
+        vocabulary.setStatus(status);
         vocabulary.setCreatedBy(createdBy);
-        vocabulary.setPublishedAt(request.getPublishedAt());
+        if (admin) {
+            vocabulary.setPublishedAt(request.getPublishedAt());
+        }
 
         return toResponse(vocabularyRepository.save(vocabulary), null);
     }
@@ -162,6 +174,7 @@ public class VocabularyService {
     public void delete(Long id) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
+        requireMayChange(authorAccess.currentUser(), vocabulary);
         try {
             vocabularyRepository.delete(vocabulary);
             // Flush here so a word students already learned or played fails as a clear 409 instead of a 500.
@@ -172,6 +185,25 @@ public class VocabularyService {
     }
 
     // ─── Private helpers ──────────────────────────────────────────────────────
+
+    /** A teacher changes only their own words, and only before they are published to students. */
+    private void requireMayChange(User actor, Vocabulary vocabulary) {
+        if (ContentAuthorAccess.isAdmin(actor)) {
+            return;
+        }
+        authorAccess.requireAdminOrAuthor(actor,
+                vocabulary.getCreatedBy() != null ? vocabulary.getCreatedBy().getId() : null);
+        if (vocabulary.getStatus() == VocabularyStatus.PUBLISHED) {
+            throw ErrorCode.ACCESS_DENIED.toException();
+        }
+    }
+
+    /** Teachers draft or submit for review; publishing to every student is an admin decision. */
+    private static void requireAllowedStatus(boolean admin, VocabularyStatus status) {
+        if (!admin && status == VocabularyStatus.PUBLISHED) {
+            throw ErrorCode.ACCESS_DENIED.toException();
+        }
+    }
 
     /**
      * Lấy ID của student hiện tại từ SecurityContext.

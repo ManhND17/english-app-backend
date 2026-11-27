@@ -1,6 +1,7 @@
 package com.example.english_app.service.vocabulary;
 
 import com.example.english_app.dto.response.VocabularyResponse;
+import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.Vocabulary;
@@ -11,6 +12,7 @@ import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRe
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.gamification.MinigameQuestions;
+import com.example.english_app.service.user.ContentAuthorAccess;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -40,9 +42,11 @@ class VocabularyServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final VocabularyRepository vocabularyRepository = mock(VocabularyRepository.class);
     private final UserRepository userRepository = mock(UserRepository.class);
+    private final ContentAuthorAccess authorAccess = mock(ContentAuthorAccess.class);
     private final VocabularyService service = new VocabularyService(vocabularyRepository, mock(TopicRepository.class),
             userRepository, mock(StudentVocabularyProgressRepository.class), objectMapper,
-            new MinigameQuestions(vocabularyRepository, objectMapper), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)));
+            new MinigameQuestions(vocabularyRepository, objectMapper), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)),
+            authorAccess);
 
     @AfterEach
     void signOut() {
@@ -70,6 +74,7 @@ class VocabularyServiceTest {
 
     @Test
     void deletingAWordStudentsLearnedIsAConflictNotA500() {
+        when(authorAccess.currentUser()).thenReturn(User.builder().id(1L).role(Role.ADMIN).build());
         Vocabulary vocabulary = word().build();
         when(vocabularyRepository.findById(8L)).thenReturn(Optional.of(vocabulary));
         doThrow(new DataIntegrityViolationException("fk_progress_vocabulary")).when(vocabularyRepository).delete(vocabulary);

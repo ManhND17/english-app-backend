@@ -22,6 +22,7 @@ import com.example.english_app.service.integration.AiTextService;
 import com.example.english_app.service.integration.CloudinaryService;
 import com.example.english_app.service.integration.ImageGenerationService;
 import com.example.english_app.service.integration.TtsGenerationService;
+import com.example.english_app.service.user.ContentAuthorAccess;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.annotation.PreDestroy;
@@ -44,12 +45,14 @@ public class VocabularyGenerationService {
     private final TopicRepository topicRepository;
     private final VocabularyService vocabularyService;
     private final ObjectMapper objectMapper;
+    private final ContentAuthorAccess authorAccess;
     /** Provider calls block on network I/O; they must not occupy the shared ForkJoin common pool. */
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
     /** Returns the DTO, never the entity: its relations (createdBy → User) would be serialized as they are. */
     public VocabularyResponse generate(String rawWord, Short topicId, CefrLevel cefr) {
         String word = rawWord.strip();
+        var author = authorAccess.currentUser();
         Topic topic = topicRepository.findById(topicId).orElseThrow(ErrorCode.TOPIC_NOT_FOUND::toException);
         // Checked before any provider call: a duplicate would otherwise cost three AI requests for nothing.
         if (vocabularyRepository.existsByWord(word)) {
@@ -65,7 +68,9 @@ public class VocabularyGenerationService {
         Vocabulary saved;
         try {
             CompletableFuture.allOf(text, image, audio).join();
-            saved = vocabularyRepository.save(vocabulary(word, topic, cefr, text.join(), image.join(), audio.join()));
+            Vocabulary draft = vocabulary(word, topic, cefr, text.join(), image.join(), audio.join());
+            draft.setCreatedBy(author);
+            saved = vocabularyRepository.save(draft);
         } catch (RuntimeException e) {
             // Waits for the other tasks so files they upload after the failure are removed as well.
             CompletableFuture.allOf(image, audio).exceptionally(ignored -> null).join();

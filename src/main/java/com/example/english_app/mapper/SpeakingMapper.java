@@ -47,6 +47,7 @@ public class SpeakingMapper {
                 .topicId(entity.getTopic() != null ? entity.getTopic().getId() : null)
                 .isActive(entity.getIsActive())
                 .contentScope(entity.getContentScope())
+                .createdById(entity.getCreatedById())
                 .build();
     }
 

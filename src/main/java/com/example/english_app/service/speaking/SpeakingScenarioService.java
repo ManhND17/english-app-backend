@@ -17,6 +17,7 @@ import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
+import com.example.english_app.service.user.ContentAuthorAccess;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -41,6 +42,7 @@ public class SpeakingScenarioService {
     private final SpeakingMapper speakingMapper;
     private final SpeakingJson json;
     private final CourseContentAccess courseContentAccess;
+    private final ContentAuthorAccess authorAccess;
 
     @Transactional(readOnly = true)
     public PageResponse<SpeakingScenarioResponse> filterScenarios(Boolean custom, Integer id, String title, Short topicId,
@@ -71,6 +73,7 @@ public class SpeakingScenarioService {
     @AdminAudited(action = AdminAuditAction.SPEAKING_SCENARIO_CREATED, targetId = "#result.id", targetLabel = "#result.titleVi", detail = "#result.titleEn")
     public SpeakingScenarioResponse create(SpeakingScenarioRequest request) {
         validate(request);
+        Long authorId = authorAccess.currentUser().getId();
         if (speakingScenarioRepository.existsByTitleViAndOwnerIdIsNull(request.getTitleVi())
                 || speakingScenarioRepository.existsByTitleEnAndOwnerIdIsNull(request.getTitleEn())) {
             throw ErrorCode.SCENARIO_ALREADY_EXISTS.toException();
@@ -95,6 +98,7 @@ public class SpeakingScenarioService {
                 .topic(topic)
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
                 .contentScope(request.getContentScope() != null ? request.getContentScope() : ContentScope.SYSTEM)
+                .createdById(authorId)
                 .build();
 
         scenario = speakingScenarioRepository.save(scenario);
@@ -106,6 +110,7 @@ public class SpeakingScenarioService {
         validate(request);
         SpeakingScenario scenario = speakingScenarioRepository.findByIdAndOwnerIdIsNull(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
+        requireMayChange(scenario);
 
         if (speakingScenarioRepository.existsByTitleViAndIdNotAndOwnerIdIsNull(request.getTitleVi(), id)
                 || speakingScenarioRepository.existsByTitleEnAndIdNotAndOwnerIdIsNull(request.getTitleEn(), id)) {
@@ -160,6 +165,7 @@ public class SpeakingScenarioService {
     public void activate(Integer id) {
         SpeakingScenario scenario = speakingScenarioRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
+        requireMayChange(scenario);
         scenario.setIsActive(true);
         speakingScenarioRepository.save(scenario);
     }
@@ -167,8 +173,15 @@ public class SpeakingScenarioService {
     public void deactivate(Integer id) {
         SpeakingScenario scenario = speakingScenarioRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.SCENARIO_NOT_FOUND.toException());
+        requireMayChange(scenario);
         scenario.setIsActive(false);
         speakingScenarioRepository.save(scenario);
+    }
+
+    /** Teachers change only system scenarios they created; learner scenarios and older ones stay with admins. */
+    private void requireMayChange(SpeakingScenario scenario) {
+        authorAccess.requireAdminOrAuthor(authorAccess.currentUser(),
+                scenario.getOwnerId() == null ? scenario.getCreatedById() : null);
     }
 
     private SpeakingScenarioResponse visibleResponse(SpeakingScenario scenario) {
@@ -176,6 +189,7 @@ public class SpeakingScenarioService {
         if (!SpeakingAccess.managesScenarios()) {
             response.setHintPhrases(null);
             response.setAiSystemPrompt(null);
+            response.setCreatedById(null);
         }
         return response;
     }
