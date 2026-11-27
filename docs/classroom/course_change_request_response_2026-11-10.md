@@ -18,7 +18,7 @@ BE-02: FIXED
 Phát hiện quan trọng: GET /courses/{id}/weeks* là TEACHER/ADMIN-only (class-level @PreAuthorize), học viên nhận 403.
   Tài liệu 07–08/11 chỉ cho mobile dùng route này => mobile chưa từng gọi được. Không có endpoint tuần nào cho STUDENT.
 Đã thêm: GET /student/courses/{courseId}/weeks (PUBLISHED-only, liveMeetingUrl luôn null, một request cho cả lộ trình).
-CourseWeekResponse field chính thức: id, classId, weekNumber, startDate, title, goal, status, publishedAt, createdBy, activityCount, createdAt, updatedAt. (courseId/focusArea/endDate trong MD cũ KHÔNG tồn tại; classId, goal là tên thật.)
+CourseWeekResponse field chính thức: id, courseId, weekNumber, startDate, title, goal, status, publishedAt, createdBy, activityCount, createdAt, updatedAt. (courseId/focusArea/endDate trong MD cũ KHÔNG tồn tại; classId, goal là tên thật.)
 CourseWeekActivityResponse: như cũ + hasAssignment, effectiveDeadlineAt (additive, nullable). description trong MD cũ = note.
 Cách xác định hasAssignment: activity.assignment != null (quan hệ trực tiếp, không suy từ assignmentId vì assignmentId bị ẩn khi bài chưa mở).
 Nguồn effectiveDeadlineAt theo user: gia hạn APPROVED của học viên, ngược lại assignment.deadlineAt; tính theo lô (3 truy vấn cho cả lộ trình).

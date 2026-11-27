@@ -89,7 +89,7 @@ public record AlgorithmParametersResponse(Fsrs fsrs, VocabularyReview vocabulary
             int recentPracticeMinutes,
             int refreshAfterMinutes,
             int maxOverdueAssignments,
-            int classSyllabusWords,
+            int courseSyllabusWords,
             double targetCorrect,
             double fitWidth,
             double spacingHours,
