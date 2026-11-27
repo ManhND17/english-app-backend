@@ -27,7 +27,7 @@ public class TeachingMaterial {
     private User teacher;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "class_id")
+    @JoinColumn(name = "course_id")
     private Course course;
 
     @Column(nullable = false, length = 300)

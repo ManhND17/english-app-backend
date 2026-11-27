@@ -85,7 +85,7 @@ class CourseAccessQueriesPostgresIntegrationTest {
         enroll(course, left, "INACTIVE");
         assertThat(activities.existsInPublishedWeeksForStudent(left, CourseActivityType.VOCABULARY, 900L)).isFalse();
 
-        jdbc.update("UPDATE classes SET is_active = false WHERE id = ?", course);
+        jdbc.update("UPDATE courses SET is_active = false WHERE id = ?", course);
         assertThat(activities.existsInPublishedWeeksForStudent(student, CourseActivityType.VOCABULARY, 900L)).isFalse();
     }
 
@@ -145,7 +145,7 @@ class CourseAccessQueriesPostgresIntegrationTest {
         courseStudents.deactivateWithoutPlan(PlanName.PREMIUM, List.of(PlanName.PREMIUM, PlanName.PRO_MAX), now, now);
 
         // Read through JDBC: the bulk update bypasses the persistence context.
-        String sql = "SELECT status FROM class_students WHERE class_id = ? AND student_id = ?";
+        String sql = "SELECT status FROM course_students WHERE course_id = ? AND student_id = ?";
         assertThat(jdbc.queryForObject(sql, String.class, ended, student)).isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject(sql, String.class, running, student)).isEqualTo("INACTIVE");
     }
@@ -179,17 +179,17 @@ class CourseAccessQueriesPostgresIntegrationTest {
     }
 
     private Long course(String requiredPlan, String status, boolean active) {
-        return jdbc.queryForObject("INSERT INTO classes (name, teacher_id, is_active, required_plan, status, created_at) "
+        return jdbc.queryForObject("INSERT INTO courses (name, teacher_id, is_active, required_plan, status, created_at) "
                 + "VALUES ('IT class', ?, ?, ?, ?, now()) RETURNING id", Long.class, teacher, active, requiredPlan, status);
     }
 
     private void enroll(Long course, Long student, String status) {
-        jdbc.update("INSERT INTO class_students (class_id, student_id, status, joined_at) VALUES (?, ?, ?, now())",
+        jdbc.update("INSERT INTO course_students (course_id, student_id, status, joined_at) VALUES (?, ?, ?, now())",
                 course, student, status);
     }
 
     private Long week(Long course, int number, String status) {
-        return jdbc.queryForObject("INSERT INTO course_weeks (class_id, week_number, start_date, title, status) "
+        return jdbc.queryForObject("INSERT INTO course_weeks (course_id, week_number, start_date, title, status) "
                 + "VALUES (?, ?, current_date, 'IT week', ?) RETURNING id", Long.class, course, number, status);
     }
 
@@ -200,7 +200,7 @@ class CourseAccessQueriesPostgresIntegrationTest {
     }
 
     private Long assignment(Long course) {
-        return jdbc.queryForObject("INSERT INTO assignments (title, class_id, teacher_id, module_type, ref_id, deadline_at, "
+        return jdbc.queryForObject("INSERT INTO assignments (title, course_id, teacher_id, module_type, ref_id, deadline_at, "
                 + "content_updated_at, created_at) VALUES ('IT work', ?, ?, 'GRAMMAR', 1, now() + interval '3 days', now(), now()) "
                 + "RETURNING id", Long.class, course, teacher);
     }

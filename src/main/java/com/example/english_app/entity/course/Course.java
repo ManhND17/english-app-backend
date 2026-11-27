@@ -14,7 +14,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.temporal.ChronoUnit;
 
 @Entity
-@Table(name = "classes")
+@Table(name = "courses")
 @Getter
 @Setter
 @NoArgsConstructor

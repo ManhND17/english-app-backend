@@ -142,7 +142,7 @@ class CourseNotificationPostgresIntegrationTest {
     }
 
     private String enrollmentStatus(Long course, Long student) {
-        return jdbc.queryForObject("SELECT status FROM class_students WHERE class_id = ? AND student_id = ?",
+        return jdbc.queryForObject("SELECT status FROM course_students WHERE course_id = ? AND student_id = ?",
                 String.class, course, student);
     }
 
@@ -156,17 +156,17 @@ class CourseNotificationPostgresIntegrationTest {
     }
 
     private Long course(String requiredPlan) {
-        return jdbc.queryForObject("INSERT INTO classes (name, teacher_id, is_active, required_plan, created_at) "
+        return jdbc.queryForObject("INSERT INTO courses (name, teacher_id, is_active, required_plan, created_at) "
                 + "VALUES ('IT class', ?, true, ?, now()) RETURNING id", Long.class, teacher, requiredPlan);
     }
 
     private void enroll(Long course, Long student, String status) {
-        jdbc.update("INSERT INTO class_students (class_id, student_id, status, joined_at) VALUES (?, ?, ?, now())",
+        jdbc.update("INSERT INTO course_students (course_id, student_id, status, joined_at) VALUES (?, ?, ?, now())",
                 course, student, status);
     }
 
     private Long assignment(Long course, LocalDateTime deadline) {
-        return jdbc.queryForObject("INSERT INTO assignments (title, class_id, teacher_id, module_type, ref_id, deadline_at, "
+        return jdbc.queryForObject("INSERT INTO assignments (title, course_id, teacher_id, module_type, ref_id, deadline_at, "
                 + "content_updated_at, created_at) VALUES ('IT work', ?, ?, 'GRAMMAR', 1, ?, now(), now()) RETURNING id",
                 Long.class, course, teacher, deadline);
     }

@@ -242,7 +242,7 @@ class CourseWeekServiceTest {
         assertEquals(nov23.plusDays(2).atStartOfDay(), w2Assignment.getAvailableFrom());
         assertEquals(nov23.plusDays(6).atTime(23, 59, 59), w2Assignment.getDeadlineAt());
 
-        // Verified 2-pass flush to avoid unique constraint collision on (class_id, week_number)
+        // Verified 2-pass flush to avoid unique constraint collision on (course_id, week_number)
         InOrder inOrder = inOrder(courseWeekRepository);
         inOrder.verify(courseWeekRepository, times(2)).saveAllAndFlush(any());
         // Week 1 was not moved, so its activities did not need submission checks

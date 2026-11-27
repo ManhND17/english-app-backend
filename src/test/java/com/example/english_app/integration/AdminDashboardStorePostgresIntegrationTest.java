@@ -256,7 +256,7 @@ class AdminDashboardStorePostgresIntegrationTest {
 
     private Long course(Long teacher, String name, String status, boolean active, boolean scheduled) {
         return jdbc.queryForObject("""
-                INSERT INTO classes (name, teacher_id, is_active, required_plan, status, start_date, end_date,
+                INSERT INTO courses (name, teacher_id, is_active, required_plan, status, start_date, end_date,
                     created_at)
                 VALUES (?, ?, ?, 'PREMIUM', ?, ?, ?, now()) RETURNING id
                 """, Long.class, name, teacher, active, status,
@@ -264,12 +264,12 @@ class AdminDashboardStorePostgresIntegrationTest {
     }
 
     private void enroll(Long course, Long student, String status) {
-        jdbc.update("INSERT INTO class_students (class_id, student_id, status, joined_at) VALUES (?, ?, ?, now())",
+        jdbc.update("INSERT INTO course_students (course_id, student_id, status, joined_at) VALUES (?, ?, ?, now())",
                 course, student, status);
     }
 
     private void request(Long course, String status, String createdAt) {
-        jdbc.update("INSERT INTO enrollment_requests (class_id, student_id, status, created_at) VALUES (?, ?, ?, "
+        jdbc.update("INSERT INTO enrollment_requests (course_id, student_id, status, created_at) VALUES (?, ?, ?, "
                 + createdAt + ")", course, user("STUDENT", true, MARCH), status);
     }
 

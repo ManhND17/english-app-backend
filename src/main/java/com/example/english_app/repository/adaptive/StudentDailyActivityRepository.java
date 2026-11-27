@@ -77,7 +77,7 @@ public interface StudentDailyActivityRepository extends JpaRepository<StudentDai
                    COALESCE(SUM(d.xp_earned), 0) AS "xp",
                    COALESCE(SUM(d.measured_seconds + d.estimated_seconds), 0) / 60 AS "studyMinutes"
             FROM student_daily_activity d
-            JOIN class_students cs ON cs.student_id = d.student_id AND cs.class_id = :courseId
+            JOIN course_students cs ON cs.student_id = d.student_id AND cs.course_id = :courseId
             WHERE d.activity_date BETWEEN :from AND :to
               AND d.activity_date >= CAST(cs.joined_at AS date)
             GROUP BY d.student_id

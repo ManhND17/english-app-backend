@@ -56,7 +56,7 @@ class LeaderboardSnapshotPostgresIntegrationTest {
                 INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active, created_at, updated_at)
                 VALUES (?, 'x', 'Teacher', 'TEACHER', 'LOCAL', 'vi', true, now(), now()) RETURNING id
                 """, Long.class, "it-snap-" + UUID.randomUUID() + "@example.test");
-        courseId = jdbc.queryForObject("INSERT INTO classes (name, teacher_id, is_active, created_at) "
+        courseId = jdbc.queryForObject("INSERT INTO courses (name, teacher_id, is_active, created_at) "
                 + "VALUES ('IT snap class', ?, true, now()) RETURNING id", Long.class, teacher);
     }
 

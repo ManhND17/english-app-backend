@@ -137,14 +137,14 @@ class SkillPracticePostgresIntegrationTest {
     @Test
     void readingAssignmentAndSkillExercisePlanItemAreAllowedAndFindTheAssignedVersion() {
         Long teacher = user("TEACHER");
-        Long course = jdbc.queryForObject("INSERT INTO classes (name, teacher_id, is_active, created_at) "
+        Long course = jdbc.queryForObject("INSERT INTO courses (name, teacher_id, is_active, created_at) "
                 + "VALUES ('IT class', ?, true, now()) RETURNING id", Long.class, teacher);
-        jdbc.update("INSERT INTO class_students (class_id, student_id, status, joined_at) VALUES (?, ?, 'ACTIVE', now())",
+        jdbc.update("INSERT INTO course_students (course_id, student_id, status, joined_at) VALUES (?, ?, 'ACTIVE', now())",
                 course, student);
         Long archived = exercise("READING", "A2", topic, null, "ARCHIVED", NOW.minusDays(9));
         Long notAssigned = exercise("READING", "A2", topic, null, "ARCHIVED", NOW.minusDays(9));
         jdbc.update("""
-                INSERT INTO assignments (class_id, teacher_id, title, module_type, ref_id, content_updated_at, created_at)
+                INSERT INTO assignments (course_id, teacher_id, title, module_type, ref_id, content_updated_at, created_at)
                 VALUES (?, ?, 'Read', 'READING', ?, now(), now())
                 """, course, teacher, archived);
 

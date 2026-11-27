@@ -14,7 +14,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "course_weeks", uniqueConstraints = {
-        @UniqueConstraint(name = "uq_course_weeks_class_week", columnNames = {"class_id", "week_number"})
+        @UniqueConstraint(name = "uq_course_weeks_course_week", columnNames = {"course_id", "week_number"})
 })
 @Getter
 @Setter
@@ -28,7 +28,7 @@ public class CourseWeek {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "class_id", nullable = false)
+    @JoinColumn(name = "course_id", nullable = false)
     private Course course;
 
     @Column(name = "week_number", nullable = false)
