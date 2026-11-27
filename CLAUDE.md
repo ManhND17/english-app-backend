@@ -5,7 +5,7 @@ Backend Spring Boot cho app học tiếng Anh. Phục vụ 2 client:
 - **App mobile** (Flutter, repo khác) — role `STUDENT`. Mọi thay đổi API mà mobile dùng phải có changelog trong `docs/` (xem skill `mobile-api-changelog`).
 
 ## Stack
-Java 21 · Spring Boot 3.5 · Spring Security (OAuth2 resource server, JWT) · JPA/Hibernate · PostgreSQL 15 · Flyway · Redis (cache, rate limit, vector store) · Spring AI (OpenAI) · Azure Blob/Speech · Cloudinary · Firebase FCM · VNPay · springdoc-openapi. Deploy: GitHub Actions → Azure Web App (push `main`).
+Java 21 · Spring Boot 3.5 · Spring Security (OAuth2 resource server, JWT) · JPA/Hibernate · PostgreSQL 15 + pgvector (gia sư AI) · Flyway · Redis (cache, rate limit) · LLM gọi trực tiếp qua REST (Gemini, OpenAI), không dùng Spring AI · Azure Blob/Speech · Cloudinary · Firebase FCM · VNPay · springdoc-openapi. Deploy: GitHub Actions → Azure Web App (push `main`).
 
 ## Lệnh thường dùng
 ```bash
