@@ -6,7 +6,6 @@ import com.example.english_app.dto.response.OnboardingStatusResponse;
 import com.example.english_app.dto.response.RoadmapGenerationStatusResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
-import com.example.english_app.entity.gamification.DailyGoal;
 import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
@@ -15,7 +14,6 @@ import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.gamification.DailyGoalRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.question.PlacementTestSessionRepository;
@@ -30,7 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -43,7 +40,6 @@ public class OnboardingLifecycleService {
     private final UserRepository userRepository;
     private final OnboardingRepository onboardingRepository;
     private final PlacementTestSessionRepository sessionRepository;
-    private final DailyGoalRepository dailyGoalRepository;
     private final StudentStatRepository studentStatRepository;
     private final ObjectMapper objectMapper;
     private final RoadmapJobService roadmapJobService;
@@ -292,16 +288,6 @@ public class OnboardingLifecycleService {
             ob.setReminderTime(request.getReminderTime());
         }
         onboardingRepository.save(ob);
-
-        LocalDate today = LocalDate.now();
-        if (!dailyGoalRepository.existsByStudentIdAndGoalDate(userId, today)) {
-            dailyGoalRepository.save(DailyGoal.builder()
-                    .student(user)
-                    .goalDate(today)
-                    .targetXp(request.getDailyGoalXp())
-                    .build());
-            log.info("Created DailyGoal for user {} with targetXp={}", userId, request.getDailyGoalXp());
-        }
 
         if (!studentStatRepository.existsById(userId)) {
             studentStatRepository.save(StudentStat.builder().student(user).build());
