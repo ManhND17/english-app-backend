@@ -1,12 +1,12 @@
 package com.example.english_app.service.adaptive.recommendation;
 
 import com.example.english_app.config.AdaptiveRecommendationProperties;
-import com.example.english_app.entity.classroom.Assignment;
-import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.course.Assignment;
+import com.example.english_app.entity.course.Course;
 import com.example.english_app.entity.enums.LearningGoal;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.RecommendationPriority;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.service.onboarding.GoalSurveyParser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;

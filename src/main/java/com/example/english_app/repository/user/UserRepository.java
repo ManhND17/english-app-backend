@@ -90,7 +90,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "    AND us.status = com.example.english_app.entity.enums.SubscriptionStatus.ACTIVE " +
             "    AND us.endDate > :now)) AND " +
             "NOT EXISTS (SELECT 1 FROM CourseStudent cs WHERE cs.course.id = :courseId AND cs.student.id = u.id " +
-            "    AND cs.status = com.example.english_app.entity.enums.ClassStudentStatus.ACTIVE)")
+            "    AND cs.status = com.example.english_app.entity.enums.CourseStudentStatus.ACTIVE)")
     Page<User> searchEnrollmentCandidates(@Param("keyword") String keyword, @Param("role") Role role,
             @Param("anyPlan") boolean anyPlan, @Param("plans") Collection<PlanName> plans,
             @Param("now") LocalDateTime now,

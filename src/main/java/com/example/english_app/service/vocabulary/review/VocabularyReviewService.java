@@ -37,7 +37,7 @@ import com.example.english_app.repository.vocabulary.VocabularyReviewSessionRepo
 import com.example.english_app.repository.vocabulary.VocabularyReviewWordRepository;
 import com.example.english_app.service.adaptive.event.LearningActivityEvents;
 import com.example.english_app.service.adaptive.model.WordMemory;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.service.vocabulary.review.VocabularyExercises.Draft;
 import com.example.english_app.service.vocabulary.review.VocabularyExercises.Material;

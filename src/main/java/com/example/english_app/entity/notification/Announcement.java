@@ -1,7 +1,7 @@
 package com.example.english_app.entity.notification;
 
-import com.example.english_app.entity.classroom.Assignment;
-import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.course.Assignment;
+import com.example.english_app.entity.course.Course;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -82,7 +82,7 @@ public class Announcement {
         ALL_USERS,
         /** The ACTIVE students of one course. */
         COURSE,
-        /** Students picked one by one (an assignment reminder to part of the class). */
+        /** Students picked one by one (an assignment reminder to part of the course). */
         SELECTED_STUDENTS
     }
 }

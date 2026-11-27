@@ -53,9 +53,9 @@ public class AdaptiveRecommendationProperties {
     @Min(0)
     private int maxOverdueAssignments = 2;
 
-    /** New words of this week's class syllabus suggested per course per day. */
+    /** New words of this week's course syllabus suggested per course per day. */
     @Min(1)
-    private int classSyllabusWords = 10;
+    private int courseSyllabusWords = 10;
 
     /** Probability of a right answer at which practice teaches most (Wilson et al., 2019). */
     @DecimalMin("0.5")

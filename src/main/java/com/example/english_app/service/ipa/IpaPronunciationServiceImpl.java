@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 
 @Service
 @RequiredArgsConstructor

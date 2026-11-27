@@ -163,7 +163,7 @@ adaptive:
     refresh-after-minutes: ${ADAPTIVE_RECOMMENDATION_REFRESH_AFTER_MINUTES:30}
     max-weak-phonemes: ${ADAPTIVE_RECOMMENDATION_MAX_WEAK_PHONEMES:3}
     # Số từ mới theo syllabus tuần này của mỗi khóa học, gợi ý trong Today Plan mỗi ngày.
-    class-syllabus-words: ${ADAPTIVE_RECOMMENDATION_CLASS_SYLLABUS_WORDS:10}
+    course-syllabus-words: ${ADAPTIVE_RECOMMENDATION_COURSE_SYLLABUS_WORDS:${ADAPTIVE_RECOMMENDATION_CLASS_SYLLABUS_WORDS:10}}
     recent-practice-minutes: ${ADAPTIVE_RECOMMENDATION_RECENT_PRACTICE_MINUTES:120}
     # Score v2: need x fit(P) x effect x spacing x priority, ordered by value per minute (adaptive v2 §4.2).
     target-correct: ${ADAPTIVE_RECOMMENDATION_TARGET_CORRECT:0.85}
@@ -229,23 +229,23 @@ vnpay:
   return-url: ${VNPAY_RETURN_URL:https://english-app-backend-jq3h.onrender.com/api/v1/payments/vnpay-return}
   api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
 
-classroom:
-  default-max-students: ${CLASSROOM_DEFAULT_MAX_STUDENTS:30}
+course:
+  default-max-students: ${COURSE_DEFAULT_MAX_STUDENTS:${CLASSROOM_DEFAULT_MAX_STUDENTS:30}}
   lifecycle:
-    cron: ${CLASSROOM_LIFECYCLE_CRON:0 5 0 * * *}
+    cron: ${COURSE_LIFECYCLE_CRON:${CLASSROOM_LIFECYCLE_CRON:0 5 0 * * *}}
   plan-expiry:
     # End of day: students are taken out of courses their plan no longer covers (plan lapsed or course tier raised).
-    cron: ${CLASSROOM_PLAN_EXPIRY_CRON:0 0 0 * * *}
+    cron: ${COURSE_PLAN_EXPIRY_CRON:${CLASSROOM_PLAN_EXPIRY_CRON:0 0 0 * * *}}
     # A lapsed plan keeps the student's seat this long, so renewing in time keeps them in the course.
-    grace: ${CLASSROOM_PLAN_EXPIRY_GRACE:PT24H}
+    grace: ${COURSE_PLAN_EXPIRY_GRACE:${CLASSROOM_PLAN_EXPIRY_GRACE:PT24H}}
   enrollment:
-    late-join-weeks: ${CLASSROOM_ENROLLMENT_LATE_JOIN_WEEKS:2}
-    max-pending: ${CLASSROOM_ENROLLMENT_MAX_PENDING:3}
-    remind-after: ${CLASSROOM_ENROLLMENT_REMIND_AFTER:P2D}
-    cleanup-cron: ${CLASSROOM_ENROLLMENT_CLEANUP_CRON:0 10 0 * * *}
-    reminder-cron: ${CLASSROOM_ENROLLMENT_REMINDER_CRON:0 0 9 * * *}
+    late-join-weeks: ${COURSE_ENROLLMENT_LATE_JOIN_WEEKS:${CLASSROOM_ENROLLMENT_LATE_JOIN_WEEKS:2}}
+    max-pending: ${COURSE_ENROLLMENT_MAX_PENDING:${CLASSROOM_ENROLLMENT_MAX_PENDING:3}}
+    remind-after: ${COURSE_ENROLLMENT_REMIND_AFTER:${CLASSROOM_ENROLLMENT_REMIND_AFTER:P2D}}
+    cleanup-cron: ${COURSE_ENROLLMENT_CLEANUP_CRON:${CLASSROOM_ENROLLMENT_CLEANUP_CRON:0 10 0 * * *}}
+    reminder-cron: ${COURSE_ENROLLMENT_REMINDER_CRON:${CLASSROOM_ENROLLMENT_REMINDER_CRON:0 0 9 * * *}}
   extension:
-    max-days: ${CLASSROOM_EXTENSION_MAX_DAYS:7}
+    max-days: ${COURSE_EXTENSION_MAX_DAYS:${CLASSROOM_EXTENSION_MAX_DAYS:7}}
 
 google-play:
   # Bật khi đã có package, service account và Pub/Sub (docs/payment/setup.md).

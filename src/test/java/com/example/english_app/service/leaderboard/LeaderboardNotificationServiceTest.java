@@ -1,21 +1,21 @@
 package com.example.english_app.service.leaderboard;
 
-import com.example.english_app.dto.response.classroom.CourseLeaderboardEntryResponse;
-import com.example.english_app.dto.response.classroom.CourseLeaderboardResponse;
-import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.dto.response.course.CourseLeaderboardEntryResponse;
+import com.example.english_app.dto.response.course.CourseLeaderboardResponse;
+import com.example.english_app.entity.course.Course;
 import com.example.english_app.entity.enums.CourseLeaderboardMetric;
 import com.example.english_app.entity.enums.CourseLeaderboardPeriod;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.LeaderboardMetric;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.user.User;
-import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.course.CourseRepository;
 import com.example.english_app.repository.leaderboard.GlobalLeaderboardRepository;
 import com.example.english_app.repository.leaderboard.GlobalLeaderboardRepository.RankedRow;
 import com.example.english_app.repository.leaderboard.LeaderboardJobRunStore;
 import com.example.english_app.repository.leaderboard.LeaderboardSnapshotStore;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.classroom.CourseLeaderboardService;
+import com.example.english_app.service.course.CourseLeaderboardService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

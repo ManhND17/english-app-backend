@@ -14,7 +14,7 @@ import java.util.Optional;
 
 /**
  * System scenarios have {@code ownerId == null}; learner-created ones are private to their owner and must never
- * appear in the library, roadmap or class assignments.
+ * appear in the library, roadmap or course assignments.
  */
 @Repository
 public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenario, Integer> {

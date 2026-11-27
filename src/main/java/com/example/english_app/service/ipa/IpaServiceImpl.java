@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.util.stream.Collectors;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 
 @Slf4j
 @Service

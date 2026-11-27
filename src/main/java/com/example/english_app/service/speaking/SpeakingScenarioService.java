@@ -12,7 +12,7 @@ import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.SpeakingMapper;
 import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
@@ -25,7 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.Locale;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.entity.enums.ContentScope;
 
 @Service

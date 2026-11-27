@@ -58,8 +58,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.example.english_app.repository.classroom.AssignmentRepository;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.repository.course.AssignmentRepository;
+import com.example.english_app.service.course.CourseContentAccess;
 import org.mockito.Mockito;
 
 class MinigameRoundServiceTest {

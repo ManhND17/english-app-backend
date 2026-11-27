@@ -4,7 +4,7 @@ import com.example.english_app.entity.adaptive.TodayPlanItem;
 import com.example.english_app.entity.enums.ExerciseAttemptStatus;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
 import com.example.english_app.entity.enums.TodayPlanItemType;
-import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
+import com.example.english_app.repository.course.AssignmentSubmissionRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;

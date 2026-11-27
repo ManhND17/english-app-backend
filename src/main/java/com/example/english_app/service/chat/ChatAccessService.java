@@ -35,7 +35,7 @@ public class ChatAccessService {
      *     <li>ADMIN &harr; TEACHER: always.</li>
      *     <li>ADMIN &harr; STUDENT: the student must currently hold a Pro Max plan.</li>
      *     <li>TEACHER &harr; STUDENT: the student must currently hold a Pro Max plan
-     *         (no longer requires a shared Pro Max class).</li>
+     *         (no longer requires a shared Pro Max course).</li>
      * </ul>
      * The two arguments are interchangeable; order does not matter.
      */

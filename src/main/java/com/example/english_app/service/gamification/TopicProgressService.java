@@ -8,14 +8,14 @@ import com.example.english_app.dto.response.WordListResponse;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.enums.WordStatus;
-import com.example.english_app.entity.classroom.Assignment;
+import com.example.english_app.entity.course.Assignment;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.MinigameRound;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.vocabulary.Vocabulary;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.gamification.MinigameRoundQuestionRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository.WordRoundSummary;
@@ -41,7 +41,7 @@ import static com.example.english_app.constant.MinigameConstants.HISTORY_RECENT_
 import static com.example.english_app.constant.MinigameConstants.HISTORY_WRONG_WORDS;
 import com.example.english_app.service.subscription.PlanAccessService;
 import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 
 /**
  * A student's progress in a topic: the word list with each word's status, the counts, and the topic history.

@@ -1,7 +1,7 @@
 package com.example.english_app.service.notification;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.example.english_app.entity.classroom.Assignment;
+import com.example.english_app.entity.course.Assignment;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.OutboxEventStatus;
 import com.example.english_app.entity.notification.NotificationOutboxEvent;

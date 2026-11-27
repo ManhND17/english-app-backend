@@ -6,7 +6,7 @@ import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.mapper.SpeakingMapper;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
@@ -66,7 +66,7 @@ class SpeakingScenarioServiceTest {
     }
 
     @Test
-    void scenarioAssignedToAClassCannotBeDeleted() {
+    void scenarioAssignedToACourseCannotBeDeleted() {
         when(assignmentRepository.existsByModuleTypeAndRefId(ModuleType.SPEAKING, 5L)).thenReturn(true);
 
         assertInUse();

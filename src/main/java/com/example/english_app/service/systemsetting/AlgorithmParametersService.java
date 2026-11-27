@@ -93,7 +93,7 @@ public class AlgorithmParametersService {
         return new Recommendation(p.getRulesVersion(), RecommendationLog.ALGORITHM_VERSION,
                 p.getDefaultBudgetMinutes(), p.getWeakPhonemeThreshold(), p.getAssignmentHorizonDays(),
                 p.getMaxWeakPhonemes(), p.getRecentPracticeMinutes(), p.getRefreshAfterMinutes(),
-                p.getMaxOverdueAssignments(), p.getClassSyllabusWords(), p.getTargetCorrect(), p.getFitWidth(),
+                p.getMaxOverdueAssignments(), p.getCourseSyllabusWords(), p.getTargetCorrect(), p.getFitWidth(),
                 p.getSpacingHours(), p.getDeadlineHours(), p.getDiversityFactor(),
                 new PriorityWeights(w.getGoal(), w.getRoadmap(), w.getDeadline()), effect);
     }

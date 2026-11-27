@@ -5,7 +5,7 @@ import com.example.english_app.entity.assessment.CourseAssessment;
 import com.example.english_app.entity.enums.CourseAssessmentStatus;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.assessment.CourseAssessmentRepository;
-import com.example.english_app.service.classroom.CourseAccessService;
+import com.example.english_app.service.course.CourseAccessService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -19,7 +19,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reading end-of-roadmap reports: a student their own, a teacher those of students in their classes, an admin all. */
+/** Reading end-of-roadmap reports: a student their own, a teacher those of students in their courses, an admin all. */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -49,7 +49,7 @@ public class FinalReportService {
                 .orElseThrow(() -> ErrorCode.FINAL_REPORT_NOT_FOUND.toException());
     }
 
-    /** Same access rule as the other per-student views: a teacher of an ACTIVE class of the student, or an admin. */
+    /** Same access rule as the other per-student views: a teacher of an ACTIVE course of the student, or an admin. */
     public List<FinalAssessmentResponse> reportsForViewer(Long actorId, Long studentId) {
         courseAccessService.requireStudentViewer(actorId, studentId);
         return myReports(studentId);

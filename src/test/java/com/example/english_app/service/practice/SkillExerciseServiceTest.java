@@ -22,7 +22,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptAnswerRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
@@ -76,7 +76,7 @@ class SkillExerciseServiceTest {
     @Mock private StudentStatRepository studentStatRepository;
     @Mock private LearningActivityEvents learningActivityEvents;
     @Mock private AssignmentRepository assignmentRepository;
-    @Mock private com.example.english_app.service.classroom.CourseContentAccess courseContentAccess;
+    @Mock private com.example.english_app.service.course.CourseContentAccess courseContentAccess;
 
     private SkillExerciseService service;
     private SkillExercise exercise;

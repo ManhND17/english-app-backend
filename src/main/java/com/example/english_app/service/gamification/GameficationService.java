@@ -42,7 +42,7 @@ import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
 import com.example.english_app.entity.vocabulary.Vocabulary;
-import com.example.english_app.entity.classroom.Course;
+import com.example.english_app.entity.course.Course;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.gamification.IdempotencyKeyRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
@@ -50,8 +50,8 @@ import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRe
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
-import com.example.english_app.repository.classroom.SyllabusItemRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
+import com.example.english_app.repository.course.SyllabusItemRepository;
 import com.example.english_app.service.vocabulary.VocabularyService;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -61,7 +61,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import lombok.RequiredArgsConstructor;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.exception.AppException;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.service.systemsetting.SystemSettingService;
 import com.example.english_app.service.systemsetting.config.ReviewXpConfig;
 import java.util.Arrays;

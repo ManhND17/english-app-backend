@@ -7,7 +7,7 @@ import com.example.english_app.entity.adaptive.TodayPlan;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.RoadmapModuleProgressRepository;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

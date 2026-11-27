@@ -2,14 +2,14 @@ package com.example.english_app.service.leaderboard;
 
 import com.example.english_app.dto.response.leaderboard.GlobalLeaderboardResponse;
 import com.example.english_app.dto.response.leaderboard.LeaderboardEntryResponse;
-import com.example.english_app.entity.classroom.Course;
-import com.example.english_app.entity.classroom.CourseStudent;
+import com.example.english_app.entity.course.Course;
+import com.example.english_app.entity.course.CourseStudent;
 import com.example.english_app.entity.enums.LeaderboardMetric;
 import com.example.english_app.entity.enums.LeaderboardPeriod;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
-import com.example.english_app.repository.classroom.CourseRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
+import com.example.english_app.repository.course.CourseRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.leaderboard.GlobalLeaderboardRepository;
 import com.example.english_app.repository.leaderboard.GlobalLeaderboardRepository.RankedRow;
 import com.example.english_app.repository.user.UserRepository;

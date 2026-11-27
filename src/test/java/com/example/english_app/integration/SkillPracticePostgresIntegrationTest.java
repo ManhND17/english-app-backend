@@ -4,7 +4,7 @@ import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ExerciseAttemptStatus;
 import com.example.english_app.entity.enums.PracticeSkill;
 import com.example.english_app.entity.practice.SkillExercise;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
 import org.junit.jupiter.api.BeforeEach;

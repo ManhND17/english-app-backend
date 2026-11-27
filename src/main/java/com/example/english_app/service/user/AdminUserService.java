@@ -21,9 +21,9 @@ import com.example.english_app.entity.enums.AuthProvider;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.classroom.AssignmentRepository;
-import com.example.english_app.repository.classroom.CourseRepository;
-import com.example.english_app.repository.classroom.TeachingMaterialRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
+import com.example.english_app.repository.course.CourseRepository;
+import com.example.english_app.repository.course.TeachingMaterialRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.admin.AdminAuditService;
 import com.example.english_app.service.notification.NotificationService;
@@ -263,7 +263,7 @@ public class AdminUserService {
         }
         if (courseRepository.existsByTeacherId(id) || assignmentRepository.existsByTeacherId(id)
                 || teachingMaterialRepository.existsByTeacherId(id)) {
-            throw ErrorCode.USER_OWNS_CLASSROOM_DATA.toException();
+            throw ErrorCode.USER_OWNS_COURSE_DATA.toException();
         }
         storeRenewalCanceller.cancelRenewals(id);
         accountDataPurgeService.hardDelete(id);
