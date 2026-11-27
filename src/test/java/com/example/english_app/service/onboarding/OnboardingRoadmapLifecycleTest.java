@@ -17,7 +17,6 @@ import com.example.english_app.entity.onboarding.PlacementTestSession;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.gamification.DailyGoalRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.question.PlacementTestSessionRepository;
@@ -49,7 +48,6 @@ class OnboardingRoadmapLifecycleTest {
     @Mock private UserRepository userRepository;
     @Mock private OnboardingRepository onboardingRepository;
     @Mock private PlacementTestSessionRepository sessionRepository;
-    @Mock private DailyGoalRepository dailyGoalRepository;
     @Mock private StudentStatRepository studentStatRepository;
     @Mock private RoadmapJobService roadmapJobService;
     @Mock private RoadmapProgressService roadmapProgressService;
@@ -62,7 +60,7 @@ class OnboardingRoadmapLifecycleTest {
     void setUp() {
         service = new OnboardingLifecycleService(
                 userRepository, onboardingRepository, sessionRepository,
-                dailyGoalRepository, studentStatRepository, new ObjectMapper(), roadmapJobService,
+                studentStatRepository, new ObjectMapper(), roadmapJobService,
                 roadmapProgressService, settings);
         onboarding = StudentOnboarding.builder()
                 .student(User.builder().id(1L).fullName("Learner").build())
@@ -231,7 +229,6 @@ class OnboardingRoadmapLifecycleTest {
                 .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INVALID_REQUEST));
 
         verify(onboardingRepository, never()).save(any());
-        verify(dailyGoalRepository, never()).save(any());
     }
 
     @Test
@@ -273,7 +270,6 @@ class OnboardingRoadmapLifecycleTest {
                 .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.ROADMAP_GENERATING));
 
-        verify(dailyGoalRepository, never()).save(any());
         verify(studentStatRepository, never()).save(any());
     }
 
@@ -289,7 +285,6 @@ class OnboardingRoadmapLifecycleTest {
                 .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.PLACEMENT_TEST_INCOMPLETE));
 
-        verify(dailyGoalRepository, never()).save(any());
         verify(studentStatRepository, never()).save(any());
     }
 
@@ -306,7 +301,6 @@ class OnboardingRoadmapLifecycleTest {
                 .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
                         .isEqualTo(ErrorCode.ROADMAP_GENERATION_FAILED));
 
-        verify(dailyGoalRepository, never()).save(any());
         verify(studentStatRepository, never()).save(any());
     }
 

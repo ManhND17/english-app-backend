@@ -17,7 +17,6 @@ import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.entity.enums.*;
-import com.example.english_app.entity.gamification.DailyGoal;
 import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.ipa.*;
 import com.example.english_app.entity.onboarding.PlacementTestAnswer;
@@ -26,7 +25,6 @@ import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.question.Question;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.event.PronunciationCompletedEvent;
-import com.example.english_app.repository.gamification.DailyGoalRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.ipa.IpaMinimalPairRepository;
 import com.example.english_app.repository.ipa.IpaPhonemeRepository;
@@ -95,7 +93,6 @@ class Module0And1FlowTest {
     @Mock private PlacementTestSessionRepository sessionRepository;
     @Mock private PlacementTestAnswerRepository answerRepository;
     @Mock private QuestionRepository questionRepository;
-    @Mock private DailyGoalRepository dailyGoalRepository;
     @Mock private StudentStatRepository studentStatRepository;
     @Spy  private ObjectMapper objectMapper = new ObjectMapper();
     @Spy  private PlacementResultFactory resultFactory = new PlacementResultFactory(new ObjectMapper());
@@ -301,7 +298,6 @@ class Module0And1FlowTest {
                     .onboardingCompleted(false)
                     .build();
             given(onboardingRepository.findByStudentId(1L)).willReturn(Optional.of(ob));
-            given(dailyGoalRepository.existsByStudentIdAndGoalDate(eq(1L), any(LocalDate.class))).willReturn(false);
             given(studentStatRepository.existsById(1L)).willReturn(false);
 
             OnboardingSettingsRequest settingsReq = new OnboardingSettingsRequest();
@@ -309,7 +305,6 @@ class Module0And1FlowTest {
             settingsReq.setReminderTime(LocalTime.of(20, 0));
 
             lifecycleService.saveSettings(1L, settingsReq);
-            verify(dailyGoalRepository).save(any(DailyGoal.class));
             verify(studentStatRepository).save(any(StudentStat.class));
 
             lifecycleService.completeOnboarding(1L);
