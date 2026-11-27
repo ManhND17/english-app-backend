@@ -39,7 +39,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The learning log of a teacher's classes, newest first: every study activity of their active students (flashcards,
+ * The learning log of a teacher's courses, newest first: every study activity of their active students (flashcards,
  * mini-game rounds, pronunciation, AI speaking, skill exercises, placement and final tests), their submitted and
  * graded assignments and the milestones they reached, filtered by course, student, kind and day range.
  * Admins see every course.

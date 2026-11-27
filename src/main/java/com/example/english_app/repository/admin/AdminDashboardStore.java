@@ -65,7 +65,7 @@ public class AdminDashboardStore {
     private final NamedParameterJdbcTemplate jdbc;
 
     public List<CourseStatusCount> courseStatusCounts() {
-        return jdbc.query("SELECT c.status, c.is_active, COUNT(*) AS total FROM classes c GROUP BY c.status, c.is_active",
+        return jdbc.query("SELECT c.status, c.is_active, COUNT(*) AS total FROM courses c GROUP BY c.status, c.is_active",
                 new MapSqlParameterSource(),
                 (rs, i) -> new CourseStatusCount(CourseStatus.valueOf(rs.getString("status")),
                         rs.getBoolean("is_active"), rs.getLong("total")));
@@ -75,7 +75,7 @@ public class AdminDashboardStore {
     public Sample openCoursesWithUnavailableTeacher(int limit) {
         return sample("""
                 SELECT c.name, COUNT(*) OVER () AS total
-                FROM classes c JOIN users t ON t.id = c.teacher_id
+                FROM courses c JOIN users t ON t.id = c.teacher_id
                 WHERE %s AND (NOT t.is_active OR t.deleted_at IS NOT NULL)
                 ORDER BY c.id DESC LIMIT :limit
                 """.formatted(OPEN_COURSE), limit);
@@ -84,7 +84,7 @@ public class AdminDashboardStore {
     public Sample openCoursesWithoutSchedule(int limit) {
         return sample("""
                 SELECT c.name, COUNT(*) OVER () AS total
-                FROM classes c
+                FROM courses c
                 WHERE %s AND (c.start_date IS NULL OR c.end_date IS NULL)
                 ORDER BY c.id DESC LIMIT :limit
                 """.formatted(OPEN_COURSE), limit);
@@ -96,10 +96,10 @@ public class AdminDashboardStore {
                        COUNT(*) FILTER (WHERE %s) AS open_courses,
                        COUNT(*) AS total_courses,
                        COALESCE(SUM(s.students) FILTER (WHERE %s), 0) AS active_students
-                FROM classes c
+                FROM courses c
                 JOIN users t ON t.id = c.teacher_id
-                LEFT JOIN (SELECT class_id, COUNT(*) AS students FROM class_students
-                           WHERE status = 'ACTIVE' GROUP BY class_id) s ON s.class_id = c.id
+                LEFT JOIN (SELECT course_id, COUNT(*) AS students FROM course_students
+                           WHERE status = 'ACTIVE' GROUP BY course_id) s ON s.course_id = c.id
                 WHERE t.deleted_at IS NULL
                 GROUP BY t.id, t.full_name
                 ORDER BY open_courses DESC, active_students DESC, total_courses DESC, t.id

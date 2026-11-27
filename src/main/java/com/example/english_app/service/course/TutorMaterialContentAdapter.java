@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
 public class TutorMaterialContentAdapter implements MaterialContentPort {
 
     private static final String SELECT = """
-            SELECT id, class_id, title, file_type, teacher_id FROM teaching_materials
-            WHERE class_id IS NOT NULL
+            SELECT id, course_id, title, file_type, teacher_id FROM teaching_materials
+            WHERE course_id IS NOT NULL
             """;
 
     private final JdbcTemplate jdbc;
@@ -38,7 +38,7 @@ public class TutorMaterialContentAdapter implements MaterialContentPort {
     }
 
     private static MaterialInfo info(ResultSet row) throws SQLException {
-        return new MaterialInfo(row.getLong("id"), row.getLong("class_id"), row.getString("title"),
+        return new MaterialInfo(row.getLong("id"), row.getLong("course_id"), row.getString("title"),
                 FileType.valueOf(row.getString("file_type")), (Long) row.getObject("teacher_id"));
     }
 }

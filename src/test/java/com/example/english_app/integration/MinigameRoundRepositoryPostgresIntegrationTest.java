@@ -150,9 +150,9 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
                 INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active, created_at, updated_at)
                 VALUES (?, 'x', 'Teacher', 'TEACHER', 'LOCAL', 'vi', true, now(), now()) RETURNING id
                 """, Long.class, "it-teacher-" + UUID.randomUUID() + "@example.test");
-        Long course = jdbc.queryForObject("INSERT INTO classes (name, teacher_id, is_active, created_at) "
+        Long course = jdbc.queryForObject("INSERT INTO courses (name, teacher_id, is_active, created_at) "
                 + "VALUES ('IT class', ?, true, now()) RETURNING id", Long.class, teacher);
-        jdbc.update("INSERT INTO class_students (class_id, student_id, status, joined_at) VALUES (?, ?, 'ACTIVE', now())",
+        jdbc.update("INSERT INTO course_students (course_id, student_id, status, joined_at) VALUES (?, ?, 'ACTIVE', now())",
                 course, student);
         Long open = assignment(course, teacher, "[" + done + "," + beforeOnly + "]", GIVEN_AT.plusDays(5));
         Long noDeadline = assignment(course, teacher, "[" + done + "]", null);
@@ -172,7 +172,7 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
 
     private Long assignment(Long course, Long teacher, String vocabularyIds, LocalDateTime deadlineAt) {
         return jdbc.queryForObject("""
-                INSERT INTO assignments (class_id, teacher_id, title, module_type, ref_id, vocabulary_ids, deadline_at,
+                INSERT INTO assignments (course_id, teacher_id, title, module_type, ref_id, vocabulary_ids, deadline_at,
                     content_updated_at, created_at)
                 VALUES (?, ?, 'Words', 'VOCABULARY', ?, ?::jsonb, ?, ?, now()) RETURNING id
                 """, Long.class, course, teacher, topicId.longValue(), vocabularyIds, deadlineAt, GIVEN_AT);

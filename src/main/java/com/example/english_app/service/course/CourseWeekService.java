@@ -248,7 +248,7 @@ public class CourseWeekService {
 
     /**
      * Reorders weeks of a course atomically: swaps weekNumber and startDate slots in two passes to respect
-     * uq_course_weeks_class_week, updates "Tuần N" title prefixes if present, and keeps unpublished/unsubmitted
+     * uq_course_weeks_course_week, updates "Tuần N" title prefixes if present, and keeps unpublished/unsubmitted
      * assignment dates aligned with the new week schedule.
      */
     @Transactional

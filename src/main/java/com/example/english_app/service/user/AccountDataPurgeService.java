@@ -31,7 +31,7 @@ public class AccountDataPurgeService {
             "DELETE FROM announcements WHERE sender_id = ?",
 
             "DELETE FROM assignment_submissions WHERE student_id = ?",
-            "DELETE FROM class_students WHERE student_id = ?",
+            "DELETE FROM course_students WHERE student_id = ?",
 
             "DELETE FROM speaking_job_attempts WHERE job_id IN "
                     + "(SELECT id FROM speaking_jobs WHERE session_id IN "

@@ -70,11 +70,11 @@ class Module4PostgresIntegrationTest {
 
     @Test
     void enrollmentUniqueConstraintRejectsDuplicateStudentInCourse() {
-        jdbc.update("INSERT INTO classes (id,name,teacher_id,is_active,created_at) VALUES (10,'A1',1,true,now())");
-        jdbc.update("INSERT INTO class_students (class_id,student_id,status,joined_at) VALUES (10,2,'ACTIVE',now())");
+        jdbc.update("INSERT INTO courses (id,name,teacher_id,is_active,created_at) VALUES (10,'A1',1,true,now())");
+        jdbc.update("INSERT INTO course_students (course_id,student_id,status,joined_at) VALUES (10,2,'ACTIVE',now())");
 
         assertThrows(Exception.class, () -> jdbc.update(
-                "INSERT INTO class_students (class_id,student_id,status,joined_at) VALUES (10,2,'ACTIVE',now())"));
+                "INSERT INTO course_students (course_id,student_id,status,joined_at) VALUES (10,2,'ACTIVE',now())"));
     }
 
     @Test

@@ -41,7 +41,7 @@ class AccountHardDeletePostgresIntegrationTest {
     }
 
     private static final Set<String> NOT_DELETED = Set.of(
-            "classes.teacher_id", "assignments.teacher_id", "teaching_materials.teacher_id",
+            "courses.teacher_id", "assignments.teacher_id", "teaching_materials.teacher_id",
             "vocabulary.created_by", "skill_exercises.created_by", "skill_exercises.published_by");
 
     @Autowired private UserRepository userRepository;

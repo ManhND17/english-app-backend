@@ -16,7 +16,7 @@ import java.util.Map;
 
 @Entity
 @Table(name = "course_reviews", uniqueConstraints = {
-        @UniqueConstraint(name = "uq_course_reviews_period", columnNames = {"class_id", "student_id", "period_type", "period_index"})
+        @UniqueConstraint(name = "uq_course_reviews_period", columnNames = {"course_id", "student_id", "period_type", "period_index"})
 })
 @Getter
 @Setter
@@ -30,7 +30,7 @@ public class CourseReview {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "class_id", nullable = false)
+    @JoinColumn(name = "course_id", nullable = false)
     private Course course;
 
     @ManyToOne(fetch = FetchType.LAZY)

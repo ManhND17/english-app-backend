@@ -20,7 +20,7 @@ public class TutorCourseAccessAdapter implements CourseAccessPort {
     public Set<Long> readableCourseIds(long userId, Role role) {
         return switch (role) {
             case ADMIN -> null;
-            case TEACHER -> new HashSet<>(jdbc.queryForList("SELECT id FROM classes WHERE teacher_id = ?", Long.class,
+            case TEACHER -> new HashSet<>(jdbc.queryForList("SELECT id FROM courses WHERE teacher_id = ?", Long.class,
                     userId));
             case STUDENT -> new HashSet<>(courseStudents.findActiveCourseIdsByStudentId(userId));
         };

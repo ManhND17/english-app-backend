@@ -165,11 +165,11 @@ class GlobalLeaderboardPostgresIntegrationTest {
                 INSERT INTO users (email, password_hash, full_name, role, provider, locale, is_active, created_at, updated_at)
                 VALUES (?, 'x', 'Teacher', 'TEACHER', 'LOCAL', 'vi', true, now(), now()) RETURNING id
                 """, Long.class, "it-lb-teacher-" + UUID.randomUUID() + "@example.test");
-        Long course = jdbc.queryForObject("INSERT INTO classes (name, teacher_id, is_active, created_at) "
+        Long course = jdbc.queryForObject("INSERT INTO courses (name, teacher_id, is_active, created_at) "
                 + "VALUES ('IT lb class', ?, true, now()) RETURNING id", Long.class, teacher);
         Long latecomer = student(true, true);
         Long outsider = student(true, true);
-        jdbc.update("INSERT INTO class_students (class_id, student_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
+        jdbc.update("INSERT INTO course_students (course_id, student_id, status, joined_at) VALUES (?, ?, 'ACTIVE', ?)",
                 course, latecomer, LocalDateTime.of(2099, 1, 7, 12, 0));
         activity(latecomer, 40, 600, LocalDateTime.of(2099, 1, 6, 9, 0));
         activity(latecomer, 10, 120, LocalDateTime.of(2099, 1, 7, 9, 0));
