@@ -17,9 +17,7 @@ import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.leaderboard.GlobalLeaderboardRepository;
 import com.example.english_app.repository.leaderboard.GlobalLeaderboardRepository.RankedRow;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.util.NameMasker;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,10 +43,6 @@ public class GlobalLeaderboardService {
     private final CourseRepository courseRepository;
     private final CourseStudentRepository courseStudentRepository;
     private final Clock clock;
-
-    /** Learners are strangers to each other here, so by default only the viewer (and a teacher's own students) show full names. */
-    @Value("${leaderboard.global.mask-names:true}")
-    private boolean maskNames = true;
 
     @Transactional(readOnly = true)
     public GlobalLeaderboardResponse getLeaderboard(Long viewerId, LeaderboardMetric metric,
@@ -147,16 +141,22 @@ public class GlobalLeaderboardService {
     private LeaderboardEntryResponse toEntry(RankedRow row, User user, User viewer, Set<Long> teacherStudentIds) {
         boolean self = user.getId().equals(viewer.getId());
         boolean myStudent = teacherStudentIds.contains(user.getId());
-        boolean showFull = !maskNames || self || myStudent || viewer.getRole() == Role.ADMIN;
         return LeaderboardEntryResponse.builder()
                 .rank(row.getRnk().intValue())
                 .userId(user.getId())
-                .displayName(showFull ? user.getFullName() : NameMasker.mask(user.getFullName()))
-                .avatarUrl(showFull ? user.getAvatarUrl() : null)
+                .displayName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
                 .score(row.getScore())
                 .currentViewer(self)
                 .myStudent(myStudent)
                 .build();
+    }
+
+    /** Learners in a teacher's courses, marked on the paged ranking; empty for any other viewer. */
+    @Transactional(readOnly = true)
+    public Set<Long> teacherStudentIds(Long viewerId) {
+        User viewer = requireViewer(viewerId);
+        return viewer.getRole() == Role.TEACHER ? studentIdsOfTeacher(viewerId) : Set.of();
     }
 
     private Set<Long> studentIdsOfTeacher(Long teacherId) {

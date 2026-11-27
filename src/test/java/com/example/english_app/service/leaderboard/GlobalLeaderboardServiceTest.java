@@ -64,15 +64,15 @@ class GlobalLeaderboardServiceTest {
     }
 
     @Test
-    @DisplayName("Học viên thấy tên mình đầy đủ, tên người khác bị rút gọn và không lộ avatar")
-    void student_seesOwnNameAndMaskedPeers() {
+    @DisplayName("Bảng xếp hạng công khai: học viên thấy tên đầy đủ và avatar của mọi người")
+    void student_seesEveryoneByFullNameAndAvatar() {
         givenRows(2L, binh, row(1L, 100, 1, 1, 3), row(2L, 80, 2, 2, 3), row(3L, 10, 3, 3, 3));
 
         GlobalLeaderboardResponse res = service.getLeaderboard(2L, LeaderboardMetric.XP, LeaderboardPeriod.WEEKLY, 50, 3);
 
         LeaderboardEntryResponse first = res.getTop().get(0);
-        assertEquals("N. V. An", first.getDisplayName());
-        assertNull(first.getAvatarUrl());
+        assertEquals("Nguyen Van An", first.getDisplayName());
+        assertEquals("http://img/1", first.getAvatarUrl());
         LeaderboardEntryResponse self = res.getTop().get(1);
         assertEquals("Tran Thi Binh", self.getDisplayName());
         assertTrue(self.isCurrentViewer());
@@ -130,8 +130,8 @@ class GlobalLeaderboardServiceTest {
     }
 
     @Test
-    @DisplayName("Giáo viên: không có me, học viên của mình hiện tên đầy đủ và được đánh dấu")
-    void teacher_seesOwnStudentsUnmasked() {
+    @DisplayName("Giáo viên: không có me, học viên của mình được đánh dấu")
+    void teacher_seesOwnStudentsMarked() {
         User teacher = user(9L, "Co Giao", Role.TEACHER);
         Course course = Course.builder().id(5L).build();
         when(courseRepository.findByTeacherIdOrderByIdAsc(9L)).thenReturn(List.of(course));
@@ -145,7 +145,7 @@ class GlobalLeaderboardServiceTest {
         assertTrue(res.getAround().isEmpty());
         assertEquals("Nguyen Van An", res.getTop().get(0).getDisplayName());
         assertTrue(res.getTop().get(0).isMyStudent());
-        assertEquals("T. T. Binh", res.getTop().get(1).getDisplayName());
+        assertEquals("Tran Thi Binh", res.getTop().get(1).getDisplayName());
         assertFalse(res.getTop().get(1).isMyStudent());
         verify(leaderboardRepository).findRanked(eq("XP"), any(), any(), eq(50), eq(-1L), eq(0));
     }
