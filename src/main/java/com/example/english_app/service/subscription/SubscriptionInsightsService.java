@@ -21,7 +21,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository.LastActiveDay;
-import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.course.CourseRepository;
 import com.example.english_app.repository.subscription.AiLimitHitStore;
 import com.example.english_app.repository.subscription.StoreOrderRepository;
 import com.example.english_app.repository.subscription.StoreOrderRepository.OrderRow;

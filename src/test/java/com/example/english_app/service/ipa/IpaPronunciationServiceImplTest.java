@@ -43,9 +43,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import com.example.english_app.entity.ipa.IpaPhoneme;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.service.audio.AzureAudioAnalysisService;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import org.mockito.Mockito;
 import org.springframework.transaction.annotation.Transactional;
 

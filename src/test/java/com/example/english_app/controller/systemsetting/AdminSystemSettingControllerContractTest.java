@@ -22,7 +22,7 @@ class AdminSystemSettingControllerContractTest {
     }
 
     @Test
-    void noEndpointWidensTheClassLevelRestriction() {
+    void noEndpointWidensTheCourseLevelRestriction() {
         for (Method method : AdminSystemSettingController.class.getDeclaredMethods()) {
             PreAuthorize override = method.getAnnotation(PreAuthorize.class);
             if (override != null) {

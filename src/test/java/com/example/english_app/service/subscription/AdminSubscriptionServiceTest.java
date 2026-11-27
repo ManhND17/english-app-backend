@@ -20,7 +20,7 @@ import com.example.english_app.repository.subscription.SubscriptionPlanRepositor
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.admin.AdminAuditService;
-import com.example.english_app.service.classroom.EnrollmentLifecycleService;
+import com.example.english_app.service.course.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;

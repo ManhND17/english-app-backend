@@ -43,7 +43,7 @@ import java.util.Optional;
 
 import static com.example.english_app.constant.MinigameConstants.*;
 import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.service.systemsetting.SystemSettingService;
 import com.example.english_app.service.systemsetting.config.MinigameXpConfig;
 

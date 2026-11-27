@@ -1,7 +1,7 @@
 package com.example.english_app.service.subscription;
 
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
-import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.course.CourseRepository;
 import com.example.english_app.audit.AdminAudited;
 import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.dto.request.SubscriptionPlanRequest;

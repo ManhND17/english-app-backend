@@ -2,25 +2,25 @@ package com.example.english_app.service.notification;
 
 import com.example.english_app.dto.request.AnnouncementRequest;
 import com.example.english_app.dto.response.AnnouncementResponse;
-import com.example.english_app.entity.classroom.Assignment;
-import com.example.english_app.entity.classroom.AssignmentSubmission;
-import com.example.english_app.entity.classroom.Course;
-import com.example.english_app.entity.classroom.CourseStudent;
-import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.course.Assignment;
+import com.example.english_app.entity.course.AssignmentSubmission;
+import com.example.english_app.entity.course.Course;
+import com.example.english_app.entity.course.CourseStudent;
+import com.example.english_app.entity.enums.CourseStudentStatus;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.notification.Announcement;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.classroom.AssignmentRepository;
-import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
-import com.example.english_app.repository.classroom.CourseRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentSubmissionRepository;
+import com.example.english_app.repository.course.CourseRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.notification.AnnouncementRepository;
 import com.example.english_app.repository.notification.NotificationOutboxRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.classroom.CourseAccessService;
+import com.example.english_app.service.course.CourseAccessService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -71,7 +71,7 @@ class AnnouncementServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(admin));
         when(userRepository.findById(2L)).thenReturn(Optional.of(teacher));
         when(courseRepository.findById(5L)).thenReturn(Optional.of(course));
-        when(courseStudentRepository.findWithStudentByCourseIdAndStatus(5L, ClassStudentStatus.ACTIVE))
+        when(courseStudentRepository.findWithStudentByCourseIdAndStatus(5L, CourseStudentStatus.ACTIVE))
                 .thenReturn(List.of(enrollment(lan), enrollment(minh)));
         when(announcementRepository.save(any())).thenAnswer(invocation -> {
             Announcement announcement = invocation.getArgument(0);
@@ -137,7 +137,7 @@ class AnnouncementServiceTest {
     void remindsOnlyTheStudentsWhoHaveNotSubmitted() {
         Assignment assignment = assignment(LocalDateTime.now().plusDays(1));
         when(assignmentRepository.findById(7L)).thenReturn(Optional.of(assignment));
-        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 10L)));
+        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(new com.example.english_app.repository.course.AssignmentSubmissionRepository.Submitter(7L, 10L)));
 
         AnnouncementResponse.ReminderResult result = service.remind(2L,
                 new AnnouncementRequest.Reminder(7L, null, "Cố lên nhé"));
@@ -175,7 +175,7 @@ class AnnouncementServiceTest {
         Assignment assignment = assignment(null);
         when(assignmentRepository.findById(7L)).thenReturn(Optional.of(assignment));
         when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(
-                new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 10L), new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 11L)));
+                new com.example.english_app.repository.course.AssignmentSubmissionRepository.Submitter(7L, 10L), new com.example.english_app.repository.course.AssignmentSubmissionRepository.Submitter(7L, 11L)));
 
         assertThatThrownBy(() -> service.remind(2L, new AnnouncementRequest.Reminder(7L, null, null)))
                 .isInstanceOfSatisfying(AppException.class, exception -> assertThat(exception.getErrorCode())
@@ -186,7 +186,7 @@ class AnnouncementServiceTest {
     void listsTheCourseAssignmentsWithHowManyStudentsStillHaveToSubmit() {
         Assignment open = assignment(LocalDateTime.now().plusDays(2));
         when(assignmentRepository.findAllByCourseId(5L)).thenReturn(List.of(open));
-        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(new com.example.english_app.repository.classroom.AssignmentSubmissionRepository.Submitter(7L, 11L)));
+        when(submissionRepository.findSubmitters(List.of(7L))).thenReturn(List.of(new com.example.english_app.repository.course.AssignmentSubmissionRepository.Submitter(7L, 11L)));
 
         assertThat(service.courseAssignments(2L, 5L)).singleElement()
                 .satisfies(item -> {
@@ -201,7 +201,7 @@ class AnnouncementServiceTest {
     }
 
     private static CourseStudent enrollment(User student) {
-        return CourseStudent.builder().student(student).status(ClassStudentStatus.ACTIVE).build();
+        return CourseStudent.builder().student(student).status(CourseStudentStatus.ACTIVE).build();
     }
 
     private static User user(Long id, Role role) {

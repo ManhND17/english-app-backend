@@ -1,14 +1,14 @@
 package com.example.english_app.scheduler;
 
-import com.example.english_app.entity.classroom.Course;
-import com.example.english_app.entity.classroom.CourseStudent;
-import com.example.english_app.entity.classroom.CourseWeek;
-import com.example.english_app.entity.classroom.CourseWeekActivity;
+import com.example.english_app.entity.course.Course;
+import com.example.english_app.entity.course.CourseStudent;
+import com.example.english_app.entity.course.CourseWeek;
+import com.example.english_app.entity.course.CourseWeekActivity;
 import com.example.english_app.entity.enums.*;
-import com.example.english_app.repository.classroom.CourseRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
-import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
-import com.example.english_app.repository.classroom.CourseWeekRepository;
+import com.example.english_app.repository.course.CourseRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
+import com.example.english_app.repository.course.CourseWeekActivityRepository;
+import com.example.english_app.repository.course.CourseWeekRepository;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +31,7 @@ public class LiveSessionReminderScheduler {
     private final CourseStudentRepository courseStudentRepository;
     private final NotificationOutboxService notificationOutboxService;
 
-    @Scheduled(cron = "${classroom.live.remind-cron:0 */5 * * * *}")
+    @Scheduled(cron = "${course.live.remind-cron:0 */5 * * * *}")
     @Transactional
     public void remindUpcomingLiveSessions() {
         LocalDate today = LocalDate.now();
@@ -79,7 +79,7 @@ public class LiveSessionReminderScheduler {
 
     private void sendRemindersForSession(Course course, CourseWeekActivity act, LocalDate today) {
         List<CourseStudent> activeStudents = courseStudentRepository
-                .findByCourseIdAndStatus(course.getId(), ClassStudentStatus.ACTIVE);
+                .findByCourseIdAndStatus(course.getId(), CourseStudentStatus.ACTIVE);
 
         String timeStr = act.getLiveStartsAt().toString().substring(0, 5);
         String title = "Buổi học trực tuyến sắp bắt đầu!";

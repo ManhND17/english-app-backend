@@ -3,7 +3,7 @@ package com.example.english_app.exception;
 import org.springframework.http.HttpStatus;
 
 public enum ErrorCode {
-    CLASSROOM_RESOURCE_IN_USE(9009, "Không thể xóa khóa học đang có dữ liệu liên quan (học viên, bài tập hoặc tài liệu)", HttpStatus.CONFLICT),
+    COURSE_RESOURCE_IN_USE(9009, "Không thể xóa khóa học đang có dữ liệu liên quan (học viên, bài tập hoặc tài liệu)", HttpStatus.CONFLICT),
 
     // Authentication
     INVALID_CREDENTIALS(1001, "Email hoặc mật khẩu không đúng", HttpStatus.UNAUTHORIZED),
@@ -30,7 +30,7 @@ public enum ErrorCode {
 
     INVALID_ACCOUNT_DELETION_TOKEN(2004, "Liên kết xác minh xóa tài khoản không hợp lệ hoặc đã hết hạn", HttpStatus.BAD_REQUEST),
     CANNOT_DELETE_OWN_ACCOUNT(2005, "Không thể tự xóa tài khoản đang đăng nhập", HttpStatus.CONFLICT),
-    USER_OWNS_CLASSROOM_DATA(2006, "Giáo viên đang phụ trách khóa học, bài tập hoặc tài liệu; hãy chuyển cho giáo viên khác trước khi xóa", HttpStatus.CONFLICT),
+    USER_OWNS_COURSE_DATA(2006, "Giáo viên đang phụ trách khóa học, bài tập hoặc tài liệu; hãy chuyển cho giáo viên khác trước khi xóa", HttpStatus.CONFLICT),
     CANNOT_CHANGE_OWN_ROLE(2007, "Không thể tự thay đổi vai trò của tài khoản đang đăng nhập", HttpStatus.CONFLICT),
     CANNOT_LOCK_OWN_ACCOUNT(2008, "Không thể tự khóa tài khoản đang đăng nhập", HttpStatus.CONFLICT),
     CANNOT_DEMOTE_LAST_ADMIN(2009, "Không thể hạ quyền quản trị viên duy nhất đang hoạt động", HttpStatus.CONFLICT),
@@ -153,7 +153,7 @@ public enum ErrorCode {
     SPEAKING_RETRY_LIMIT_REACHED(8119, "Đã thử lại quá số lần cho phép. Hãy bắt đầu phiên mới", HttpStatus.CONFLICT),
     SCENARIO_SUGGESTION_INVALID(8118, "AI chưa tạo được gợi ý hợp lệ, vui lòng thử lại", HttpStatus.BAD_GATEWAY),
 
-    // Classroom
+    // Course
     COURSE_NOT_FOUND(9001, "Khóa học không tồn tại", HttpStatus.NOT_FOUND),
     STUDENT_ALREADY_IN_COURSE(9002, "Học viên đã tham gia khóa học này", HttpStatus.BAD_REQUEST),
     MATERIAL_NOT_FOUND(9003, "Tài liệu giảng dạy không tồn tại", HttpStatus.NOT_FOUND),
@@ -215,7 +215,7 @@ public enum ErrorCode {
     REVIEW_ALREADY_PUBLISHED(9418, "Bản nhận xét này đã được xuất bản", HttpStatus.CONFLICT),
     REVIEW_RATING_INVALID(9419, "Điểm đánh giá phải từ 1 đến 5", HttpStatus.BAD_REQUEST),
     TEACHER_SCHEDULE_CONFLICT(9420, "Giáo viên đã có lịch dạy khóa học khác trùng khung giờ này", HttpStatus.CONFLICT),
-    CLASS_SCHEDULE_CONFLICT(9421, "Khóa học đã có buổi học trực tuyến khác trùng khung giờ này", HttpStatus.CONFLICT),
+    COURSE_SCHEDULE_CONFLICT(9421, "Khóa học đã có buổi học trực tuyến khác trùng khung giờ này", HttpStatus.CONFLICT),
     LIVE_SESSION_ENDED(9422, "Buổi học trực tuyến đã kết thúc", HttpStatus.BAD_REQUEST),
     LIVE_SESSION_NOT_STARTED(9423, "Chưa đến thời gian mở phòng học trực tuyến (mở trước 15 phút)", HttpStatus.BAD_REQUEST),
     LIVE_SESSION_NOT_FOUND(9424, "Không tìm thấy buổi học trực tuyến", HttpStatus.NOT_FOUND),

@@ -7,7 +7,7 @@ import com.example.english_app.entity.enums.CourseAssessmentStatus;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.assessment.CourseAssessmentRepository;
-import com.example.english_app.service.classroom.CourseAccessService;
+import com.example.english_app.service.course.CourseAccessService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,7 +66,7 @@ class FinalReportServiceTest {
     }
 
     @Test
-    void aTeacherOutsideTheStudentsClassesIsRefused() {
+    void aTeacherOutsideTheStudentsCoursesIsRefused() {
         doThrow(ErrorCode.COURSE_ACCESS_DENIED.toException()).when(courseAccessService).requireStudentViewer(3L, 7L);
 
         assertThatThrownBy(() -> service.reportsForViewer(3L, 7L)).isInstanceOf(AppException.class);

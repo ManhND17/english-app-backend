@@ -43,9 +43,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import org.mockito.Mockito;
 import org.springframework.cache.annotation.Cacheable;
 

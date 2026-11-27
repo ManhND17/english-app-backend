@@ -1,13 +1,13 @@
 package com.example.english_app.integration;
 
-import com.example.english_app.entity.classroom.CourseWeekActivity;
+import com.example.english_app.entity.course.CourseWeekActivity;
 import com.example.english_app.entity.enums.AssignmentSubmissionStatus;
 import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.PlanName;
-import com.example.english_app.repository.classroom.AssignmentRepository;
-import com.example.english_app.repository.classroom.CourseLiveAttendanceRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
-import com.example.english_app.repository.classroom.CourseWeekActivityRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
+import com.example.english_app.repository.course.CourseLiveAttendanceRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
+import com.example.english_app.repository.course.CourseWeekActivityRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -165,8 +165,8 @@ class CourseAccessQueriesPostgresIntegrationTest {
                 .extracting(a -> a.getActivity().getId()).containsExactly(live);
     }
 
-    private static List<Long> ids(List<com.example.english_app.entity.classroom.Assignment> list) {
-        return list.stream().map(com.example.english_app.entity.classroom.Assignment::getId).toList();
+    private static List<Long> ids(List<com.example.english_app.entity.course.Assignment> list) {
+        return list.stream().map(com.example.english_app.entity.course.Assignment::getId).toList();
     }
 
     private Long user(String role) {

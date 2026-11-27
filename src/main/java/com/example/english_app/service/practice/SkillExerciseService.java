@@ -25,7 +25,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptAnswerRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.practice.SkillExerciseItemRepository;
@@ -55,7 +55,7 @@ import com.example.english_app.repository.gamification.StudentStatRepository;
 import static com.example.english_app.repository.practice.SkillExerciseAttemptRepository.ExerciseStats;
 import com.example.english_app.entity.enums.ContentScope;
 import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 
 /**
  * Reading, listening and grammar exercises for students (docs/skill_practice/skill_practice_design.md §4): browse the

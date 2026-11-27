@@ -8,7 +8,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository.SkillStats;
 import com.example.english_app.repository.practice.SkillExerciseRepository;
-import com.example.english_app.service.classroom.CourseAccessService;
+import com.example.english_app.service.course.CourseAccessService;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

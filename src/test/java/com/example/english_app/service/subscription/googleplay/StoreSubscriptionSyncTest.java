@@ -64,7 +64,7 @@ class StoreSubscriptionSyncTest {
     private UserRepository userRepository;
 
     @org.mockito.Mock private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
-    @org.mockito.Mock private com.example.english_app.service.classroom.EnrollmentLifecycleService enrollmentLifecycleService;
+    @org.mockito.Mock private com.example.english_app.service.course.EnrollmentLifecycleService enrollmentLifecycleService;
     @InjectMocks
     private StoreSubscriptionSync sync;
 

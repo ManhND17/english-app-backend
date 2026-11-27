@@ -1,17 +1,17 @@
 package com.example.english_app.scheduler;
 
-import com.example.english_app.entity.classroom.Course;
-import com.example.english_app.entity.classroom.CourseReview;
-import com.example.english_app.entity.classroom.CourseStudent;
-import com.example.english_app.entity.classroom.CourseWeek;
+import com.example.english_app.entity.course.Course;
+import com.example.english_app.entity.course.CourseReview;
+import com.example.english_app.entity.course.CourseStudent;
+import com.example.english_app.entity.course.CourseWeek;
 import com.example.english_app.entity.enums.*;
 import com.example.english_app.entity.user.User;
-import com.example.english_app.repository.classroom.CourseRepository;
-import com.example.english_app.repository.classroom.CourseReviewRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
-import com.example.english_app.repository.classroom.CourseWeekRepository;
+import com.example.english_app.repository.course.CourseRepository;
+import com.example.english_app.repository.course.CourseReviewRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
+import com.example.english_app.repository.course.CourseWeekRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.classroom.CourseReviewStatsService;
+import com.example.english_app.service.course.CourseReviewStatsService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,10 +39,10 @@ public class CourseReviewScheduler {
     private final UserRepository userRepository;
     private final NotificationOutboxService notificationOutboxService;
 
-    @Value("${classroom.review.due-days:3}")
+    @Value("${course.review.due-days:3}")
     private int dueDays = 3;
 
-    @Scheduled(cron = "${classroom.review.check-cron:0 0 8 * * *}")
+    @Scheduled(cron = "${course.review.check-cron:0 0 8 * * *}")
     @Transactional
     public void runDailyReviewChecks() {
         LocalDate today = LocalDate.now();
@@ -64,7 +64,7 @@ public class CourseReviewScheduler {
 
         for (Course course : proMaxCourses) {
             List<CourseStudent> activeStudents = courseStudentRepository
-                    .findByCourseIdAndStatus(course.getId(), ClassStudentStatus.ACTIVE);
+                    .findByCourseIdAndStatus(course.getId(), CourseStudentStatus.ACTIVE);
             if (activeStudents.isEmpty()) {
                 continue;
             }

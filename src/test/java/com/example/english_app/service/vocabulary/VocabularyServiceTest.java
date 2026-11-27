@@ -30,8 +30,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import com.example.english_app.repository.classroom.AssignmentRepository;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.repository.course.AssignmentRepository;
+import com.example.english_app.service.course.CourseContentAccess;
 import org.mockito.Mockito;
 
 /** The playable flag the admin sees for each word. */

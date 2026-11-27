@@ -25,7 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.entity.enums.ContentScope;
 
 @Service

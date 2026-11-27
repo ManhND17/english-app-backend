@@ -6,7 +6,7 @@ import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.adaptive.LearningEventRepository;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.service.subscription.PlanAccessService;
 import org.junit.jupiter.api.BeforeEach;

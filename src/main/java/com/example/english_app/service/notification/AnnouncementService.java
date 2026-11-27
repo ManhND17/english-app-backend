@@ -6,21 +6,21 @@ import com.example.english_app.dto.request.AnnouncementRequest;
 import com.example.english_app.dto.response.AnnouncementResponse;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.response.PageResponse;
-import com.example.english_app.entity.classroom.Assignment;
-import com.example.english_app.entity.classroom.Course;
-import com.example.english_app.entity.enums.ClassStudentStatus;
+import com.example.english_app.entity.course.Assignment;
+import com.example.english_app.entity.course.Course;
+import com.example.english_app.entity.enums.CourseStudentStatus;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.notification.Announcement;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.classroom.AssignmentRepository;
-import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
-import com.example.english_app.repository.classroom.CourseRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentSubmissionRepository;
+import com.example.english_app.repository.course.CourseRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.notification.AnnouncementRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.service.classroom.CourseAccessService;
+import com.example.english_app.service.course.CourseAccessService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -262,7 +262,7 @@ public class AnnouncementService {
 
     /** ACTIVE enrollments whose account can still sign in. */
     private List<User> activeStudents(Long courseId) {
-        return courseStudentRepository.findWithStudentByCourseIdAndStatus(courseId, ClassStudentStatus.ACTIVE).stream()
+        return courseStudentRepository.findWithStudentByCourseIdAndStatus(courseId, CourseStudentStatus.ACTIVE).stream()
                 .map(enrollment -> enrollment.getStudent())
                 .filter(student -> Boolean.TRUE.equals(student.getIsActive()) && student.getDeletedAt() == null)
                 .toList();

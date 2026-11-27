@@ -64,7 +64,7 @@ class PaymentServiceTest {
     private StringRedisTemplate redisTemplate;
 
     @org.mockito.Mock private com.example.english_app.service.notification.NotificationOutboxService notificationOutboxService;
-    @org.mockito.Mock private com.example.english_app.service.classroom.EnrollmentLifecycleService enrollmentLifecycleService;
+    @org.mockito.Mock private com.example.english_app.service.course.EnrollmentLifecycleService enrollmentLifecycleService;
     @InjectMocks
     private PaymentService paymentService;
 

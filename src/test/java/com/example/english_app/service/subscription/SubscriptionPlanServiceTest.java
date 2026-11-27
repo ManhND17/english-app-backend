@@ -5,7 +5,7 @@ import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
-import com.example.english_app.repository.classroom.CourseRepository;
+import com.example.english_app.repository.course.CourseRepository;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import org.junit.jupiter.api.Test;

@@ -1,7 +1,7 @@
 package com.example.english_app.service.adaptive.event;
 
 import com.example.english_app.dto.request.adaptive.LearningEventRequest;
-import com.example.english_app.entity.classroom.AssignmentSubmission;
+import com.example.english_app.entity.course.AssignmentSubmission;
 import com.example.english_app.entity.enums.DurationSource;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.LearningEventSource;

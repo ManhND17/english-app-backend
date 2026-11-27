@@ -5,7 +5,7 @@ import com.example.english_app.entity.adaptive.LearnerProfile;
 import com.example.english_app.entity.adaptive.TodayPlan;
 import com.example.english_app.repository.adaptive.LearnerProfileRepository;
 import com.example.english_app.repository.adaptive.RoadmapModuleProgressRepository;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

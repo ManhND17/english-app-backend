@@ -42,7 +42,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * Learner-created speaking scenarios: private to their owner, limited per plan, never used by the library,
- * roadmap or class assignments. The learner never writes the AI system prompt; their fields fill the fixed
+ * roadmap or course assignments. The learner never writes the AI system prompt; their fields fill the fixed
  * dialogue prompt ({@link SpeakingAiClient#replyInstructions}).
  */
 @Service

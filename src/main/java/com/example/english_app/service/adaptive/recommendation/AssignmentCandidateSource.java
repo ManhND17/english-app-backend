@@ -1,13 +1,13 @@
 package com.example.english_app.service.adaptive.recommendation;
 
 import com.example.english_app.config.AdaptiveRecommendationProperties;
-import com.example.english_app.entity.classroom.Assignment;
+import com.example.english_app.entity.course.Assignment;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.RecommendationPriority;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemType;
-import com.example.english_app.repository.classroom.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;

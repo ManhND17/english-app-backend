@@ -183,7 +183,7 @@ public interface PronunciationPracticeLogRepository extends JpaRepository<Pronun
             HAVING COUNT(l.id) >= :minPractice
             ORDER BY AVG(l.overallScore) ASC
             """)
-    List<PhonemeScore> findClassPhonemeScores(
+    List<PhonemeScore> findCoursePhonemeScores(
             @Param("studentIds") java.util.Collection<Long> studentIds,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to,

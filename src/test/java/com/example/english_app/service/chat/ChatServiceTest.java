@@ -19,7 +19,7 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.chat.ChatConversationMemberRepository;
 import com.example.english_app.repository.chat.ChatConversationRepository;
 import com.example.english_app.repository.chat.ChatMessageRepository;
-import com.example.english_app.repository.classroom.CourseStudentRepository;
+import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

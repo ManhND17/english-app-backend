@@ -37,7 +37,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 import com.example.english_app.entity.enums.ModuleType;
-import com.example.english_app.service.classroom.CourseContentAccess;
+import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.service.systemsetting.SystemSettingService;
 import com.example.english_app.service.systemsetting.config.SpeakingXpConfig;

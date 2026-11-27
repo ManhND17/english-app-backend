@@ -29,7 +29,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import com.example.english_app.entity.enums.NotificationType;
-import com.example.english_app.service.classroom.EnrollmentLifecycleService;
+import com.example.english_app.service.course.EnrollmentLifecycleService;
 import com.example.english_app.service.notification.NotificationOutboxService;
 import com.example.english_app.service.subscription.PaymentService;
 

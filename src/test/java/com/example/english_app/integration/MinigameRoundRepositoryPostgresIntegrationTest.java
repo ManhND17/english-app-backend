@@ -1,10 +1,10 @@
 package com.example.english_app.integration;
 
 import com.example.english_app.dto.response.WrongWordResponse;
-import com.example.english_app.entity.classroom.Assignment;
+import com.example.english_app.entity.course.Assignment;
 import com.example.english_app.entity.vocabulary.MinigameRound;
-import com.example.english_app.repository.classroom.AssignmentRepository;
-import com.example.english_app.repository.classroom.AssignmentSubmissionRepository;
+import com.example.english_app.repository.course.AssignmentRepository;
+import com.example.english_app.repository.course.AssignmentSubmissionRepository;
 import com.example.english_app.repository.gamification.MinigameRoundQuestionRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository;
 import com.example.english_app.repository.gamification.MinigameRoundRepository.WordRoundSummary;
