@@ -298,6 +298,8 @@ speaking:
   # Upload the partner's voice to Cloudinary (audioUrl = public link, what current app builds play). Off, the reply is
   # ready about 2 s sooner and audioUrl is the BE path /turns/{turnId}/audio, which needs the Bearer token.
   ai-audio-upload: ${SPEAKING_AI_AUDIO_UPLOAD:true}
+  # Latest spoken turns (partner and learner) sent with each reply request.
+  reply-history-turns: ${SPEAKING_REPLY_HISTORY_TURNS:10}
   worker:
     pool-size: ${SPEAKING_WORKER_POOL_SIZE:4}
     # Quét dự phòng; job mới được đánh thức ngay sau commit.
@@ -305,6 +307,8 @@ speaking:
   gemini:
     # Thinking level of transcription and the partner's reply (the steps the learner waits for); blank = model default.
     fast-thinking-level: ${SPEAKING_GEMINI_FAST_THINKING_LEVEL:minimal}
+    # Output token cap of the partner's reply (thinking tokens may count towards it).
+    max-output-tokens: ${SPEAKING_GEMINI_MAX_OUTPUT_TOKENS:400}
   openai:
     api-key: ${SPEAKING_OPENAI_API_KEY:${OPENAI_API_KEY:}}
     base-url: ${SPEAKING_OPENAI_BASE_URL:https://api.openai.com/v1}
