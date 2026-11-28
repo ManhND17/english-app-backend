@@ -7,12 +7,16 @@ import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
-/** {@code courseId} is required for the COURSE audience and ignored otherwise. */
+/**
+ * {@code courseId} is required for the COURSE audience and {@code userIds} for SELECTED_USERS; each is ignored for
+ * the other audiences.
+ */
 public record AnnouncementRequest(
         @NotNull(message = "audience is required") Announcement.Audience audience,
         Long courseId,
         @NotBlank(message = "title is required") @Size(max = 150) String title,
-        @NotBlank(message = "body is required") @Size(max = 2000) String body) {
+        @NotBlank(message = "body is required") @Size(max = 2000) String body,
+        @Size(max = 500) List<Long> userIds) {
 
     /**
      * Reminds the students who have not submitted the assignment. {@code studentIds} empty = all of them; otherwise

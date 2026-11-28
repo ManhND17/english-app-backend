@@ -85,7 +85,7 @@ class AnnouncementServiceTest {
     @Test
     void teacherAnnouncesToTheActiveStudentsOfTheirCourse() {
         AnnouncementResponse sent = service.send(2L,
-                new AnnouncementRequest(Announcement.Audience.COURSE, 5L, " Nghỉ học thứ Sáu ", "Khóa học nghỉ 1 buổi."));
+                new AnnouncementRequest(Announcement.Audience.COURSE, 5L, " Nghỉ học thứ Sáu ", "Khóa học nghỉ 1 buổi.", null));
 
         assertThat(sent.recipientCount()).isEqualTo(2);
         assertThat(sent.kind()).isEqualTo(Announcement.Kind.ANNOUNCEMENT);
@@ -101,7 +101,7 @@ class AnnouncementServiceTest {
     @Test
     void teacherCannotAnnounceToEveryone() {
         assertThatThrownBy(() -> service.send(2L,
-                new AnnouncementRequest(Announcement.Audience.ALL_STUDENTS, null, "Sự kiện", "Nội dung")))
+                new AnnouncementRequest(Announcement.Audience.ALL_STUDENTS, null, "Sự kiện", "Nội dung", null)))
                 .isInstanceOfSatisfying(AppException.class, exception -> assertThat(exception.getErrorCode())
                         .isEqualTo(ErrorCode.ANNOUNCEMENT_AUDIENCE_NOT_ALLOWED));
 
@@ -113,7 +113,7 @@ class AnnouncementServiceTest {
         doThrow(ErrorCode.COURSE_ACCESS_DENIED.toException()).when(courseAccessService).requireTeacherOrAdmin(2L, course);
 
         assertThatThrownBy(() -> service.send(2L,
-                new AnnouncementRequest(Announcement.Audience.COURSE, 5L, "Sự kiện", "Nội dung")))
+                new AnnouncementRequest(Announcement.Audience.COURSE, 5L, "Sự kiện", "Nội dung", null)))
                 .isInstanceOfSatisfying(AppException.class, exception -> assertThat(exception.getErrorCode())
                         .isEqualTo(ErrorCode.COURSE_ACCESS_DENIED));
 
@@ -127,7 +127,7 @@ class AnnouncementServiceTest {
         when(userRepository.findActiveIdsByRole(Role.ADMIN)).thenReturn(List.of(1L));
 
         AnnouncementResponse sent = service.send(1L,
-                new AnnouncementRequest(Announcement.Audience.ALL_USERS, null, "Bảo trì", "Hệ thống bảo trì tối nay."));
+                new AnnouncementRequest(Announcement.Audience.ALL_USERS, null, "Bảo trì", "Hệ thống bảo trì tối nay.", null));
 
         assertThat(sent.recipientCount()).isEqualTo(3);
         verify(outboxService, never()).enqueue(eq(1L), any(), anyString(), anyString(), anyString(), any());
