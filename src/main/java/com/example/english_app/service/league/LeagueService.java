@@ -23,10 +23,8 @@ import com.example.english_app.service.league.LeagueSettlement.Member;
 import com.example.english_app.service.league.LeagueSettlement.Outcome;
 import com.example.english_app.service.league.LeagueSettlement.Result;
 import com.example.english_app.service.notification.NotificationOutboxService;
-import com.example.english_app.util.NameMasker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,9 +61,6 @@ public class LeagueService {
     private final LeagueProperties properties;
     private final LeagueWeekConfigService weekConfigs;
     private final Clock clock;
-
-    @Value("${leaderboard.global.mask-names:true}")
-    private boolean maskNames = true;
 
     public static LocalDate weekStartOf(LocalDate date) {
         return date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
@@ -105,10 +100,8 @@ public class LeagueService {
         for (int i = 0; i < ranked.size(); i++) {
             RankedMember member = ranked.get(i);
             boolean self = member.userId() == userId;
-            boolean showFull = !maskNames || self;
-            LeagueStandingEntry entry = new LeagueStandingEntry(i + 1, member.userId(),
-                    showFull ? member.fullName() : NameMasker.mask(member.fullName()),
-                    showFull ? member.avatarUrl() : null, member.xp(), zoneOf(projected.get(i).result()), self);
+            LeagueStandingEntry entry = new LeagueStandingEntry(i + 1, member.userId(), member.fullName(),
+                    member.avatarUrl(), member.xp(), zoneOf(projected.get(i).result()), self);
             standings.add(entry);
             if (self) mine = entry;
         }

@@ -26,6 +26,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u.id FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL")
     List<Long> findActiveIdsByRole(@Param("role") Role role);
 
+    @Query("SELECT u.id FROM User u WHERE u.id IN :ids AND u.isActive = true AND u.deletedAt IS NULL")
+    List<Long> findActiveIdsByIdIn(@Param("ids") Collection<Long> ids);
+
     /** Active, non-deleted users of a role, ordered by name — for the admin chat contact list. */
     @Query("SELECT u FROM User u WHERE u.role = :role AND u.isActive = true AND u.deletedAt IS NULL "
             + "ORDER BY u.fullName")

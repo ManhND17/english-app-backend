@@ -93,6 +93,16 @@ public class AnnouncementService {
                     recipients.addAll(userRepository.findActiveIdsByRole(role));
                 }
             }
+            case SELECTED_USERS -> {
+                if (sender.getRole() != Role.ADMIN) {
+                    throw ErrorCode.ANNOUNCEMENT_AUDIENCE_NOT_ALLOWED.toException();
+                }
+                if (request.userIds() == null || request.userIds().isEmpty()) {
+                    throw ErrorCode.INVALID_REQUEST.toException();
+                }
+                // Locked or deleted accounts are skipped; if none is left the send fails as having no recipients.
+                recipients.addAll(userRepository.findActiveIdsByIdIn(Set.copyOf(request.userIds())));
+            }
             default -> throw ErrorCode.ANNOUNCEMENT_AUDIENCE_NOT_ALLOWED.toException();
         }
         recipients.remove(actorId);

@@ -6,6 +6,7 @@
 | Loại | Endpoint | Ghi chú |
 |---|---|---|
 | THAY ĐỔI | `GET /leaderboards/global` | `displayName` luôn là tên đầy đủ, `avatarUrl` là ảnh đại diện thật của mọi học viên (trước đây người khác bị rút gọn tên và `avatarUrl = null`) |
+| THAY ĐỔI (28/11) | `GET /leagues/me` | `standings[].displayName` và `standings[].avatarUrl` cũng công khai như trên, cho mọi thành viên trong nhóm giải đấu |
 
 Không đổi request, tên field hay kiểu dữ liệu; không breaking.
 

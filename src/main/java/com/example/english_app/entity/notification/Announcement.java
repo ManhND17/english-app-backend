@@ -83,6 +83,8 @@ public class Announcement {
         /** The ACTIVE students of one course. */
         COURSE,
         /** Students picked one by one (an assignment reminder to part of the course). */
-        SELECTED_STUDENTS
+        SELECTED_STUDENTS,
+        /** Users an admin picked by hand: one person or a group, any role. */
+        SELECTED_USERS
     }
 }
