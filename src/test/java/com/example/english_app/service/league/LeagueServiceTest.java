@@ -288,8 +288,8 @@ class LeagueServiceTest {
         assertEquals(5, response.demoteSlots());
         LeagueStandingEntry first = response.standings().getFirst();
         assertEquals(LeagueZone.PROMOTION, first.zone());
-        assertNull(first.avatarUrl());
-        assertTrue(first.displayName().startsWith("N. V."));
+        assertEquals("http://img/1", first.avatarUrl());
+        assertEquals("Nguyen Van B", first.displayName());
         LeagueStandingEntry self = response.standings().getLast();
         assertTrue(self.currentViewer());
         assertEquals("Nguyen Van " + (char) ('A' + 30), self.displayName());
