@@ -10,6 +10,8 @@
 
 > Mọi con số thời gian dưới đây là **ước lượng** từ việc đọc code. Giai đoạn 0 đo số thật; các mốc sau được chốt lại theo số đo đó.
 
+> **Cập nhật 29/11/2026:** hệ thống đã bỏ ElevenLabs. Giọng AI trong luyện nói và audio phát âm khi sinh từ vựng đều dùng Azure TTS. Các số đo ElevenLabs bên dưới giữ nguyên làm tư liệu.
+
 ---
 
 ## 1. Hiện trạng

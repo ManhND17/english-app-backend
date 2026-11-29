@@ -19,9 +19,9 @@ import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.integration.AiTextService;
+import com.example.english_app.service.audio.AzureTtsService;
 import com.example.english_app.service.integration.CloudinaryService;
 import com.example.english_app.service.integration.ImageGenerationService;
-import com.example.english_app.service.integration.TtsGenerationService;
 import com.example.english_app.service.user.ContentAuthorAccess;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -30,8 +30,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Creates a DRAFT vocabulary with AI: text (Gemini), picture (Pollinations) and pronunciation (ElevenLabs) run in
- * parallel and the request returns once all three are stored, so the vocabulary always has its image URL.
+ * Creates a DRAFT vocabulary with AI: text (Gemini), picture (Pollinations) and the American and British pronunciation
+ * (Azure TTS) run in parallel, and the request returns once all of them are stored, so the vocabulary always has its
+ * image and audio URLs.
  */
 @Service
 @RequiredArgsConstructor
@@ -39,7 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 public class VocabularyGenerationService {
     private final AiTextService aiTextService;
     private final ImageGenerationService imageGenerationService;
-    private final TtsGenerationService ttsGenerationService;
+    private final AzureTtsService azureTts;
     private final CloudinaryService cloudinaryService;
     private final VocabularyRepository vocabularyRepository;
     private final TopicRepository topicRepository;
@@ -63,25 +64,38 @@ public class VocabularyGenerationService {
                 () -> aiTextService.generateVocabularyData(word, topic.getNameEn(), cefr.name()), executor);
         var image = CompletableFuture.supplyAsync(
                 () -> imageGenerationService.generateImage(word, topic.getNameEn()), executor);
-        var audio = CompletableFuture.supplyAsync(() -> ttsGenerationService.generateAudio(word), executor);
+        var audioUs = CompletableFuture.supplyAsync(
+                () -> pronounce(word, AzureTtsService.VOICE_FEMALE_US, "us"), executor);
+        var audioUk = CompletableFuture.supplyAsync(
+                () -> pronounce(word, AzureTtsService.VOICE_FEMALE_UK, "uk"), executor);
 
         Vocabulary saved;
         try {
-            CompletableFuture.allOf(text, image, audio).join();
-            Vocabulary draft = vocabulary(word, topic, cefr, text.join(), image.join(), audio.join());
+            CompletableFuture.allOf(text, image, audioUs, audioUk).join();
+            Vocabulary draft = vocabulary(word, topic, cefr, text.join(), image.join(), audioUs.join(), audioUk.join());
             draft.setCreatedBy(author);
             saved = vocabularyRepository.save(draft);
         } catch (RuntimeException e) {
             // Waits for the other tasks so files they upload after the failure are removed as well.
-            CompletableFuture.allOf(image, audio).exceptionally(ignored -> null).join();
-            deleteUploaded(List.of(image, audio));
+            CompletableFuture.allOf(image, audioUs, audioUk).exceptionally(ignored -> null).join();
+            deleteUploaded(List.of(image, audioUs, audioUk));
             throw toAppException(e);
         }
         return vocabularyService.toResponse(saved, null);
     }
 
+    private CloudinaryService.UploadedFile pronounce(String word, String voice, String accent) {
+        byte[] audio = azureTts.synthesizeWord(word, voice);
+        if (audio == null || audio.length == 0) {
+            throw ErrorCode.SPEAKING_TTS_INVALID_OUTPUT.toException();
+        }
+        return cloudinaryService.uploadWithMetadata(audio, "video",
+                "audio/" + ImageGenerationService.slug(word) + "-" + accent);
+    }
+
     private Vocabulary vocabulary(String word, Topic topic, CefrLevel cefr, AiVocabularyResponse textData,
-            CloudinaryService.UploadedFile image, CloudinaryService.UploadedFile audio) {
+            CloudinaryService.UploadedFile image, CloudinaryService.UploadedFile audioUs,
+            CloudinaryService.UploadedFile audioUk) {
         try {
             return Vocabulary.builder()
                     .word(word)
@@ -94,7 +108,8 @@ public class VocabularyGenerationService {
                     .collocationJson(objectMapper.writeValueAsString(textData.getCollocationJson()))
                     .dialogueJson(objectMapper.writeValueAsString(textData.getDialogueJson()))
                     .imageUrl(image.url())
-                    .audioUsUrl(audio.url())
+                    .audioUsUrl(audioUs.url())
+                    .audioUkUrl(audioUk.url())
                     .status(VocabularyStatus.DRAFT)
                     .build();
         } catch (Exception e) {
