@@ -15,7 +15,7 @@ import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.integration.AiTextService;
 import com.example.english_app.service.integration.CloudinaryService;
 import com.example.english_app.service.integration.ImageGenerationService;
-import com.example.english_app.service.integration.TtsGenerationService;
+import com.example.english_app.service.audio.AzureTtsService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
+import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -31,7 +32,7 @@ import static org.mockito.Mockito.*;
 class VocabularyGenerationServiceTest {
     final AiTextService text = mock(AiTextService.class);
     final ImageGenerationService images = mock(ImageGenerationService.class);
-    final TtsGenerationService tts = mock(TtsGenerationService.class);
+    final AzureTtsService tts = mock(AzureTtsService.class);
     final CloudinaryService cloudinary = mock(CloudinaryService.class);
     final VocabularyRepository vocabularies = mock(VocabularyRepository.class);
     final TopicRepository topics = mock(TopicRepository.class);
@@ -41,7 +42,8 @@ class VocabularyGenerationServiceTest {
             vocabularies, topics, vocabularyService, new ObjectMapper(), authorAccess);
 
     final CloudinaryService.UploadedFile image = new CloudinaryService.UploadedFile("https://cdn/img.png", "images/apple_1", "image");
-    final CloudinaryService.UploadedFile audio = new CloudinaryService.UploadedFile("https://cdn/a.mp3", "audio/apple_1", "video");
+    final CloudinaryService.UploadedFile audioUs = new CloudinaryService.UploadedFile("https://cdn/us.mp3", "audio/apple-us", "video");
+    final CloudinaryService.UploadedFile audioUk = new CloudinaryService.UploadedFile("https://cdn/uk.mp3", "audio/apple-uk", "video");
 
     @BeforeEach void setup() {
         when(authorAccess.currentUser()).thenReturn(User.builder().id(2L).build());
@@ -55,6 +57,13 @@ class VocabularyGenerationServiceTest {
         service.close();
     }
 
+    void givenAudio() {
+        when(tts.synthesizeWord("apple", AzureTtsService.VOICE_FEMALE_US)).thenReturn(new byte[]{1});
+        when(tts.synthesizeWord("apple", AzureTtsService.VOICE_FEMALE_UK)).thenReturn(new byte[]{2});
+        when(cloudinary.uploadWithMetadata(aryEq(new byte[]{1}), eq("video"), eq("audio/apple-us"))).thenReturn(audioUs);
+        when(cloudinary.uploadWithMetadata(aryEq(new byte[]{2}), eq("video"), eq("audio/apple-uk"))).thenReturn(audioUk);
+    }
+
     AiVocabularyResponse textData() {
         var data = new AiVocabularyResponse();
         data.setIpaTranscription("/ˈæp.əl/");
@@ -65,7 +74,7 @@ class VocabularyGenerationServiceTest {
     @Test void savesADraftOnlyWhenImageAndAudioAreStored() {
         when(text.generateVocabularyData("apple", "Food", "A1")).thenReturn(textData());
         when(images.generateImage("apple", "Food")).thenReturn(image);
-        when(tts.generateAudio("apple")).thenReturn(audio);
+        givenAudio();
 
         VocabularyResponse response = VocabularyResponse.builder().word("apple").build();
         when(vocabularyService.toResponse(any(), isNull())).thenReturn(response);
@@ -78,7 +87,8 @@ class VocabularyGenerationServiceTest {
 
         assertThat(saved.getWord()).isEqualTo("apple");
         assertThat(saved.getImageUrl()).isEqualTo("https://cdn/img.png");
-        assertThat(saved.getAudioUsUrl()).isEqualTo("https://cdn/a.mp3");
+        assertThat(saved.getAudioUsUrl()).isEqualTo("https://cdn/us.mp3");
+        assertThat(saved.getAudioUkUrl()).isEqualTo("https://cdn/uk.mp3");
         assertThat(saved.getStatus()).isEqualTo(VocabularyStatus.DRAFT);
         verify(cloudinary, never()).deleteFile(anyString(), anyString());
     }
@@ -99,24 +109,26 @@ class VocabularyGenerationServiceTest {
     @Test void failedTextRemovesTheUploadedImageAndAudio() {
         when(text.generateVocabularyData(any(), any(), any())).thenThrow(new IllegalStateException("gemini down"));
         when(images.generateImage("apple", "Food")).thenReturn(image);
-        when(tts.generateAudio("apple")).thenReturn(audio);
+        givenAudio();
 
         assertThatThrownBy(() -> service.generate("apple", (short) 1, CefrLevel.A1))
                 .extracting("errorCode").isEqualTo(ErrorCode.VOCABULARY_GENERATION_FAILED)
                 .isNotNull();
         verify(cloudinary).deleteFile("images/apple_1", "image");
-        verify(cloudinary).deleteFile("audio/apple_1", "video");
+        verify(cloudinary).deleteFile("audio/apple-us", "video");
+        verify(cloudinary).deleteFile("audio/apple-uk", "video");
         verify(vocabularies, never()).save(any());
     }
 
     @Test void rejectedImageKeepsItsErrorAndRemovesTheAudio() {
         when(text.generateVocabularyData(any(), any(), any())).thenReturn(textData());
         when(images.generateImage("apple", "Food")).thenThrow(ErrorCode.IMAGE_PROVIDER_REJECTED.toException());
-        when(tts.generateAudio("apple")).thenReturn(audio);
+        givenAudio();
 
         assertThatThrownBy(() -> service.generate("apple", (short) 1, CefrLevel.A1))
                 .extracting("errorCode").isEqualTo(ErrorCode.IMAGE_PROVIDER_REJECTED);
-        verify(cloudinary).deleteFile("audio/apple_1", "video");
+        verify(cloudinary).deleteFile("audio/apple-us", "video");
+        verify(cloudinary).deleteFile("audio/apple-uk", "video");
         verify(cloudinary, never()).deleteFile(eq("images/apple_1"), anyString());
     }
 }

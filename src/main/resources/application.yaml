@@ -289,8 +289,7 @@ speaking:
   provider: ${SPEAKING_PROVIDER:gemini}
   # Speech to text of a turn: azure (falls back to Gemini for recordings Azure cannot read) or gemini.
   stt-provider: ${SPEAKING_STT_PROVIDER:azure}
-  # Voice of the speaking partner: azure (Azure Speech) or elevenlabs.
-  tts-provider: ${SPEAKING_TTS_PROVIDER:azure}
+  # Voice of the speaking partner (Azure TTS).
   azure-voice: ${SPEAKING_AZURE_VOICE:en-US-AvaMultilingualNeural}
   # Read the partner's reply aloud sentence by sentence while it is written (SSE audio-segment). Turn on only once the
   # app plays audio-segment events; off, replies are read in one go as before.
@@ -313,13 +312,6 @@ speaking:
     api-key: ${SPEAKING_OPENAI_API_KEY:${OPENAI_API_KEY:}}
     base-url: ${SPEAKING_OPENAI_BASE_URL:https://api.openai.com/v1}
     model: ${SPEAKING_OPENAI_MODEL:gpt-4}
-
-elevenlabs:
-  api-key: ${ELEVENLABS_API_KEY:}
-  api-url: ${ELEVENLABS_API_URL:https://api.elevenlabs.io/v1/text-to-speech}
-  default-voice-id: ${ELEVENLABS_DEFAULT_VOICE_ID:pNInz6obpgDQGcFmaJgB}
-  # Voice model of the speaking partner; eleven_flash_v2_5 / eleven_turbo_v2_5 are faster.
-  speaking-model-id: ${ELEVENLABS_SPEAKING_MODEL_ID:eleven_multilingual_v2}
 
 azure:
   speech:

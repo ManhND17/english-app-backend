@@ -46,7 +46,7 @@ public class ImageGenerationService {
     }
 
     /** Cloudinary public id part: a word like "AC/DC" must not create folders. */
-    static String slug(String word) {
+    public static String slug(String word) {
         String slug = word.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("(^_)|(_$)", "");
         return slug.isEmpty() ? "word" : slug;
     }

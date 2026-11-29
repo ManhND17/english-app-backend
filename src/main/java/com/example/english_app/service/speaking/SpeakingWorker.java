@@ -2,7 +2,6 @@ package com.example.english_app.service.speaking;
 
 import com.example.english_app.entity.enums.SpeakerRole;
 import com.example.english_app.entity.speaking.SpeakingTurn;
-import com.example.english_app.service.integration.TtsGenerationService;
 import com.example.english_app.service.audio.AzureTtsService;
 import com.example.english_app.service.integration.CloudinaryService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -36,15 +35,9 @@ public class SpeakingWorker {
     private final SpeakingAiClient ai;
     private final SpeakingTranscriber transcriber;
     private final AudioMetricsService metrics;
-    private final TtsGenerationService tts;
     private final AzureTtsService azureTts;
     private final CloudinaryService cloudinary;
 
-    private static final String ELEVENLABS = "elevenlabs";
-
-    /** Voice of the partner: azure (Azure Speech) or elevenlabs. */
-    @Value("${speaking.tts-provider:azure}")
-    private String ttsProvider = "azure";
 
     @Value("${speaking.azure-voice:en-US-AvaMultilingualNeural}")
     private String azureVoice = "en-US-AvaMultilingualNeural";
@@ -257,14 +250,6 @@ public class SpeakingWorker {
     }
 
     private byte[] speak(String text) {
-        return speak(text, null);
-    }
-
-    /** {@code previousText} keeps ElevenLabs' intonation continuous across sentences; Azure reads each on its own. */
-    private byte[] speak(String text, String previousText) {
-        if (ELEVENLABS.equalsIgnoreCase(ttsProvider)) {
-            return tts.generateAudioStream(text, null, previousText);
-        }
         return azureTts.synthesizeSentence(text, azureVoice);
     }
 
@@ -277,8 +262,8 @@ public class SpeakingWorker {
     /**
      * speaking.segmented-audio: every sentence of the reply is read aloud as soon as the model has written it, while
      * the model writes the next one, and stored as a segment the app can play right away (SSE {@code audio-segment}).
-     * Sentences are read one after another on a single thread, so they stay in order and each gets the previous ones
-     * as context. When all are read, they are joined into the turn's usual single MP3. A failed sentence fails the job;
+     * Sentences are read one after another on a single thread, so they stay in order. When all are read, they are
+     * joined into the turn's usual single MP3. A failed sentence fails the job;
      * the retry finds the text ready and reads the whole reply in one go (the ordinary path).
      */
     private void replySentenceBySentence(SpeakingStore.Job job, JsonNode scenario, SpeakingTurn turn) throws Exception {
@@ -287,21 +272,19 @@ public class SpeakingWorker {
 
         ReplySentences sentences = new ReplySentences();
         List<Future<?>> reading = new CopyOnWriteArrayList<>();
-        StringBuilder alreadyRead = new StringBuilder();
         int[] nextIndex = {0};
         ExecutorService reader = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
         Consumer<String> readAloud = sentence -> {
             String speakable = SpeakingAiClient.spokenText(sentence);
             if (speakable.isBlank()) return;
             reading.add(reader.submit(() -> {
-                byte[] audio = speak(speakable, alreadyRead.isEmpty() ? null : alreadyRead.toString());
+                byte[] audio = speak(speakable);
                 if (audio == null || audio.length == 0) {
                     throw new IllegalStateException("Empty TTS audio");
                 }
                 if (!store.segmentReady(job, nextIndex[0]++, audio)) {
                     throw new IllegalStateException("Lease lost");
                 }
-                alreadyRead.append(alreadyRead.isEmpty() ? "" : " ").append(speakable);
                 return null;
             }));
         };
