@@ -48,6 +48,8 @@ public class SpeakingMapper {
                 .isActive(entity.getIsActive())
                 .contentScope(entity.getContentScope())
                 .createdById(entity.getCreatedById())
+                .reviewStatus(entity.getReviewStatus())
+                .reviewNote(entity.getReviewNote())
                 .build();
     }
 
