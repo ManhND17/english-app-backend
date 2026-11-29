@@ -1,6 +1,7 @@
 package com.example.english_app.integration;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.ScenarioReviewStatus;
 import com.example.english_app.entity.speaking.SpeakingScenario;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
@@ -78,14 +79,14 @@ class CustomScenarioPostgresIntegrationTest {
         SpeakingScenario mine = scenarios.saveAndFlush(scenario(marker + " mine", owner));
 
         assertThat(mine.getCreatedAt()).isNotNull();
-        assertThat(scenarios.filterScenarios(false, null, marker, null, false, null, null, PageRequest.of(0, 10)))
+        assertThat(scenarios.filterScenarios(false, null, marker, null, false, null, null, null, null, PageRequest.of(0, 10)))
                 .extracting(SpeakingScenario::getId).containsExactly(system.getId());
-        assertThat(scenarios.filterScenarios(true, null, marker, null, false, null, null, PageRequest.of(0, 10)))
+        assertThat(scenarios.filterScenarios(true, null, marker, null, false, null, null, null, null, PageRequest.of(0, 10)))
                 .extracting(SpeakingScenario::getId).containsExactly(mine.getId());
         assertThat(scenarios.findActiveIdsForRoadmap(CefrLevel.A2, topicId))
                 .contains(system.getId()).doesNotContain(mine.getId());
-        assertThat(scenarios.existsByIdAndOwnerIdIsNull(system.getId())).isTrue();
-        assertThat(scenarios.existsByIdAndOwnerIdIsNull(mine.getId())).isFalse();
+        assertThat(scenarios.existsByIdAndOwnerIdIsNullAndReviewStatus(system.getId(), ScenarioReviewStatus.APPROVED)).isTrue();
+        assertThat(scenarios.existsByIdAndOwnerIdIsNullAndReviewStatus(mine.getId(), ScenarioReviewStatus.APPROVED)).isFalse();
         assertThat(scenarios.findByIdAndOwnerIdIsNull(mine.getId())).isEmpty();
     }
 

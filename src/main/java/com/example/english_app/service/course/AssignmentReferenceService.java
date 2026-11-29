@@ -9,6 +9,7 @@ import com.example.english_app.entity.enums.ExerciseAttemptStatus;
 import com.example.english_app.entity.enums.ExerciseStatus;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.entity.enums.PracticeType;
+import com.example.english_app.entity.enums.ScenarioReviewStatus;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.ipa.IpaExampleWordRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
@@ -60,8 +61,9 @@ public class AssignmentReferenceService {
         boolean exists = switch (moduleType) {
             case PRONUNCIATION -> wordRepository.existsById(refId);
             case VOCABULARY -> refId <= Short.MAX_VALUE && topicRepository.existsById(refId.shortValue());
-            // Learner-created scenarios are private and cannot be assigned to a course.
-            case SPEAKING -> refId <= Integer.MAX_VALUE && scenarioRepository.existsByIdAndOwnerIdIsNull(refId.intValue());
+            // Learner-created scenarios are private, and teacher scenarios awaiting review are not published yet.
+            case SPEAKING -> refId <= Integer.MAX_VALUE && scenarioRepository.existsByIdAndOwnerIdIsNullAndReviewStatus(
+                    refId.intValue(), ScenarioReviewStatus.APPROVED);
             // The version picked now stays the one assigned, even after the admin publishes a newer one.
             case READING, LISTENING, GRAMMAR -> exerciseRepository.findById(refId)
                     .filter(exercise -> exercise.getStatus() == ExerciseStatus.PUBLISHED

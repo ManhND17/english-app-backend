@@ -10,7 +10,9 @@ import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
+import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
+import com.example.english_app.service.user.ContentAuthorAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +41,8 @@ class SpeakingScenarioServiceTest {
     @Mock private TopicRepository topicRepository;
     @Mock private SpeakingMapper speakingMapper;
     @Mock private SpeakingJson json;
+    @Mock private ContentAuthorAccess authorAccess;
+    @Mock private UserRepository userRepository;
     @InjectMocks private SpeakingScenarioService service;
 
     private final SpeakingScenario scenario = SpeakingScenario.builder().id(5).isActive(true).build();
@@ -73,11 +77,11 @@ class SpeakingScenarioServiceTest {
     }
 
     @Test
-    void onlyAdminsMayDeleteScenarios() throws NoSuchMethodException {
+    void adminsAndTeachersMayCallDelete() throws NoSuchMethodException {
         PreAuthorize rule = SpeakingScenarioController.class.getMethod("deleteScenario", Integer.class)
                 .getAnnotation(PreAuthorize.class);
 
-        assertThat(rule.value()).isEqualTo("hasRole('ADMIN')");
+        assertThat(rule.value()).isEqualTo("hasRole('ADMIN') or hasRole('TEACHER')");
     }
 
     private void assertInUse() {

@@ -2,6 +2,7 @@ package com.example.english_app.entity.speaking;
 
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ContentScope;
+import com.example.english_app.entity.enums.ScenarioReviewStatus;
 import com.example.english_app.entity.vocabulary.Topic;
 import jakarta.persistence.*;
 import lombok.*;
@@ -75,6 +76,21 @@ public class SpeakingScenario {
     @Column(name = "created_by")
     private Long createdById;
 
+    /** Teacher-created system scenarios start PENDING and reach learners only once an admin approves them. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_status", nullable = false, length = 20)
+    @Builder.Default
+    private ScenarioReviewStatus reviewStatus = ScenarioReviewStatus.APPROVED;
+
+    @Column(name = "review_note", length = 500)
+    private String reviewNote;
+
+    @Column(name = "reviewed_by")
+    private Long reviewedById;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
+
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
@@ -90,8 +106,12 @@ public class SpeakingScenario {
         return ownerId != null;
     }
 
-    /** System scenarios are open to everyone; a private one only to its owner, until it is deleted. */
+    public boolean isApproved() {
+        return reviewStatus == ScenarioReviewStatus.APPROVED;
+    }
+
+    /** Approved system scenarios are open to everyone; a private one only to its owner, until it is deleted. */
     public boolean usableBy(Long userId) {
-        return deletedAt == null && (ownerId == null || ownerId.equals(userId));
+        return deletedAt == null && (ownerId == null ? isApproved() : ownerId.equals(userId));
     }
 }

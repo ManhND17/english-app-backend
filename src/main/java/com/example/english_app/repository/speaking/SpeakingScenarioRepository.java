@@ -1,6 +1,7 @@
 package com.example.english_app.repository.speaking;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.ScenarioReviewStatus;
 import com.example.english_app.entity.speaking.SpeakingScenario;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +25,7 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
            "AND s.topic.id = :topicId " +
            "AND s.isActive = true " +
            "AND s.ownerId IS NULL " +
+           "AND s.reviewStatus = com.example.english_app.entity.enums.ScenarioReviewStatus.APPROVED " +
            "AND s.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
            "ORDER BY s.id")
     List<Integer> findActiveIdsForRoadmap(
@@ -32,7 +34,7 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
 
     Optional<SpeakingScenario> findByIdAndOwnerIdIsNull(Integer id);
 
-    boolean existsByIdAndOwnerIdIsNull(Integer id);
+    boolean existsByIdAndOwnerIdIsNullAndReviewStatus(Integer id, ScenarioReviewStatus reviewStatus);
 
     boolean existsByTitleViAndOwnerIdIsNull(String titleVi);
     boolean existsByTitleEnAndOwnerIdIsNull(String titleEn);
@@ -49,6 +51,10 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
            "(:activeTopicOnly = FALSE OR ((s.topic IS NULL OR s.topic.isActive = TRUE) " +
            "AND (s.ownerId IS NOT NULL OR s.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM))) AND " +
            "(:isActive IS NULL OR s.isActive = :isActive) AND " +
+           "(:reviewStatus IS NULL OR s.reviewStatus = :reviewStatus) AND " +
+           // A teacher (visibleTo) sees published scenarios plus their own drafts, pending or rejected ones.
+           "(:visibleTo IS NULL OR s.reviewStatus = com.example.english_app.entity.enums.ScenarioReviewStatus.APPROVED " +
+           "OR s.createdById = :visibleTo) AND " +
            "(:title IS NULL OR LOWER(s.titleVi) LIKE LOWER(CONCAT('%', CAST(:title AS string), '%')) " +
            "OR LOWER(s.titleEn) LIKE LOWER(CONCAT('%', CAST(:title AS string), '%')))")
     Page<SpeakingScenario> filterScenarios(
@@ -59,6 +65,8 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
             @Param("activeTopicOnly") boolean activeTopicOnly,
             @Param("isActive") Boolean isActive,
             @Param("cefrLevel") CefrLevel cefrLevel,
+            @Param("reviewStatus") ScenarioReviewStatus reviewStatus,
+            @Param("visibleTo") Long visibleTo,
             Pageable pageable
     );
 
