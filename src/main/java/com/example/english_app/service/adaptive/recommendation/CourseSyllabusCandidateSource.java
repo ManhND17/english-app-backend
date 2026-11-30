@@ -2,6 +2,7 @@ package com.example.english_app.service.adaptive.recommendation;
 
 import com.example.english_app.config.AdaptiveRecommendationProperties;
 import com.example.english_app.entity.course.Course;
+import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemType;
@@ -32,6 +33,8 @@ public class CourseSyllabusCandidateSource implements TodayPlanCandidateSource {
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
         List<TodayPlanCandidate> candidates = new ArrayList<>();
         for (Course course : courseStudentRepository.findActiveCoursesByStudentId(context.studentId())) {
+            if (course.getStatus() == CourseStatus.ENDED
+                    || (course.getEndDate() != null && context.planDate().isAfter(course.getEndDate()))) continue;
             Short week = course.weekOn(context.planDate());
             if (week == null) continue;
             List<Long> topicIds = syllabusItemRepository.findTopicIdsByCourseAndWeek(course.getId(), week);

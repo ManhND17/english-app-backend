@@ -93,8 +93,13 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
      * lapses and before the nightly job deactivates the enrollment, such a course would otherwise be listed and
      * then refused with STUDENT_PLAN_TOO_LOW. READABLE_SCOPE also keeps ENDED courses whatever the plan: their former
      * students may read assignments and grades, but nothing there is still to do, so the to-do queries use the former.
+     * Like AssignmentSubmissionService, an ENDED course only keeps an assignment whose approved extension is still open.
      */
-    String ATTENDABLE_SCOPE = STUDENT_SCOPE + "AND c.requiredPlan IN :attendablePlans ";
+    String ATTENDABLE_SCOPE = STUDENT_SCOPE + "AND c.requiredPlan IN :attendablePlans "
+            + "AND (c.status <> com.example.english_app.entity.enums.CourseStatus.ENDED "
+            + "OR EXISTS (SELECT 1 FROM AssignmentExtension ext WHERE ext.assignment = a AND ext.student.id = :studentId "
+            + "AND ext.status = com.example.english_app.entity.enums.AssignmentExtensionStatus.APPROVED "
+            + "AND ext.requestedDeadline >= CURRENT_TIMESTAMP)) ";
     String READABLE_SCOPE = STUDENT_SCOPE + "AND (c.requiredPlan IN :attendablePlans "
             + "OR c.status = com.example.english_app.entity.enums.CourseStatus.ENDED) ";
 
