@@ -337,6 +337,20 @@ notification:
     poll-ms: ${NOTIFICATION_OUTBOX_POLL_MS:5000}
     max-events-per-poll: ${NOTIFICATION_OUTBOX_MAX_EVENTS_PER_POLL:50}
 
+# Weekly league (docs/notifications/leaderboard_notifications_ops.md). While off, GET /leagues/me returns 404 (9473).
+# Cohort and promotion rules are edited by admins in system settings, not here.
+league:
+  enabled: ${LEAGUE_ENABLED:false}
+  cron: ${LEAGUE_CRON:0 5 0 * * *}
+
+leaderboard:
+  notification:
+    enabled: ${LEADERBOARD_NOTIFICATION_ENABLED:false}
+    # Ranks and snapshots without sending; try it on staging before going live.
+    dry-run: ${LEADERBOARD_NOTIFICATION_DRY_RUN:false}
+    cron: ${LEADERBOARD_NOTIFICATION_CRON:0 30 19 * * *}
+    course-metric: ${LEADERBOARD_NOTIFICATION_COURSE_METRIC:XP}
+
 storage:
   cleanup:
     # Chu kỳ xử lý các job xóa file (mili giây).
