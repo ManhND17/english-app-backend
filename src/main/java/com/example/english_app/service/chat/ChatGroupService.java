@@ -16,6 +16,7 @@ import com.example.english_app.repository.chat.ChatConversationMemberRepository;
 import com.example.english_app.repository.chat.ChatConversationRepository;
 import com.example.english_app.repository.chat.ChatMessageRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.storage.StoredFileStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,7 @@ public class ChatGroupService {
     private final ChatAccessService chatAccessService;
     private final ChatResponseAssembler assembler;
     private final ApplicationEventPublisher eventPublisher;
+    private final StoredFileStore storedFileStore;
 
     @Transactional
     public ChatConversationResponse createGroup(Long creatorId, CreateGroupRequest request) {
@@ -92,6 +94,32 @@ public class ChatGroupService {
             postSystemMessage(group, actor.getUser(), actor.getUser().getFullName() + " đã đổi tên nhóm thành “" + name + "”");
             publishChanged(conversationId, memberRepository.findUserIdsByConversationId(conversationId));
         }
+        return assembler.toConversationResponse(group, actorId);
+    }
+
+    @Transactional
+    public ChatConversationResponse updateAvatar(Long actorId, Long conversationId, String avatarUrl) {
+        ChatConversation group = requireGroup(conversationId);
+        ChatConversationMember actor = requireAdmin(conversationId, actorId);
+
+        String next = avatarUrl == null || avatarUrl.isBlank() ? null : avatarUrl.trim();
+        String previous = group.getAvatarUrl();
+        if (Objects.equals(next, previous)) {
+            return assembler.toConversationResponse(group, actorId);
+        }
+        // Only an image the admin uploaded through our storage, so a group cannot point at an outside URL.
+        if (next != null && !storedFileStore.isOwnedActiveImage(next, actorId)) {
+            throw new AppException(ErrorCode.CHAT_GROUP_INVALID, "Ảnh nhóm không hợp lệ, vui lòng tải ảnh lên lại");
+        }
+
+        group.setAvatarUrl(next);
+        conversationRepository.save(group);
+        if (previous != null) {
+            storedFileStore.queueDeletionByUrl(previous);
+        }
+        User user = actor.getUser();
+        postSystemMessage(group, user, user.getFullName() + (next != null ? " đã đổi ảnh nhóm" : " đã xóa ảnh nhóm"));
+        publishChanged(conversationId, memberRepository.findUserIdsByConversationId(conversationId));
         return assembler.toConversationResponse(group, actorId);
     }
 

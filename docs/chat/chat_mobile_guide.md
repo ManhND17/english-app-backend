@@ -97,6 +97,7 @@ App phải gọi API này để quyết định có hiện mục Chat cho học 
 | `/chat/upload` | POST | Tải tệp đính kèm (multipart, field `file`) |
 | `/chat/groups` | POST | Tạo nhóm — body `{ name, memberIds }` |
 | `/chat/groups/{id}` | PATCH | Đổi tên nhóm — body `{ name }` |
+| `/chat/groups/{id}/avatar` | PATCH | Đổi ảnh nhóm — body `{ avatarUrl }` (URL từ `POST /upload-image` của chính người gọi; `null` để xóa) |
 | `/chat/groups/{id}/members` | POST | Thêm thành viên — body `{ memberIds }` |
 | `/chat/groups/{id}/members/{memberId}` | DELETE | Xóa thành viên; `memberId` = chính mình là rời nhóm |
 | `/chat/unread-count` | GET | Tổng tin chưa đọc (badge) |
@@ -274,6 +275,7 @@ POST /chat/conversations/{id}/messages
 ```json
 POST /chat/groups            { "name": "Khóa học IELTS 6.5 - Tối T3", "memberIds": [102, 103] }   → 201 ChatConversationResponse
 PATCH /chat/groups/{id}      { "name": "Tên mới" }                                            → ChatConversationResponse
+PATCH /chat/groups/{id}/avatar { "avatarUrl": "https://res.cloudinary.com/..." }             → ChatConversationResponse
 POST /chat/groups/{id}/members { "memberIds": [104] }                                         → ChatConversationResponse
 DELETE /chat/groups/{id}/members/{memberId}                                                   → 200, data = null
 ```
