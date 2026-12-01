@@ -28,7 +28,7 @@ public interface MinigameRoundQuestionRepository extends JpaRepository<MinigameR
     /** Words of the topic the student answered wrong most often. */
     @Query("select new com.example.english_app.dto.response.WrongWordResponse(" +
            "q.round.vocabulary.id, q.round.vocabulary.word, count(q)) from MinigameRoundQuestion q " +
-           "where q.round.student.id = :studentId and q.round.topic.id = :topicId and q.correct = false " +
+           "where q.round.student.id = :studentId and q.round.vocabulary.topic.id = :topicId and q.correct = false " +
            "group by q.round.vocabulary.id, q.round.vocabulary.word order by count(q) desc, q.round.vocabulary.id")
     List<WrongWordResponse> findMostWrongWords(@Param("studentId") Long studentId, @Param("topicId") Short topicId,
             Pageable pageable);
