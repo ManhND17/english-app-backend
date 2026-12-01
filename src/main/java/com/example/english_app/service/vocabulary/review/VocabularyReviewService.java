@@ -330,7 +330,6 @@ public class VocabularyReviewService {
         for (Candidate candidate : used) {
             words.put(candidate.word().getId(), wordRepository.save(VocabularyReviewWord.builder()
                     .sessionId(session.getId())
-                    .studentId(studentId)
                     .vocabulary(candidate.word())
                     .recallBefore(BigDecimal.valueOf(candidate.recall()).setScale(3, RoundingMode.HALF_UP))
                     .statusBefore(candidate.status())

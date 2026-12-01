@@ -88,13 +88,15 @@ public class ModelEvaluationStore {
                        SUM(CASE WHEN w.next_rating <> 'AGAIN' THEN 1 ELSE 0 END) AS recalled_next,
                        AVG(w.next_recall) AS predicted_recall,
                        AVG(EXTRACT(EPOCH FROM (w.next_at - w.completed_at)) / 86400.0) AS average_gap_days
-                FROM (SELECT rating, completed_at,
-                             LEAD(rating) OVER next_review AS next_rating,
-                             LEAD(recall_before) OVER next_review AS next_recall,
-                             LEAD(completed_at) OVER next_review AS next_at
-                      FROM vocabulary_review_words
-                      WHERE completed_at IS NOT NULL AND rating IS NOT NULL
-                      WINDOW next_review AS (PARTITION BY student_id, vocabulary_id ORDER BY completed_at, id)) w
+                FROM (SELECT rw.rating, rw.completed_at,
+                             LEAD(rw.rating) OVER next_review AS next_rating,
+                             LEAD(rw.recall_before) OVER next_review AS next_recall,
+                             LEAD(rw.completed_at) OVER next_review AS next_at
+                      FROM vocabulary_review_words rw
+                      JOIN vocabulary_review_sessions s ON s.id = rw.session_id
+                      WHERE rw.completed_at IS NOT NULL AND rw.rating IS NOT NULL
+                      WINDOW next_review AS (PARTITION BY s.student_id, rw.vocabulary_id
+                                             ORDER BY rw.completed_at, rw.id)) w
                 WHERE w.next_rating IS NOT NULL AND w.completed_at >= :from AND w.completed_at < :to
                 GROUP BY w.rating
                 """, range(from, to),

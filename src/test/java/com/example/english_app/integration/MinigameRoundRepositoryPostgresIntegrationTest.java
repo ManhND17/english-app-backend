@@ -83,9 +83,9 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
         question(latest, 1, true);
         question(latest, 2, false);
         question(latest, 3, false);
-        jdbc.update("INSERT INTO minigame_rounds (student_id, topic_id, status, total_questions, correct_count, "
-                + "xp_earned, duration_seconds, started_at, completed_at) VALUES (?, ?, 'COMPLETED', 1, 1, 10, 3, ?, ?)",
-                student, topicId, GIVEN_AT.plusDays(2), GIVEN_AT.plusDays(2));  // old-style round, no word
+        jdbc.update("INSERT INTO minigame_rounds (student_id, status, total_questions, correct_count, "
+                + "xp_earned, duration_seconds, started_at, completed_at) VALUES (?, 'COMPLETED', 1, 1, 10, 3, ?, ?)",
+                student, GIVEN_AT.plusDays(2), GIVEN_AT.plusDays(2));  // old-style round, no word
     }
 
     @Test
@@ -181,10 +181,10 @@ class MinigameRoundRepositoryPostgresIntegrationTest {
     private Long round(Long vocabularyId, String status, Integer score, int xp, LocalDateTime completedAt) {
         LocalDateTime startedAt = completedAt == null ? GIVEN_AT.plusDays(3) : completedAt.minusMinutes(2);
         return jdbc.queryForObject("""
-                INSERT INTO minigame_rounds (student_id, topic_id, vocabulary_id, status, total_questions, correct_count,
+                INSERT INTO minigame_rounds (student_id, vocabulary_id, status, total_questions, correct_count,
                     score, xp_earned, duration_seconds, started_at, completed_at)
-                VALUES (?, ?, ?, ?, 4, 3, ?, ?, 60, ?, ?) RETURNING id
-                """, Long.class, student, topicId, vocabularyId, status, score, xp, startedAt, completedAt);
+                VALUES (?, ?, ?, 4, 3, ?, ?, 60, ?, ?) RETURNING id
+                """, Long.class, student, vocabularyId, status, score, xp, startedAt, completedAt);
     }
 
     private void question(Long roundId, int position, boolean correct) {

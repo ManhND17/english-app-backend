@@ -88,7 +88,6 @@ public class MinigameRoundService {
         List<MinigameRoundQuestion> questions = minigameQuestions.generate(word);
         MinigameRound round = roundRepository.save(MinigameRound.builder()
                 .student(student)
-                .topic(word.getTopic())
                 .vocabulary(word)
                 .build());
         LocalDateTime now = now();
@@ -225,9 +224,9 @@ public class MinigameRoundService {
     /** The finished round with the word's new schedule and the topic progress after it. */
     private MinigameRoundResponse completed(MinigameRound round, List<MinigameRoundQuestion> questions, User student) {
         MinigameRoundResponse.MinigameRoundResponseBuilder response = MinigameRoundResponse.of(round)
-                .answered(questions.stream().map(QuestionResponse::from).toList())
-                .topic(topicProgressService.progress(student.getId(), round.getTopic()));
+                .answered(questions.stream().map(QuestionResponse::from).toList());
         if (round.getVocabulary() != null) {
+            response.topic(topicProgressService.progress(student.getId(), round.getVocabulary().getTopic()));
             progressRepository.findByStudentIdAndVocabularyId(student.getId(), round.getVocabulary().getId())
                     .ifPresent(progress -> response
                             .learningStatus(progress.getStatus())

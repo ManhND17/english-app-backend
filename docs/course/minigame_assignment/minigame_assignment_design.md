@@ -44,6 +44,7 @@ ALTER TABLE minigame_rounds ADD COLUMN vocabulary_id BIGINT REFERENCES vocabular
 -- Tiến độ và trạng thái từ: tìm lượt của học viên theo topic, theo từ, theo lúc hoàn thành.
 CREATE INDEX idx_minigame_rounds_student_topic_word
     ON minigame_rounds (student_id, topic_id, vocabulary_id, completed_at);
+-- V154 bỏ topic_id (chủ đề lấy qua vocabulary.topic_id) và thay index này bằng (student_id, vocabulary_id, completed_at).
 -- Mỗi từ chỉ có một lượt dở dang cho mỗi học viên (chống hai thiết bị cùng tạo lượt).
 CREATE UNIQUE INDEX uk_minigame_rounds_open_word
     ON minigame_rounds (student_id, vocabulary_id) WHERE status = 'IN_PROGRESS';
