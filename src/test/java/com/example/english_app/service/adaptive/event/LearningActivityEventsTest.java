@@ -55,8 +55,8 @@ class LearningActivityEventsTest {
     void minigameRoundIsMeasuredOnTheServerAndKeyedByRound() {
         LocalDateTime started = LocalDateTime.of(2026, 10, 9, 9, 0);
         MinigameRound round = MinigameRound.builder()
-                .id(11L).student(User.builder().id(7L).build()).topic(Topic.builder().id((short) 5).build())
-                .vocabulary(Vocabulary.builder().id(41L).build()).totalQuestions(4).correctCount(3).score((short) 75)
+                .id(11L).student(User.builder().id(7L).build())
+                .vocabulary(Vocabulary.builder().id(41L).topic(Topic.builder().id((short) 5).build()).build()).totalQuestions(4).correctCount(3).score((short) 75)
                 .durationSeconds(95)
                 // opened in the morning, finished at night: only the time spent answering counts
                 .startedAt(started).completedAt(started.plusHours(10)).build();

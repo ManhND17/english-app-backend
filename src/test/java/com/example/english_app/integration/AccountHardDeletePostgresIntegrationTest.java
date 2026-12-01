@@ -141,9 +141,9 @@ class AccountHardDeletePostgresIntegrationTest {
                 VALUES (?, 1, 1, now()) RETURNING id
                 """, Long.class, student);
         jdbc.update("""
-                INSERT INTO vocabulary_review_words (session_id, student_id, vocabulary_id, status_before, planned_exercises)
-                VALUES (?, ?, (SELECT MIN(id) FROM vocabulary), 'NEW', 1)
-                """, reviewSession, student);
+                INSERT INTO vocabulary_review_words (session_id, vocabulary_id, status_before, planned_exercises)
+                VALUES (?, (SELECT MIN(id) FROM vocabulary), 'NEW', 1)
+                """, reviewSession);
 
         service().purge(student);
         userRepository.flush();

@@ -61,7 +61,7 @@ public class LearningActivityEvents {
 
     /** First transition of a mini-game round to COMPLETED; duration is the time spent answering, measured on the server. */
     public void minigameRoundCompleted(MinigameRound round) {
-        Long topicId = round.getTopic().getId().longValue();
+        Long topicId = round.getVocabulary().getTopic().getId().longValue();
         ObjectNode payload = objectMapper.createObjectNode()
                 .put("roundId", round.getId())
                 .put("topicId", topicId)

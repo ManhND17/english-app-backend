@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 
 /**
  * One play-through of a word: four questions ({@link MinigameRoundQuestion}) built and graded by the backend.
- * Rounds created before V82 belong to a topic only ({@code vocabulary} is null) and are kept for old submissions.
+ * Rounds created before V82 have no word ({@code vocabulary} is null) and are kept for old submissions.
  */
 @Entity
 @Table(name = "minigame_rounds")
@@ -29,9 +29,6 @@ public class MinigameRound {
     @JoinColumn(name = "student_id", nullable = false)
     private User student;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "topic_id", nullable = false)
-    private Topic topic;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "vocabulary_id")

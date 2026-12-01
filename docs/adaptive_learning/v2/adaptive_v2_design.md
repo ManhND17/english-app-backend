@@ -478,7 +478,6 @@ Migration `V{số kế tiếp}__adaptive_v2.sql` (lấy số kế tiếp lúc g�
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | Mới | |
 | `session_id` | BIGINT | NOT NULL, FK `vocabulary_review_sessions` ON DELETE CASCADE | Mới | |
-| `student_id` | BIGINT | NOT NULL | Mới | Chép để truy vấn nhanh |
 | `vocabulary_id` | BIGINT | NOT NULL, FK `vocabularies` | Mới | Unique (`session_id`, `vocabulary_id`) |
 | `recall_before` | NUMERIC(4,3) | | Mới | R lúc tạo phiên; quyết định số bài và dạng bài (mục 2.3) |
 | `status_before` | VARCHAR(12) | NOT NULL | Mới | Mức của từ trước phiên |
@@ -486,7 +485,7 @@ Migration `V{số kế tiếp}__adaptive_v2.sql` (lấy số kế tiếp lúc g�
 | `rating` | VARCHAR(6) | | Mới | Mức của từ sau khi gộp (mục 2.5); null khi chưa làm xong các bài |
 | `stability_after` | NUMERIC(8,2) | | Mới | S sau khi cập nhật FSRS |
 | `status_after` | VARCHAR(12) | | Mới | Mức của từ sau phiên (mục 2.7) |
-| `completed_at` | TIMESTAMP | | Mới | Index (`student_id`, `completed_at`) — dùng hiệu chỉnh mục 2.6 |
+| `completed_at` | TIMESTAMP | | Mới | Dùng hiệu chỉnh mục 2.6; học viên lấy qua `vocabulary_review_sessions.student_id` (V154 bỏ cột `student_id` chép lại) |
 
 ### 7.3 `vocabulary_review_answers` (Mới) — sở cứ từng bài
 

@@ -319,7 +319,7 @@ class MinigameRoundServiceTest {
     }
 
     private MinigameRound round(MinigameRoundStatus status) {
-        return MinigameRound.builder().id(11L).student(student).topic(topic).vocabulary(word).status(status)
+        return MinigameRound.builder().id(11L).student(student).vocabulary(word).status(status)
                 .startedAt(LocalDateTime.now().minusMinutes(1)).build();
     }
 

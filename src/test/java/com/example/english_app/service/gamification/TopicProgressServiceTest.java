@@ -184,7 +184,7 @@ class TopicProgressServiceTest {
         when(questionRepository.findMostWrongWords(eq(7L), eq((short) 4), any()))
                 .thenReturn(List.of(new WrongWordResponse(41L, "itinerary", 3L)));
         when(roundRepository.findHistory(eq(7L), isNull(), eq((short) 4), any())).thenReturn(new PageImpl<>(List.of(
-                MinigameRound.builder().id(11L).topic(topic).vocabulary(word(41L, "itinerary"))
+                MinigameRound.builder().id(11L).vocabulary(word(41L, "itinerary"))
                         .status(MinigameRoundStatus.COMPLETED).score((short) 75).build())));
 
         TopicHistoryResponse history = service.history((short) 4);

@@ -26,15 +26,16 @@ public interface VocabularyReviewAnswerRepository extends JpaRepository<Vocabula
     @Query(value = "SELECT COUNT(*) AS \"answers\", "
             + "percentile_cont(0.5) WITHIN GROUP (ORDER BY t.response_ms) AS \"medianMs\" "
             + "FROM (SELECT a.response_ms FROM vocabulary_review_answers a "
-            + "JOIN vocabulary_review_words w ON w.id = a.review_word_id "
-            + "WHERE w.student_id = :studentId AND a.exercise_type = :exerciseType AND a.correct = TRUE "
+            + "JOIN vocabulary_review_sessions s ON s.id = a.session_id "
+            + "WHERE s.student_id = :studentId AND a.exercise_type = :exerciseType AND a.correct = TRUE "
             + "AND a.response_ms IS NOT NULL ORDER BY a.answered_at DESC LIMIT :window) t",
             nativeQuery = true)
     TimingSummary summarizeTiming(@Param("studentId") Long studentId, @Param("exerciseType") String exerciseType,
                                   @Param("window") int window);
 
     @Query("select a from VocabularyReviewAnswer a join fetch a.reviewWord w "
-            + "where w.studentId = :studentId and w.vocabulary.id = :vocabularyId and a.answeredAt is not null "
+            + "where w.vocabulary.id = :vocabularyId and a.answeredAt is not null "
+            + "and a.sessionId in (select s.id from VocabularyReviewSession s where s.studentId = :studentId) "
             + "order by a.answeredAt desc, a.id desc")
     List<VocabularyReviewAnswer> findHistory(@Param("studentId") Long studentId,
                                              @Param("vocabularyId") Long vocabularyId, Pageable pageable);

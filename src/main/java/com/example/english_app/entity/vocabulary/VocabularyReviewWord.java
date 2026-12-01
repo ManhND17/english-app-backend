@@ -39,8 +39,6 @@ public class VocabularyReviewWord {
     @Column(name = "session_id", nullable = false)
     private Long sessionId;
 
-    @Column(name = "student_id", nullable = false)
-    private Long studentId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "vocabulary_id", nullable = false)
