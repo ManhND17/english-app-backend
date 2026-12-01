@@ -119,7 +119,7 @@ public class LeagueService {
         List<LeagueOverviewResponse.TierStat> tiers = store.overview(weekStart).stream()
                 .map(t -> new LeagueOverviewResponse.TierStat(t.tier(), t.cohorts(), t.members())).toList();
         LeagueConfig activeRules = weekConfigs.find(weekStart).orElse(null);
-        return new LeagueOverviewResponse(weekStart, weekStart.plusDays(6),
+        return new LeagueOverviewResponse(properties.isEnabled(), weekStart, weekStart.plusDays(6),
                 tiers.stream().mapToInt(LeagueOverviewResponse.TierStat::members).sum(), tiers, activeRules);
     }
 

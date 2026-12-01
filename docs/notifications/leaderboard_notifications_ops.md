@@ -17,6 +17,8 @@ Kết quả mỗi ngày nằm ở bảng `leaderboard_job_runs` (`SUCCESS`, `PAR
 | `leaderboard.notification.cron` | `0 30 19 * * *` | Giờ chạy (giờ VN) |
 | `leaderboard.notification.course-metric` | `XP` | `XP` hoặc `STUDY_TIME` cho thông báo khóa học |
 
+Biến môi trường tương ứng: `LEADERBOARD_NOTIFICATION_ENABLED`, `LEADERBOARD_NOTIFICATION_DRY_RUN`, `LEADERBOARD_NOTIFICATION_CRON`, `LEADERBOARD_NOTIFICATION_COURSE_METRIC` (khai báo trong `application.yaml`).
+
 ## Triển khai an toàn
 
 1. Deploy với `enabled=false`; migration V112–V114 tự chạy.
@@ -54,6 +56,8 @@ Job `LeagueJob` chạy lúc 00:05 giờ VN, có `@SchedulerLock`. Mặc định 
 | `league.promote-count` | `10` | Tối đa bao nhiêu người đầu nhóm lên hạng (không quá một phần ba nhóm) |
 | `league.demote-count` | `5` | Tối đa bao nhiêu người cuối nhóm xuống hạng (không quá một phần sáu nhóm) |
 | `league.min-xp-to-promote` | `10` | XP tối thiểu trong tuần để được lên hạng |
+
+Bật bằng biến môi trường `LEAGUE_ENABLED=true` (giờ chạy: `LEAGUE_CRON`). Bốn giá trị nhóm/lên/xuống hạng ở trên chỉ là mặc định; admin sửa trong Cài đặt hệ thống, nhóm Giải đấu. Tab Giải đấu trên web hiện cảnh báo khi tính năng đang tắt (`enabled` trong `GET /admin/leagues/overview`).
 
 Mỗi lần chạy (an toàn khi lặp lại, kết quả ghi trong `leaderboard_job_runs` với `job_type = LEAGUE_DAILY`):
 1. Chốt mọi nhóm `ACTIVE` đã hết tuần: xếp hạng theo XP, lưu hạng, XP, kết quả và cập nhật hạng giải của từng người. Mỗi nhóm một transaction và có khóa trạng thái nên hai lần chạy không chốt trùng.

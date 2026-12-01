@@ -137,4 +137,14 @@ class LeagueServiceWeekRulesTest {
 
         assertThat(service.overview().activeRules()).isNull();
     }
+
+    @Test
+    void overviewTellsAdminsWhetherTheLeagueIsOn() {
+        when(weekConfigs.find(MONDAY)).thenReturn(Optional.empty());
+        when(store.overview(MONDAY)).thenReturn(List.of());
+
+        assertThat(service.overview().enabled()).isTrue();
+        properties.setEnabled(false);
+        assertThat(service.overview().enabled()).isFalse();
+    }
 }
