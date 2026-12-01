@@ -151,10 +151,10 @@ class AccountHardDeletePostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, student)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM course_assessments WHERE student_id = ?", Integer.class, student)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM placement_test_sessions WHERE student_id = ?", Integer.class, student)).isZero();
-        for (String table : List.of("vocabulary_review_sessions", "vocabulary_review_words")) {
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE student_id = ?", Integer.class, student))
-                    .as(table).isZero();
-        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vocabulary_review_sessions WHERE student_id = ?",
+                Integer.class, student)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vocabulary_review_words WHERE session_id = ?",
+                Integer.class, reviewSession)).isZero();
     }
 
     private boolean cascadesFromUser(String column) {
