@@ -30,7 +30,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -45,9 +44,6 @@ public class SpeakingSessionService {
     private final SpeakingJson json;
     private final CloudinaryService cloudinary;
     private final AiPlanLimits planLimits;
-
-    @org.springframework.beans.factory.annotation.Value("${speaking.segmented-audio:false}")
-    private boolean segmentedAudio;
 
     @Transactional
     public SpeakingSessionResponse startSession(StartSessionRequest request, String requestKey) {
@@ -137,12 +133,7 @@ public class SpeakingSessionService {
         store.owned(id, userId);
     }
 
-    /** {@code audioSegments}: read sentences of each AI turn (turn id → count), when speaking.segmented-audio is on. */
-    public record StreamingSnapshot(SessionEvaluationResponse report, Set<Long> finalizedAiTurnIds,
-            Map<Long, Integer> audioSegments) {
-        public StreamingSnapshot(SessionEvaluationResponse report, Set<Long> finalizedAiTurnIds) {
-            this(report, finalizedAiTurnIds, Map.of());
-        }
+    public record StreamingSnapshot(SessionEvaluationResponse report, Set<Long> finalizedAiTurnIds) {
     }
 
     @Transactional(readOnly = true)
@@ -169,18 +160,7 @@ public class SpeakingSessionService {
                 .filter(t -> t.speaker() == SpeakerRole.AI
                         && (t.responseTextReady() || "COMPLETED".equals(t.status())))
                 .map(SpeakingTurnSummary::id).collect(Collectors.toSet());
-        return new StreamingSnapshot(report, finalizedIds, segmentedAudio ? store.segmentCounts(id) : Map.of());
-    }
-
-    /** One read sentence of an AI turn's reply (MP3), for the app to play before the whole reply is read. */
-    @Transactional(readOnly = true)
-    public byte[] audioSegment(Long id, Long turnId, int index) {
-        store.owned(id, access.userId());
-        // Checked without loading the turn: its row carries the whole reply's audio.
-        if (!store.isAiTurnOf(id, turnId)) {
-            throw ErrorCode.SESSION_NOT_FOUND.toException();
-        }
-        return store.segmentAudio(turnId, index);
+        return new StreamingSnapshot(report, finalizedIds);
     }
 
     private SpeakingTurnResponse turnResponse(Long sessionId, SpeakingTurnSummary turn) {

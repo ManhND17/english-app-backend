@@ -291,9 +291,6 @@ speaking:
   stt-provider: ${SPEAKING_STT_PROVIDER:azure}
   # Voice of the speaking partner (Azure TTS).
   azure-voice: ${SPEAKING_AZURE_VOICE:en-US-AvaMultilingualNeural}
-  # Read the partner's reply aloud sentence by sentence while it is written (SSE audio-segment). Turn on only once the
-  # app plays audio-segment events; off, replies are read in one go as before.
-  segmented-audio: ${SPEAKING_SEGMENTED_AUDIO:false}
   # Upload the partner's voice to Cloudinary (audioUrl = public link, what current app builds play). Off, the reply is
   # ready about 2 s sooner and audioUrl is the BE path /turns/{turnId}/audio, which needs the Bearer token.
   ai-audio-upload: ${SPEAKING_AI_AUDIO_UPLOAD:true}
