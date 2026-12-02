@@ -26,7 +26,6 @@ import static org.mockito.Mockito.*;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.repository.course.AssignmentRepository;
-import com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository;
 import com.example.english_app.service.course.CourseContentAccess;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -47,7 +46,7 @@ class SpeakingStoreTest {
     final SystemSettingService settings = DefaultSystemSettings.defaults();
     final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats, xpLedger,
             new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents,
-            mock(SpeakingTurnAudioSegmentRepository.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)),
+            new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)),
             settings);
     SpeakingSession session;
 

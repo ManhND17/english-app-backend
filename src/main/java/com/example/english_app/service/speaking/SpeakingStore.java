@@ -17,7 +17,6 @@ import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.speaking.SpeakingStartRequestRepository;
 import com.example.english_app.repository.speaking.SpeakingTurnRepository;
 import com.example.english_app.repository.speaking.SpeakingTurnSummary;
-import com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository;
 import com.example.english_app.repository.speaking.SpeakingJobRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
 import com.example.english_app.repository.speaking.SpeakingRewardRepository;
@@ -41,7 +40,6 @@ import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.service.gamification.XpLedgerService;
 import com.example.english_app.service.systemsetting.SystemSettingService;
 import com.example.english_app.service.systemsetting.config.SpeakingXpConfig;
-import java.io.ByteArrayOutputStream;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
@@ -64,7 +62,6 @@ public class SpeakingStore {
     private final SpeakingJson json;
     private final ApplicationEventPublisher publisher;
     private final LearningActivityEvents learningActivityEvents;
-    private final SpeakingTurnAudioSegmentRepository segments;
     private final CourseContentAccess courseContentAccess;
     private final SystemSettingService systemSettings;
 
@@ -256,7 +253,6 @@ public class SpeakingStore {
                 .audioData(audio)
                 .audioContentType(mime)
                 .audioUrl(audioUrl)
-                .recordedAt(audio == null ? null : LocalDateTime.now())
                 .audioAnalysisStatus(audio == null ? "INSUFFICIENT_DATA" : "PENDING")
                 .audioStatus(audio == null ? "NOT_APPLICABLE" : "READY")
                 .transcriptText(text == null ? "" : text)
@@ -443,7 +439,6 @@ public class SpeakingStore {
         t.setAudioMetricsJson(metrics);
         JsonNode metricNode = json.read(metrics);
         t.setDurationSeconds(metricNode.has("durationSeconds") ? metricNode.path("durationSeconds").asDouble() : null);
-        t.setMetricsVersion(metricNode.path("metricsVersion").asText("1"));
         t.setAudioAnalysisStatus(metricNode.path("audioAnalysisStatus").asText(
                 metricNode.has("durationSeconds") ? "MEASURED" : "INSUFFICIENT_DATA"));
         t.setStatus("COMPLETED");
@@ -480,52 +475,6 @@ public class SpeakingStore {
         jobs.blockReport(j.id());
         finishAttempt(j, "FAILED", "TURN_PROCESSING_FAILED", "A required turn failed", true);
         sessions.lockById(j.sessionId()).orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException).setStatus("EVALUATION_FAILED");
-    }
-
-    /** A new reading of the reply starts: sentences a failed attempt left behind are dropped. */
-    public void clearSegments(Job j) {
-        if (current(j)) {
-            segments.deleteByTurnId(j.turnId());
-        }
-    }
-
-    /** Stores one read sentence of the reply; false when the job lost its lease (stop reading). */
-    public boolean segmentReady(Job j, int index, byte[] audio) {
-        if (!current(j)) {
-            return false;
-        }
-        segments.upsert(j.turnId(), index, audio);
-        return true;
-    }
-
-    /** The reply's sentences joined in order: one MP3 for the turn, as when it is read in one go. */
-    @Transactional(readOnly = true)
-    public byte[] joinedSegments(Long turnId) {
-        var out = new ByteArrayOutputStream();
-        for (byte[] part : segments.findAudioInOrder(turnId)) {
-            out.writeBytes(part);
-        }
-        return out.toByteArray();
-    }
-
-    /** How many sentences of each turn of the session are ready (turn id → count). */
-    @Transactional(readOnly = true)
-    public Map<Long, Integer> segmentCounts(Long sessionId) {
-        Map<Long, Integer> counts = new LinkedHashMap<>();
-        for (var ref : segments.findRefsBySessionId(sessionId)) {
-            counts.merge(ref.getTurnId(), 1, Integer::sum);
-        }
-        return counts;
-    }
-
-    @Transactional(readOnly = true)
-    public boolean isAiTurnOf(Long sessionId, Long turnId) {
-        return turns.existsByIdAndSession_IdAndSpeaker(turnId, sessionId, SpeakerRole.AI);
-    }
-
-    @Transactional(readOnly = true)
-    public byte[] segmentAudio(Long turnId, int index) {
-        return segments.findAudio(turnId, index).orElseThrow(ErrorCode.SPEAKING_AUDIO_MISSING::toException);
     }
 
     public void responseDone(Job j, String text, byte[] audio) {

@@ -1,5 +1,7 @@
 # Kế hoạch tối ưu tốc độ phản hồi luyện nói AI
 
+> **Cập nhật 2026-12-02:** bước 3.2 (đọc từng câu, SSE `audio-segment`) đã bị gỡ ở V156 vì chưa app nào phát các đoạn này; câu trả lời của AI được đọc một lần như trước.
+
 | | |
 |---|---|
 | Ngày lập | 06/11/2026 |
