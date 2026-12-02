@@ -19,7 +19,6 @@ import com.example.english_app.repository.speaking.SpeakingTurnRepository;
 import com.example.english_app.repository.speaking.SpeakingTurnSummary;
 import com.example.english_app.repository.speaking.SpeakingJobRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
-import com.example.english_app.repository.speaking.SpeakingRewardRepository;
 import com.example.english_app.repository.user.UserRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -56,7 +55,6 @@ public class SpeakingStore {
     private final SpeakingTurnRepository turns;
     private final UserRepository users;
     private final SpeakingJobRepository jobs;
-    private final SpeakingRewardRepository rewards;
     private final StudentStatRepository stats;
     private final XpLedgerService xpLedger;
     private final SpeakingJson json;
@@ -510,6 +508,7 @@ public class SpeakingStore {
             return;
         }
         SpeakingSession s = sessions.lockById(j.sessionId()).orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException);
+        // The row lock and this check (COMPLETED is never reopened) make the XP grant below run once per session.
         if ("COMPLETED".equals(s.getStatus())) {
             done(j);
             return;
@@ -523,16 +522,11 @@ public class SpeakingStore {
         // Learner-created scenarios can be made trivially easy, so they earn a flat, lower reward.
         boolean custom = json.read(s.getScenarioSnapshotJson()).path("custom").asBoolean(false);
         short xp = systemSettings.get(SpeakingXpConfig.class).xpFor(custom, s.getHintUsedCount());
-        boolean rewarded = rewards.insertOnce(s.getId()) > 0;
-        if (rewarded) {
-            // Through the ledger so the per-day XP behind the weekly leaderboard and leagues includes speaking.
-            xpLedger.award(s.getStudent().getId(), xp);
-            // A completed speaking session is a learning day, like mini-games and vocabulary reviews.
-            stats.recordActivityDay(s.getStudent().getId(), LocalDate.now(AppTimeZone.ZONE));
-        }
-
-        // A repeated report keeps what was awarded the first time, even if the admin changed the amounts since.
-        s.setXpEarned(rewarded || s.getXpEarned() == null ? Short.valueOf(xp) : s.getXpEarned());
+        // Through the ledger so the per-day XP behind the weekly leaderboard and leagues includes speaking.
+        xpLedger.award(s.getStudent().getId(), xp);
+        // A completed speaking session is a learning day, like mini-games and vocabulary reviews.
+        stats.recordActivityDay(s.getStudent().getId(), LocalDate.now(AppTimeZone.ZONE));
+        s.setXpEarned(xp);
         s.setStatus("COMPLETED");
         learningActivityEvents.speakingSessionEvaluated(s);
         done(j);
