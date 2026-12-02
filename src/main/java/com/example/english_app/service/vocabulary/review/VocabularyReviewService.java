@@ -173,7 +173,7 @@ public class VocabularyReviewService {
         User student = currentUser();
         LocalDateTime now = now();
         openSession(sessionId, student.getId(), now);
-        List<VocabularyReviewAnswer> answers = answerRepository.findBySessionIdOrderByPositionAscIdAsc(sessionId);
+        List<VocabularyReviewAnswer> answers = answerRepository.findByReviewWordSessionIdOrderByPositionAscIdAsc(sessionId);
         List<VocabularyReviewAnswer> exercise = current(answers, position);
         VocabularyReviewAnswer first = exercise.get(0);
         if (first.getHint() == null) {
@@ -196,7 +196,7 @@ public class VocabularyReviewService {
         LocalDateTime now = now();
         VocabularyReviewSession session = sessionRepository.findByIdAndStudentIdForUpdate(sessionId, student.getId())
                 .orElseThrow(ErrorCode.VOCABULARY_REVIEW_SESSION_NOT_FOUND::toException);
-        List<VocabularyReviewAnswer> answers = answerRepository.findBySessionIdOrderByPositionAscIdAsc(sessionId);
+        List<VocabularyReviewAnswer> answers = answerRepository.findByReviewWordSessionIdOrderByPositionAscIdAsc(sessionId);
         List<VocabularyReviewAnswer> exercise = rowsAt(answers, position);
         if (exercise.isEmpty()) {
             throw ErrorCode.VOCABULARY_REVIEW_EXERCISE_NOT_CURRENT.toException();
@@ -272,7 +272,7 @@ public class VocabularyReviewService {
             sessionRepository.save(session);
         }
         List<VocabularyReviewWord> words = wordRepository.findBySessionIdOrderById(sessionId);
-        List<VocabularyReviewAnswer> answers = answerRepository.findBySessionIdOrderByPositionAscIdAsc(sessionId);
+        List<VocabularyReviewAnswer> answers = answerRepository.findByReviewWordSessionIdOrderByPositionAscIdAsc(sessionId);
         Map<Long, StudentVocabularyProgress> progress = progressByWord(student.getId(), words);
         List<VocabularyReviewWordResult> results = words.stream()
                 .filter(word -> word.getCompletedAt() != null)
@@ -299,7 +299,8 @@ public class VocabularyReviewService {
                 progressRepository.findByStudentIdAndVocabularyId(student.getId(), vocabularyId);
         List<VocabularyWordHistoryResponse.Entry> entries = answerRepository
                 .findHistory(student.getId(), vocabularyId, PageRequest.of(0, HISTORY_LIMIT)).stream()
-                .map(row -> new VocabularyWordHistoryResponse.Entry(row.getAnsweredAt(), row.getSessionId(),
+                .map(row -> new VocabularyWordHistoryResponse.Entry(row.getAnsweredAt(),
+                        row.getReviewWord().getSessionId(),
                         row.getExerciseType(), row.getExerciseGroup(), Boolean.TRUE.equals(row.getCorrect()),
                         row.getHintProvided() || row.getHintUsed(), row.getRating()))
                 .toList();
@@ -341,7 +342,6 @@ public class VocabularyReviewService {
             Draft draft = planned.draft();
             for (Vocabulary word : planned.words()) {
                 rows.add(VocabularyReviewAnswer.builder()
-                        .sessionId(session.getId())
                         .reviewWord(words.get(word.getId()))
                         .position((short) planned.position())
                         .exerciseType(draft.type())
@@ -459,7 +459,7 @@ public class VocabularyReviewService {
     }
 
     private VocabularyReviewSessionResponse response(VocabularyReviewSession session, LocalDateTime now) {
-        List<VocabularyReviewAnswer> answers = answerRepository.findBySessionIdOrderByPositionAscIdAsc(session.getId());
+        List<VocabularyReviewAnswer> answers = answerRepository.findByReviewWordSessionIdOrderByPositionAscIdAsc(session.getId());
         Map<Short, List<VocabularyReviewAnswer>> byPosition = answers.stream()
                 .collect(Collectors.groupingBy(VocabularyReviewAnswer::getPosition, LinkedHashMap::new,
                         Collectors.toList()));

@@ -492,8 +492,7 @@ Migration `V{số kế tiếp}__adaptive_v2.sql` (lấy số kế tiếp lúc g�
 | Cột | Kiểu | Ràng buộc | Thay đổi | Giải thích |
 |---|---|---|---|---|
 | `id` | BIGSERIAL | PK | Mới | |
-| `session_id` | BIGINT | NOT NULL, FK `vocabulary_review_sessions` ON DELETE CASCADE | Mới | |
-| `review_word_id` | BIGINT | NOT NULL, FK `vocabulary_review_words` ON DELETE CASCADE | Mới | Từ được chấm; `MATCH_PAIRS` có một dòng cho mỗi từ trong bài nối |
+| `review_word_id` | BIGINT | NOT NULL, FK `vocabulary_review_words` ON DELETE CASCADE | Mới | Từ được chấm; `MATCH_PAIRS` có một dòng cho mỗi từ trong bài nối. Phiên lấy qua `vocabulary_review_words.session_id` (V155 bỏ cột `session_id` chép lại) |
 | `position` | SMALLINT | NOT NULL | Mới | Thứ tự bài trong phiên; các dòng của cùng một bài nối có cùng `position` |
 | `exercise_type` | VARCHAR(24) | NOT NULL | Mới | Mục 2.2 |
 | `exercise_group` | VARCHAR(12) | NOT NULL | Mới | `RECOGNITION`, `RECALL`, `PRODUCTION` |

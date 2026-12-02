@@ -154,8 +154,8 @@ class VocabularyReviewServiceTest {
             });
             return rows;
         });
-        when(answerRepository.findBySessionIdOrderByPositionAscIdAsc(anyLong())).thenAnswer(call -> answers.stream()
-                .filter(a -> a.getSessionId().equals(call.getArgument(0)))
+        when(answerRepository.findByReviewWordSessionIdOrderByPositionAscIdAsc(anyLong())).thenAnswer(call -> answers.stream()
+                .filter(a -> a.getReviewWord().getSessionId().equals(call.getArgument(0)))
                 .sorted(Comparator.comparing(VocabularyReviewAnswer::getPosition)
                         .thenComparing(VocabularyReviewAnswer::getId))
                 .toList());
