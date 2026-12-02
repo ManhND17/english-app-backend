@@ -7,6 +7,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+/** A row marks that the session's XP was granted; its key is what makes the grant happen only once. */
 @Entity
 @Table(name = "speaking_reward_ledger")
 @Getter
@@ -15,8 +16,4 @@ public class SpeakingRewardLedger {
     @Id
     @Column(name = "session_id")
     private Long sessionId;
-    @Column(name = "student_id", nullable = false)
-    private Long studentId;
-    @Column(name = "xp_amount", nullable = false)
-    private short xpAmount;
 }

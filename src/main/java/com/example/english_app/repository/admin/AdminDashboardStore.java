@@ -213,7 +213,7 @@ public class AdminDashboardStore {
                            OR (status = 'PROCESSING' AND locked_at < :before))
                      + (SELECT COUNT(*) FROM speaking_jobs
                         WHERE (status = 'PENDING' AND available_at < :before)
-                           OR (status = 'RUNNING' AND COALESCE(started_at, updated_at) < :before))
+                           OR (status = 'RUNNING' AND updated_at < :before))
                      + (SELECT COUNT(*) FROM failed_jobs WHERE status = 'PENDING' AND created_at < :before)
                 """, new MapSqlParameterSource("before", before));
     }

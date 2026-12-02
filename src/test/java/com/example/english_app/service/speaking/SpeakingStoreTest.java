@@ -150,7 +150,7 @@ class SpeakingStoreTest {
         session.setStatus("EVALUATING");
         session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":10}");
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, SpeakingXpConfig.DEFAULT.xpFor(true, 0))).thenReturn(1);
+        when(rewards.insertOnce(1L)).thenReturn(1);
 
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 100), null, null);
 
@@ -215,8 +215,7 @@ class SpeakingStoreTest {
         assertThat(turn.getEvaluationStatus()).isEqualTo("NOT_APPLICABLE");
         // The job is closed, not FAILED, so a session retry never transcribes the same silence again.
         verify(jobs).complete(11L);
-        verify(jobs, never()).updateFailure(anyLong(), anyString(), anyBoolean(), anyString(), anyString(), anyInt());
-        verify(jobs).finishAttempt(eq(11L), eq("lease-token"), eq("FAILED"), eq("SPEAKING_AUDIO_NO_SPEECH"), anyString(), eq(false));
+        verify(jobs, never()).updateFailure(anyLong(), anyString(), anyInt());
     }
 
     @Test void lateUploadOnlyWritesTheAudioLinkSoTheTranscriptStays() {
@@ -285,7 +284,7 @@ class SpeakingStoreTest {
         var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
         session.setStatus("EVALUATING");
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 30)).thenReturn(0);
+        when(rewards.insertOnce(1L)).thenReturn(0);
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 100), null, null);
         assertThat(session.getStatus()).isEqualTo("COMPLETED");
         assertThat(session.getTaskCompletionScore()).isEqualTo((short) 100);
@@ -300,7 +299,7 @@ class SpeakingStoreTest {
         session.setStatus("EVALUATING");
         when(settings.get(SpeakingXpConfig.class)).thenReturn(new SpeakingXpConfig(40, 0, 0, 7));
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 40)).thenReturn(1);
+        when(rewards.insertOnce(1L)).thenReturn(1);
 
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 90), null, null);
 
@@ -314,7 +313,7 @@ class SpeakingStoreTest {
         session.setXpEarned((short) 30);
         when(settings.get(SpeakingXpConfig.class)).thenReturn(new SpeakingXpConfig(40, 0, 0, 7));
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 40)).thenReturn(0);
+        when(rewards.insertOnce(1L)).thenReturn(0);
 
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 90), null, null);
 
@@ -326,7 +325,7 @@ class SpeakingStoreTest {
         var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
         session.setStatus("EVALUATING");
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 30)).thenReturn(1);
+        when(rewards.insertOnce(1L)).thenReturn(1);
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
         verify(xpLedger).award(7L, 30);
         verify(stats).recordActivityDay(7L, LocalDate.now(AppTimeZone.ZONE));
