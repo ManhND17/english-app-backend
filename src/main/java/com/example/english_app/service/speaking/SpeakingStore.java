@@ -397,9 +397,7 @@ public class SpeakingStore {
         var job = candidate.get();
         int attempt = job.getAttempts() + 1;
         String token = UUID.randomUUID().toString();
-        if ("RUNNING".equals(job.getStatus())) jobs.expireAttempts(job.getId());
         jobs.acquireLease(job.getId(), token);
-        jobs.recordAttempt(job.getId(), attempt, token);
         return new Job(job.getId(), job.getSessionId(), job.getTurnId(), job.getKind(), attempt, token);
     }
 
@@ -473,7 +471,6 @@ public class SpeakingStore {
             return;
         }
         jobs.blockReport(j.id());
-        finishAttempt(j, "FAILED", "TURN_PROCESSING_FAILED", "A required turn failed", true);
         sessions.lockById(j.sessionId()).orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException).setStatus("EVALUATION_FAILED");
     }
 
@@ -526,7 +523,7 @@ public class SpeakingStore {
         // Learner-created scenarios can be made trivially easy, so they earn a flat, lower reward.
         boolean custom = json.read(s.getScenarioSnapshotJson()).path("custom").asBoolean(false);
         short xp = systemSettings.get(SpeakingXpConfig.class).xpFor(custom, s.getHintUsedCount());
-        boolean rewarded = rewards.insertOnce(s.getId(), s.getStudent().getId(), xp) > 0;
+        boolean rewarded = rewards.insertOnce(s.getId()) > 0;
         if (rewarded) {
             // Through the ledger so the per-day XP behind the weekly leaderboard and leagues includes speaking.
             xpLedger.award(s.getStudent().getId(), xp);
@@ -544,7 +541,6 @@ public class SpeakingStore {
     public void defer(Job j) {
         if (current(j)) {
             jobs.defer(j.id());
-            finishAttempt(j, "DEFERRED", null, null, true);
         }
     }
 
@@ -563,11 +559,8 @@ public class SpeakingStore {
         String code = failure instanceof AppException app
                 ? app.getErrorCode().name()
                 : failure instanceof IllegalArgumentException ? "INVALID_AI_OUTPUT" : "PROVIDER_OR_PROCESSING_ERROR";
-        // Exception messages may contain provider payloads or credentials. Store only the class.
-        String message = failure.getClass().getSimpleName();
         int delay = Math.min(300, 10 * (1 << Math.min(j.attempts() - 1, 5)));
-        jobs.updateFailure(j.id(), terminal ? "FAILED" : "PENDING", terminal, code, message, delay);
-        finishAttempt(j, "FAILED", code, message, !terminal);
+        jobs.updateFailure(j.id(), terminal ? "FAILED" : "PENDING", delay);
         if (terminal) {
             if (j.turnId() == null) {
                 sessions.lockById(j.sessionId()).orElseThrow(ErrorCode.SESSION_NOT_FOUND::toException).setStatus("EVALUATION_FAILED");
@@ -603,16 +596,10 @@ public class SpeakingStore {
         t.setAudioAnalysisStatus("INSUFFICIENT_DATA");
         t.setEvaluationStatus("NOT_APPLICABLE");
         jobs.complete(j.id());
-        finishAttempt(j, "FAILED", ErrorCode.SPEAKING_AUDIO_NO_SPEECH.name(), "NoSpeech", false);
     }
 
     private void done(Job j) {
         jobs.complete(j.id());
-        finishAttempt(j, "SUCCEEDED", null, null, false);
-    }
-
-    private void finishAttempt(Job j, String status, String code, String message, boolean retryable) {
-        jobs.finishAttempt(j.id(), j.token(), status, code, message, retryable);
     }
 
 }

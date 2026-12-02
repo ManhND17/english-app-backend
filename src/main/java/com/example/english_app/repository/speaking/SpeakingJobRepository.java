@@ -15,8 +15,7 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
     @Modifying(flushAutomatically = true)
     @Query(value = """
             update speaking_jobs set status='PENDING', max_attempts=least(attempts+3, :maxTotal),
-            available_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP,
-            finished_at=null, error_code=null, error_message=null
+            available_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP
             where session_id=:sessionId and status='FAILED' and attempts < :maxTotal
               and (cast(:turnId as bigint) is null or turn_id=:turnId or kind='SESSION_EVALUATION')
             """, nativeQuery = true)
@@ -56,30 +55,17 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
     /** Closes a job no worker has taken yet (the session ended before the partner's reply started). */
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            update speaking_jobs set status='CANCELLED', finished_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP,
+            update speaking_jobs set status='CANCELLED', updated_at=CURRENT_TIMESTAMP,
             lease_expires_at=null where turn_id=:turnId and kind=:kind and status='PENDING' and attempts=0
             """, nativeQuery = true)
     int cancelPending(@Param("turnId") Long turnId, @Param("kind") String kind);
 
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            update speaking_job_attempts set status='TIMED_OUT', finished_at=CURRENT_TIMESTAMP,
-            error_code='LEASE_EXPIRED', error_message='Worker lease expired', retryable=true
-            where job_id=:id and status='RUNNING'
-            """, nativeQuery = true)
-    void expireAttempts(@Param("id") long id);
-
-    @Modifying(flushAutomatically = true)
-    @Query(value = """
             update speaking_jobs set status='RUNNING', attempts=attempts+1, lease_token=:token,
-            lease_expires_at=CURRENT_TIMESTAMP + interval '5 minutes', started_at=CURRENT_TIMESTAMP,
-            updated_at=CURRENT_TIMESTAMP, finished_at=null where id=:id
+            lease_expires_at=CURRENT_TIMESTAMP + interval '5 minutes', updated_at=CURRENT_TIMESTAMP where id=:id
             """, nativeQuery = true)
     void acquireLease(@Param("id") long id, @Param("token") String token);
-
-    @Modifying(flushAutomatically = true)
-    @Query(value = "insert into speaking_job_attempts(job_id, attempt_no, status, lease_token) values (:id,:attempt,'RUNNING',:token)", nativeQuery = true)
-    void recordAttempt(@Param("id") long id, @Param("attempt") int attempt, @Param("token") String token);
 
     @Query(value = """
             select id from speaking_jobs where id=:id and lease_token=:token and status='RUNNING'
@@ -92,16 +78,14 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
 
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            update speaking_jobs set status='FAILED', error_code='TURN_PROCESSING_FAILED',
-            error_message='A required turn failed', finished_at=CURRENT_TIMESTAMP,
-            updated_at=CURRENT_TIMESTAMP, lease_expires_at=null where id=:id
+            update speaking_jobs set status='FAILED', updated_at=CURRENT_TIMESTAMP, lease_expires_at=null where id=:id
             """, nativeQuery = true)
     void blockReport(@Param("id") long id);
 
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            update speaking_jobs set status='COMPLETED', error_code=null, error_message=null,
-            finished_at=CURRENT_TIMESTAMP, updated_at=CURRENT_TIMESTAMP, lease_expires_at=null where id=:id
+            update speaking_jobs set status='COMPLETED', updated_at=CURRENT_TIMESTAMP, lease_expires_at=null
+            where id=:id
             """, nativeQuery = true)
     void complete(@Param("id") long id);
 
@@ -114,20 +98,10 @@ public interface SpeakingJobRepository extends JpaRepository<SpeakingJob, Long> 
 
     @Modifying(flushAutomatically = true)
     @Query(value = """
-            update speaking_jobs set status=:status, error_code=:code, error_message=:message,
+            update speaking_jobs set status=:status,
             available_at=CURRENT_TIMESTAMP + (:delay * interval '1 second'), lease_expires_at=null,
-            updated_at=CURRENT_TIMESTAMP, finished_at=case when :terminal then CURRENT_TIMESTAMP else null end where id=:id
+            updated_at=CURRENT_TIMESTAMP where id=:id
             """, nativeQuery = true)
-    void updateFailure(@Param("id") long id, @Param("status") String status, @Param("terminal") boolean terminal,
-                       @Param("code") String code, @Param("message") String message, @Param("delay") int delaySeconds);
-
-    @Modifying(flushAutomatically = true)
-    @Query(value = """
-            update speaking_job_attempts set status=:status, finished_at=CURRENT_TIMESTAMP,
-            error_code=:code, error_message=:message, retryable=:retryable
-            where job_id=:id and lease_token=:token and status='RUNNING'
-            """, nativeQuery = true)
-    void finishAttempt(@Param("id") long id, @Param("token") String token, @Param("status") String status,
-                       @Param("code") String code, @Param("message") String message, @Param("retryable") boolean retryable);
+    void updateFailure(@Param("id") long id, @Param("status") String status, @Param("delay") int delaySeconds);
 
 }
