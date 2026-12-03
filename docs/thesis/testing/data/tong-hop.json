@@ -1,0 +1,167 @@
+{
+  "revisions": {
+    "backend": "ae35c4ce89b3d952ab7fbc22ea9caec899af30ec",
+    "mobile": "ee63a7755a04441417270a92be0cc06eaaddc1fa",
+    "web": "ce6d99e2a594b9ff8db491ed565aae1e5f09a8f9"
+  },
+  "counts": {
+    "backend": {
+      "total": 1801,
+      "passed": 1792,
+      "failed": 1,
+      "errors": 8,
+      "skipped": 0,
+      "incomplete": 0
+    },
+    "mobile": {
+      "total": 3654,
+      "passed": 3654,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "incomplete": 0
+    }
+  },
+  "backend_verify_counts": {
+    "total": 1801,
+    "passed": 1790,
+    "failed": 1,
+    "errors": 8,
+    "skipped": 2,
+    "incomplete": 0
+  },
+  "backend_supplement_counts": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "incomplete": 0
+  },
+  "backend_failure_replay_counts": {
+    "total": 10,
+    "passed": 1,
+    "failed": 1,
+    "errors": 8,
+    "skipped": 0,
+    "incomplete": 0
+  },
+  "mobile_initial_counts": {
+    "total": 3654,
+    "passed": 3645,
+    "failed": 0,
+    "errors": 9,
+    "skipped": 0,
+    "incomplete": 0
+  },
+  "flutter_initial": {
+    "testDone": 4082,
+    "technical": {
+      "passed": 428
+    },
+    "runner_done": {
+      "success": false,
+      "type": "done",
+      "time": 974290
+    },
+    "declared_suites": 282,
+    "loaded_paths": 282,
+    "outside_test_errors": [],
+    "non_json_lines": 282
+  },
+  "flutter": {
+    "testDone": 4082,
+    "technical": {
+      "passed": 428
+    },
+    "runner_done": {
+      "success": true,
+      "type": "done",
+      "time": 541415
+    },
+    "declared_suites": 282,
+    "loaded_paths": 282,
+    "outside_test_errors": [],
+    "non_json_lines": 283,
+    "missing_files": [],
+    "expected_files": 282
+  },
+  "duration_steps": [
+    {
+      "label": "Backend · Maven verify",
+      "step": "backend-verify",
+      "start": "2026-12-03T11:40:32.234+07:00",
+      "end": "2026-12-03T11:53:34.887+07:00",
+      "elapsed_s": 782.657,
+      "exit": 1
+    },
+    {
+      "label": "Backend · bộ gia sư cục bộ",
+      "step": "backend-tutor-live",
+      "start": "2026-12-03T11:44:37.587+07:00",
+      "end": "2026-12-03T12:20:02.579+07:00",
+      "elapsed_s": 2125.0,
+      "exit": 0
+    },
+    {
+      "label": "Backend · xuất phiếu chấm",
+      "step": "backend-tutor-grade",
+      "start": "2026-12-03T12:20:02.597+07:00",
+      "end": "2026-12-03T12:20:33.565+07:00",
+      "elapsed_s": 30.968,
+      "exit": 0
+    },
+    {
+      "label": "Flutter · lượt đầu",
+      "step": "mobile-tests",
+      "start": "2026-12-03T11:47:06.078+07:00",
+      "end": "2026-12-03T12:03:38.423+07:00",
+      "elapsed_s": 992.344,
+      "exit": 1
+    },
+    {
+      "label": "Flutter · chạy lại đầy đủ",
+      "step": "mobile-full-rerun",
+      "start": "2026-12-03T13:51:19.252+07:00",
+      "end": "2026-12-03T14:00:24.638+07:00",
+      "elapsed_s": 545.375,
+      "exit": 0
+    },
+    {
+      "label": "Backend · tái hiện lỗi",
+      "step": "backend-failure-replay",
+      "start": "2026-12-03T13:52:32.738+07:00",
+      "end": "2026-12-03T13:54:07.498+07:00",
+      "elapsed_s": 94.75,
+      "exit": 1
+    },
+    {
+      "label": "Web · ESLint",
+      "step": "web-lint",
+      "start": "2026-12-03T11:42:22.652+07:00",
+      "end": "2026-12-03T11:43:03.579+07:00",
+      "elapsed_s": 40.937,
+      "exit": 0
+    },
+    {
+      "label": "Web · bản production",
+      "step": "web-build",
+      "start": "2026-12-03T11:43:03.580+07:00",
+      "end": "2026-12-03T11:44:48.935+07:00",
+      "elapsed_s": 105.344,
+      "exit": 0
+    }
+  ],
+  "grade_evaluation": {
+    "records": 456,
+    "eligible": 432,
+    "intentional_skips": 24,
+    "request_errors": 0
+  },
+  "native_xctest_not_run": [
+    "ios/RunnerTests/RunnerTests.swift::testExample",
+    "macos/RunnerTests/RunnerTests.swift::testExample"
+  ],
+  "collected_web_files": 176,
+  "web_artifact_bytes": 5853067
+}

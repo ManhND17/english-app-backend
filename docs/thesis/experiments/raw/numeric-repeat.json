@@ -1,0 +1,57 @@
+[
+  {
+    "name": "ahp.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "cat.csv",
+    "match": true,
+    "comparison": "exact textual CSV fields except machine latency p95ms"
+  },
+  {
+    "name": "fsrs-budget.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "fsrs-events.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "fsrs-final.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "fsrs-probes.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "performance-change.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "planning.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "prediction.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "tuning.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  },
+  {
+    "name": "weekly.csv",
+    "match": true,
+    "comparison": "exact file bytes"
+  }
+]

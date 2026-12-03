@@ -1,0 +1,504 @@
+[
+  {
+    "step": "flutter-version",
+    "start": "2026-12-03T11:40:11.916+07:00",
+    "command": [
+      "C:\\Users\\HP\\fvm\\versions\\3.44.2\\bin\\flutter.bat",
+      "--version",
+      "--machine"
+    ],
+    "end": "2026-12-03T11:40:13.287+07:00",
+    "elapsed_s": 1.375,
+    "exit": 0
+  },
+  {
+    "step": "init-55439",
+    "start": "2026-12-03T11:40:11.917+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\pg55439",
+      "--locale=C",
+      "-E",
+      "UTF8",
+      "-U",
+      "phase123",
+      "-A",
+      "trust"
+    ],
+    "end": "2026-12-03T11:40:21.467+07:00",
+    "elapsed_s": 9.547,
+    "exit": 0
+  },
+  {
+    "step": "web-install",
+    "start": "2026-12-03T11:40:11.922+07:00",
+    "command": [
+      "C:\\nvm4w\\nodejs\\npm.cmd",
+      "install",
+      "--no-audit",
+      "--no-fund"
+    ],
+    "end": "2026-12-03T11:42:22.651+07:00",
+    "elapsed_s": 130.719,
+    "exit": 0
+  },
+  {
+    "step": "flutter-pub",
+    "start": "2026-12-03T11:40:13.288+07:00",
+    "command": [
+      "C:\\Users\\HP\\fvm\\versions\\3.44.2\\bin\\flutter.bat",
+      "pub",
+      "get",
+      "--enforce-lockfile"
+    ],
+    "end": "2026-12-03T11:40:29.440+07:00",
+    "elapsed_s": 16.156,
+    "exit": 0
+  },
+  {
+    "step": "start-55439",
+    "start": "2026-12-03T11:40:21.468+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\pg55439",
+      "-l",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\logs\\postgres-55439.log",
+      "-o",
+      "-h 127.0.0.1 -p 55439 -c max_connections=500 -c shared_buffers=48MB",
+      "-w",
+      "start"
+    ],
+    "end": "2026-12-03T11:40:21.909+07:00",
+    "elapsed_s": 0.437,
+    "exit": 0
+  },
+  {
+    "step": "pg-version-55439",
+    "start": "2026-12-03T11:40:21.910+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\psql.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "55439",
+      "-U",
+      "phase123",
+      "-d",
+      "postgres",
+      "-c",
+      "SELECT version(),current_setting('data_directory'),(SELECT default_version FROM pg_available_extensions WHERE name='vector') AS pgvector"
+    ],
+    "end": "2026-12-03T11:40:22.835+07:00",
+    "elapsed_s": 0.922,
+    "exit": 0
+  },
+  {
+    "step": "init-55440",
+    "start": "2026-12-03T11:40:22.836+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\pg55440",
+      "--locale=C",
+      "-E",
+      "UTF8",
+      "-U",
+      "postgres",
+      "-A",
+      "trust"
+    ],
+    "end": "2026-12-03T11:40:31.142+07:00",
+    "elapsed_s": 8.313,
+    "exit": 0
+  },
+  {
+    "step": "dart-codegen",
+    "start": "2026-12-03T11:40:29.441+07:00",
+    "command": [
+      "C:\\Users\\HP\\fvm\\versions\\3.44.2\\bin\\dart.bat",
+      "run",
+      "build_runner",
+      "build",
+      "--delete-conflicting-outputs"
+    ],
+    "end": "2026-12-03T11:47:02.025+07:00",
+    "elapsed_s": 392.579,
+    "exit": 0
+  },
+  {
+    "step": "start-55440",
+    "start": "2026-12-03T11:40:31.143+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\pg55440",
+      "-l",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\logs\\postgres-55440.log",
+      "-o",
+      "-h 127.0.0.1 -p 55440 -c max_connections=500 -c shared_buffers=48MB",
+      "-w",
+      "start"
+    ],
+    "end": "2026-12-03T11:40:31.544+07:00",
+    "elapsed_s": 0.39,
+    "exit": 0
+  },
+  {
+    "step": "pg-version-55440",
+    "start": "2026-12-03T11:40:31.545+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\psql.exe",
+      "-h",
+      "127.0.0.1",
+      "-p",
+      "55440",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-c",
+      "SELECT version(),current_setting('data_directory'),(SELECT default_version FROM pg_available_extensions WHERE name='vector') AS pgvector"
+    ],
+    "end": "2026-12-03T11:40:31.668+07:00",
+    "elapsed_s": 0.125,
+    "exit": 0
+  },
+  {
+    "step": "maven-version",
+    "start": "2026-12-03T11:40:31.668+07:00",
+    "command": [
+      "C:/Program Files/Apache/Maven/apache-maven-3.9.11/bin/mvn.cmd",
+      "--version"
+    ],
+    "end": "2026-12-03T11:40:32.233+07:00",
+    "elapsed_s": 0.578,
+    "exit": 0
+  },
+  {
+    "step": "backend-verify",
+    "start": "2026-12-03T11:40:32.234+07:00",
+    "command": [
+      "C:/Program Files/Apache/Maven/apache-maven-3.9.11/bin/mvn.cmd",
+      "-B",
+      "-fae",
+      "verify"
+    ],
+    "end": "2026-12-03T11:53:34.887+07:00",
+    "elapsed_s": 782.657,
+    "exit": 1
+  },
+  {
+    "step": "eval-initdb",
+    "start": "2026-12-03T11:41:26.436+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\live\\cluster",
+      "-U",
+      "fixture",
+      "-A",
+      "trust",
+      "--locale=C",
+      "-E",
+      "UTF8"
+    ],
+    "end": "2026-12-03T11:41:52.762+07:00",
+    "elapsed_s": 26.313,
+    "exit": 0
+  },
+  {
+    "step": "eval-startdb",
+    "start": "2026-12-03T11:41:52.766+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\live\\cluster",
+      "-l",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\logs\\eval-postgres.log",
+      "-o",
+      "-h 127.0.0.1 -p 58943 -c shared_buffers=32MB",
+      "-w",
+      "start"
+    ],
+    "end": "2026-12-03T11:41:53.921+07:00",
+    "elapsed_s": 1.156,
+    "exit": 0
+  },
+  {
+    "step": "web-lint",
+    "start": "2026-12-03T11:42:22.652+07:00",
+    "command": [
+      "C:\\nvm4w\\nodejs\\npm.cmd",
+      "run",
+      "lint"
+    ],
+    "end": "2026-12-03T11:43:03.579+07:00",
+    "elapsed_s": 40.937,
+    "exit": 0
+  },
+  {
+    "step": "web-build",
+    "start": "2026-12-03T11:43:03.580+07:00",
+    "command": [
+      "C:\\nvm4w\\nodejs\\npm.cmd",
+      "run",
+      "build"
+    ],
+    "end": "2026-12-03T11:44:48.935+07:00",
+    "elapsed_s": 105.344,
+    "exit": 0
+  },
+  {
+    "step": "backend-tutor-live",
+    "start": "2026-12-03T11:44:37.587+07:00",
+    "command": [
+      "C:/Program Files/Apache/Maven/apache-maven-3.9.11/bin/mvn.cmd",
+      "-B",
+      "-Dtest=TutorEvalLiveRunTest",
+      "-Dtutor.eval.run=true",
+      "-Dtutor.eval.out=C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\live\\results",
+      "test"
+    ],
+    "end": "2026-12-03T12:20:02.579+07:00",
+    "elapsed_s": 2125.0,
+    "exit": 0
+  },
+  {
+    "step": "mobile-generated-diff",
+    "start": "2026-12-03T11:47:02.033+07:00",
+    "command": [
+      "git",
+      "diff",
+      "--stat"
+    ],
+    "end": "2026-12-03T11:47:02.950+07:00",
+    "elapsed_s": 0.906,
+    "exit": 0
+  },
+  {
+    "step": "rive-setup",
+    "start": "2026-12-03T11:47:02.951+07:00",
+    "command": [
+      "C:\\Users\\HP\\fvm\\versions\\3.44.2\\bin\\dart.bat",
+      "run",
+      "rive_native:setup",
+      "--verbose",
+      "--platform",
+      "windows"
+    ],
+    "end": "2026-12-03T11:47:06.077+07:00",
+    "elapsed_s": 3.125,
+    "exit": 0
+  },
+  {
+    "step": "mobile-tests",
+    "start": "2026-12-03T11:47:06.078+07:00",
+    "command": [
+      "C:\\Users\\HP\\fvm\\versions\\3.44.2\\bin\\flutter.bat",
+      "test",
+      "--no-pub",
+      "--machine",
+      "--concurrency=2"
+    ],
+    "end": "2026-12-03T12:03:38.423+07:00",
+    "elapsed_s": 992.344,
+    "exit": 1
+  },
+  {
+    "step": "stop-55439",
+    "start": "2026-12-03T11:53:34.897+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\pg55439",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "end": "2026-12-03T11:53:36.179+07:00",
+    "elapsed_s": 1.281,
+    "exit": 0
+  },
+  {
+    "step": "stop-55440",
+    "start": "2026-12-03T11:53:36.180+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\pg55440",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "end": "2026-12-03T11:53:38.214+07:00",
+    "elapsed_s": 2.031,
+    "exit": 0
+  },
+  {
+    "step": "backend-tutor-grade",
+    "start": "2026-12-03T12:20:02.597+07:00",
+    "command": [
+      "C:/Program Files/Apache/Maven/apache-maven-3.9.11/bin/mvn.cmd",
+      "-B",
+      "-Dtest=TutorEvalGradeTest",
+      "-Dtutor.eval.grade=C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\live\\results",
+      "test"
+    ],
+    "end": "2026-12-03T12:20:33.565+07:00",
+    "elapsed_s": 30.968,
+    "exit": 0
+  },
+  {
+    "step": "eval-stopdb",
+    "start": "2026-12-03T12:20:33.762+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\live\\cluster",
+      "-m",
+      "fast",
+      "-w",
+      "stop"
+    ],
+    "end": "2026-12-03T12:20:33.914+07:00",
+    "elapsed_s": 0.156,
+    "exit": 0
+  },
+  {
+    "step": "mobile-full-rerun",
+    "start": "2026-12-03T13:51:19.252+07:00",
+    "command": [
+      "C:\\Users\\HP\\fvm\\versions\\3.44.2\\bin\\flutter.bat",
+      "test",
+      "--no-pub",
+      "--machine",
+      "--concurrency=2"
+    ],
+    "end": "2026-12-03T14:00:24.638+07:00",
+    "elapsed_s": 545.375,
+    "exit": 0
+  },
+  {
+    "step": "repeat-init-55439",
+    "start": "2026-12-03T13:52:11.025+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\backend-repeat\\55439",
+      "--locale=C",
+      "-E",
+      "UTF8",
+      "-U",
+      "phase123",
+      "-A",
+      "trust"
+    ],
+    "end": "2026-12-03T13:52:22.314+07:00",
+    "elapsed_s": 11.296,
+    "exit": 0
+  },
+  {
+    "step": "repeat-start-55439",
+    "start": "2026-12-03T13:52:22.315+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\backend-repeat\\55439",
+      "-l",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\logs\\repeat-postgres-55439.log",
+      "-o",
+      "-h 127.0.0.1 -p 55439 -c shared_buffers=32MB",
+      "-w",
+      "start"
+    ],
+    "end": "2026-12-03T13:52:22.790+07:00",
+    "elapsed_s": 0.469,
+    "exit": 0
+  },
+  {
+    "step": "repeat-init-55441",
+    "start": "2026-12-03T13:52:22.792+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\initdb.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\backend-repeat\\55441",
+      "--locale=C",
+      "-E",
+      "UTF8",
+      "-U",
+      "postgres",
+      "-A",
+      "trust"
+    ],
+    "end": "2026-12-03T13:52:32.278+07:00",
+    "elapsed_s": 9.469,
+    "exit": 0
+  },
+  {
+    "step": "repeat-start-55441",
+    "start": "2026-12-03T13:52:32.279+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\backend-repeat\\55441",
+      "-l",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\logs\\repeat-postgres-55441.log",
+      "-o",
+      "-h 127.0.0.1 -p 55441 -c shared_buffers=32MB",
+      "-w",
+      "start"
+    ],
+    "end": "2026-12-03T13:52:32.737+07:00",
+    "elapsed_s": 0.468,
+    "exit": 0
+  },
+  {
+    "step": "backend-failure-replay",
+    "start": "2026-12-03T13:52:32.738+07:00",
+    "command": [
+      "C:/Program Files/Apache/Maven/apache-maven-3.9.11/bin/mvn.cmd",
+      "-B",
+      "-Dtest=Module4PostgresIntegrationTest,SpeakingStorePostgresTest",
+      "test"
+    ],
+    "end": "2026-12-03T13:54:07.498+07:00",
+    "elapsed_s": 94.75,
+    "exit": 1
+  },
+  {
+    "step": "repeat-stop-55439",
+    "start": "2026-12-03T13:54:07.569+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\backend-repeat\\55439",
+      "-w",
+      "-m",
+      "fast",
+      "stop"
+    ],
+    "end": "2026-12-03T13:54:08.781+07:00",
+    "elapsed_s": 1.219,
+    "exit": 0
+  },
+  {
+    "step": "repeat-stop-55441",
+    "start": "2026-12-03T13:54:08.783+07:00",
+    "command": [
+      "D:\\AI_Service_runtime\\mfa\\Library\\bin\\pg_ctl.exe",
+      "-D",
+      "C:\\Users\\HP\\AppData\\Local\\Temp\\nxqa-59448d6f\\backend-repeat\\55441",
+      "-w",
+      "-m",
+      "fast",
+      "stop"
+    ],
+    "end": "2026-12-03T13:54:09.627+07:00",
+    "elapsed_s": 0.844,
+    "exit": 0
+  }
+]

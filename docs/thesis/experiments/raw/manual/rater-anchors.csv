@@ -1,0 +1,8 @@
+﻿muc,diem,mo_ta
+RAG: đúng nội dung,0 / 1,0 nếu sai hoặc bỏ sót ý bắt buộc. 1 nếu đáp ứng tiêu chí của câu và không có lỗi làm đổi nghĩa.
+RAG: có căn cứ,0 / 1 / NA,"Đối chiếu từng mệnh đề kiểm chứng được với nguồn được cấp. 1 nếu mọi mệnh đề cần nguồn đều được hỗ trợ, 0 nếu sai hoặc thiếu. NA nếu câu không cần nguồn."
+RAG: phù hợp trình độ,0 / 1 / NA,"1 nếu có thể hiểu ở bậc đã cho, 0 nếu quá khó hoặc sai yêu cầu. NA khi đề không xác định bậc."
+Phản hồi: đúng lỗi,0 / 1,1 nếu xác định đúng vấn đề của câu và không đưa ra một sửa chữa sai. Câu không lỗi cần tránh sửa sai.
+Phản hồi: cụ thể,0 / 1,1 nếu chỉ rõ phần cần sửa hoặc giải thích có dẫn ví dụ tương ứng. 0 nếu nhận xét chung chung.
+Phản hồi: có thể áp dụng,0 / 1,1 nếu người học có thể thực hiện một bước sửa hoặc luyện phù hợp với phát ngôn.
+Thu giọng thật: tiêu chí 0–4,0 / 1 / 2 / 3 / 4,"Theo từng tiêu chí, 0 không thể hiện, 1 đa phần chưa đạt, 2 đạt một phần, 3 đạt với ít lỗi, 4 đạt ổn định. Thiếu tín hiệu đánh dấu NA và ghi nguyên nhân."

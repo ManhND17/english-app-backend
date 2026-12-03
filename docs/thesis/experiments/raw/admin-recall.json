@@ -1,0 +1,70 @@
+{
+  "fsrsCalibration" : [ {
+    "fromPct" : 50,
+    "toPct" : 70,
+    "reviews" : 2,
+    "predictedPct" : 64.6,
+    "rememberedPct" : 50.0
+  }, {
+    "fromPct" : 70,
+    "toPct" : 80,
+    "reviews" : 9,
+    "predictedPct" : 77.7,
+    "rememberedPct" : 88.89
+  }, {
+    "fromPct" : 80,
+    "toPct" : 90,
+    "reviews" : 2746,
+    "predictedPct" : 89.5,
+    "rememberedPct" : 69.26
+  }, {
+    "fromPct" : 90,
+    "toPct" : 100,
+    "reviews" : 2815,
+    "predictedPct" : 90.44,
+    "rememberedPct" : 81.46
+  } ],
+  "min_reviews" : 30,
+  "ratings" : [ {
+    "rating" : "HARD",
+    "reviews" : 0,
+    "recalledNextPct" : null,
+    "predictedRecallPct" : null,
+    "averageGapDays" : null,
+    "targetLowPct" : 75,
+    "targetHighPct" : 85,
+    "status" : "NOT_ENOUGH_DATA",
+    "suggestion" : null
+  }, {
+    "rating" : "GOOD",
+    "reviews" : 3457,
+    "recalledNextPct" : 69.05,
+    "predictedRecallPct" : 89.96,
+    "averageGapDays" : 13.34,
+    "targetLowPct" : 85,
+    "targetHighPct" : 95,
+    "status" : "TOO_LOW",
+    "suggestion" : null
+  }, {
+    "rating" : "EASY",
+    "reviews" : 0,
+    "recalledNextPct" : null,
+    "predictedRecallPct" : null,
+    "averageGapDays" : null,
+    "targetLowPct" : 95,
+    "targetHighPct" : 100,
+    "status" : "NOT_ENOUGH_DATA",
+    "suggestion" : null
+  }, {
+    "rating" : "AGAIN",
+    "reviews" : 1365,
+    "recalledNextPct" : 89.38,
+    "predictedRecallPct" : 89.64,
+    "averageGapDays" : 2.26,
+    "targetLowPct" : null,
+    "targetHighPct" : null,
+    "status" : "OK",
+    "suggestion" : null
+  } ],
+  "simulated_reviews" : 5572
+}

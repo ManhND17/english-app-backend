@@ -1,0 +1,5 @@
+rive_native 0.1.11 (pub cache) -> build\rive_native\native\build\windows\bin\lib\debug\rive_native.dll
+byte size = 5965824
+SHA-256(original) = 1f98481faeaf4748b7bca96e5d79eb5d5456916c0a656628fcdb4f8359d53004
+SHA-256(copy) = 1f98481faeaf4748b7bca96e5d79eb5d5456916c0a656628fcdb4f8359d53004
+WinDLL load verified.

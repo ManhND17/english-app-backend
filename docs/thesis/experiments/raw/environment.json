@@ -1,0 +1,44 @@
+{
+  "backend": "ae35c4ce89b3d952ab7fbc22ea9caec899af30ec",
+  "mobile": "ee63a7755a04441417270a92be0cc06eaaddc1fa",
+  "web": "ce6d99e2a594b9ff8db491ed565aae1e5f09a8f9",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "architecture": "AMD64",
+  "python": "3.12.0",
+  "logical_cpus": 12,
+  "packages": {
+    "pandas": "2.2.3",
+    "matplotlib": "3.10.6",
+    "numpy": "1.26.4",
+    "torch": "2.8.0",
+    "sentence-transformers": "4.1.0",
+    "transformers": "4.51.3",
+    "psycopg": "3.3.4",
+    "soundfile": "0.14.0",
+    "requests": "2.32.3",
+    "scipy": "1.15.3",
+    "huggingface-hub": "0.31.1"
+  },
+  "recorded_run": {
+    "cpu": "Intel Core i7-8850H",
+    "jdk": "21",
+    "maven": "3.9.11",
+    "postgres": "16.14",
+    "pgvector": "0.8.3",
+    "llama.cpp": "b5046 AVX2",
+    "rag": {
+      "seed": 71,
+      "temperature": 0,
+      "max_tokens": 64,
+      "context": 8192,
+      "threads": 4
+    },
+    "speaking": {
+      "seed": 71,
+      "temperature": 0,
+      "max_tokens": 256,
+      "context": 8192,
+      "threads": 2
+    }
+  }
+}

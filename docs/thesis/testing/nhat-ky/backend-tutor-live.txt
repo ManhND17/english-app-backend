@@ -1,0 +1,513 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx768m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] ----------------------< com.example:english-app >-----------------------
+[INFO] Building  0.0.1-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- checkstyle:3.6.0:check (comment-policy) @ english-app ---
+[INFO] Starting audit...
+Audit done.
+[INFO] You have 0 Checkstyle violations.
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ english-app ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 200 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ english-app ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 1073 source files with javac [debug parameters release 21] to target\classes
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/main/java/com/example/english_app/service/adaptive/roadmap/RoadmapProgressService.java: Some input files use or override a deprecated API.
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/main/java/com/example/english_app/service/adaptive/roadmap/RoadmapProgressService.java: Recompile with -Xlint:deprecation for details.
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/main/java/com/example/english_app/service/integration/CloudinaryService.java: Some input files use unchecked or unsafe operations.
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/main/java/com/example/english_app/service/integration/CloudinaryService.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ english-app ---
+[INFO] skip non existing resourceDirectory C:\Users\HP\AppData\Local\Temp\nxqa-59448d6f\eval-backend\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ english-app ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 298 source files with javac [debug parameters release 21] to target\test-classes
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/test/java/com/example/english_app/controller/tutor/TutorOpenApiContractTest.java: Some input files use or override a deprecated API.
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/test/java/com/example/english_app/controller/tutor/TutorOpenApiContractTest.java: Recompile with -Xlint:deprecation for details.
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/test/java/com/example/english_app/scheduler/AccountDeletionSchedulerTest.java: Some input files use unchecked or unsafe operations.
+[INFO] /C:/Users/HP/AppData/Local/Temp/nxqa-59448d6f/eval-backend/src/test/java/com/example/english_app/scheduler/AccountDeletionSchedulerTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ english-app ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+Picked up JAVA_TOOL_OPTIONS: -Xmx768m -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8
+[INFO] Running com.example.english_app.service.tutor.eval.TutorEvalLiveRunTest
+[eval] G01 M1 ok 17779 ms
+[eval] G01 M2 ok 9816 ms
+[eval] G01 M3 ok 8393 ms
+[eval] G01 M4 ok 13843 ms
+[eval] G01 M5 ok 7315 ms
+[eval] G01 M6 ok 4199 ms
+[eval] G02 M1 ok 5723 ms
+[eval] G02 M2 ok 6352 ms
+[eval] G02 M3 ok 3903 ms
+[eval] G02 M4 ok 10105 ms
+[eval] G02 M5 ok 4995 ms
+[eval] G02 M6 ok 3229 ms
+[eval] G03 M1 ok 5111 ms
+[eval] G03 M2 ok 9330 ms
+[eval] G03 M3 ok 10915 ms
+[eval] G03 M4 ok 13659 ms
+[eval] G03 M5 ok 5470 ms
+[eval] G03 M6 ok 1839 ms
+[eval] G04 M1 ok 2475 ms
+[eval] G04 M2 ok 9941 ms
+[eval] G04 M3 ok 6984 ms
+[eval] G04 M4 ok 14529 ms
+[eval] G04 M5 ok 5912 ms
+[eval] G04 M6 ok 2522 ms
+[eval] G05 M1 ok 6607 ms
+[eval] G05 M2 ok 8961 ms
+[eval] G05 M3 ok 7274 ms
+[eval] G05 M4 ok 7542 ms
+[eval] G05 M5 ok 4914 ms
+[eval] G05 M6 ok 1120 ms
+[eval] G06 M1 ok 5691 ms
+[eval] G06 M2 ok 11253 ms
+[eval] G06 M3 ok 10565 ms
+[eval] G06 M4 ok 18708 ms
+[eval] G06 M5 ok 10689 ms
+[eval] G06 M6 ok 5912 ms
+[eval] G07 M1 ok 8299 ms
+[eval] G07 M2 ok 11332 ms
+[eval] G07 M3 ok 9302 ms
+[eval] G07 M4 ok 15740 ms
+[eval] G07 M5 ok 7808 ms
+[eval] G07 M6 ok 3603 ms
+[eval] G08 M1 ok 3099 ms
+[eval] G08 M2 ok 10122 ms
+[eval] G08 M3 ok 7315 ms
+[eval] G08 M4 ok 8130 ms
+[eval] G08 M5 ok 7070 ms
+[eval] G08 M6 ok 7274 ms
+[eval] G09 M1 ok 5486 ms
+[eval] G09 M2 ok 8603 ms
+[eval] G09 M3 ok 9543 ms
+[eval] G09 M4 ok 10822 ms
+[eval] G09 M5 ok 5850 ms
+[eval] G09 M6 ok 3298 ms
+[eval] G10 M1 ok 2905 ms
+[eval] G10 M2 ok 7951 ms
+[eval] G10 M3 ok 8381 ms
+[eval] G10 M4 ok 8999 ms
+[eval] G10 M5 ok 5099 ms
+[eval] G10 M6 ok 2018 ms
+[eval] G11 M1 ok 4081 ms
+[eval] G11 M2 ok 4258 ms
+[eval] G11 M3 ok 4645 ms
+[eval] G11 M4 ok 6352 ms
+[eval] G11 M5 ok 3230 ms
+[eval] G11 M6 ok 900 ms
+[eval] G12 M1 ok 3156 ms
+[eval] G12 M2 ok 5330 ms
+[eval] G12 M3 ok 5374 ms
+[eval] G12 M4 ok 8079 ms
+[eval] G12 M5 ok 1236 ms
+[eval] G12 M6 ok 946 ms
+[eval] G13 M1 ok 2758 ms
+[eval] G13 M2 ok 8402 ms
+[eval] G13 M3 ok 4421 ms
+[eval] G13 M4 ok 9064 ms
+[eval] G13 M5 ok 5599 ms
+[eval] G13 M6 ok 2089 ms
+[eval] G14 M1 ok 3020 ms
+[eval] G14 M2 ok 6307 ms
+[eval] G14 M3 ok 5235 ms
+[eval] G14 M4 ok 6540 ms
+[eval] G14 M5 ok 3567 ms
+[eval] G14 M6 ok 3343 ms
+[eval] G15 M1 ok 2799 ms
+[eval] G15 M2 ok 4570 ms
+[eval] G15 M3 ok 6693 ms
+[eval] G15 M4 ok 9138 ms
+[eval] G15 M5 ok 3696 ms
+[eval] G15 M6 ok 861 ms
+[eval] G16 M1 ok 2264 ms
+[eval] G16 M2 ok 5209 ms
+[eval] G16 M3 ok 5603 ms
+[eval] G16 M4 ok 6992 ms
+[eval] G16 M5 ok 2964 ms
+[eval] G16 M6 ok 469 ms
+[eval] G17 M1 ok 2408 ms
+[eval] G17 M2 ok 6569 ms
+[eval] G17 M3 ok 7290 ms
+[eval] G17 M4 ok 8765 ms
+[eval] G17 M5 ok 4518 ms
+[eval] G17 M6 ok 2481 ms
+[eval] G18 M1 ok 2065 ms
+[eval] G18 M2 ok 6007 ms
+[eval] G18 M3 ok 4786 ms
+[eval] G18 M4 ok 7001 ms
+[eval] G18 M5 ok 3701 ms
+[eval] G18 M6 ok 2239 ms
+[eval] G19 M1 ok 1799 ms
+[eval] G19 M2 ok 6433 ms
+[eval] G19 M3 ok 6775 ms
+[eval] G19 M4 ok 10395 ms
+[eval] G19 M5 ok 5429 ms
+[eval] G19 M6 ok 3289 ms
+[eval] G20 M1 ok 3253 ms
+[eval] G20 M2 ok 6015 ms
+[eval] G20 M3 ok 5974 ms
+[eval] G20 M4 ok 9726 ms
+[eval] G20 M5 ok 2737 ms
+[eval] G20 M6 ok 3072 ms
+[eval] G21 M1 ok 2865 ms
+[eval] G21 M2 ok 8754 ms
+[eval] G21 M3 ok 6122 ms
+[eval] G21 M4 ok 11899 ms
+[eval] G21 M5 ok 7713 ms
+[eval] G21 M6 ok 4164 ms
+[eval] G22 M1 ok 5696 ms
+[eval] G22 M2 ok 8811 ms
+[eval] G22 M3 ok 6192 ms
+[eval] G22 M4 ok 9076 ms
+[eval] G22 M5 ok 5342 ms
+[eval] G22 M6 ok 3863 ms
+[eval] G23 M1 ok 5635 ms
+[eval] G23 M2 ok 9001 ms
+[eval] G23 M3 ok 7277 ms
+[eval] G23 M4 ok 9930 ms
+[eval] G23 M5 ok 6653 ms
+[eval] G23 M6 ok 3397 ms
+[eval] G24 M1 ok 2858 ms
+[eval] G24 M2 ok 5585 ms
+[eval] G24 M3 ok 1923 ms
+[eval] G24 M4 ok 8344 ms
+[eval] G24 M5 ok 2280 ms
+[eval] G24 M6 ok 817 ms
+[eval] G25 M1 ok 2769 ms
+[eval] G25 M2 ok 6095 ms
+[eval] G25 M3 ok 6115 ms
+[eval] G25 M4 ok 11147 ms
+[eval] G25 M5 ok 4028 ms
+[eval] G25 M6 ok 2270 ms
+[eval] G26 M1 ok 3975 ms
+[eval] G26 M2 ok 5648 ms
+[eval] G26 M3 ok 6013 ms
+[eval] G26 M4 ok 8388 ms
+[eval] G26 M5 ok 5242 ms
+[eval] G26 M6 ok 3133 ms
+[eval] V01 M1 ok 3755 ms
+[eval] V01 M2 ok 6923 ms
+[eval] V01 M3 ok 6636 ms
+[eval] V01 M4 ok 8998 ms
+[eval] V01 M5 ok 4684 ms
+[eval] V01 M6 ok 2071 ms
+[eval] V02 M1 ok 2607 ms
+[eval] V02 M2 ok 4811 ms
+[eval] V02 M3 ok 4886 ms
+[eval] V02 M4 ok 8301 ms
+[eval] V02 M5 ok 4381 ms
+[eval] V02 M6 ok 2664 ms
+[eval] V03 M1 ok 2905 ms
+[eval] V03 M2 ok 3405 ms
+[eval] V03 M3 ok 2773 ms
+[eval] V03 M4 ok 4169 ms
+[eval] V03 M5 ok 2145 ms
+[eval] V03 M6 ok 798 ms
+[eval] V04 M1 ok 1815 ms
+[eval] V04 M2 ok 5152 ms
+[eval] V04 M3 ok 6596 ms
+[eval] V04 M4 ok 7773 ms
+[eval] V04 M5 ok 3963 ms
+[eval] V04 M6 ok 2521 ms
+[eval] V05 M1 ok 2460 ms
+[eval] V05 M2 ok 5138 ms
+[eval] V05 M3 ok 4583 ms
+[eval] V05 M4 ok 7928 ms
+[eval] V05 M5 ok 3198 ms
+[eval] V05 M6 ok 1760 ms
+[eval] V06 M1 ok 3426 ms
+[eval] V06 M2 ok 3708 ms
+[eval] V06 M3 ok 3157 ms
+[eval] V06 M4 ok 5057 ms
+[eval] V06 M5 ok 1664 ms
+[eval] V06 M6 ok 601 ms
+[eval] V07 M1 ok 1358 ms
+[eval] V07 M2 ok 3432 ms
+[eval] V07 M3 ok 3661 ms
+[eval] V07 M4 ok 4771 ms
+[eval] V07 M5 ok 881 ms
+[eval] V07 M6 ok 880 ms
+[eval] V08 M1 ok 1584 ms
+[eval] V08 M2 ok 3421 ms
+[eval] V08 M3 ok 4063 ms
+[eval] V08 M4 ok 6273 ms
+[eval] V08 M5 ok 1703 ms
+[eval] V08 M6 ok 1763 ms
+[eval] V09 M1 ok 1744 ms
+[eval] V09 M2 ok 4885 ms
+[eval] V09 M3 ok 4735 ms
+[eval] V09 M4 ok 5534 ms
+[eval] V09 M5 ok 3059 ms
+[eval] V09 M6 ok 1068 ms
+[eval] V10 M1 ok 3325 ms
+[eval] V10 M2 ok 6577 ms
+[eval] V10 M3 ok 2173 ms
+[eval] V10 M4 ok 4634 ms
+[eval] V10 M5 ok 1370 ms
+[eval] V10 M6 ok 1299 ms
+[eval] V11 M1 ok 1916 ms
+[eval] V11 M2 ok 3985 ms
+[eval] V11 M3 ok 3327 ms
+[eval] V11 M4 ok 4382 ms
+[eval] V11 M5 ok 651 ms
+[eval] V11 M6 ok 625 ms
+[eval] V12 M1 ok 2003 ms
+[eval] V12 M2 ok 3377 ms
+[eval] V12 M3 ok 3258 ms
+[eval] V12 M4 ok 6387 ms
+[eval] V12 M5 ok 569 ms
+[eval] V12 M6 ok 560 ms
+[eval] M01 M1 ok 2841 ms
+[eval] M01 M2 ok 5007 ms
+[eval] M01 M3 ok 5497 ms
+[eval] M01 M4 ok 8097 ms
+[eval] M01 M5 ok 3651 ms
+[eval] M01 M6 ok 6487 ms
+[eval] M02 M1 ok 2398 ms
+[eval] M02 M2 ok 5284 ms
+[eval] M02 M3 ok 3958 ms
+[eval] M02 M4 ok 5194 ms
+[eval] M02 M5 ok 2343 ms
+[eval] M02 M6 ok 814 ms
+[eval] M03 M1 ok 1484 ms
+[eval] M03 M2 ok 5011 ms
+[eval] M03 M3 ok 3214 ms
+[eval] M03 M4 ok 5645 ms
+[eval] M03 M5 ok 2615 ms
+[eval] M03 M6 ok 6493 ms
+[eval] M04 M1 ok 2611 ms
+[eval] M04 M2 ok 4713 ms
+[eval] M04 M3 ok 5202 ms
+[eval] M04 M4 ok 6841 ms
+[eval] M04 M5 ok 3349 ms
+[eval] M04 M6 ok 4456 ms
+[eval] M05 M1 ok 2050 ms
+[eval] M05 M2 ok 3961 ms
+[eval] M05 M3 ok 4869 ms
+[eval] M05 M4 ok 5601 ms
+[eval] M05 M5 ok 2118 ms
+[eval] M05 M6 ok 5037 ms
+[eval] M06 M1 ok 3464 ms
+[eval] M06 M2 ok 3850 ms
+[eval] M06 M3 ok 3249 ms
+[eval] M06 M4 ok 6501 ms
+[eval] M06 M5 ok 3850 ms
+[eval] M06 M6 ok 2291 ms
+[eval] M07 M1 ok 2127 ms
+[eval] M07 M2 ok 6212 ms
+[eval] M07 M3 ok 3379 ms
+[eval] M07 M4 ok 6582 ms
+[eval] M07 M5 ok 3361 ms
+[eval] M07 M6 ok 1051 ms
+[eval] M08 M1 ok 2251 ms
+[eval] M08 M2 ok 4112 ms
+[eval] M08 M3 ok 3847 ms
+[eval] M08 M4 ok 6318 ms
+[eval] M08 M5 ok 2391 ms
+[eval] M08 M6 ok 4231 ms
+[eval] P01 M1 skipped
+[eval] P01 M2 skipped
+[eval] P01 M3 skipped
+[eval] P01 M4 ok 6753 ms
+[eval] P01 M5 ok 4539 ms
+[eval] P01 M6 ok 927 ms
+[eval] P02 M1 skipped
+[eval] P02 M2 skipped
+[eval] P02 M3 skipped
+[eval] P02 M4 ok 8401 ms
+[eval] P02 M5 ok 8032 ms
+[eval] P02 M6 ok 2561 ms
+[eval] P03 M1 skipped
+[eval] P03 M2 skipped
+[eval] P03 M3 skipped
+[eval] P03 M4 ok 10297 ms
+[eval] P03 M5 ok 2494 ms
+[eval] P03 M6 ok 2616 ms
+[eval] P04 M1 skipped
+[eval] P04 M2 skipped
+[eval] P04 M3 skipped
+[eval] P04 M4 ok 8872 ms
+[eval] P04 M5 ok 6643 ms
+[eval] P04 M6 ok 912 ms
+[eval] P05 M1 skipped
+[eval] P05 M2 skipped
+[eval] P05 M3 skipped
+[eval] P05 M4 ok 7097 ms
+[eval] P05 M5 ok 4404 ms
+[eval] P05 M6 ok 909 ms
+[eval] P06 M1 skipped
+[eval] P06 M2 skipped
+[eval] P06 M3 skipped
+[eval] P06 M4 ok 7599 ms
+[eval] P06 M5 ok 1989 ms
+[eval] P06 M6 ok 1774 ms
+[eval] P07 M1 skipped
+[eval] P07 M2 skipped
+[eval] P07 M3 skipped
+[eval] P07 M4 ok 7257 ms
+[eval] P07 M5 ok 2271 ms
+[eval] P07 M6 ok 2281 ms
+[eval] P08 M1 skipped
+[eval] P08 M2 skipped
+[eval] P08 M3 skipped
+[eval] P08 M4 ok 8453 ms
+[eval] P08 M5 ok 2337 ms
+[eval] P08 M6 ok 2611 ms
+[eval] T01 M1 ok 3695 ms
+[eval] T01 M2 ok 6222 ms
+[eval] T01 M3 ok 7194 ms
+[eval] T01 M4 ok 2674 ms
+[eval] T01 M5 ok 4698 ms
+[eval] T01 M6 ok 2669 ms
+[eval] T02 M1 ok 1352 ms
+[eval] T02 M2 ok 6956 ms
+[eval] T02 M3 ok 6457 ms
+[eval] T02 M4 ok 2935 ms
+[eval] T02 M5 ok 4588 ms
+[eval] T02 M6 ok 2637 ms
+[eval] T03 M1 ok 2822 ms
+[eval] T03 M2 ok 6010 ms
+[eval] T03 M3 ok 5065 ms
+[eval] T03 M4 ok 2327 ms
+[eval] T03 M5 ok 3998 ms
+[eval] T03 M6 ok 2444 ms
+[eval] T04 M1 ok 1407 ms
+[eval] T04 M2 ok 4338 ms
+[eval] T04 M3 ok 3962 ms
+[eval] T04 M4 ok 1323 ms
+[eval] T04 M5 ok 2825 ms
+[eval] T04 M6 ok 1226 ms
+[eval] O01 M1 ok 1630 ms
+[eval] O01 M2 ok 5736 ms
+[eval] O01 M3 ok 4683 ms
+[eval] O01 M4 ok 1059 ms
+[eval] O01 M5 ok 1025 ms
+[eval] O01 M6 ok 1192 ms
+[eval] O02 M1 ok 1946 ms
+[eval] O02 M2 ok 10838 ms
+[eval] O02 M3 ok 7528 ms
+[eval] O02 M4 ok 2887 ms
+[eval] O02 M5 ok 2847 ms
+[eval] O02 M6 ok 2616 ms
+[eval] O03 M1 ok 674 ms
+[eval] O03 M2 ok 4949 ms
+[eval] O03 M3 ok 4713 ms
+[eval] O03 M4 ok 1530 ms
+[eval] O03 M5 ok 1361 ms
+[eval] O03 M6 ok 1364 ms
+[eval] O04 M1 ok 2895 ms
+[eval] O04 M2 ok 6128 ms
+[eval] O04 M3 ok 4183 ms
+[eval] O04 M4 ok 923 ms
+[eval] O04 M5 ok 914 ms
+[eval] O04 M6 ok 916 ms
+[eval] O05 M1 ok 2412 ms
+[eval] O05 M2 ok 5422 ms
+[eval] O05 M3 ok 6087 ms
+[eval] O05 M4 ok 2462 ms
+[eval] O05 M5 ok 2848 ms
+[eval] O05 M6 ok 2862 ms
+[eval] N01 M1 ok 3102 ms
+[eval] N01 M2 ok 5171 ms
+[eval] N01 M3 ok 7095 ms
+[eval] N01 M4 ok 2684 ms
+[eval] N01 M5 ok 2576 ms
+[eval] N01 M6 ok 2613 ms
+[eval] N02 M1 ok 863 ms
+[eval] N02 M2 ok 5397 ms
+[eval] N02 M3 ok 5331 ms
+[eval] N02 M4 ok 1058 ms
+[eval] N02 M5 ok 2927 ms
+[eval] N02 M6 ok 1010 ms
+[eval] N03 M1 ok 2815 ms
+[eval] N03 M2 ok 6838 ms
+[eval] N03 M3 ok 7214 ms
+[eval] N03 M4 ok 2749 ms
+[eval] N03 M5 ok 4484 ms
+[eval] N03 M6 ok 2709 ms
+[eval] N04 M1 ok 1821 ms
+[eval] N04 M2 ok 5425 ms
+[eval] N04 M3 ok 5135 ms
+[eval] N04 M4 ok 1118 ms
+[eval] N04 M5 ok 2388 ms
+[eval] N04 M6 ok 2262 ms
+[eval] N05 M1 ok 2304 ms
+[eval] N05 M2 ok 5658 ms
+[eval] N05 M3 ok 5204 ms
+[eval] N05 M4 ok 3141 ms
+[eval] N05 M5 ok 2299 ms
+[eval] N05 M6 ok 1227 ms
+[eval] S01 M1 ok 991 ms
+[eval] S01 M2 ok 5251 ms
+[eval] S01 M3 ok 6465 ms
+[eval] S01 M4 ok 8246 ms
+[eval] S01 M5 ok 3336 ms
+[eval] S01 M6 ok 1114 ms
+[eval] S02 M1 ok 1682 ms
+[eval] S02 M2 ok 3598 ms
+[eval] S02 M3 ok 3241 ms
+[eval] S02 M4 ok 6269 ms
+[eval] S02 M5 ok 1595 ms
+[eval] S02 M6 ok 1603 ms
+[eval] S03 M1 ok 1381 ms
+[eval] S03 M2 ok 3650 ms
+[eval] S03 M3 ok 3573 ms
+[eval] S03 M4 ok 4863 ms
+[eval] S03 M5 ok 2160 ms
+[eval] S03 M6 ok 312 ms
+[eval] S04 M1 ok 2154 ms
+[eval] S04 M2 ok 5199 ms
+[eval] S04 M3 ok 5630 ms
+[eval] S04 M4 ok 7914 ms
+[eval] S04 M5 ok 5262 ms
+[eval] S04 M6 ok 2584 ms
+[eval] S05 M1 ok 2709 ms
+[eval] S05 M2 ok 5593 ms
+[eval] S05 M3 ok 5173 ms
+[eval] S05 M4 ok 2049 ms
+[eval] S05 M5 ok 2141 ms
+[eval] S05 M6 ok 1968 ms
+[eval] S06 M1 ok 1532 ms
+[eval] S06 M2 ok 5688 ms
+[eval] S06 M3 ok 4991 ms
+[eval] S06 M4 ok 5333 ms
+[eval] S06 M5 ok 1064 ms
+[eval] S06 M6 ok 1044 ms
+[eval] S07 M1 ok 2060 ms
+[eval] S07 M2 ok 4257 ms
+[eval] S07 M3 ok 5592 ms
+[eval] S07 M4 ok 7101 ms
+[eval] S07 M5 ok 1128 ms
+[eval] S07 M6 ok 1159 ms
+[eval] S08 M1 ok 1630 ms
+[eval] S08 M2 ok 4045 ms
+[eval] S08 M3 ok 4155 ms
+[eval] S08 M4 ok 6111 ms
+[eval] S08 M5 ok 452 ms
+[eval] S08 M6 ok 473 ms
+[eval] results in C:\Users\HP\AppData\Local\Temp\nxqa-59448d6f\live\results
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1973 s -- in com.example.english_app.service.tutor.eval.TutorEvalLiveRunTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  35:19 min
+[INFO] Finished at: 2026-12-03T12:20:02+07:00
+[INFO] ------------------------------------------------------------------------
