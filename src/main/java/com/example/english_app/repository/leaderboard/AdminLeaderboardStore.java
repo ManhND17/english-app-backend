@@ -76,7 +76,7 @@ public class AdminLeaderboardStore {
                 new MapSqlParameterSource("userId", userId)) > 0;
     }
 
-    static String escapeLike(String value) {
+    public static String escapeLike(String value) {
         return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

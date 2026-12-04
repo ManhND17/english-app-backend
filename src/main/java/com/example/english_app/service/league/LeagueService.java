@@ -3,7 +3,6 @@ package com.example.english_app.service.league;
 import com.example.english_app.config.LeagueProperties;
 import com.example.english_app.service.systemsetting.config.LeagueConfig;
 import com.example.english_app.dto.response.league.LeagueLastResult;
-import com.example.english_app.dto.response.league.LeagueOverviewResponse;
 import com.example.english_app.dto.response.league.LeagueStandingEntry;
 import com.example.english_app.dto.response.league.LeagueZone;
 import com.example.english_app.dto.response.league.MyLeagueResponse;
@@ -111,16 +110,6 @@ public class LeagueService {
                 LeagueSettlement.promoteSlots(cohort.tier(), ranked.size(), rules.promoteCount()),
                 LeagueSettlement.demoteSlots(cohort.tier(), ranked.size(), rules.demoteCount()),
                 rules.minXpToPromote(), standings, last);
-    }
-
-    @Transactional(readOnly = true)
-    public LeagueOverviewResponse overview() {
-        LocalDate weekStart = weekStartOf(LocalDate.now(clock));
-        List<LeagueOverviewResponse.TierStat> tiers = store.overview(weekStart).stream()
-                .map(t -> new LeagueOverviewResponse.TierStat(t.tier(), t.cohorts(), t.members())).toList();
-        LeagueConfig activeRules = weekConfigs.find(weekStart).orElse(null);
-        return new LeagueOverviewResponse(properties.isEnabled(), weekStart, weekStart.plusDays(6),
-                tiers.stream().mapToInt(LeagueOverviewResponse.TierStat::members).sum(), tiers, activeRules);
     }
 
     /** {@link #runDaily} with its outcome recorded in leaderboard_job_runs; never throws. */
