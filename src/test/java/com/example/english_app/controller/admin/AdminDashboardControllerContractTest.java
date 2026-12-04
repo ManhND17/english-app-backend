@@ -22,4 +22,12 @@ class AdminDashboardControllerContractTest {
         assertThat(annotation).isNotNull();
         assertThat(annotation.value()).isEqualTo("hasRole('ADMIN')");
     }
+
+    @Test
+    void teachingScheduleIsRestrictedToAdmins() {
+        PreAuthorize annotation = AdminTeachingScheduleController.class.getAnnotation(PreAuthorize.class);
+
+        assertThat(annotation).isNotNull();
+        assertThat(annotation.value()).isEqualTo("hasRole('ADMIN')");
+    }
 }
