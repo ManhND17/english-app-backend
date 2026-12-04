@@ -35,6 +35,7 @@ public class CourseLiveScheduleService {
     private final CourseWeekService courseWeekService;
     private final CourseActivityService courseActivityService;
     private final StudentDailyActivityRepository studentDailyActivityRepository;
+    private final LiveSessionConflictGuard liveSessionConflictGuard;
 
     @Transactional
     public ApplyLiveScheduleResponse applyRecurringSchedule(Long courseId, ApplyLiveScheduleRequest request, Long actorId) {
@@ -47,6 +48,7 @@ public class CourseLiveScheduleService {
         }
 
         User actor = courseAccessService.requireWeekPlanner(actorId, course);
+        liveSessionConflictGuard.lockSchedule(course);
 
         List<CourseWeek> allWeeks = courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(courseId);
         List<CourseWeek> targetWeeks;

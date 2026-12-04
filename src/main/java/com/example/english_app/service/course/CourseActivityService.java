@@ -62,6 +62,7 @@ public class CourseActivityService {
     private final VocabularyRepository vocabularyRepository;
     private final CourseStudentRepository courseStudentRepository;
     private final NotificationOutboxService notificationOutboxService;
+    private final LiveSessionConflictGuard liveSessionConflictGuard;
 
     @Transactional
     public CourseWeekActivityResponse addActivity(Long courseId, Long weekId, CourseWeekActivityRequest request, Long actorId) {
@@ -80,7 +81,8 @@ public class CourseActivityService {
         if (request.getActivityType() == CourseActivityType.LIVE_SESSION) {
             exactStartsAt = calculateExactStartsAt(week, request.getDayOfWeek(), request.getLiveStartsAt());
             exactEndsAt = calculateExactEndsAt(exactStartsAt, request.getLiveDurationMinutes());
-            checkLiveSessionConflicts(course, null, exactStartsAt, exactEndsAt);
+            liveSessionConflictGuard.lockSchedule(course);
+            liveSessionConflictGuard.requireNoConflict(course, null, exactStartsAt, exactEndsAt);
         }
 
         CourseWeekActivity activity = CourseWeekActivity.builder()
@@ -136,7 +138,8 @@ public class CourseActivityService {
         if (request.getActivityType() == CourseActivityType.LIVE_SESSION) {
             LocalDateTime startsAt = calculateExactStartsAt(activity.getWeek(), request.getDayOfWeek(), request.getLiveStartsAt());
             LocalDateTime endsAt = calculateExactEndsAt(startsAt, request.getLiveDurationMinutes());
-            checkLiveSessionConflicts(course, activity.getId(), startsAt, endsAt);
+            liveSessionConflictGuard.lockSchedule(course);
+            liveSessionConflictGuard.requireNoConflict(course, activity.getId(), startsAt, endsAt);
 
             boolean timeChanged = !Objects.equals(activity.getExactStartsAt(), startsAt)
                     || !Objects.equals(activity.getExactEndsAt(), endsAt);
@@ -218,7 +221,8 @@ public class CourseActivityService {
         if (activity.getActivityType() == CourseActivityType.LIVE_SESSION) {
             LocalDateTime startsAt = calculateExactStartsAt(targetWeek, request.getDayOfWeek(), activity.getLiveStartsAt());
             LocalDateTime endsAt = calculateExactEndsAt(startsAt, activity.getLiveDurationMinutes());
-            checkLiveSessionConflicts(course, activity.getId(), startsAt, endsAt);
+            liveSessionConflictGuard.lockSchedule(course);
+            liveSessionConflictGuard.requireNoConflict(course, activity.getId(), startsAt, endsAt);
             activity.setExactStartsAt(startsAt);
             activity.setExactEndsAt(endsAt);
         }
@@ -367,43 +371,6 @@ public class CourseActivityService {
 
     private static Long ownerOf(CourseWeekActivity activity) {
         return activity.getCreatedBy() != null ? activity.getCreatedBy().getId() : null;
-    }
-
-    public void checkLiveSessionConflicts(Course course, Long activityId, LocalDateTime startsAt, LocalDateTime endsAt) {
-        if (startsAt == null || endsAt == null) return;
-
-        // 1. Check in same course
-        List<CourseWeekActivity> courseConflicts = courseWeekActivityRepository.findConflictingLiveSessionsInCourse(
-                course.getId(), startsAt, endsAt, activityId);
-        if (!courseConflicts.isEmpty()) {
-            CourseWeekActivity conflict = courseConflicts.get(0);
-            DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-            String timeRange = conflict.getExactStartsAt() != null && conflict.getExactEndsAt() != null
-                    ? String.format("%s - %s", conflict.getExactStartsAt().format(dtf), conflict.getExactEndsAt().format(dtf))
-                    : "";
-            throw new AppException(ErrorCode.COURSE_SCHEDULE_CONFLICT,
-                    String.format("Khóa học đã có buổi học trực tuyến '%s' (%s) trùng khung giờ này",
-                            conflict.getTitle(), timeRange));
-        }
-
-        // 2. Check teacher schedule in other active courses
-        if (course.getTeacher() != null) {
-            List<CourseWeekActivity> teacherConflicts = courseWeekActivityRepository.findConflictingLiveSessionsForTeacher(
-                    course.getTeacher().getId(), course.getId(), startsAt, endsAt, activityId);
-            if (!teacherConflicts.isEmpty()) {
-                CourseWeekActivity conflict = teacherConflicts.get(0);
-                DateTimeFormatter dtf = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-                String timeRange = conflict.getExactStartsAt() != null && conflict.getExactEndsAt() != null
-                        ? String.format("%s - %s", conflict.getExactStartsAt().format(dtf), conflict.getExactEndsAt().format(dtf))
-                        : "";
-                String courseName = conflict.getWeek() != null && conflict.getWeek().getCourse() != null
-                        ? conflict.getWeek().getCourse().getName()
-                        : "khóa học khác";
-                throw new AppException(ErrorCode.TEACHER_SCHEDULE_CONFLICT,
-                        String.format("Giáo viên đã có lịch dạy buổi '%s' (Khóa học %s: %s) trùng khung giờ này",
-                                conflict.getTitle(), courseName, timeRange));
-            }
-        }
     }
 
     public LocalDateTime calculateExactStartsAt(CourseWeek week, Short dayOfWeek, LocalTime liveStartsAt) {

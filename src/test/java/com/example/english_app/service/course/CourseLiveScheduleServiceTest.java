@@ -43,6 +43,7 @@ class CourseLiveScheduleServiceTest {
     @Mock private CourseWeekService courseWeekService;
     @Mock private CourseActivityService courseActivityService;
     @Mock private StudentDailyActivityRepository studentDailyActivityRepository;
+    @Mock private LiveSessionConflictGuard liveSessionConflictGuard;
 
     @InjectMocks private CourseLiveScheduleService liveScheduleService;
 

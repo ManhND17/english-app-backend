@@ -1,5 +1,6 @@
 package com.example.english_app.service.course;
 
+import static org.mockito.ArgumentMatchers.any;
 import com.example.english_app.config.CourseProperties;
 import com.example.english_app.dto.request.course.CourseRequest;
 import com.example.english_app.entity.enums.CourseStudentStatus;
@@ -38,7 +39,8 @@ class CourseServiceTest {
                 access,
                 new CourseProperties(),
                 lifecycleService,
-                mock(AdminAuditService.class));
+                mock(AdminAuditService.class),
+                mock(LiveSessionConflictGuard.class));
     }
 
     @Test void courseWithDependentDataCannotBeDeleted() {
@@ -232,11 +234,56 @@ class CourseServiceTest {
         AdminAuditService audit = mock(AdminAuditService.class);
         CourseService service = new CourseService(mock(UserRepository.class), repository,
                 mock(CourseStudentRepository.class), mock(CourseMapper.class), mock(CourseAccessService.class),
-                new CourseProperties(), mock(EnrollmentLifecycleService.class), audit);
+                new CourseProperties(), mock(EnrollmentLifecycleService.class), audit,
+                mock(LiveSessionConflictGuard.class));
         when(repository.findByIdForUpdate(1L)).thenReturn(Optional.of(Course.builder().id(1L).name("IELTS").build()));
 
         service.deleteCourse(1L);
 
         verify(audit).record(AdminAuditAction.COURSE_DELETED, 1L, "IELTS", null);
+    }
+
+    @Test void handingACourseToAnotherTeacherChecksTheirTimetableFirst() {
+        CourseRepository repository = mock(CourseRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        LiveSessionConflictGuard guard = mock(LiveSessionConflictGuard.class);
+        CourseService service = new CourseService(users, repository, mock(CourseStudentRepository.class),
+                mock(CourseMapper.class), mock(CourseAccessService.class), new CourseProperties(),
+                mock(EnrollmentLifecycleService.class), mock(AdminAuditService.class), guard);
+        User current = User.builder().id(5L).role(Role.TEACHER).build();
+        User next = User.builder().id(6L).role(Role.TEACHER).build();
+        Course course = Course.builder().id(1L).teacher(current).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(course));
+        when(repository.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(users.findById(6L)).thenReturn(Optional.of(next));
+        doThrow(new AppException(ErrorCode.TEACHER_SCHEDULE_CONFLICT)).when(guard).requireTeacherCanTakeOver(next, course);
+        CourseRequest request = new CourseRequest();
+        request.setTeacherId(6L);
+
+        AppException error = assertThrows(AppException.class, () -> service.updateCourse(1L, request));
+
+        assertEquals(ErrorCode.TEACHER_SCHEDULE_CONFLICT, error.getErrorCode());
+        assertEquals(current, course.getTeacher());
+        verify(guard).lockTeacher(next);
+    }
+
+    @Test void keepingTheSameTeacherSkipsTheTimetableCheck() {
+        CourseRepository repository = mock(CourseRepository.class);
+        UserRepository users = mock(UserRepository.class);
+        LiveSessionConflictGuard guard = mock(LiveSessionConflictGuard.class);
+        CourseService service = new CourseService(users, repository, mock(CourseStudentRepository.class),
+                mock(CourseMapper.class), mock(CourseAccessService.class), new CourseProperties(),
+                mock(EnrollmentLifecycleService.class), mock(AdminAuditService.class), guard);
+        User current = User.builder().id(5L).role(Role.TEACHER).build();
+        Course course = Course.builder().id(1L).teacher(current).build();
+        when(repository.findById(1L)).thenReturn(Optional.of(course));
+        when(repository.save(any(Course.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(users.findById(5L)).thenReturn(Optional.of(current));
+        CourseRequest request = new CourseRequest();
+        request.setTeacherId(5L);
+
+        service.updateCourse(1L, request);
+
+        verifyNoInteractions(guard);
     }
 }

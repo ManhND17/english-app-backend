@@ -54,6 +54,7 @@ class CourseActivityServiceTest {
     @Mock private VocabularyRepository vocabularyRepository;
     @Mock private CourseStudentRepository courseStudentRepository;
     @Mock private NotificationOutboxService notificationOutboxService;
+    @Mock private LiveSessionConflictGuard liveSessionConflictGuard;
 
     @InjectMocks private CourseActivityService courseActivityService;
 

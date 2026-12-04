@@ -42,6 +42,7 @@ public class CourseService {
     private final CourseProperties courseProperties;
     private final EnrollmentLifecycleService enrollmentLifecycleService;
     private final AdminAuditService adminAuditService;
+    private final LiveSessionConflictGuard liveSessionConflictGuard;
 
     /** One course for its teacher or an admin (course detail/edit pages). */
     public CourseResponse getCourse(Long actorId, Long id) {
@@ -151,6 +152,10 @@ public class CourseService {
             User teacher = userRepository.findById(request.getTeacherId())
                     .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
             if (teacher.getRole() != Role.TEACHER) throw ErrorCode.INVALID_REQUEST.toException();
+            if (course.getTeacher() == null || !teacher.getId().equals(course.getTeacher().getId())) {
+                liveSessionConflictGuard.lockTeacher(teacher);
+                liveSessionConflictGuard.requireTeacherCanTakeOver(teacher, course);
+            }
             course.setTeacher(teacher);
         }
         Course saved = courseRepository.save(course);
