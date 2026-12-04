@@ -67,7 +67,20 @@ Mỗi lần chạy (an toàn khi lặp lại, kết quả ghi trong `leaderboard
 
 Trong bảng `leaderboard_job_runs` của job giải đấu: `global_notifications` = số thông báo, `course_count` = số nhóm đã chốt, `course_notifications` = số học viên đã xếp nhóm.
 
-API quản trị: `GET /api/v1/admin/leagues/overview`, `GET /api/v1/admin/leagues/job-runs`, `POST /api/v1/admin/leagues/job-runs/rerun` (web: Bảng xếp hạng, tab Giải đấu).
+API quản trị giải đấu (chỉ ADMIN; teacher và học viên nhận 403). Web: Bảng xếp hạng, tab Giải đấu; vị trí đang xem (tuần, hạng, nhóm, học viên) nằm trong URL nên gửi link được.
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| GET | `/api/v1/admin/leagues/weeks?limit=` | Các tuần đã có nhóm, mới nhất trước; luôn gồm tuần hiện tại |
+| GET | `/api/v1/admin/leagues/overview?weekStart=` | Số nhóm, số người theo hạng; tuần đã chốt có thêm lên/xuống/giữ hạng. Bỏ trống `weekStart` là tuần hiện tại. Sai tuần (không phải thứ Hai hoặc ở tương lai): 400, mã 9474 |
+| GET | `/api/v1/admin/leagues/cohorts?tier=&weekStart=&page=&size=` | Các nhóm của một hạng trong tuần (phân trang, tối đa 100): số thứ tự nhóm, số người, tổng XP, XP cao nhất |
+| GET | `/api/v1/admin/leagues/cohorts/{cohortId}` | Từng thành viên của nhóm: tên, email, XP, thứ hạng, vùng. Tuần đang diễn ra là vùng dự kiến theo luật của tuần đó; tuần đã chốt là kết quả đã lưu. Người bị loại, tự ẩn hoặc tài khoản khóa vẫn hiện, không có hạng, kèm lý do. Nhóm không tồn tại: 404, mã 9475 |
+| GET | `/api/v1/admin/leagues/students?q=` | Tìm học viên theo tên hoặc email (tối đa 20): hạng và nhóm tuần này |
+| GET | `/api/v1/admin/leagues/students/{userId}` | Hạng hiện tại, nhóm và thứ hạng tuần này, lịch sử các tuần đã chốt |
+| GET | `/api/v1/admin/leagues/job-runs` | Lịch sử chạy job |
+| POST | `/api/v1/admin/leagues/job-runs/rerun` | Chạy lại job của hôm nay (nền, an toàn khi lặp lại) |
+
+Số thứ tự nhóm ("Nhóm 3") là vị trí của nhóm trong hạng và tuần đó, ổn định vì nhóm chỉ được thêm. Việc loại học viên khỏi bảng xếp hạng và đưa trở lại được ghi vào Nhật ký quản trị (`LEADERBOARD_EXCLUDED`, `LEADERBOARD_INCLUDED`).
 
 ### Triển khai
 

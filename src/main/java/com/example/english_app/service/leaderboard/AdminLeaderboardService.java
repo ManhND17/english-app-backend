@@ -1,10 +1,12 @@
 package com.example.english_app.service.leaderboard;
 
+import com.example.english_app.audit.AdminAudited;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.response.leaderboard.AdminLeaderboardEntryResponse;
 import com.example.english_app.dto.response.leaderboard.AdminLeaderboardPageResponse;
 import com.example.english_app.dto.response.leaderboard.LeaderboardExclusionResponse;
 import com.example.english_app.dto.response.leaderboard.LeaderboardJobRunResponse;
+import com.example.english_app.entity.enums.AdminAuditAction;
 import com.example.english_app.entity.enums.LeaderboardMetric;
 import com.example.english_app.entity.enums.LeaderboardPeriod;
 import com.example.english_app.entity.enums.Role;
@@ -111,6 +113,7 @@ public class AdminLeaderboardService {
                 .toList();
     }
 
+    @AdminAudited(action = AdminAuditAction.LEADERBOARD_EXCLUDED, targetId = "#userId", detail = "#reason")
     public void exclude(Long adminId, Long userId, String reason) {
         User user = userRepository.findById(userId).orElseThrow(ErrorCode.USER_NOT_FOUND::toException);
         if (user.getRole() != Role.STUDENT) {
@@ -120,6 +123,7 @@ public class AdminLeaderboardService {
         log.info("Leaderboard exclusion added: userId={}, by adminId={}", userId, adminId);
     }
 
+    @AdminAudited(action = AdminAuditAction.LEADERBOARD_INCLUDED, targetId = "#userId")
     public void include(Long adminId, Long userId) {
         if (store.include(userId)) {
             log.info("Leaderboard exclusion removed: userId={}, by adminId={}", userId, adminId);

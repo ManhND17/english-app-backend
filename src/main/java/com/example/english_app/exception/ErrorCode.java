@@ -243,6 +243,8 @@ public enum ErrorCode {
     LEADERBOARD_JOB_RUNNING(9471, "Job thông báo xếp hạng đang chạy, vui lòng thử lại sau", HttpStatus.CONFLICT),
     LEADERBOARD_NOTIFICATION_DISABLED(9472, "Thông báo xếp hạng đang tắt, chỉ có thể chạy thử (dry-run)", HttpStatus.CONFLICT),
     LEAGUE_DISABLED(9473, "Giải đấu chưa được bật", HttpStatus.NOT_FOUND),
+    LEAGUE_WEEK_INVALID(9474, "Tuần giải đấu không hợp lệ: phải là ngày thứ Hai và không nằm ở tương lai", HttpStatus.BAD_REQUEST),
+    LEAGUE_COHORT_NOT_FOUND(9475, "Nhóm giải đấu không tồn tại", HttpStatus.NOT_FOUND),
 
     // System settings
     SETTING_GROUP_NOT_FOUND(9480, "Nhóm cấu hình không tồn tại", HttpStatus.NOT_FOUND),

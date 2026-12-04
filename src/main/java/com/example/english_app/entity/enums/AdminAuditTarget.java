@@ -13,5 +13,6 @@ public enum AdminAuditTarget {
     SKILL_EXERCISE,
     IPA,
     SPEAKING_SCENARIO,
-    ANNOUNCEMENT
+    ANNOUNCEMENT,
+    LEADERBOARD
 }

@@ -42,6 +42,12 @@ public class LeagueWeekConfigService implements SettingChangeHook {
         return repository.findById(weekStart).map(LeagueWeekConfigService::toConfig).orElse(saved);
     }
 
+    /** Read-only counterpart of {@link #forWeek}: a week without fixed rules is shown under the currently saved ones. */
+    @Transactional(readOnly = true)
+    public LeagueConfig peek(LocalDate weekStart) {
+        return find(weekStart).orElseGet(() -> settings.get(LeagueConfig.class));
+    }
+
     @Transactional(readOnly = true)
     public Optional<LeagueConfig> find(LocalDate weekStart) {
         return repository.findById(weekStart).map(LeagueWeekConfigService::toConfig);
