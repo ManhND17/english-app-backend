@@ -3,6 +3,7 @@ package com.example.english_app.service.course;
 import com.example.english_app.dto.request.course.ApplyLiveScheduleRequest;
 import com.example.english_app.dto.request.course.UpdateLiveAttendanceRequest;
 import com.example.english_app.dto.response.course.*;
+import com.example.english_app.dto.response.course.TeacherDashboardResponses.WeekSchedule;
 import com.example.english_app.entity.course.*;
 import com.example.english_app.entity.enums.*;
 import com.example.english_app.entity.user.User;
@@ -36,6 +37,7 @@ public class CourseLiveScheduleService {
     private final CourseActivityService courseActivityService;
     private final StudentDailyActivityRepository studentDailyActivityRepository;
     private final LiveSessionConflictGuard liveSessionConflictGuard;
+    private final TeacherAgendaService teacherAgendaService;
 
     @Transactional
     public ApplyLiveScheduleResponse applyRecurringSchedule(Long courseId, ApplyLiveScheduleRequest request, Long actorId) {
@@ -321,6 +323,17 @@ public class CourseLiveScheduleService {
                 .studyMinutes(saved.getStudyMinutes())
                 .note(saved.getNote())
                 .build();
+    }
+
+    /** The course teacher's live sessions in all their courses, so whoever plans this course can avoid clashes. */
+    @Transactional(readOnly = true)
+    public WeekSchedule getTeacherWeek(Long courseId, LocalDate from, Long actorId) {
+        Course course = findCourseOrThrow(courseId);
+        courseAccessService.requireWeekPlanner(actorId, course);
+        List<Long> courseIds = courseRepository.findByTeacherIdOrderByIdAsc(course.getTeacher().getId()).stream()
+                .map(Course::getId)
+                .toList();
+        return teacherAgendaService.liveSchedule(courseIds, from);
     }
 
     private Course findCourseOrThrow(Long courseId) {

@@ -103,6 +103,24 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
     List<CourseWeekActivity> findLiveSessionsStartingBetween(@Param("courseIds") Collection<Long> courseIds,
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
+    /** Sessions students can join that start in (from, to]: published week of a running Pro Max course, not cancelled. */
+    @Query("""
+        SELECT a FROM CourseWeekActivity a
+        JOIN FETCH a.week w
+        JOIN FETCH w.course c
+        JOIN FETCH c.teacher
+        WHERE a.activityType = com.example.english_app.entity.enums.CourseActivityType.LIVE_SESSION
+          AND (a.liveStatus IS NULL OR a.liveStatus <> com.example.english_app.entity.enums.CourseLiveStatus.CANCELLED)
+          AND w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED
+          AND c.requiredPlan = com.example.english_app.entity.enums.PlanName.PRO_MAX
+          AND c.isActive = true
+          AND c.status <> com.example.english_app.entity.enums.CourseStatus.ENDED
+          AND a.exactStartsAt > :from
+          AND a.exactStartsAt <= :to
+        ORDER BY a.exactStartsAt ASC, a.id ASC
+    """)
+    List<CourseWeekActivity> findLiveSessionsToRemind(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
     /** Activities with an assignment in published weeks of some courses starting in [from, to], with week and course. */
     @Query("""
         SELECT a FROM CourseWeekActivity a

@@ -6,6 +6,7 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.course.ApplyLiveScheduleResponse;
 import com.example.english_app.dto.response.course.LiveAttendanceResponse;
 import com.example.english_app.dto.response.course.StudentLiveAttendanceDto;
+import com.example.english_app.dto.response.course.TeacherDashboardResponses.WeekSchedule;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.user.UserRepository;
@@ -14,10 +15,13 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/v1/teacher/courses")
@@ -45,6 +49,17 @@ public class TeacherLiveSessionController {
         return ResponseEntity.ok(ApiResponse.success(
                 courseLiveScheduleService.applyRecurringSchedule(courseId, request, getCurrentUserId())
         ));
+    }
+
+    @Operation(summary = "Lịch dạy trực tuyến 7 ngày của giáo viên phụ trách khóa học, ở mọi khóa của giáo viên đó",
+            description = "Dùng khi xếp buổi live để thấy giờ bận. from (yyyy-MM-dd) mặc định thứ Hai tuần này; "
+                    + "chỉ tuần đã công bố, gồm cả buổi đã hủy (liveStatus = CANCELLED).")
+    @GetMapping("/{courseId}/live-sessions/teacher-schedule")
+    public ResponseEntity<ApiResponse<WeekSchedule>> getTeacherSchedule(
+            @PathVariable Long courseId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from) {
+        return ResponseEntity.ok(ApiResponse.success(
+                courseLiveScheduleService.getTeacherWeek(courseId, from, getCurrentUserId())));
     }
 
     @Operation(summary = "Lấy danh sách điểm danh buổi học trực tuyến",

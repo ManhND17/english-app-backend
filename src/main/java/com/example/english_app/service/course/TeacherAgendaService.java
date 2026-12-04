@@ -4,6 +4,7 @@ import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.response.course.TeacherDashboardResponses.Agenda;
 import com.example.english_app.dto.response.course.TeacherDashboardResponses.AgendaItem;
 import com.example.english_app.dto.response.course.TeacherDashboardResponses.AgendaItemType;
+import com.example.english_app.dto.response.course.TeacherDashboardResponses.WeekSchedule;
 import com.example.english_app.entity.course.Assignment;
 import com.example.english_app.entity.course.Course;
 import com.example.english_app.entity.course.CourseWeekActivity;
@@ -21,9 +22,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -41,6 +45,7 @@ public class TeacherAgendaService {
 
     /** How far ahead deadlines, live sessions and reviews due soon are looked for. */
     static final int AHEAD_DAYS = 7;
+    static final int SCHEDULE_DAYS = 7;
     private static final List<CourseReviewStatus> OPEN_REVIEWS = List.of(CourseReviewStatus.PENDING, CourseReviewStatus.DRAFT);
 
     private final AssignmentRepository assignmentRepository;
@@ -87,6 +92,40 @@ public class TeacherAgendaService {
 
         return new Agenda(pending, pendingLate, extensionRepository.countPendingByCourseIds(courseIds), overdue, dueSoon,
                 liveToday, upcoming);
+    }
+
+    /** {@code from} defaults to this week's Monday. */
+    public WeekSchedule schedule(Scope scope, LocalDate from) {
+        return scheduleFrom(scope, from != null ? from : thisMonday());
+    }
+
+    /** Only live sessions, for courses given by id (a scheduler looking at another teacher's week). */
+    public WeekSchedule liveSchedule(Collection<Long> courseIds, LocalDate from) {
+        return liveScheduleFrom(courseIds, from != null ? from : thisMonday());
+    }
+
+    private static LocalDate thisMonday() {
+        return AppTimeZone.now().toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
+    private WeekSchedule scheduleFrom(Scope scope, LocalDate from) {
+        if (scope.courseIds().isEmpty()) {
+            return new WeekSchedule(from, from.plusDays(SCHEDULE_DAYS - 1L), List.of());
+        }
+        List<AgendaItem> items = new ArrayList<>(liveScheduleFrom(scope.courseIds(), from).items());
+        items.addAll(deadlines(scope, from.atStartOfDay(), from.plusDays(SCHEDULE_DAYS).atStartOfDay().minusNanos(1)));
+        items.sort(Comparator.comparing(AgendaItem::at));
+        return new WeekSchedule(from, from.plusDays(SCHEDULE_DAYS - 1L), items);
+    }
+
+    private WeekSchedule liveScheduleFrom(Collection<Long> courseIds, LocalDate from) {
+        List<AgendaItem> items = courseIds.isEmpty() ? List.of() : activityRepository
+                .findLiveSessionsStartingBetween(courseIds, from.atStartOfDay(),
+                        from.plusDays(SCHEDULE_DAYS).atStartOfDay())
+                .stream()
+                .map(TeacherAgendaService::live)
+                .toList();
+        return new WeekSchedule(from, from.plusDays(SCHEDULE_DAYS - 1L), items);
     }
 
     /** Deadlines in [now, horizon], with how many of the course's active students already submitted. */

@@ -19,6 +19,15 @@ public class CourseProperties {
     private PlanExpiry planExpiry = new PlanExpiry();
     private Enrollment enrollment = new Enrollment();
     private Extension extension = new Extension();
+    private Live live = new Live();
+
+    @Getter
+    @Setter
+    public static class Live {
+        private String remindCron = "0 */5 * * * *";
+        /** Students and the teacher are reminded once a session starts within this duration. */
+        private Duration remindBefore = Duration.ofMinutes(30);
+    }
 
     @Getter
     @Setter

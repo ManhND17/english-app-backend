@@ -242,6 +242,10 @@ course:
     reminder-cron: ${COURSE_ENROLLMENT_REMINDER_CRON:0 0 9 * * *}
   extension:
     max-days: ${COURSE_EXTENSION_MAX_DAYS:7}
+  live:
+    remind-cron: ${COURSE_LIVE_REMIND_CRON:0 */5 * * * *}
+    # Học viên và giáo viên được nhắc khi buổi live sắp bắt đầu trong khoảng này.
+    remind-before: ${COURSE_LIVE_REMIND_BEFORE:PT30M}
 
 google-play:
   # Bật khi đã có package, service account và Pub/Sub (docs/payment/setup.md).
