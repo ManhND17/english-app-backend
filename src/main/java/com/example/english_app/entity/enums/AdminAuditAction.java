@@ -72,7 +72,11 @@ public enum AdminAuditAction {
     SPEAKING_SCENARIO_REJECTED(AdminAuditTarget.SPEAKING_SCENARIO),
 
     // Announcements
-    ANNOUNCEMENT_SENT(AdminAuditTarget.ANNOUNCEMENT);
+    ANNOUNCEMENT_SENT(AdminAuditTarget.ANNOUNCEMENT),
+
+    // Leaderboard
+    LEADERBOARD_EXCLUDED(AdminAuditTarget.LEADERBOARD),
+    LEADERBOARD_INCLUDED(AdminAuditTarget.LEADERBOARD);
 
     private final AdminAuditTarget target;
 
