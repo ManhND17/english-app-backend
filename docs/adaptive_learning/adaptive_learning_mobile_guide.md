@@ -108,6 +108,9 @@ GET /api/v1/recommendations/today?budgetMinutes=20
 - Hiển thị `activities` **đúng thứ tự trả về**, không tự sắp xếp lại.
 - Dùng `recommendationId` làm key của item trong list (ổn định trong ngày).
 - `status`: `TODO` (chưa làm) · `IN_PROGRESS` (đang làm, xem `completedUnits/totalUnits`) · `COMPLETED`.
+- `ROADMAP_MODULE` là **phần hôm nay** của học phần lộ trình, không phải cả học phần: `totalUnits` = số từ/âm/kịch bản/bài
+  giao hôm nay, `completedUnits` = số đã làm từ lúc tạo mục. Học vượt vẫn được tính cho lộ trình, nhưng mục dừng ở
+  `totalUnits`. Mỗi ngày có tối đa một mục `ROADMAP_MODULE`; xong rồi thì học tiếp ở màn Lộ trình.
 - `priority`: `P0` = bài tập **quá hạn**, `P1` = bài tập **hết hạn trong 24 giờ**, `null` = hoạt động thường. Nên làm
   nổi bật P0/P1. Chỉ P0/P1 được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`.
 - Trạng thái đặc biệt:
@@ -141,7 +144,7 @@ Mobile tự dịch theo mã; có thể chèn `reasonParams`. Gợi ý câu tiế
 | `reasonCode` | `reasonParams` | Câu gợi ý |
 |---|---|---|
 | `SRS_DUE` | `dueCount` | "Có {dueCount} từ đến hạn ôn" |
-| `ROADMAP_NEXT` | `week` | "Bài tiếp theo của lộ trình tuần {week}" |
+| `ROADMAP_NEXT` | `week`, `dailyUnits` | "Bài tiếp theo của lộ trình tuần {week}"; có thể thêm "Hôm nay: {dailyUnits} từ/âm/bài" |
 | `WEAK_PHONEME` | `phonemeId`, `avgScore` | "Âm này bạn đang đạt {avgScore} điểm" |
 | `WEAK_SKILL` | `skill` | "Kỹ năng cần luyện thêm" |
 | `GOAL_FOCUS` | `skill` | "Đúng mục tiêu bạn đã chọn" |

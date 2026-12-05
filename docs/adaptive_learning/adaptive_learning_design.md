@@ -87,7 +87,7 @@ Thêm vào `RoadmapModule` (chỉ thêm trường, JSON cũ vẫn đọc đượ
 
 - `progressPercent = done_count × 100 / total_count`; `status = COMPLETED` khi `done_count = total_count`, `IN_PROGRESS` khi `0 < done_count`, còn lại `NOT_STARTED`.
 - "Đã làm" chỉ tăng, nên `COMPLETED` không quay lại.
-- **Tuần** hoàn thành khi mọi module trong tuần `COMPLETED`. Tuần đầu luôn mở; tuần sau chỉ mở khi tuần trước hoàn thành. Mọi module trong tuần hiện tại đều có thể truy cập; Today Plan chọn module nên học trước.
+- **Tuần** hoàn thành khi mọi module trong tuần `COMPLETED`. Tuần đầu luôn mở; tuần sau chỉ mở khi tuần trước hoàn thành. Mọi module trong tuần hiện tại đều có thể truy cập; Today Plan chọn module nên học trước và mỗi ngày chỉ giao một phần của module đó (mục 6.1, [chi tiết](today_plan_daily_roadmap_quota.md)).
 - Tiến độ tổng và tiến độ tuần tính theo `sum(done_count) / sum(total_count)`, không chia đều trọng số cho các module có kích thước khác nhau.
 - Module có `total_count = 0` là dữ liệu roadmap không hợp lệ. Roadmap mới có module rỗng không được chuyển sang `READY`.
 
@@ -271,7 +271,7 @@ overall      = Σ(mastery × confidence) / Σ(confidence)   trên các kỹ năn
 | Nguồn | Điều kiện | `type` · `target` | `reasonCode` | Phút ước tính |
 |---|---|---|---|---|
 | Từ đến hạn ôn | Có từ `next_review_at ≤ now` | `VOCABULARY_REVIEW` · `{mode: DUE}` | `SRS_DUE` `{dueCount}` | `min(due, 20) × 10 s` |
-| Module roadmap tiếp theo | Module gợi ý của tuần hiện tại chưa xong | `ROADMAP_MODULE` · `{roadmapVersion, moduleKey}` | `ROADMAP_NEXT` `{week}` | Từ vựng 5 · Nói 8 · Phát âm 5 |
+| Phần hôm nay của module roadmap | Module gợi ý của tuần hiện tại chưa xong, và hôm nay chưa có mục `ROADMAP_MODULE` đang làm/đã xong. `totalUnits = min(hạn mức ngày, phần còn lại)`: 10 từ · 4 âm · 1 kịch bản · 1 bài; tiến độ tính từ `baselineDone` lúc tạo mục ([chi tiết](today_plan_daily_roadmap_quota.md)) | `ROADMAP_MODULE` · `{roadmapVersion, moduleKey}` | `ROADMAP_NEXT` `{week, dailyUnits}` | Từ vựng 0,5/từ · Phát âm 1,5/âm · Nói 8 · Đọc/Nghe 10 · Ngữ pháp 7 |
 | Âm yếu | Âm đã luyện, điểm TB < 60 (tối đa 3 âm yếu nhất) | `PRONUNCIATION` · `{phonemeId}` | `WEAK_PHONEME` `{phonemeId, avgScore}` | 3 |
 | Kỹ năng nói yếu | Speaking có mastery < 60, hoặc `focusSkills` chứa `SPEAKING`, hoặc `learningGoal = COMMUNICATION` | `SPEAKING` · `{scenarioId}` (kịch bản thuộc chủ đề tuần hiện tại, đúng CEFR, lâu chưa làm nhất) | `WEAK_SKILL` / `GOAL_FOCUS` `{skill}` | 8 |
 | Bài tập | Bài chưa nộp: đã quá hạn (P0), hạn < 24 giờ (P1), hoặc hạn trong 3 ngày (xếp theo điểm) | `ASSIGNMENT` · `{courseId, assignmentId}` | `ASSIGNMENT_OVERDUE` `{daysOverdue}` / `ASSIGNMENT_DUE` `{hoursRemaining}` | Từ vựng 5 · Phát âm 3 · Nói 8 |
