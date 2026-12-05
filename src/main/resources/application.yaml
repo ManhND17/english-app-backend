@@ -151,7 +151,7 @@ adaptive:
     speaking-seconds: ${ADAPTIVE_STUDY_TIME_SPEAKING_SECONDS:480}
     skill-exercise-seconds: ${ADAPTIVE_STUDY_TIME_SKILL_EXERCISE_SECONDS:300}
   recommendation:
-    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-11-30.1}
+    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-12-05.1}
     default-budget-minutes: ${ADAPTIVE_RECOMMENDATION_DEFAULT_BUDGET_MINUTES:15}
     weak-phoneme-threshold: ${ADAPTIVE_RECOMMENDATION_WEAK_PHONEME_THRESHOLD:60}
     assignment-horizon-days: ${ADAPTIVE_RECOMMENDATION_ASSIGNMENT_HORIZON_DAYS:3}
@@ -160,6 +160,12 @@ adaptive:
     max-weak-phonemes: ${ADAPTIVE_RECOMMENDATION_MAX_WEAK_PHONEMES:3}
     # Số từ mới theo syllabus tuần này của mỗi khóa học, gợi ý trong Today Plan mỗi ngày.
     course-syllabus-words: ${ADAPTIVE_RECOMMENDATION_COURSE_SYLLABUS_WORDS:10}
+    # Phần của học phần lộ trình giao trong Today Plan mỗi ngày; học phần lớn được chia ra nhiều ngày.
+    roadmap-daily-words: ${ADAPTIVE_RECOMMENDATION_ROADMAP_DAILY_WORDS:10}
+    roadmap-daily-phonemes: ${ADAPTIVE_RECOMMENDATION_ROADMAP_DAILY_PHONEMES:4}
+    roadmap-daily-scenarios: ${ADAPTIVE_RECOMMENDATION_ROADMAP_DAILY_SCENARIOS:1}
+    roadmap-minutes-per-word: ${ADAPTIVE_RECOMMENDATION_ROADMAP_MINUTES_PER_WORD:0.5}
+    roadmap-minutes-per-phoneme: ${ADAPTIVE_RECOMMENDATION_ROADMAP_MINUTES_PER_PHONEME:1.5}
     recent-practice-minutes: ${ADAPTIVE_RECOMMENDATION_RECENT_PRACTICE_MINUTES:120}
     # Score v2: need x fit(P) x effect x spacing x priority, ordered by value per minute (adaptive v2 §4.2).
     target-correct: ${ADAPTIVE_RECOMMENDATION_TARGET_CORRECT:0.85}

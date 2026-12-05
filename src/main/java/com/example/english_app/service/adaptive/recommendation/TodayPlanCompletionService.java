@@ -83,9 +83,7 @@ public class TodayPlanCompletionService {
         return switch (item.getType()) {
             case VOCABULARY_REVIEW, VOCABULARY_TOPIC -> vocabularyCompletedUnits(
                     studentId, item, since);
-            case ROADMAP_MODULE -> roadmapDone == null
-                    ? item.getCompletedUnits()
-                    : roadmapDone.getOrDefault(textValue(item.getTarget(), "moduleKey"), item.getCompletedUnits());
+            case ROADMAP_MODULE -> roadmapCompletedUnits(item, roadmapDone);
             case PRONUNCIATION -> Math.toIntExact(Math.min(1,
                     pronunciationPracticeRepository.countPhonemePracticesSince(
                             studentId, shortValue(item.getTarget(), "phonemeId"), since)));
@@ -99,6 +97,17 @@ public class TodayPlanCompletionService {
                             longValue(item.getTarget(), "exerciseId"), studentId,
                             ExerciseAttemptStatus.SUBMITTED, since) ? 1 : 0;
         };
+    }
+
+    private int roadmapCompletedUnits(TodayPlanItem item, Map<String, Integer> roadmapDone) {
+        if (roadmapDone == null) return item.getCompletedUnits();
+        Integer done = roadmapDone.get(textValue(item.getTarget(), "moduleKey"));
+        if (done == null) return item.getCompletedUnits();
+        JsonNode baseline = item.getSourceSnapshot() == null
+                ? null
+                : item.getSourceSnapshot().get(RoadmapCandidateSource.BASELINE_DONE);
+        // Items made before the daily share existed carry no baseline and still count the whole module.
+        return baseline == null || baseline.isNull() ? done : done - baseline.intValue();
     }
 
     private int vocabularyCompletedUnits(Long studentId, TodayPlanItem item, LocalDateTime since) {

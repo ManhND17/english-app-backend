@@ -1,5 +1,6 @@
 package com.example.english_app.service.adaptive.recommendation;
 
+import com.example.english_app.config.AdaptiveRecommendationProperties;
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.entity.enums.LearnerSkill;
@@ -17,7 +18,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RoadmapCandidateSource implements TodayPlanCandidateSource {
 
+    /** Roadmap done count when today's item was made; today's progress is counted from it. */
+    static final String BASELINE_DONE = "baselineDone";
+
     private final ObjectMapper objectMapper;
+    private final AdaptiveRecommendationProperties properties;
 
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
@@ -29,13 +34,12 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 context.roadmapProgress().getMilestones(),
                 context.roadmapProgress().getCurrentModuleKey());
         if (module == null || Boolean.TRUE.equals(module.getCompleted())) return List.of();
+        int done = module.getDoneCount() == null ? 0 : module.getDoneCount();
+        int total = module.getTotalCount() == null ? module.getItemCount() : module.getTotalCount();
+        int dailyUnits = Math.min(dailyQuota(module.getType()), total - done);
+        if (dailyUnits <= 0) return List.of();
         LearnerSkill skill = skill(module.getType());
-        int estimate = switch (module.getType()) {
-            case "SPEAKING" -> 8;
-            case "READING", "LISTENING" -> 10;
-            case "GRAMMAR" -> 7;
-            default -> 5;
-        };
+        int estimate = estimatedMinutes(module.getType(), dailyUnits);
 
         ObjectNode target = objectMapper.createObjectNode()
                 .put("roadmapVersion", context.roadmapProgress().getRoadmapVersion())
@@ -57,6 +61,8 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
         snapshot.set("contentItemIds", ids);
         snapshot.put("moduleKey", module.getModuleKey());
         snapshot.put("roadmapVersion", context.roadmapProgress().getRoadmapVersion());
+        snapshot.put(BASELINE_DONE, done);
+        snapshot.put("dailyUnits", dailyUnits);
 
         return List.of(new TodayPlanCandidate(
                 TodayPlanItemType.ROADMAP_MODULE,
@@ -65,14 +71,37 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 target,
                 navigation,
                 RecommendationReasonCode.ROADMAP_NEXT,
-                objectMapper.createObjectNode().put("week", context.roadmapProgress().getCurrentWeek()),
+                objectMapper.createObjectNode()
+                        .put("week", context.roadmapProgress().getCurrentWeek())
+                        .put("dailyUnits", dailyUnits),
                 null,
                 estimate,
-                module.getDoneCount() == null ? 0 : module.getDoneCount(),
-                module.getTotalCount() == null ? module.getItemCount() : module.getTotalCount(),
+                0,
+                dailyUnits,
                 snapshot,
                 CandidateSupport.skillNeed(context, skill, true, null, null),
                 null));
+    }
+
+    private int dailyQuota(String type) {
+        return switch (type) {
+            case "VOCABULARY" -> properties.getRoadmapDailyWords();
+            case "IPA_PRONUNCIATION" -> properties.getRoadmapDailyPhonemes();
+            case "SPEAKING" -> properties.getRoadmapDailyScenarios();
+            default -> 1;
+        };
+    }
+
+    private int estimatedMinutes(String type, int units) {
+        double minutes = switch (type) {
+            case "VOCABULARY" -> units * properties.getRoadmapMinutesPerWord();
+            case "IPA_PRONUNCIATION" -> units * properties.getRoadmapMinutesPerPhoneme();
+            case "SPEAKING" -> units * 8.0;
+            case "READING", "LISTENING" -> units * 10.0;
+            case "GRAMMAR" -> units * 7.0;
+            default -> units * 5.0;
+        };
+        return Math.max(1, (int) Math.ceil(minutes));
     }
 
     private RoadmapModule findModule(List<RoadmapMilestone> milestones, String key) {

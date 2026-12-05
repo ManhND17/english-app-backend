@@ -24,7 +24,7 @@ import java.util.Map;
 public class AdaptiveRecommendationProperties {
 
     @NotBlank
-    private String rulesVersion = "2026-11-30.1";
+    private String rulesVersion = "2026-12-05.1";
 
     @Min(5)
     @Max(120)
@@ -56,6 +56,22 @@ public class AdaptiveRecommendationProperties {
     /** New words of this week's course syllabus suggested per course per day. */
     @Min(1)
     private int courseSyllabusWords = 10;
+
+    /** Daily share of the current roadmap module: a module is spread over several days instead of one. */
+    @Min(1)
+    private int roadmapDailyWords = 10;
+
+    @Min(1)
+    private int roadmapDailyPhonemes = 4;
+
+    @Min(1)
+    private int roadmapDailyScenarios = 1;
+
+    @DecimalMin("0.1")
+    private double roadmapMinutesPerWord = 0.5;
+
+    @DecimalMin("0.1")
+    private double roadmapMinutesPerPhoneme = 1.5;
 
     /** Probability of a right answer at which practice teaches most (Wilson et al., 2019). */
     @DecimalMin("0.5")

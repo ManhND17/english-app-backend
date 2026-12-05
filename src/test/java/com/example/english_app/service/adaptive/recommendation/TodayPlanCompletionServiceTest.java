@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -109,6 +110,46 @@ class TodayPlanCompletionServiceTest {
                 1L, ExerciseAttemptStatus.SUBMITTED, startOfDay)).thenReturn(true);
 
         assertThat(service.hasLearningActivitySince(1L, startOfDay)).isTrue();
+    }
+
+    @Test
+    void roadmapItemCountsOnlyWhatWasDoneSinceTodaysBaseline() {
+        TodayPlanItem item = roadmapItem(10, 10);
+
+        assertThat(service.reconcileWithRoadmapDone(
+                1L, List.of(item), Map.of("VOCABULARY:5", 14), LocalDateTime.now())).isTrue();
+        assertThat(item.getCompletedUnits()).isEqualTo(4);
+        assertThat(item.getStatus()).isEqualTo(TodayPlanItemStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void roadmapItemIsCompletedOnceTodaysShareIsDoneEvenIfTheStudentLearnedMore() {
+        TodayPlanItem item = roadmapItem(10, 10);
+
+        service.reconcileWithRoadmapDone(1L, List.of(item), Map.of("VOCABULARY:5", 25), LocalDateTime.now());
+
+        assertThat(item.getCompletedUnits()).isEqualTo(10);
+        assertThat(item.getStatus()).isEqualTo(TodayPlanItemStatus.COMPLETED);
+    }
+
+    @Test
+    void roadmapItemWithoutBaselineKeepsCountingTheWholeModule() {
+        TodayPlanItem item = roadmapItem(null, 30);
+
+        service.reconcileWithRoadmapDone(1L, List.of(item), Map.of("VOCABULARY:5", 14), LocalDateTime.now());
+
+        assertThat(item.getCompletedUnits()).isEqualTo(14);
+        assertThat(item.getStatus()).isEqualTo(TodayPlanItemStatus.IN_PROGRESS);
+    }
+
+    private TodayPlanItem roadmapItem(Integer baselineDone, int totalUnits) {
+        TodayPlanItem item = baseItem(TodayPlanItemType.ROADMAP_MODULE, LocalDateTime.now().minusMinutes(5));
+        item.setTarget(objectMapper.createObjectNode().put("roadmapVersion", 1).put("moduleKey", "VOCABULARY:5"));
+        var snapshot = objectMapper.createObjectNode().put("moduleKey", "VOCABULARY:5");
+        if (baselineDone != null) snapshot.put("baselineDone", baselineDone);
+        item.setSourceSnapshot(snapshot);
+        item.setTotalUnits(totalUnits);
+        return item;
     }
 
     private TodayPlanItem baseItem(TodayPlanItemType type, LocalDateTime createdAt) {

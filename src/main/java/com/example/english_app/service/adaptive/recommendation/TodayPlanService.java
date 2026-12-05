@@ -10,6 +10,7 @@ import com.example.english_app.entity.adaptive.TodayPlanItem;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
+import com.example.english_app.entity.enums.TodayPlanItemType;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
@@ -139,9 +140,13 @@ public class TodayPlanService {
                         (left, right) -> left));
         int lockedMinutes = lockedItems.values().stream()
                 .mapToInt(TodayPlanItem::getEstimatedMinutes).sum();
+        // One roadmap share a day: finishing it must not pull the next module of the stage into today's plan.
+        boolean roadmapTakenToday = lockedItems.values().stream()
+                .anyMatch(item -> item.getType() == TodayPlanItemType.ROADMAP_MODULE);
         List<TodayPlanCandidate> candidates = candidateSources.stream()
                 .flatMap(source -> source.collect(context).stream())
                 .filter(candidate -> !lockedItems.containsKey(recommendationId(today, candidate)))
+                .filter(candidate -> !roadmapTakenToday || candidate.type() != TodayPlanItemType.ROADMAP_MODULE)
                 .toList();
         List<TodayPlanCandidate> selected = applyKeepStreak(
                 studentId, today, scorer.select(candidates, Math.max(0, budget - lockedMinutes)));

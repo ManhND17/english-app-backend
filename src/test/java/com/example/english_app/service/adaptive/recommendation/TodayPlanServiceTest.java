@@ -226,4 +226,86 @@ class TodayPlanServiceTest {
 
         verify(entityManager).refresh(existing);
     }
+
+    @Test
+    void finishingTodaysRoadmapShareDoesNotPullTheNextModuleIn() {
+        candidate = roadmapCandidate("SPEAKING:5");
+        TodayPlanItem done = roadmapItem("VOCABULARY:5", TodayPlanItemStatus.COMPLETED);
+        stubExistingPlanWith(done);
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities()).singleElement()
+                .satisfies(activity -> assertThat(activity.getRecommendationId()).isEqualTo("roadmap-today"));
+        assertThat(response.isCompleted()).isTrue();
+    }
+
+    @Test
+    void removedRoadmapItemDoesNotBlockTodaysRoadmapShare() {
+        candidate = roadmapCandidate("SPEAKING:5");
+        TodayPlanItem removed = roadmapItem("VOCABULARY:5", TodayPlanItemStatus.REMOVED);
+        stubExistingPlanWith(removed);
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities()).singleElement()
+                .satisfies(activity -> assertThat(activity.getType()).isEqualTo(TodayPlanItemType.ROADMAP_MODULE))
+                .satisfies(activity -> assertThat(activity.getRecommendationId()).isNotEqualTo("roadmap-today"));
+    }
+
+    private void stubExistingPlanWith(TodayPlanItem item) {
+        User user = User.builder().id(1L).build();
+        StudentOnboarding onboarding = StudentOnboarding.builder().student(user).roadmapJson("{}").build();
+        LearnerProfile profile = LearnerProfile.builder().studentId(1L).profileVersion(1L).build();
+        RoadmapProgressResponse progress = RoadmapProgressResponse.builder().roadmapVersion(1).milestones(List.of()).build();
+        TodayPlan existing = TodayPlan.builder()
+                .id(99L).studentId(1L).revision(1).budgetMinutes(15).inputHash("old-hash")
+                .generatedAt(LocalDateTime.now()).expiresAt(LocalDateTime.now().plusDays(1))
+                .build();
+        when(onboardingRepository.findByStudentIdWithUser(1L)).thenReturn(Optional.of(onboarding));
+        when(goalSurveyParser.parse(any())).thenReturn(new GoalSurveyParser.ParsedGoalSurvey(
+                com.example.english_app.entity.enums.LearningGoal.GENERAL, List.of(), List.of(), 15));
+        when(freshness.isFresh(any(), org.mockito.ArgumentMatchers.eq(15), any())).thenReturn(false);
+        when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+        when(learnerProfileService.ensureProfile(1L)).thenReturn(profile);
+        when(skillRepository.findByStudentIdOrderBySkillAsc(1L)).thenReturn(List.of());
+        when(roadmapProgressService.compute(onboarding)).thenReturn(
+                new RoadmapProgressService.RoadmapProgressResult(new RoadmapResponse(), progress));
+        when(planRepository.findForUpdate(any(), any(), any())).thenReturn(Optional.of(existing));
+        when(itemRepository.findByPlanIdOrderByPositionAsc(99L)).thenReturn(new ArrayList<>(List.of(item)));
+        when(statRepository.findByStudentId(1L)).thenReturn(Optional.empty());
+        when(dailyActivityRepository.findByStudentIdAndActivityDate(any(), any())).thenReturn(Optional.empty());
+        when(completionService.hasLearningActivitySince(any(), any())).thenReturn(false);
+    }
+
+    private TodayPlanItem roadmapItem(String moduleKey, TodayPlanItemStatus status) {
+        return TodayPlanItem.builder()
+                .recommendationId("roadmap-today")
+                .type(TodayPlanItemType.ROADMAP_MODULE)
+                .status(status)
+                .position(0)
+                .estimatedMinutes(5)
+                .completedUnits(status == TodayPlanItemStatus.COMPLETED ? 10 : 0)
+                .totalUnits(10)
+                .target(objectMapper.createObjectNode().put("roadmapVersion", 1).put("moduleKey", moduleKey))
+                .build();
+    }
+
+    private TodayPlanCandidate roadmapCandidate(String moduleKey) {
+        return new TodayPlanCandidate(
+                TodayPlanItemType.ROADMAP_MODULE,
+                "Next module",
+                LearnerSkill.SPEAKING,
+                objectMapper.createObjectNode().put("roadmapVersion", 1).put("moduleKey", moduleKey),
+                objectMapper.createObjectNode().put("route", "ROADMAP_MODULE").put("moduleKey", moduleKey),
+                RecommendationReasonCode.ROADMAP_NEXT,
+                objectMapper.createObjectNode().put("week", 1).put("dailyUnits", 1),
+                null,
+                8,
+                0,
+                1,
+                objectMapper.createObjectNode().put("moduleKey", moduleKey).put("baselineDone", 0),
+                new RecommendationFeatures(0.5, 1, null, null, false, true, null),
+                null);
+    }
 }
