@@ -1,5 +1,6 @@
 package com.example.english_app.service.subscription.googleplay;
 
+import com.example.english_app.dto.response.billing.StoreSubscriptionResponse;
 import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.StoreEnvironment;
@@ -38,5 +39,18 @@ public record StoreSubscriptionSnapshot(
     /** A paid purchase must be acknowledged within 3 days; a PENDING (unpaid) one cannot be acknowledged yet. */
     public boolean needsAcknowledgement() {
         return !acknowledged && state.grantsAccess();
+    }
+
+    public StoreSubscriptionResponse toResponse() {
+        return StoreSubscriptionResponse.builder()
+                .plan(plan)
+                .store(store)
+                .productId(productId)
+                .state(state)
+                .entitled(state.grantsAccess() && expiresAt != null && expiresAt.isAfter(LocalDateTime.now()))
+                .expiresAt(expiresAt)
+                .autoRenewing(autoRenewing)
+                .environment(environment)
+                .build();
     }
 }

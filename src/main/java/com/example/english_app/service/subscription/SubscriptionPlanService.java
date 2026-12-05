@@ -98,6 +98,14 @@ public class SubscriptionPlanService {
             }
             plan.setGoogleProductId(productId.isEmpty() ? null : productId);
         }
+        if (request.getAppleProductId() != null) {
+            String productId = request.getAppleProductId().trim();
+            if (!productId.isEmpty() && !productId.equals(plan.getAppleProductId())
+                    && subscriptionPlanRepository.findByAppleProductId(productId).isPresent()) {
+                throw new AppException(ErrorCode.INVALID_REQUEST, "App Store product id đã gắn với gói khác");
+            }
+            plan.setAppleProductId(productId.isEmpty() ? null : productId);
+        }
 
         return toResponse(subscriptionPlanRepository.save(plan));
     }

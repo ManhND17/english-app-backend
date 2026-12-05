@@ -95,7 +95,7 @@ public class GooglePlayBillingService {
 
         StoreSubscriptionSnapshot snapshot = sync.applyGoogle(userId, request.getPurchaseToken(), purchase, false);
         acknowledgeIfNeeded(snapshot);
-        return toResponse(snapshot);
+        return snapshot.toResponse();
     }
 
     /**
@@ -218,20 +218,5 @@ public class GooglePlayBillingService {
         if (!properties.isEnabled()) {
             throw new AppException(ErrorCode.IAP_STORE_UNAVAILABLE);
         }
-    }
-
-    private static StoreSubscriptionResponse toResponse(StoreSubscriptionSnapshot snapshot) {
-        LocalDateTime expiresAt = snapshot.expiresAt();
-        return StoreSubscriptionResponse.builder()
-                .plan(snapshot.plan())
-                .store(snapshot.store())
-                .productId(snapshot.productId())
-                .state(snapshot.state())
-                .entitled(snapshot.state().grantsAccess() && expiresAt != null
-                        && expiresAt.isAfter(LocalDateTime.now()))
-                .expiresAt(expiresAt)
-                .autoRenewing(snapshot.autoRenewing())
-                .environment(snapshot.environment())
-                .build();
     }
 }

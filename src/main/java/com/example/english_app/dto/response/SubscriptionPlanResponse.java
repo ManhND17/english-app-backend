@@ -30,6 +30,7 @@ public class SubscriptionPlanResponse {
     @Schema(description = "Mô tả gốc còn nguyên biến như {tutorDailyLimit:câu}; màn sửa gói của admin dùng trường này")
     private String descriptionTemplate;
     private String googleProductId;
+    private String appleProductId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -48,6 +49,7 @@ public class SubscriptionPlanResponse {
                 .description(description)
                 .descriptionTemplate(entity.getDescription())
                 .googleProductId(entity.getGoogleProductId())
+                .appleProductId(entity.getAppleProductId())
                 .createdAt(entity.getCreatedAt())
                 .updatedAt(entity.getUpdatedAt())
                 .build();

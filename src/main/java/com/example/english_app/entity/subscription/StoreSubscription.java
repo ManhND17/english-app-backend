@@ -50,7 +50,7 @@ public class StoreSubscription {
     @Column(name = "product_id", nullable = false, length = 100)
     private String productId;
 
-    /** Google: purchaseToken. */
+    /** Google: purchaseToken. Apple: originalTransactionId. */
     @Column(name = "store_reference", nullable = false, length = 500)
     private String storeReference;
 

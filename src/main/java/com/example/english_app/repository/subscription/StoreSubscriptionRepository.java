@@ -30,13 +30,13 @@ public interface StoreSubscriptionRepository extends JpaRepository<StoreSubscrip
     boolean existsByUserSubscriptionId(Long userSubscriptionId);
 
     /** The store side of an entitlement in the admin list. */
-    record ListInfo(Long userSubscriptionId, Boolean autoRenewing, StoreSubscriptionState state,
+    record ListInfo(Long userSubscriptionId, BillingStore store, Boolean autoRenewing, StoreSubscriptionState state,
                     StoreEnvironment environment) {
     }
 
     /** Of these entitlements, those granted by a store purchase. */
     @Query("SELECT new com.example.english_app.repository.subscription.StoreSubscriptionRepository$ListInfo("
-            + "s.userSubscription.id, s.autoRenewing, s.state, s.environment) FROM StoreSubscription s "
+            + "s.userSubscription.id, s.store, s.autoRenewing, s.state, s.environment) FROM StoreSubscription s "
             + "WHERE s.userSubscription.id IN :ids")
     List<ListInfo> findListInfo(@Param("ids") Collection<Long> userSubscriptionIds);
 

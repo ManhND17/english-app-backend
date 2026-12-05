@@ -264,6 +264,17 @@ google-play:
   reconcile:
     cron: ${GOOGLE_PLAY_RECONCILE_CRON:0 30 3 * * *}
     expiring-within-hours: ${GOOGLE_PLAY_RECONCILE_EXPIRING_WITHIN_HOURS:48}
+app-store:
+  # Bật khi đã có bundle id, sản phẩm trên App Store Connect và chứng chỉ Apple Root CA - G3 (docs/payment/app-store.md).
+  enabled: ${APP_STORE_ENABLED:false}
+  bundle-id: ${APP_STORE_BUNDLE_ID:}
+  app-apple-id: ${APP_STORE_APP_APPLE_ID:}
+  account-token-salt: ${APP_STORE_ACCOUNT_TOKEN_SALT:}
+  # Production chỉ nhận giao dịch thật; đặt true khi thử bằng TestFlight hoặc tài khoản sandbox.
+  allow-sandbox: ${APP_STORE_ALLOW_SANDBOX:false}
+  # PEM hoặc base64 DER của Apple Root CA - G3; hoặc dùng root-certificate-paths trỏ tới file .cer.
+  root-certificates: ${APP_STORE_ROOT_CERTIFICATES:}
+  root-certificate-paths: ${APP_STORE_ROOT_CERTIFICATE_PATHS:}
 
 auth:
   # Mã OTP 6 số gửi qua email, dùng cho đăng ký và quên mật khẩu.
