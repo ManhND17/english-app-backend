@@ -3,6 +3,7 @@ package com.example.english_app.service.subscription;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.subscription.GrantSubscriptionRequest;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionResponse;
+import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.StoreEnvironment;
@@ -119,7 +120,7 @@ class AdminSubscriptionServiceTest {
         when(subscriptions.searchForAdmin(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(),
                 any())).thenReturn(new PageImpl<>(List.of(ended), PageRequest.of(0, 20), 1));
         when(stores.findListInfo(List.of(5L))).thenReturn(List.of(new StoreSubscriptionRepository.ListInfo(
-                5L, false, StoreSubscriptionState.CANCELED, StoreEnvironment.SANDBOX)));
+                5L, BillingStore.GOOGLE, false, StoreSubscriptionState.CANCELED, StoreEnvironment.SANDBOX)));
         LocalDate studied = LocalDate.now().minusDays(9);
         when(activity.findLastActiveDays(List.of(7L)))
                 .thenReturn(List.of(new StudentDailyActivityRepository.LastActiveDay(7L, studied)));
@@ -132,6 +133,19 @@ class AdminSubscriptionServiceTest {
         assertThat(row.storeState()).isEqualTo("CANCELED");
         assertThat(row.sandbox()).isTrue();
         assertThat(row.lastActiveOn()).isEqualTo(studied);
+    }
+
+    @Test
+    void anAppStorePurchaseIsListedWithAppleAsItsSource() {
+        when(subscriptions.searchForAdmin(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(),
+                any())).thenReturn(new PageImpl<>(List.of(running()), PageRequest.of(0, 20), 1));
+        when(stores.findListInfo(List.of(5L))).thenReturn(List.of(new StoreSubscriptionRepository.ListInfo(
+                5L, BillingStore.APPLE, true, StoreSubscriptionState.ACTIVE, StoreEnvironment.PRODUCTION)));
+
+        AdminSubscriptionResponse row = service.list(filter(null), PageRequest.of(0, 20)).getContent().getFirst();
+
+        assertThat(row.source()).isEqualTo("APPLE");
+        assertThat(row.autoRenewing()).isTrue();
     }
 
     @Test

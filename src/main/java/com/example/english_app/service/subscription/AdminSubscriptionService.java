@@ -6,6 +6,7 @@ import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionResponse;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionSummaryResponse;
 import com.example.english_app.entity.enums.AdminAuditAction;
+import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
@@ -120,7 +121,7 @@ public class AdminSubscriptionService {
                                 StudentDailyActivityRepository.LastActiveDay::day, (a, b) -> a));
         return PageResponse.of(page.map(subscription -> {
             ListInfo store = fromStore.get(subscription.getId());
-            String source = store != null ? "GOOGLE_PLAY" : paid.contains(subscription.getId()) ? "VNPAY" : "ADMIN";
+            String source = sourceOf(store, paid.contains(subscription.getId()));
             return toResponse(subscription, now, source, store, lastActive.get(subscription.getUser().getId()));
         }));
     }
@@ -218,6 +219,13 @@ public class AdminSubscriptionService {
             return subscription.getEndDate() != null && subscription.getEndDate().isAfter(now) ? "ACTIVE" : "EXPIRED";
         }
         return subscription.getStatus().name();
+    }
+
+    private static String sourceOf(ListInfo store, boolean paidOnline) {
+        if (store != null) {
+            return store.store() == BillingStore.APPLE ? "APPLE" : "GOOGLE_PLAY";
+        }
+        return paidOnline ? "VNPAY" : "ADMIN";
     }
 
     private static AdminSubscriptionResponse toResponse(UserSubscription subscription, LocalDateTime now, String source,

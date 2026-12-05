@@ -20,6 +20,10 @@ public interface SubscriptionPlanRepository extends JpaRepository<SubscriptionPl
 
     List<SubscriptionPlan> findAllByGoogleProductIdIsNotNullOrderByPriceAsc();
 
+    Optional<SubscriptionPlan> findByAppleProductId(String appleProductId);
+
+    List<SubscriptionPlan> findAllByAppleProductIdIsNotNullOrderByPriceAsc();
+
     @Query("SELECT p FROM SubscriptionPlan p WHERE " +
             "(:name IS NULL OR p.name = :name)")
     Page<SubscriptionPlan> findByName(

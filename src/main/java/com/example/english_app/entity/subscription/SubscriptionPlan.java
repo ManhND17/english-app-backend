@@ -52,6 +52,10 @@ public class SubscriptionPlan {
     @Column(name = "google_product_id", length = 100, unique = true)
     private String googleProductId;
 
+    /** Auto-renewable subscription product id in App Store Connect; null when the plan is not sold on the App Store. */
+    @Column(name = "apple_product_id", length = 100, unique = true)
+    private String appleProductId;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;

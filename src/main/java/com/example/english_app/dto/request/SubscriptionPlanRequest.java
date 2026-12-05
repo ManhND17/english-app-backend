@@ -40,4 +40,8 @@ public class SubscriptionPlanRequest {
     /** Google Play subscription product id; omitted = unchanged, blank = not sold on Google Play. */
     @Size(max = 100, message = "Google Play product id tối đa 100 ký tự")
     private String googleProductId;
+
+    /** App Store product id; omitted = unchanged, blank = not sold on the App Store. */
+    @Size(max = 100, message = "App Store product id tối đa 100 ký tự")
+    private String appleProductId;
 }
