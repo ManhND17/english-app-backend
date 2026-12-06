@@ -16,10 +16,14 @@ trị enum; không đổi tên hay xoá field nào. Nghiệp vụ chi tiết: [r
 | MỚI | `modules[].days[].remainingContentItemIds` | Bài của ngày chưa làm xong |
 | GIÁ TRỊ ENUM MỚI | `GET /recommendations/today`: `type = ROADMAP_CHECKPOINT` | Mục "Kiểm tra cuối chặng" |
 | MỚI | Mục `ROADMAP_MODULE`: `navigation.remainingContentItemIds`, `reasonParams.stalledDay` | |
+| MỚI | Mục `ROADMAP_MODULE`: `navigation.destination` | Màn của bài còn thiếu đầu tiên, cùng dạng navigation của mục Luyện tập / âm yếu / giao tiếp (mục 4.1) |
+| THAY ĐỔI (giá trị) | Mục `ROADMAP_MODULE`: `navigation.exerciseId` | Bài đọc/nghe/ngữ pháp còn thiếu đầu tiên, **bản đang xuất bản** (trước là bản đầu tiên, có thể đã lưu trữ và không mở được) |
 | THAY ĐỔI (hành vi) | Today Plan khi kẹt ngày | Học dở một ngày ở 2 hôm trước mà chưa xong thì giao thêm ngày kế tiếp |
 | THAY ĐỔI (hành vi) | Tiêu chí "đã học" của lộ trình | Từ: trả lời đúng ít nhất 1 lần; âm: một lần luyện đạt ≥ 60 điểm |
 | THAY ĐỔI (hành vi) | Mục `SPEAKING` (`WEAK_SKILL` / `GOAL_FOCUS`) | Có lại, nhưng chỉ gợi ý kịch bản **ngoài** lộ trình |
 | MỚI | Thông báo `SYSTEM`, `target.route = TODAY_PLAN` | Nhắc bài của ngày theo giờ nhắc học viên đã chọn |
+| THAY ĐỔI (hành vi) | Today Plan theo số phút | Bài của ngày lộ trình được cắt cho vừa số phút chọn ở onboarding (ít nhất 1 mục), phần còn lại để hôm sau; giữ chỗ cho "Ôn từ đến hạn" (mục 4.4) |
+| THAY ĐỔI (hành vi) | Chống kẹt | Lần luyện chưa đạt (trả lời sai, âm dưới 60 điểm) cũng tính là đã luyện; hôm làm xong phần được giao không tính là kẹt (mục 4.1) |
 
 ## 1. Tiến độ lộ trình (`GET /onboarding/roadmap/progress`)
 
@@ -155,8 +159,10 @@ Câu hỏi: hiện `word` (kèm `ipa`, nút phát `audioUrl`), chọn nghĩa ti�
 ### 4.1 Mục `ROADMAP_MODULE`
 - `navigation.remainingContentItemIds`: bài của ngày chưa làm. Bấm vào nên mở thẳng các bài này (học tiếp phần còn lại);
   `navigation.contentItemIds` vẫn là toàn bộ bài của ngày.
-- Chống kẹt: nếu học viên đã học dở **cùng một ngày** ở 2 ngày lịch trước mà vẫn chưa xong, kế hoạch giao cả bài còn lại
-  của ngày đó **và** bài của ngày kế tiếp. Mục của ngày kế tiếp có `reasonParams.stalledDay` = ngày đang dở:
+- Chống kẹt: nếu học viên đã luyện **cùng một ngày** ở 2 ngày lịch trước mà các mục giao hôm đó vẫn chưa xong, kế hoạch
+  giao cả bài còn lại của ngày đó **và** bài của ngày kế tiếp. Lần luyện chưa đạt (trả lời sai, âm dưới 60 điểm) cũng
+  tính là đã luyện; hôm làm xong hết phần được giao (mục 4.4) thì không tính. Mục của ngày kế tiếp có
+  `reasonParams.stalledDay` = ngày đang dở:
 
 ```json
 { "type": "ROADMAP_MODULE", "target": { "roadmapVersion": 1, "moduleKey": "VOCABULARY:12", "week": 1, "day": 4 },
@@ -165,6 +171,18 @@ Câu hỏi: hiện `word` (kèm `ipa`, nút phát `audioUrl`), chọn nghĩa ti�
 
   Gợi ý hiển thị: "Ngày 3 còn bài khó, học tiếp sang Ngày 4".
 - `reasonParams` của mục lộ trình luôn có `week`, `day` (không bị thay bằng `KEEP_STREAK` nữa).
+- `navigation.destination`: mở thẳng bài còn thiếu đầu tiên, giống mục Luyện tập ngữ pháp. Cùng dạng `navigation` của
+  các loại mục khác nên dùng lại được ánh xạ route sẵn có (`navigation.route` của mục vẫn là `ROADMAP_MODULE`):
+
+| `moduleType` | `destination` | Mở |
+|---|---|---|
+| `VOCABULARY` | `{"route": "VOCABULARY_TOPIC", "topicId": 12, "vocabularyIds": [104, 105]}` | Chủ đề, học các từ còn thiếu |
+| `IPA_PRONUNCIATION` | `{"route": "IPA_PHONEME", "phonemeId": 21, "phonemeIds": [21, 22]}` | Chi tiết âm 21, xong thì sang 22 |
+| `SPEAKING` | `{"route": "SPEAKING_SESSION", "scenarioId": 30}` | Kịch bản |
+| `READING` / `LISTENING` / `GRAMMAR` | `{"route": "SKILL_EXERCISE", "exerciseId": 77, "skill": "GRAMMAR"}` | Làm bài |
+
+  `exerciseId` (cả `navigation.exerciseId`) là bản đang xuất bản: bài sửa sau khi sinh lộ trình mở bản mới, không còn
+  lỗi bài đã lưu trữ. Không có `destination` (học phần từ vựng không có chủ đề) thì mở màn học phần như cũ.
 
 ### 4.2 Mục mới `ROADMAP_CHECKPOINT`
 Có khi `pendingCheckpointWeek != null`:
@@ -193,6 +211,21 @@ Học viên có kỹ năng nói yếu (mastery < 60) hoặc chọn Nói làm k�
 lộ trình**, chưa từng hoàn thành, đúng trình độ. `reasonCode` = `WEAK_SKILL` hoặc `GOAL_FOCUS`, `reasonParams = {"skill": "SPEAKING"}`,
 `navigation = {"route": "SPEAKING_SESSION", "scenarioId": …}` như trước 05/12.
 
+### 4.4 Giới hạn theo số phút đã chọn ở onboarding
+Không đổi request/response. App gọi `GET /recommendations/today` không kèm `budgetMinutes` thì số phút là
+`dailyStudyMinutes` học viên chọn ở khảo sát onboarding (5–120).
+
+- Mỗi mục `ROADMAP_MODULE` là một học phần của ngày (không chia nhỏ). Kế hoạch đầu tiên trong ngày chỉ lấy các mục vừa
+  số phút còn lại sau bài tập P0/P1 và chỗ dành cho "Ôn từ đến hạn" (`VOCABULARY_REVIEW`, lý do `SRS_DUE`).
+- Luôn có ít nhất 1 mục lộ trình của ngày hiện tại (thêm 1 mục của ngày kế tiếp khi kẹt), kể cả khi riêng mục đó đã vượt
+  số phút. Vì vậy tổng `estimatedMinutes` có thể lớn hơn số phút đã chọn.
+- Các mục lộ trình đã giao trong ngày được giữ đến hết ngày; làm xong thì hôm đó **không** thêm mục lộ trình nào nữa.
+  Hôm sau giao tiếp phần còn lại của cùng ngày học (cùng `target.day`).
+- Ví dụ chọn 5 phút, ngày 1 có 12 từ (6 phút) và 2 âm (3 phút): hôm nay chỉ có mục từ vựng, mai có mục âm của ngày 1.
+
+Gợi ý hiển thị: khi mọi mục `COMPLETED` mà ngày học chưa xong (`GET /onboarding/roadmap/progress` → `currentDay` vẫn là
+ngày đó), hiện "Bạn đã học xong phần hôm nay, mai học tiếp Ngày {day}". Muốn học thêm thì mở màn Lộ trình.
+
 ## 5. Thông báo nhắc bài của ngày
 
 Mỗi ngày, học viên có lộ trình mà chưa học gì trong hôm đó nhận một thông báo trong giờ của `reminderTime` đã gửi lúc
@@ -213,5 +246,6 @@ onboarding qua `POST /onboarding/settings` (không gửi thì 19:00):
 - [ ] Màn làm bài: gọi mục 2, hiện từ + 4 nghĩa, nộp ở mục 3, hiện kết quả từng câu; trượt thì cho làm lại.
 - [ ] Chặng khoá với `CHECKPOINT_REQUIRED`: thông báo "Qua bài kiểm tra chặng {prerequisiteWeek} để mở".
 - [ ] Today Plan: thêm loại `ROADMAP_CHECKPOINT` (route `ROADMAP_CHECKPOINT` → mục 2).
-- [ ] Mục `ROADMAP_MODULE`: mở bài theo `navigation.remainingContentItemIds`; có `reasonParams.stalledDay` thì hiện câu giải thích.
+- [ ] Mục `ROADMAP_MODULE`: mở thẳng `navigation.destination` (ánh xạ `destination.route` như các mục khác); có `reasonParams.stalledDay` thì hiện câu giải thích.
+- [ ] Today Plan xong mà ngày học chưa xong: hiện "mai học tiếp Ngày {day}" (mục 4.4), không coi là xong ngày học.
 - [ ] Gửi `reminderTime` ở bước cài đặt onboarding (đã có field); hiện backend chưa cho đổi giờ nhắc sau onboarding.

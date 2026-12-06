@@ -271,7 +271,7 @@ overall      = Σ(mastery × confidence) / Σ(confidence)   trên các kỹ năn
 | Nguồn | Điều kiện | `type` · `target` | `reasonCode` | Phút ước tính |
 |---|---|---|---|---|
 | Từ đến hạn ôn | Có từ `next_review_at ≤ now` | `VOCABULARY_REVIEW` · `{mode: DUE}` | `SRS_DUE` `{dueCount}` | `min(due, 20) × 10 s` |
-| Bài của ngày lộ trình | Mỗi module có bài chưa xong ở ngày hiện tại của chặng hiện tại; luôn vào kế hoạch, kể cả vượt `budgetMinutes`; ngày đã giao hôm nay thì không thêm ngày kế tiếp; ngày học dở ở ≥ 2 ngày lịch trước thì giao thêm ngày sau (`reasonParams.stalledDay`) ([chi tiết](roadmap_daily_schedule.md)) | `ROADMAP_MODULE` · `{roadmapVersion, moduleKey, week, day}` | `ROADMAP_NEXT` `{week, day}` | `adaptive.roadmap.minutes.*`: từ 0,5 · âm 1,5 · nói 8 · đọc/nghe 10 · ngữ pháp 7 |
+| Bài của ngày lộ trình | Mỗi module có bài chưa xong ở ngày hiện tại của chặng hiện tại; lấy các module vừa `budgetMinutes` (ít nhất một, phần còn lại để hôm sau); module đã giao hôm nay giữ đến hết ngày và không thêm module khác; ngày đã luyện mà chưa xong phần được giao ở ≥ 2 ngày lịch trước thì giao thêm ngày sau (`reasonParams.stalledDay`) ([chi tiết](roadmap_daily_schedule.md)) | `ROADMAP_MODULE` · `{roadmapVersion, moduleKey, week, day}` | `ROADMAP_NEXT` `{week, day}` | `adaptive.roadmap.minutes.*`: từ 0,5 · âm 1,5 · nói 8 · đọc/nghe 10 · ngữ pháp 7 |
 | Kiểm tra cuối chặng | Chặng đã học xong mọi bài, chưa đạt bài kiểm tra (`pendingCheckpointWeek`); thay cho bài của ngày | `ROADMAP_CHECKPOINT` · `{roadmapVersion, week}` | `ROADMAP_NEXT` `{week}` | 5 |
 | Luyện nói ngoài lộ trình | Mastery nói < 60 hoặc học viên chọn mục tiêu nói; kịch bản hệ thống cùng trình độ, chưa hoàn thành, không thuộc lộ trình | `SPEAKING` · `{scenarioId}` | `WEAK_SKILL` / `GOAL_FOCUS` `{skill}` | 8 |
 | Âm yếu | Âm đã luyện, điểm TB < 60 (tối đa 3 âm yếu nhất) | `PRONUNCIATION` · `{phonemeId}` | `WEAK_PHONEME` `{phonemeId, avgScore}` | 3 |
@@ -298,9 +298,9 @@ w1..w5 mặc định = 0.35, 0.25, 0.20, 0.10, 0.10
 ### 6.3 Lọc, đa dạng hoá, ghép theo ngân sách
 
 1. **Lọc cứng:** bỏ ứng viên không có nội dung; bỏ module roadmap đã `COMPLETED`; bỏ bài tập đã nộp; bỏ đối tượng đã làm trong 2 giờ gần nhất (trừ `SRS_DUE`).
-2. **Ưu tiên cứng cho bài tập:** **P0** bài tập quá hạn chưa nộp, rồi **P1** bài tập hạn < 24 giờ (trong mỗi mức, hạn sớm hơn đứng trước). Hai mức này, rồi bài của ngày lộ trình, luôn được đưa vào kế hoạch, kể cả khi làm vượt `budgetMinutes`. Bài tập hạn xa hơn đi qua chấm điểm như mọi ứng viên khác.
+2. **Ưu tiên cứng cho bài tập:** **P0** bài tập quá hạn chưa nộp, rồi **P1** bài tập hạn < 24 giờ (trong mỗi mức, hạn sớm hơn đứng trước). Hai mức này luôn được đưa vào kế hoạch, kể cả khi làm vượt `budgetMinutes`. Tiếp theo là phần bài của ngày lộ trình vừa số phút còn lại (ít nhất một module, có thể vượt) rồi mục ôn từ đến hạn nếu vừa ([chi tiết](roadmap_daily_schedule.md) mục 6). Bài tập hạn xa hơn đi qua chấm điểm như mọi ứng viên khác.
 3. **Đa dạng:** mỗi `type` tối đa 1 mục (riêng `PRONUNCIATION` và `ASSIGNMENT` tối đa 2); mỗi kỹ năng tối đa 2 mục; nếu có thể thì kế hoạch có ít nhất 2 kỹ năng khác nhau.
-4. **Ngân sách:** sau các mục P0/P1, duyệt ứng viên theo điểm giảm dần và chỉ thêm mục nếu tổng phút vẫn ≤ `budgetMinutes`. Kết quả: `estimatedMinutes ≤ budgetMinutes`, chỉ vượt khi có bài tập P0/P1. Không có mục nào vừa ngân sách thì trả danh sách rỗng.
+4. **Ngân sách:** sau các mục P0/P1, duyệt ứng viên theo điểm giảm dần và chỉ thêm mục nếu tổng phút vẫn ≤ `budgetMinutes`. Kết quả: `estimatedMinutes ≤ budgetMinutes`, chỉ vượt khi có bài tập P0/P1 hoặc khi module lộ trình bắt buộc đầu tiên đã dài hơn số phút còn lại. Không có mục nào vừa ngân sách thì trả danh sách rỗng.
 5. **Giữ streak:** nếu hôm nay chưa học và `current_streak ≥ 3`, mục ít phút nhất được đổi `reasonCode` thành `KEEP_STREAK` `{streak}`.
 6. `budgetMinutes` mặc định = `dailyStudyMinutes` của goal survey, không có thì 15 (câu hỏi O4 trong Phạm vi); giới hạn 5–120.
 
@@ -403,7 +403,7 @@ Tất cả: `@PreAuthorize("hasRole('STUDENT')")`, học viên lấy từ token,
 
 - `type` và cấu trúc `target` theo bảng 6.1; `title` chỉ có khi hoạt động có tên nội dung thật (bài tập, chủ đề, kịch bản).
 - `reasonCode`: `SRS_DUE`, `ROADMAP_NEXT`, `WEAK_PHONEME`, `WEAK_SKILL`, `GOAL_FOCUS`, `ASSIGNMENT_OVERDUE`, `ASSIGNMENT_DUE`, `COURSE_SYLLABUS`, `KEEP_STREAK`.
-- `priority`: `P0` / `P1` cho bài tập quá hạn / hạn < 24 giờ, `null` với mục xếp theo điểm. `estimatedMinutes` tổng chỉ vượt `budgetMinutes` khi có mục P0/P1 hoặc bài của ngày lộ trình.
+- `priority`: `P0` / `P1` cho bài tập quá hạn / hạn < 24 giờ, `null` với mục xếp theo điểm. `estimatedMinutes` tổng chỉ vượt `budgetMinutes` khi có mục P0/P1, hoặc khi module lộ trình bắt buộc (ít nhất một mỗi ngày) dài hơn số phút còn lại.
 - `rulesVersion`: phiên bản bộ trọng số và luật đề xuất đang dùng (mục 9), để debug và so sánh khi đổi trọng số. Mobile tự dịch; có thể thêm `reason` (tiếng Việt) làm fallback.
 
 ### 8.2 `GET /api/v1/learner/profile` (MVP)

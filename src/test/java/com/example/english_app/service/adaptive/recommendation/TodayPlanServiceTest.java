@@ -65,6 +65,7 @@ class TodayPlanServiceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TodayPlanService service;
     private TodayPlanCandidate candidate;
+    private List<TodayPlanCandidate> candidates;
 
     @BeforeEach
     void setUp() {
@@ -84,7 +85,7 @@ class TodayPlanServiceTest {
                 objectMapper.createObjectNode().put("phonemeId", 7),
                 new RecommendationFeatures(0.55, 1, null, null, true, false, null),
                 null);
-        TodayPlanCandidateSource source = context -> List.of(candidate);
+        TodayPlanCandidateSource source = context -> candidates != null ? candidates : List.of(candidate);
         service = new TodayPlanService(
                 userRepository,
                 onboardingRepository,
@@ -244,12 +245,39 @@ class TodayPlanServiceTest {
     @Test
     void otherLessonsOfTheStartedDayStayInThePlan() {
         candidate = roadmapCandidate("IPA:IPA_VOWELS_BASIC", 3);
-        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.COMPLETED));
+        TodayPlanItem phonemes = roadmapItem("IPA:IPA_VOWELS_BASIC", 3, TodayPlanItemStatus.TODO);
+        phonemes.setRecommendationId("roadmap-phonemes");
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.COMPLETED), phonemes);
 
         var response = service.getTodayPlan(1L, null);
 
         assertThat(response.getActivities()).hasSize(2);
         assertThat(response.isCompleted()).isFalse();
+    }
+
+    @Test
+    void aLessonOfTheDayLeftOutOfThisMorningsShareWaitsForTomorrow() {
+        candidate = roadmapCandidate("IPA:IPA_VOWELS_BASIC", 3);
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.COMPLETED));
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities()).singleElement()
+                .satisfies(activity -> assertThat(activity.getRecommendationId()).isEqualTo("roadmap-today"));
+    }
+
+    @Test
+    void theFirstPlanOfTheDayGivesTheLessonsThatFitTheMinutesChosenAtOnboarding() {
+        candidates = List.of(roadmapCandidate("VOCABULARY:5", 3), roadmapCandidate("SPEAKING:5", 3),
+                roadmapCandidate("IPA:IPA_VOWELS_BASIC", 3));
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 2, TodayPlanItemStatus.REMOVED));
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities())
+                .filteredOn(activity -> activity.getStatus() != TodayPlanItemStatus.REMOVED)
+                .extracting(activity -> activity.getTarget().path("moduleKey").asText())
+                .containsExactly("VOCABULARY:5");
     }
 
     @Test
@@ -308,7 +336,7 @@ class TodayPlanServiceTest {
                 });
     }
 
-    private void stubExistingPlanWith(TodayPlanItem item) {
+    private void stubExistingPlanWith(TodayPlanItem... items) {
         User user = User.builder().id(1L).build();
         StudentOnboarding onboarding = StudentOnboarding.builder().student(user).roadmapJson("{}").build();
         LearnerProfile profile = LearnerProfile.builder().studentId(1L).profileVersion(1L).build();
@@ -327,7 +355,7 @@ class TodayPlanServiceTest {
         when(roadmapProgressService.compute(onboarding)).thenReturn(
                 new RoadmapProgressService.RoadmapProgressResult(new RoadmapResponse(), progress));
         when(planRepository.findForUpdate(any(), any(), any())).thenReturn(Optional.of(existing));
-        when(itemRepository.findByPlanIdOrderByPositionAsc(99L)).thenReturn(new ArrayList<>(List.of(item)));
+        when(itemRepository.findByPlanIdOrderByPositionAsc(99L)).thenReturn(new ArrayList<>(List.of(items)));
         when(statRepository.findByStudentId(1L)).thenReturn(Optional.empty());
         when(dailyActivityRepository.findByStudentIdAndActivityDate(any(), any())).thenReturn(Optional.empty());
         when(completionService.hasLearningActivitySince(any(), any())).thenReturn(false);

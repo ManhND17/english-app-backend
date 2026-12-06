@@ -11,6 +11,8 @@ import com.example.english_app.entity.enums.LearningGoal;
 import com.example.english_app.entity.enums.TodayPlanItemType;
 import com.example.english_app.service.adaptive.roadmap.RoadmapDayStatusService;
 import com.example.english_app.service.onboarding.GoalSurveyParser;
+import com.example.english_app.service.practice.SkillExerciseService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -28,8 +30,9 @@ class RoadmapCandidateSourceTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 5, 9, 0);
 
     private final RoadmapDayStatusService dayStatusService = mock(RoadmapDayStatusService.class);
-    private final RoadmapCandidateSource source =
-            new RoadmapCandidateSource(new ObjectMapper(), new AdaptiveRoadmapProperties(), dayStatusService);
+    private final SkillExerciseService skillExerciseService = mock(SkillExerciseService.class);
+    private final RoadmapCandidateSource source = new RoadmapCandidateSource(new ObjectMapper(),
+            new AdaptiveRoadmapProperties(), dayStatusService, skillExerciseService);
 
     @Test
     void givesOneItemPerModuleWithExactlyTheContentOfTheCurrentDay() {
@@ -53,6 +56,7 @@ class RoadmapCandidateSourceTest {
         assertThat(words.reasonParams().get("day").asInt()).isEqualTo(3);
         assertThat(words.sourceSnapshot().get("moduleType").asText()).isEqualTo("VOCABULARY");
         assertThat(words.sourceSnapshot().get("contentItemIds")).hasSize(4);
+        assertThat(words.sourceSnapshot().get("dayLessonsLeft").asInt()).isEqualTo(2);
         assertThat(words.navigation().get("dayNumber").asInt()).isEqualTo(3);
         assertThat(candidates.get(1).navigation().get("contentItemIds")).extracting(node -> node.asLong())
                 .containsExactly(20L, 21L);
@@ -88,6 +92,44 @@ class RoadmapCandidateSourceTest {
         assertThat(item.estimatedMinutes()).isEqualTo(3);
         assertThat(item.totalUnits()).isEqualTo(3);
         assertThat(item.sourceSnapshot().get("unitsDoneBefore").asInt()).isEqualTo(1);
+        assertThat(item.navigation().get("destination").get("route").asText()).isEqualTo("IPA_PHONEME");
+        assertThat(item.navigation().get("destination").get("phonemeId").asLong()).isEqualTo(4L);
+        assertThat(item.navigation().get("destination").get("phonemeIds")).extracting(node -> node.asLong())
+                .containsExactly(4L, 5L);
+    }
+
+    @Test
+    void wordsAndScenariosOpenTheirOwnScreens() {
+        RoadmapModuleDay words = day(3, List.of(3L, 4L, 5L), 1);
+        words.setRemainingContentItemIds(List.of(4L, 5L));
+        RoadmapModule vocabulary = module("VOCABULARY", false, words);
+        RoadmapModule speaking = module("SPEAKING", false, day(3, List.of(30L, 31L), 0));
+
+        List<TodayPlanCandidate> candidates = source.collect(context(3, vocabulary, speaking));
+
+        JsonNode wordsScreen = candidates.getFirst().navigation().get("destination");
+        assertThat(wordsScreen.get("route").asText()).isEqualTo("VOCABULARY_TOPIC");
+        assertThat(wordsScreen.get("topicId").asInt()).isEqualTo(5);
+        assertThat(wordsScreen.get("vocabularyIds")).extracting(JsonNode::asLong).containsExactly(4L, 5L);
+        JsonNode scenarioScreen = candidates.get(1).navigation().get("destination");
+        assertThat(scenarioScreen.get("route").asText()).isEqualTo("SPEAKING_SESSION");
+        assertThat(scenarioScreen.get("scenarioId").asLong()).isEqualTo(30L);
+    }
+
+    @Test
+    void aRevisedExerciseOpensItsPublishedVersion() {
+        when(skillExerciseService.currentPublishedId(50L)).thenReturn(Optional.of(77L));
+        RoadmapModule grammar = module("GRAMMAR", false, day(3, List.of(50L), 0));
+
+        TodayPlanCandidate item = source.collect(context(3, grammar)).getFirst();
+
+        assertThat(item.navigation().get("exerciseId").asLong()).isEqualTo(77L);
+        JsonNode exerciseScreen = item.navigation().get("destination");
+        assertThat(exerciseScreen.get("route").asText()).isEqualTo("SKILL_EXERCISE");
+        assertThat(exerciseScreen.get("exerciseId").asLong()).isEqualTo(77L);
+        assertThat(exerciseScreen.get("skill").asText()).isEqualTo("GRAMMAR");
+        assertThat(item.sourceSnapshot().get("contentItemIds")).extracting(node -> node.asLong())
+                .containsExactly(50L);
     }
 
     @Test
@@ -114,6 +156,8 @@ class RoadmapCandidateSourceTest {
         assertThat(candidates).extracting(candidate -> candidate.target().get("day").asInt())
                 .containsExactly(3, 5);
         assertThat(candidates.get(1).reasonParams().get("stalledDay").asInt()).isEqualTo(3);
+        assertThat(candidates).extracting(candidate -> candidate.sourceSnapshot().get("dayLessonsLeft").asInt())
+                .containsExactly(1, 1);
     }
 
     @Test

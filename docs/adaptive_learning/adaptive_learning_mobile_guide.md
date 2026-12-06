@@ -116,7 +116,7 @@ GET /api/v1/recommendations/today?budgetMinutes=20
 - `ROADMAP_CHECKPOINT` là **bài kiểm tra cuối chặng**: xuất hiện khi học xong mọi bài của chặng mà chưa đạt kiểm tra,
   thay cho bài của ngày. Mở màn kiểm tra của chặng `navigation.weekNumber` (mục 7.1). Xong khi đạt ≥ 70%.
 - `priority`: `P0` = bài tập **quá hạn**, `P1` = bài tập **hết hạn trong 24 giờ**, `null` = hoạt động thường. Nên làm
-  nổi bật P0/P1. Chỉ P0/P1 và bài của ngày lộ trình được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`.
+  nổi bật P0/P1. Chỉ P0/P1 và mục lộ trình bắt buộc (ít nhất một mỗi ngày, dù dài hơn số phút còn lại) được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`; các mục lộ trình khác của ngày chỉ vào khi vừa số phút, phần còn lại để hôm sau.
 - Trạng thái đặc biệt:
 
   | Điều kiện | Hiển thị |
@@ -132,12 +132,24 @@ Mở màn hình theo `navigation.route`; tham số lấy trong `navigation`:
 | `type` | `navigation.route` | Tham số |
 |---|---|---|
 | `VOCABULARY_REVIEW` | `VOCABULARY_REVIEW` | `mode` (`DUE`) |
-| `ROADMAP_MODULE` | `ROADMAP_MODULE` | `moduleKey`, `moduleType`, `topicId` (nếu có), `dayNumber`, `contentItemIds` (từ/âm/kịch bản/bài của ngày), `remainingContentItemIds` (phần còn thiếu, cùng thứ tự), `exerciseId` (Đọc/Nghe/Ngữ pháp) |
+| `ROADMAP_MODULE` | `ROADMAP_MODULE` | `moduleKey`, `moduleType`, `topicId` (nếu có), `dayNumber`, `contentItemIds` (từ/âm/kịch bản/bài của ngày), `remainingContentItemIds` (phần còn thiếu, cùng thứ tự), `exerciseId` (Đọc/Nghe/Ngữ pháp, bản đang xuất bản), `destination` (màn của bài còn thiếu đầu tiên, xem dưới) |
 | `ROADMAP_CHECKPOINT` | `ROADMAP_CHECKPOINT` | `weekNumber` |
 | `PRONUNCIATION` | `IPA_PHONEME` | `phonemeId` |
 | `SPEAKING` | `SPEAKING_SESSION` | `scenarioId` |
 | `ASSIGNMENT` | `ASSIGNMENT` | `courseId`, `assignmentId` |
 | `VOCABULARY_TOPIC` | `VOCABULARY_TOPIC` | `topicId` |
+
+`ROADMAP_MODULE` có `navigation.destination` cùng dạng với navigation của các loại trên, để mở thẳng bài như mục Luyện
+tập (`SKILL_EXERCISE`): ánh xạ `destination.route` theo bảng này.
+
+| `moduleType` | `destination` |
+|---|---|
+| `VOCABULARY` | `{"route": "VOCABULARY_TOPIC", "topicId", "vocabularyIds"}` — `vocabularyIds` = từ còn thiếu của ngày |
+| `IPA_PRONUNCIATION` | `{"route": "IPA_PHONEME", "phonemeId", "phonemeIds"}` — `phonemeId` = âm còn thiếu đầu tiên |
+| `SPEAKING` | `{"route": "SPEAKING_SESSION", "scenarioId"}` |
+| `READING` / `LISTENING` / `GRAMMAR` | `{"route": "SKILL_EXERCISE", "exerciseId", "skill"}` |
+
+Thiếu `destination` (học phần từ vựng không có chủ đề) thì mở màn học phần như trước.
 | `SKILL_EXERCISE` | `SKILL_EXERCISE` | `exerciseId`, `skill` ([chi tiết](../skill_practice/skill_practice_mobile_guide.md)) |
 
 Gặp `route` chưa biết (bản app cũ, backend thêm loại mới) → ẩn nút mở hoặc hiển thị "Cập nhật ứng dụng", không crash.
