@@ -108,11 +108,15 @@ GET /api/v1/recommendations/today?budgetMinutes=20
 - Hiển thị `activities` **đúng thứ tự trả về**, không tự sắp xếp lại.
 - Dùng `recommendationId` làm key của item trong list (ổn định trong ngày).
 - `status`: `TODO` (chưa làm) · `IN_PROGRESS` (đang làm, xem `completedUnits/totalUnits`) · `COMPLETED`.
-- `ROADMAP_MODULE` là **phần hôm nay** của học phần lộ trình, không phải cả học phần: `totalUnits` = số từ/âm/kịch bản/bài
-  giao hôm nay, `completedUnits` = số đã làm từ lúc tạo mục. Học vượt vẫn được tính cho lộ trình, nhưng mục dừng ở
-  `totalUnits`. Mỗi ngày có tối đa một mục `ROADMAP_MODULE`; xong rồi thì học tiếp ở màn Lộ trình.
+- `ROADMAP_MODULE` là **bài của ngày hiện tại trong chặng** (mục 7.1), mỗi học phần có bài hôm đó một mục:
+  `totalUnits` = số từ/âm/kịch bản/bài của ngày, `completedUnits` = số trong đó đã làm (tính cả khi làm ở màn Lộ trình).
+  Ngày chưa xong thì hôm sau vẫn là ngày đó, chỉ còn bài thiếu (`navigation.remainingContentItemIds`). Xong ngày thì
+  trong hôm đó không thêm ngày kế tiếp; muốn học trước thì vào màn Lộ trình. Ngày đã học dở ở 2 ngày lịch trước mà
+  chưa xong thì kế hoạch có thêm bài của ngày sau, các mục đó có `reasonParams.stalledDay` (ngày đang dở).
+- `ROADMAP_CHECKPOINT` là **bài kiểm tra cuối chặng**: xuất hiện khi học xong mọi bài của chặng mà chưa đạt kiểm tra,
+  thay cho bài của ngày. Mở màn kiểm tra của chặng `navigation.weekNumber` (mục 7.1). Xong khi đạt ≥ 70%.
 - `priority`: `P0` = bài tập **quá hạn**, `P1` = bài tập **hết hạn trong 24 giờ**, `null` = hoạt động thường. Nên làm
-  nổi bật P0/P1. Chỉ P0/P1 được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`.
+  nổi bật P0/P1. Chỉ P0/P1 và bài của ngày lộ trình được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`.
 - Trạng thái đặc biệt:
 
   | Điều kiện | Hiển thị |
@@ -128,7 +132,8 @@ Mở màn hình theo `navigation.route`; tham số lấy trong `navigation`:
 | `type` | `navigation.route` | Tham số |
 |---|---|---|
 | `VOCABULARY_REVIEW` | `VOCABULARY_REVIEW` | `mode` (`DUE`) |
-| `ROADMAP_MODULE` | `ROADMAP_MODULE` | `moduleKey`, `moduleType`, `topicId` (nếu có) |
+| `ROADMAP_MODULE` | `ROADMAP_MODULE` | `moduleKey`, `moduleType`, `topicId` (nếu có), `dayNumber`, `contentItemIds` (từ/âm/kịch bản/bài của ngày), `remainingContentItemIds` (phần còn thiếu, cùng thứ tự), `exerciseId` (Đọc/Nghe/Ngữ pháp) |
+| `ROADMAP_CHECKPOINT` | `ROADMAP_CHECKPOINT` | `weekNumber` |
 | `PRONUNCIATION` | `IPA_PHONEME` | `phonemeId` |
 | `SPEAKING` | `SPEAKING_SESSION` | `scenarioId` |
 | `ASSIGNMENT` | `ASSIGNMENT` | `courseId`, `assignmentId` |
@@ -144,7 +149,7 @@ Mobile tự dịch theo mã; có thể chèn `reasonParams`. Gợi ý câu tiế
 | `reasonCode` | `reasonParams` | Câu gợi ý |
 |---|---|---|
 | `SRS_DUE` | `dueCount` | "Có {dueCount} từ đến hạn ôn" |
-| `ROADMAP_NEXT` | `week`, `dailyUnits` | "Bài tiếp theo của lộ trình tuần {week}"; có thể thêm "Hôm nay: {dailyUnits} từ/âm/bài" |
+| `ROADMAP_NEXT` | `week`, `day`, `stalledDay` (khi giao thêm ngày sau) | "Chặng {week} · Ngày {day}"; có `stalledDay` → "Học tiếp ngày {day} trong lúc hoàn thành ngày {stalledDay}"; mục `ROADMAP_CHECKPOINT` chỉ có `week` → "Kiểm tra cuối chặng {week}" |
 | `WEAK_PHONEME` | `phonemeId`, `avgScore` | "Âm này bạn đang đạt {avgScore} điểm" |
 | `WEAK_SKILL` | `skill` | "Kỹ năng cần luyện thêm" |
 | `GOAL_FOCUS` | `skill` | "Đúng mục tiêu bạn đã chọn" |
@@ -422,9 +427,32 @@ GET /api/v1/learner/milestones
 GET /api/v1/onboarding/roadmap/progress
 ```
 
-Không đổi so với trước: `roadmapVersion`, `currentWeek`, `currentModuleKey`, `completedWeeks/totalWeeks`,
-`completedModules/totalModules`, `percentCompleted`, `milestones` (tuần → module, có `status`, `isAccessible`,
-`unlockCondition`). Tuần N chỉ mở khi tuần N−1 xong.
+Các field cũ giữ nguyên: `roadmapVersion`, `currentWeek`, `currentModuleKey`, `completedWeeks/totalWeeks`,
+`completedModules/totalModules`, `percentCompleted`, `milestones` (chặng → module, có `status`, `isAccessible`,
+`unlockCondition`). Chặng N chỉ mở khi chặng N−1 xong và đã đạt bài kiểm tra cuối chặng N−1 (nếu chặng đó có).
+
+**Lịch ngày trong chặng** ([chi tiết](roadmap_daily_schedule.md)): mỗi chặng chia thành 7 ngày học.
+
+| Field | Ở đâu | Ý nghĩa |
+|---|---|---|
+| `currentDay` | gốc, `milestones[]` | Ngày đang học của chặng hiện tại: ngày nhỏ nhất còn bài chưa xong. `null` khi chặng đã xong hoặc chưa mở |
+| `days[]` | `milestones[]` | Tổng theo ngày: `dayNumber`, `totalCount`, `doneCount`, `isCompleted`. Ngày không có bài thì không có phần tử |
+| `days[]` | `milestones[].modules[]` | Bài của học phần theo ngày: `dayNumber`, `contentItemIds` (id từ / âm / kịch bản / bài tập), `remainingContentItemIds` (phần chưa xong), `doneCount`, `isCompleted` |
+
+`currentModuleKey` trỏ vào học phần đầu tiên còn bài của `currentDay`. Ngày là ngày học, không phải ngày lịch:
+hôm nay chưa xong ngày 3 thì mai vẫn là ngày 3. Từ tính là xong khi đã trả lời đúng ít nhất một lần, âm khi có lần luyện
+đạt ≥ 60 điểm.
+
+**Kiểm tra cuối chặng** ([changelog](../mobile/changelog/mobile_changes_2026-12-06_roadmap_checkpoint.md)):
+
+| Field | Ở đâu | Ý nghĩa |
+|---|---|---|
+| `checkpoint` | `milestones[]` | `state` (`LOCKED` chưa học xong · `AVAILABLE` làm được · `PASSED`), `questionCount`, `passPercent`, `attempts`, `bestScorePercent`. `null` = chặng không có kiểm tra (chặng cuối, ít từ) |
+| `pendingCheckpointWeek` | gốc | Chặng đã học xong, đang chờ kiểm tra; `currentWeek` trỏ vào chặng này. Chặng sau có `unlockCondition.reasonCode = CHECKPOINT_REQUIRED` |
+
+Làm bài: `POST /api/v1/onboarding/roadmap/stages/{weekNumber}/checkpoint` (bắt đầu hoặc tiếp tục lần chưa nộp) →
+`POST /api/v1/onboarding/roadmap/checkpoints/{checkpointId}/submit` với `{"answers": [chỉ số 0–3 hoặc null, ...]}`.
+Kết quả có `isPassed`, `scorePercent`, đáp án đúng từng câu. Không đạt thì gọi lại bước bắt đầu để có đề mới.
 
 ### 7.2. Lịch sử roadmap (mới)
 

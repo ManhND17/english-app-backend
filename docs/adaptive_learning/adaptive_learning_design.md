@@ -81,13 +81,13 @@ Thêm vào `RoadmapModule` (chỉ thêm trường, JSON cũ vẫn đọc đượ
 
 | Loại | Một mục "đã làm" khi | Truy vấn đếm |
 |---|---|---|
-| `VOCABULARY` | Có dòng `student_vocabulary_progress` với `last_practiced_at` khác null | Đếm `vocabulary_id ∈ contentItemIds` |
+| `VOCABULARY` | Có dòng `student_vocabulary_progress` với `correct_count ≥ adaptive.roadmap.min-correct-answers` (1) | Đếm `vocabulary_id ∈ contentItemIds` |
 | `SPEAKING` | Có `speaking_sessions` trạng thái `COMPLETED` | Đếm `scenario_id ∈ contentItemIds` (distinct) |
-| `IPA_PRONUNCIATION` (mỗi nhóm âm) | Có `pronunciation_practice_logs` của từ ví dụ thuộc âm | Đếm distinct `phoneme_id ∈ contentItemIds` qua `ipa_example_words` |
+| `IPA_PRONUNCIATION` (mỗi nhóm âm) | Có `pronunciation_practice_logs` của từ ví dụ thuộc âm với `overall_score ≥ adaptive.roadmap.min-pronunciation-score` (60) | Đếm distinct `phoneme_id ∈ contentItemIds` qua `ipa_example_words` |
 
 - `progressPercent = done_count × 100 / total_count`; `status = COMPLETED` khi `done_count = total_count`, `IN_PROGRESS` khi `0 < done_count`, còn lại `NOT_STARTED`.
 - "Đã làm" chỉ tăng, nên `COMPLETED` không quay lại.
-- **Tuần** hoàn thành khi mọi module trong tuần `COMPLETED`. Tuần đầu luôn mở; tuần sau chỉ mở khi tuần trước hoàn thành. Mọi module trong tuần hiện tại đều có thể truy cập; Today Plan chọn module nên học trước và mỗi ngày chỉ giao một phần của module đó (mục 6.1, [chi tiết](today_plan_daily_roadmap_quota.md)).
+- **Tuần** hoàn thành khi mọi module trong tuần `COMPLETED`. Tuần đầu luôn mở; tuần sau chỉ mở khi tuần trước hoàn thành **và** đã đạt bài kiểm tra cuối chặng (≥ 70%, làm lại không giới hạn; không áp dụng cho chặng cuối và chặng dưới 4 từ), nếu chưa thì `unlockCondition.reasonCode = CHECKPOINT_REQUIRED`. Mọi module trong tuần hiện tại đều có thể truy cập. Nội dung mỗi tuần (chặng) được chia sẵn thành 7 ngày học cân theo phút; Today Plan giao bài của ngày hiện tại (mục 6.1, [chi tiết](roadmap_daily_schedule.md)).
 - Tiến độ tổng và tiến độ tuần tính theo `sum(done_count) / sum(total_count)`, không chia đều trọng số cho các module có kích thước khác nhau.
 - Module có `total_count = 0` là dữ liệu roadmap không hợp lệ. Roadmap mới có module rỗng không được chuyển sang `READY`.
 
@@ -271,9 +271,10 @@ overall      = Σ(mastery × confidence) / Σ(confidence)   trên các kỹ năn
 | Nguồn | Điều kiện | `type` · `target` | `reasonCode` | Phút ước tính |
 |---|---|---|---|---|
 | Từ đến hạn ôn | Có từ `next_review_at ≤ now` | `VOCABULARY_REVIEW` · `{mode: DUE}` | `SRS_DUE` `{dueCount}` | `min(due, 20) × 10 s` |
-| Phần hôm nay của module roadmap | Module gợi ý của tuần hiện tại chưa xong, và hôm nay chưa có mục `ROADMAP_MODULE` đang làm/đã xong. `totalUnits = min(hạn mức ngày, phần còn lại)`: 10 từ · 4 âm · 1 kịch bản · 1 bài; tiến độ tính từ `baselineDone` lúc tạo mục ([chi tiết](today_plan_daily_roadmap_quota.md)) | `ROADMAP_MODULE` · `{roadmapVersion, moduleKey}` | `ROADMAP_NEXT` `{week, dailyUnits}` | Từ vựng 0,5/từ · Phát âm 1,5/âm · Nói 8 · Đọc/Nghe 10 · Ngữ pháp 7 |
+| Bài của ngày lộ trình | Mỗi module có bài chưa xong ở ngày hiện tại của chặng hiện tại; luôn vào kế hoạch, kể cả vượt `budgetMinutes`; ngày đã giao hôm nay thì không thêm ngày kế tiếp; ngày học dở ở ≥ 2 ngày lịch trước thì giao thêm ngày sau (`reasonParams.stalledDay`) ([chi tiết](roadmap_daily_schedule.md)) | `ROADMAP_MODULE` · `{roadmapVersion, moduleKey, week, day}` | `ROADMAP_NEXT` `{week, day}` | `adaptive.roadmap.minutes.*`: từ 0,5 · âm 1,5 · nói 8 · đọc/nghe 10 · ngữ pháp 7 |
+| Kiểm tra cuối chặng | Chặng đã học xong mọi bài, chưa đạt bài kiểm tra (`pendingCheckpointWeek`); thay cho bài của ngày | `ROADMAP_CHECKPOINT` · `{roadmapVersion, week}` | `ROADMAP_NEXT` `{week}` | 5 |
+| Luyện nói ngoài lộ trình | Mastery nói < 60 hoặc học viên chọn mục tiêu nói; kịch bản hệ thống cùng trình độ, chưa hoàn thành, không thuộc lộ trình | `SPEAKING` · `{scenarioId}` | `WEAK_SKILL` / `GOAL_FOCUS` `{skill}` | 8 |
 | Âm yếu | Âm đã luyện, điểm TB < 60 (tối đa 3 âm yếu nhất) | `PRONUNCIATION` · `{phonemeId}` | `WEAK_PHONEME` `{phonemeId, avgScore}` | 3 |
-| Kỹ năng nói yếu | Speaking có mastery < 60, hoặc `focusSkills` chứa `SPEAKING`, hoặc `learningGoal = COMMUNICATION` | `SPEAKING` · `{scenarioId}` (kịch bản thuộc chủ đề tuần hiện tại, đúng CEFR, lâu chưa làm nhất) | `WEAK_SKILL` / `GOAL_FOCUS` `{skill}` | 8 |
 | Bài tập | Bài chưa nộp: đã quá hạn (P0), hạn < 24 giờ (P1), hoặc hạn trong 3 ngày (xếp theo điểm) | `ASSIGNMENT` · `{courseId, assignmentId}` | `ASSIGNMENT_OVERDUE` `{daysOverdue}` / `ASSIGNMENT_DUE` `{hoursRemaining}` | Từ vựng 5 · Phát âm 3 · Nói 8 |
 | Từ mới theo lịch khóa học | Chủ đề tuần hiện tại của khóa học (logic Daily Mission) còn từ chưa học | `VOCABULARY_TOPIC` · `{topicId}` | `COURSE_SYLLABUS` `{courseId}` | 5 |
 
@@ -297,7 +298,7 @@ w1..w5 mặc định = 0.35, 0.25, 0.20, 0.10, 0.10
 ### 6.3 Lọc, đa dạng hoá, ghép theo ngân sách
 
 1. **Lọc cứng:** bỏ ứng viên không có nội dung; bỏ module roadmap đã `COMPLETED`; bỏ bài tập đã nộp; bỏ đối tượng đã làm trong 2 giờ gần nhất (trừ `SRS_DUE`).
-2. **Ưu tiên cứng cho bài tập:** **P0** bài tập quá hạn chưa nộp, rồi **P1** bài tập hạn < 24 giờ (trong mỗi mức, hạn sớm hơn đứng trước). Hai mức này luôn được đưa vào kế hoạch, kể cả khi làm vượt `budgetMinutes`. Bài tập hạn xa hơn đi qua chấm điểm như mọi ứng viên khác.
+2. **Ưu tiên cứng cho bài tập:** **P0** bài tập quá hạn chưa nộp, rồi **P1** bài tập hạn < 24 giờ (trong mỗi mức, hạn sớm hơn đứng trước). Hai mức này, rồi bài của ngày lộ trình, luôn được đưa vào kế hoạch, kể cả khi làm vượt `budgetMinutes`. Bài tập hạn xa hơn đi qua chấm điểm như mọi ứng viên khác.
 3. **Đa dạng:** mỗi `type` tối đa 1 mục (riêng `PRONUNCIATION` và `ASSIGNMENT` tối đa 2); mỗi kỹ năng tối đa 2 mục; nếu có thể thì kế hoạch có ít nhất 2 kỹ năng khác nhau.
 4. **Ngân sách:** sau các mục P0/P1, duyệt ứng viên theo điểm giảm dần và chỉ thêm mục nếu tổng phút vẫn ≤ `budgetMinutes`. Kết quả: `estimatedMinutes ≤ budgetMinutes`, chỉ vượt khi có bài tập P0/P1. Không có mục nào vừa ngân sách thì trả danh sách rỗng.
 5. **Giữ streak:** nếu hôm nay chưa học và `current_streak ≥ 3`, mục ít phút nhất được đổi `reasonCode` thành `KEEP_STREAK` `{streak}`.
@@ -402,7 +403,7 @@ Tất cả: `@PreAuthorize("hasRole('STUDENT')")`, học viên lấy từ token,
 
 - `type` và cấu trúc `target` theo bảng 6.1; `title` chỉ có khi hoạt động có tên nội dung thật (bài tập, chủ đề, kịch bản).
 - `reasonCode`: `SRS_DUE`, `ROADMAP_NEXT`, `WEAK_PHONEME`, `WEAK_SKILL`, `GOAL_FOCUS`, `ASSIGNMENT_OVERDUE`, `ASSIGNMENT_DUE`, `COURSE_SYLLABUS`, `KEEP_STREAK`.
-- `priority`: `P0` / `P1` cho bài tập quá hạn / hạn < 24 giờ, `null` với mục xếp theo điểm. `estimatedMinutes` tổng chỉ vượt `budgetMinutes` khi có mục P0/P1.
+- `priority`: `P0` / `P1` cho bài tập quá hạn / hạn < 24 giờ, `null` với mục xếp theo điểm. `estimatedMinutes` tổng chỉ vượt `budgetMinutes` khi có mục P0/P1 hoặc bài của ngày lộ trình.
 - `rulesVersion`: phiên bản bộ trọng số và luật đề xuất đang dùng (mục 9), để debug và so sánh khi đổi trọng số. Mobile tự dịch; có thể thêm `reason` (tiếng Việt) làm fallback.
 
 ### 8.2 `GET /api/v1/learner/profile` (MVP)
