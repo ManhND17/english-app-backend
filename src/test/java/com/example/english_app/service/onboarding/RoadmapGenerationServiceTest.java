@@ -86,7 +86,9 @@ class RoadmapGenerationServiceTest {
 
         RoadmapResponse result = service.generateRoadmap(CefrLevel.B1, "{}");
 
-        assertThat(result.getSchemaVersion()).isEqualTo(3);
+        assertThat(result.getSchemaVersion()).isEqualTo(4);
+        assertThat(result.getMilestones().getFirst().getModules())
+                .allSatisfy(module -> assertThat(module.getDays()).isNotEmpty());
         assertThat(result.getCurrentCefrLevel()).isEqualTo("B1");
         assertThat(result.getTargetCefrLevel()).isEqualTo("B2");
         assertThat(result.getTotalWeeks()).isEqualTo(1);

@@ -11,6 +11,7 @@ import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
 import com.example.english_app.entity.enums.TodayPlanItemType;
+import com.example.english_app.entity.gamification.StudentStat;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.adaptive.LearnerSkillStateRepository;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -228,10 +230,9 @@ class TodayPlanServiceTest {
     }
 
     @Test
-    void finishingTodaysRoadmapShareDoesNotPullTheNextModuleIn() {
-        candidate = roadmapCandidate("SPEAKING:5");
-        TodayPlanItem done = roadmapItem("VOCABULARY:5", TodayPlanItemStatus.COMPLETED);
-        stubExistingPlanWith(done);
+    void finishingTodaysRoadmapDayDoesNotPullTheNextDayIn() {
+        candidate = roadmapCandidate("SPEAKING:5", 4);
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.COMPLETED));
 
         var response = service.getTodayPlan(1L, null);
 
@@ -241,16 +242,70 @@ class TodayPlanServiceTest {
     }
 
     @Test
-    void removedRoadmapItemDoesNotBlockTodaysRoadmapShare() {
-        candidate = roadmapCandidate("SPEAKING:5");
-        TodayPlanItem removed = roadmapItem("VOCABULARY:5", TodayPlanItemStatus.REMOVED);
-        stubExistingPlanWith(removed);
+    void otherLessonsOfTheStartedDayStayInThePlan() {
+        candidate = roadmapCandidate("IPA:IPA_VOWELS_BASIC", 3);
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.COMPLETED));
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities()).hasSize(2);
+        assertThat(response.isCompleted()).isFalse();
+    }
+
+    @Test
+    void removedRoadmapItemDoesNotBlockTodaysRoadmapDay() {
+        candidate = roadmapCandidate("SPEAKING:5", 4);
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.REMOVED));
 
         var response = service.getTodayPlan(1L, null);
 
         assertThat(response.getActivities()).singleElement()
                 .satisfies(activity -> assertThat(activity.getType()).isEqualTo(TodayPlanItemType.ROADMAP_MODULE))
                 .satisfies(activity -> assertThat(activity.getRecommendationId()).isNotEqualTo("roadmap-today"));
+    }
+
+    @Test
+    void aDayOfferedThisMorningKeepsTheNextDayOutBeforeAnyLessonIsDone() {
+        candidate = roadmapCandidate("SPEAKING:5", 4);
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.TODO));
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities())
+                .noneMatch(activity -> activity.getTarget().path("day").asInt() == 4);
+    }
+
+    @Test
+    void aDayOfferedForAnOlderRoadmapDoesNotBlockTheNewRoadmap() {
+        candidate = roadmapCandidate("SPEAKING:5", 1);
+        TodayPlanItem oldRoadmapItem = roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.COMPLETED);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) oldRoadmapItem.getTarget()).put("roadmapVersion", 0);
+        stubExistingPlanWith(oldRoadmapItem);
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities())
+                .anyMatch(activity -> activity.getTarget().path("day").asInt() == 1);
+    }
+
+    @Test
+    void keepingTheStreakDoesNotOverwriteTheWeekAndDayOfARoadmapItem() {
+        candidate = roadmapCandidate("SPEAKING:5", 3);
+        stubExistingPlanWith(roadmapItem("VOCABULARY:5", 3, TodayPlanItemStatus.REMOVED));
+        when(statRepository.findByStudentId(1L)).thenReturn(Optional.of(StudentStat.builder()
+                .currentStreak((short) 5)
+                .lastActivityDate(LocalDate.now(com.example.english_app.config.AppTimeZone.ZONE).minusDays(1))
+                .build()));
+
+        var response = service.getTodayPlan(1L, null);
+
+        assertThat(response.getActivities())
+                .filteredOn(activity -> activity.getStatus() != TodayPlanItemStatus.REMOVED)
+                .singleElement()
+                .satisfies(activity -> {
+                    assertThat(activity.getReasonCode()).isEqualTo(RecommendationReasonCode.ROADMAP_NEXT);
+                    assertThat(activity.getReasonParams().path("day").asInt()).isEqualTo(3);
+                });
     }
 
     private void stubExistingPlanWith(TodayPlanItem item) {
@@ -278,7 +333,7 @@ class TodayPlanServiceTest {
         when(completionService.hasLearningActivitySince(any(), any())).thenReturn(false);
     }
 
-    private TodayPlanItem roadmapItem(String moduleKey, TodayPlanItemStatus status) {
+    private TodayPlanItem roadmapItem(String moduleKey, int day, TodayPlanItemStatus status) {
         return TodayPlanItem.builder()
                 .recommendationId("roadmap-today")
                 .type(TodayPlanItemType.ROADMAP_MODULE)
@@ -287,25 +342,30 @@ class TodayPlanServiceTest {
                 .estimatedMinutes(5)
                 .completedUnits(status == TodayPlanItemStatus.COMPLETED ? 10 : 0)
                 .totalUnits(10)
-                .target(objectMapper.createObjectNode().put("roadmapVersion", 1).put("moduleKey", moduleKey))
+                .target(roadmapTarget(moduleKey, day))
                 .build();
     }
 
-    private TodayPlanCandidate roadmapCandidate(String moduleKey) {
+    private TodayPlanCandidate roadmapCandidate(String moduleKey, int day) {
         return new TodayPlanCandidate(
                 TodayPlanItemType.ROADMAP_MODULE,
                 "Next module",
                 LearnerSkill.SPEAKING,
-                objectMapper.createObjectNode().put("roadmapVersion", 1).put("moduleKey", moduleKey),
+                roadmapTarget(moduleKey, day),
                 objectMapper.createObjectNode().put("route", "ROADMAP_MODULE").put("moduleKey", moduleKey),
                 RecommendationReasonCode.ROADMAP_NEXT,
-                objectMapper.createObjectNode().put("week", 1).put("dailyUnits", 1),
+                objectMapper.createObjectNode().put("week", 1).put("day", day),
                 null,
                 8,
                 0,
                 1,
-                objectMapper.createObjectNode().put("moduleKey", moduleKey).put("baselineDone", 0),
+                objectMapper.createObjectNode().put("moduleKey", moduleKey).put("moduleType", "SPEAKING"),
                 new RecommendationFeatures(0.5, 1, null, null, false, true, null),
                 null);
+    }
+
+    private com.fasterxml.jackson.databind.node.ObjectNode roadmapTarget(String moduleKey, int day) {
+        return objectMapper.createObjectNode().put("roadmapVersion", 1).put("moduleKey", moduleKey)
+                .put("week", 1).put("day", day);
     }
 }

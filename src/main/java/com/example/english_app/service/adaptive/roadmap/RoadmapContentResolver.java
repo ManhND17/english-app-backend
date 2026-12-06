@@ -1,5 +1,6 @@
 package com.example.english_app.service.adaptive.roadmap;
 
+import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
@@ -24,6 +25,7 @@ public class RoadmapContentResolver {
     private final ObjectMapper objectMapper;
     private final OnboardingRepository onboardingRepository;
     private final RoadmapContentSnapshotService contentSnapshotService;
+    private final AdaptiveRoadmapProperties roadmapProperties;
 
     /**
      * Reads the stored roadmap and upgrades legacy modules exactly once. The upgrade is
@@ -75,6 +77,7 @@ public class RoadmapContentResolver {
                 }
                 clearApiProgress(module);
             }
+            changed |= RoadmapDayPlanner.ensureDays(milestone, roadmapProperties::minutesPerItem);
         }
 
         if (roadmap.getTotalWeeks() != milestones.size()) {
@@ -156,6 +159,13 @@ public class RoadmapContentResolver {
     }
 
     private void clearApiProgress(RoadmapModule module) {
+        if (module.getDays() != null) {
+            module.getDays().forEach(day -> {
+                day.setDoneCount(null);
+                day.setCompleted(null);
+                day.setRemainingContentItemIds(null);
+            });
+        }
         module.setStatus(null);
         module.setCompleted(null);
         module.setAccessible(null);
@@ -172,6 +182,9 @@ public class RoadmapContentResolver {
         milestone.setAccessible(null);
         milestone.setProgressPercent(null);
         milestone.setUnlockCondition(null);
+        milestone.setCurrentDay(null);
+        milestone.setDays(null);
+        milestone.setCheckpoint(null);
     }
 
     private CefrLevel nextLevel(CefrLevel level) {

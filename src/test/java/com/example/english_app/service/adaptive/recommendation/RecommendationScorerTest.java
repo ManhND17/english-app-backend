@@ -100,7 +100,7 @@ class RecommendationScorerTest {
                 new RecommendationFeatures(0.6, 1, null, null, false, false, null), 1L);
         TodayPlanCandidate grammarB = candidate(TodayPlanItemType.ASSIGNMENT, LearnerSkill.GRAMMAR, 5, null,
                 new RecommendationFeatures(0.55, 1, null, null, false, false, null), 2L);
-        TodayPlanCandidate listening = candidate(TodayPlanItemType.ROADMAP_MODULE, LearnerSkill.LISTENING, 5, null,
+        TodayPlanCandidate listening = candidate(TodayPlanItemType.SKILL_EXERCISE, LearnerSkill.LISTENING, 5, null,
                 new RecommendationFeatures(0.45, 1, null, null, false, false, null), 3L);
         TodayPlanCandidate reading = candidate(TodayPlanItemType.VOCABULARY_TOPIC, LearnerSkill.READING, 5, null,
                 new RecommendationFeatures(0.4, 1, null, null, false, false, null), 4L);
@@ -108,6 +108,21 @@ class RecommendationScorerTest {
         // Without diversity: grammar A, grammar B (0.55), listening. With it, grammar B is worth 0.55 x 0.7 < 0.4.
         assertThat(scorer.select(List.of(grammarA, grammarB, listening, reading), 15))
                 .containsExactly(grammarA, listening, reading);
+    }
+
+    @Test
+    void everyLessonOfTheRoadmapDayIsKeptBeyondTheBudgetAndTypeCap() {
+        TodayPlanCandidate words = candidate(TodayPlanItemType.ROADMAP_MODULE, LearnerSkill.VOCABULARY, 3, null,
+                new RecommendationFeatures(0.1, 1, null, null, false, true, null), 1L);
+        TodayPlanCandidate phonemes = candidate(TodayPlanItemType.ROADMAP_MODULE, LearnerSkill.PRONUNCIATION, 3, null,
+                new RecommendationFeatures(0.1, 1, null, null, false, true, null), 2L);
+        TodayPlanCandidate speaking = candidate(TodayPlanItemType.ROADMAP_MODULE, LearnerSkill.SPEAKING, 8, null,
+                new RecommendationFeatures(0.1, 1, null, null, false, true, null), 3L);
+        TodayPlanCandidate weakPhoneme = candidate(
+                TodayPlanItemType.PRONUNCIATION, LearnerSkill.PRONUNCIATION, 3, null, 0, 0.9, 4L);
+
+        assertThat(scorer.select(List.of(weakPhoneme, words, phonemes, speaking), 10))
+                .containsExactly(words, phonemes, speaking);
     }
 
     @Test

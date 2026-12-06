@@ -5,6 +5,7 @@ import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.dto.response.adaptive.LearnerProfileResponse;
 import com.example.english_app.dto.response.adaptive.ProgressHistoryResponse;
 import com.example.english_app.dto.response.adaptive.ProgressSummaryResponse;
+import com.example.english_app.dto.response.roadmap.RoadmapDayStatus;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import lombok.Builder;
 import lombok.Data;
@@ -29,6 +30,8 @@ public class TeacherStudentProgressResponse {
     private ProgressHistoryResponse history;
     /** Roadmap module completion; null until the roadmap is generated. */
     private RoadmapProgressResponse roadmap;
+    /** The roadmap day the student is on and for how long; null without a current day. */
+    private RoadmapDayStatus roadmapDay;
     /** When the current roadmap was generated: its week 1 starts that day; null without a roadmap. */
     private LocalDateTime roadmapStartedAt;
 }

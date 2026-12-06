@@ -151,11 +151,12 @@ public interface StudentVocabularyProgressRepository extends JpaRepository<Stude
 
     @Query("SELECT DISTINCT p.vocabulary.id FROM StudentVocabularyProgress p " +
            "WHERE p.student.id = :studentId " +
-           "AND p.lastPracticedAt IS NOT NULL " +
+           "AND p.correctCount >= :minCorrect " +
            "AND p.vocabulary.id IN :vocabularyIds")
-    List<Long> findPracticedVocabularyIds(
+    List<Long> findLearnedVocabularyIds(
             @Param("studentId") Long studentId,
-            @Param("vocabularyIds") List<Long> vocabularyIds);
+            @Param("vocabularyIds") List<Long> vocabularyIds,
+            @Param("minCorrect") short minCorrect);
 
     @Query("SELECT COUNT(DISTINCT p.vocabulary.id) FROM StudentVocabularyProgress p " +
            "WHERE p.student.id = :studentId " +

@@ -15,8 +15,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Builds the daily plan from the candidates: hard-priority assignments first, then the rest by learning value per
- * minute within the time budget, keeping at least two skills and a cap per type and per skill.
+ * Builds the daily plan from the candidates: hard-priority assignments first, then every item of the roadmap's current
+ * day, then the rest by learning value per minute within the time budget, keeping at least two skills and a cap per
+ * type and per skill.
  */
 @Component
 @RequiredArgsConstructor
@@ -46,9 +47,10 @@ public class RecommendationScorer {
         List<TodayPlanCandidate> selected = new ArrayList<>();
         distinct.stream().filter(candidate -> candidate.priority() != null)
                 .sorted(urgentOrder).forEach(selected::add);
+        distinct.stream().filter(this::roadmapDay).forEach(selected::add);
 
         List<TodayPlanCandidate> regular = distinct.stream()
-                .filter(candidate -> candidate.priority() == null)
+                .filter(candidate -> candidate.priority() == null && !roadmapDay(candidate))
                 .sorted(scoreOrder)
                 .toList();
         SelectionState state = SelectionState.from(selected);
@@ -137,6 +139,12 @@ public class RecommendationScorer {
 
     private static double clamp(double value) {
         return Math.min(1, Math.max(0, value));
+    }
+
+    /** The roadmap's day is the learner's fixed lesson for the day: it is never cut to fit the budget. */
+    private boolean roadmapDay(TodayPlanCandidate candidate) {
+        return candidate.priority() == null && (candidate.type() == TodayPlanItemType.ROADMAP_MODULE
+                || candidate.type() == TodayPlanItemType.ROADMAP_CHECKPOINT);
     }
 
     private boolean valid(TodayPlanCandidate candidate) {

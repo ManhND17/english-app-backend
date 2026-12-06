@@ -3,6 +3,7 @@ package com.example.english_app.service.adaptive.roadmap;
 import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
+import com.example.english_app.dto.response.roadmap.RoadmapModuleDay;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.PhonemeType;
@@ -44,7 +45,7 @@ class RoadmapContentResolverTest {
         AdaptiveRoadmapProperties properties = new AdaptiveRoadmapProperties();
         RoadmapContentSnapshotService snapshots = new RoadmapContentSnapshotService(
                 vocabularyRepository, speakingScenarioRepository, ipaPhonemeRepository, skillExerciseRepository, properties);
-        resolver = new RoadmapContentResolver(objectMapper, onboardingRepository, snapshots);
+        resolver = new RoadmapContentResolver(objectMapper, onboardingRepository, snapshots, properties);
     }
 
     @Test
@@ -101,7 +102,8 @@ class RoadmapContentResolverTest {
 
         RoadmapResponse persisted = objectMapper.readValue(onboarding.getRoadmapJson(), RoadmapResponse.class);
         assertThat(persisted.getMilestones()).flatExtracting(RoadmapMilestone::getModules)
-                .noneMatch(module -> module.getModuleKey() == null);
+                .noneMatch(module -> module.getModuleKey() == null)
+                .allSatisfy(module -> assertThat(module.getDays()).isNotEmpty());
     }
 
     @Test
@@ -114,6 +116,9 @@ class RoadmapContentResolverTest {
                 .contentItemIds(List.of(10L, 11L))
                 .contentVersion("0123456789abcdef0123456789abcdef")
                 .itemCount(2)
+                .days(List.of(
+                        RoadmapModuleDay.builder().dayNumber(1).contentItemIds(List.of(10L)).build(),
+                        RoadmapModuleDay.builder().dayNumber(3).contentItemIds(List.of(11L)).build()))
                 .build();
         RoadmapResponse current = RoadmapResponse.builder()
                 .schemaVersion(2)
@@ -133,6 +138,36 @@ class RoadmapContentResolverTest {
         assertThat(resolved.getMilestones().getFirst().getModules().getFirst().getModuleKey())
                 .isEqualTo("VOCABULARY:3");
         verify(onboardingRepository, never()).save(onboarding);
+    }
+
+    @Test
+    void snapshottedRoadmapWithoutDaysIsSpreadOverSevenDaysOnce() throws Exception {
+        RoadmapModule vocabulary = RoadmapModule.builder()
+                .type("VOCABULARY").title("Từ vựng").topicId((short) 3).moduleKey("VOCABULARY:3")
+                .contentItemIds(List.of(10L, 11L, 12L, 13L, 14L)).contentVersion("0123456789abcdef0123456789abcdef")
+                .itemCount(5).build();
+        RoadmapModule ipa = RoadmapModule.builder()
+                .type("IPA_PRONUNCIATION").title("Phát âm").moduleKey("IPA:IPA_VOWELS_BASIC")
+                .contentItemIds(List.of(1L, 2L, 3L, 4L, 5L, 6L, 7L)).contentVersion("0123456789abcdef0123456789abcdef")
+                .itemCount(7).build();
+        RoadmapResponse current = RoadmapResponse.builder()
+                .schemaVersion(3).currentCefrLevel("A1").targetCefrLevel("A2").cefrLevel("A1").totalWeeks(1)
+                .milestones(List.of(RoadmapMilestone.builder().weekNumber(1).modules(List.of(vocabulary, ipa)).build()))
+                .build();
+        StudentOnboarding onboarding = StudentOnboarding.builder()
+                .roadmapJson(objectMapper.writeValueAsString(current))
+                .build();
+
+        resolver.resolve(onboarding);
+
+        verify(onboardingRepository).save(onboarding);
+        RoadmapResponse persisted = objectMapper.readValue(onboarding.getRoadmapJson(), RoadmapResponse.class);
+        List<RoadmapModule> modules = persisted.getMilestones().getFirst().getModules();
+        assertThat(modules.get(0).getDays()).extracting(RoadmapModuleDay::getDayNumber).containsExactly(1, 2, 3, 4, 5);
+        assertThat(modules.get(1).getDays()).extracting(RoadmapModuleDay::getContentItemIds)
+                .containsExactly(List.of(1L), List.of(2L), List.of(3L), List.of(4L), List.of(5L), List.of(6L),
+                        List.of(7L));
+        assertThat(modules.get(1).getDays().getFirst().getDoneCount()).isNull();
     }
 
     private IpaPhoneme phoneme(int id, PhonemeType type) {
