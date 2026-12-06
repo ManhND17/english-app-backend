@@ -11,6 +11,7 @@ import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemType;
 import com.example.english_app.service.adaptive.roadmap.RoadmapDayStatusService;
+import com.example.english_app.service.practice.SkillExerciseService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -24,8 +25,9 @@ import java.util.Optional;
 
 /**
  * One candidate per module that still has lessons on the current day of the current stage. A day the learner has
- * worked on for {@code stall-days} earlier dates without finishing also brings the next day in, so one hard lesson
- * cannot hold the stage. A stage whose lessons are all done but whose checkpoint is not passed gives the checkpoint.
+ * practised on {@code stall-days} earlier dates without finishing the lessons offered those dates also brings the next
+ * day in, so one hard lesson cannot hold the stage. A stage whose lessons are all done but whose checkpoint is not
+ * passed gives the checkpoint.
  */
 @Component
 @RequiredArgsConstructor
@@ -34,6 +36,7 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
     private final ObjectMapper objectMapper;
     private final AdaptiveRoadmapProperties properties;
     private final RoadmapDayStatusService dayStatusService;
+    private final SkillExerciseService skillExerciseService;
 
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
@@ -66,6 +69,7 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 }
             }
         }
+        candidates.forEach(candidate -> recordLessonsLeft(candidate, candidates));
         return candidates;
     }
 
@@ -126,13 +130,15 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 .put("moduleKey", module.getModuleKey())
                 .put("dayNumber", day.getDayNumber());
         if (module.getTopicId() != null) navigation.put("topicId", module.getTopicId());
-        if (isSkillExerciseModule(module.getType())) navigation.put("exerciseId", contentIds.getFirst());
-        navigation.set("contentItemIds", ids.deepCopy());
-        List<Long> remainingIds = day.getRemainingContentItemIds() == null
+        List<Long> remainingIds = day.getRemainingContentItemIds() == null || day.getRemainingContentItemIds().isEmpty()
                 ? contentIds
                 : day.getRemainingContentItemIds();
+        ObjectNode destination = destination(module, remainingIds);
+        if (isSkillExerciseModule(module.getType())) navigation.put("exerciseId", destination.get("exerciseId").asLong());
+        navigation.set("contentItemIds", ids.deepCopy());
         ArrayNode remaining = navigation.putArray("remainingContentItemIds");
         remainingIds.forEach(remaining::add);
+        if (destination.has("route")) navigation.set("destination", destination);
         int doneBefore = day.getDoneCount() == null ? 0 : day.getDoneCount();
 
         ObjectNode snapshot = objectMapper.createObjectNode();
@@ -162,6 +168,44 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 snapshot,
                 CandidateSupport.skillNeed(context, skill, true, null, null),
                 null);
+    }
+
+    /**
+     * The screen of the first lesson still to do, shaped like the navigation of the plan's own items (route and ids), so
+     * the app opens it the same way as a grammar exercise or a weak phoneme. A revised exercise opens its published
+     * version: the roadmap keeps the first version's id, which students can no longer open once archived.
+     */
+    private ObjectNode destination(RoadmapModule module, List<Long> remainingIds) {
+        ObjectNode destination = objectMapper.createObjectNode();
+        Long first = remainingIds.getFirst();
+        switch (module.getType()) {
+            case "VOCABULARY" -> {
+                if (module.getTopicId() == null) break;
+                destination.put("route", "VOCABULARY_TOPIC").put("topicId", module.getTopicId());
+                remainingIds.forEach(destination.putArray("vocabularyIds")::add);
+            }
+            case "IPA_PRONUNCIATION" -> {
+                destination.put("route", "IPA_PHONEME").put("phonemeId", first);
+                remainingIds.forEach(destination.putArray("phonemeIds")::add);
+            }
+            case "SPEAKING" -> destination.put("route", "SPEAKING_SESSION").put("scenarioId", first);
+            case "READING", "LISTENING", "GRAMMAR" -> destination.put("route", "SKILL_EXERCISE")
+                    .put("exerciseId", skillExerciseService.currentPublishedId(first).orElse(first))
+                    .put("skill", module.getType());
+            default -> {
+            }
+        }
+        return destination;
+    }
+
+    /**
+     * How many lessons of the candidate's day were still to do when it was offered: a date whose share was all done
+     * finishes the day only when the share was all of them (admin roadmap metrics).
+     */
+    private void recordLessonsLeft(TodayPlanCandidate candidate, List<TodayPlanCandidate> all) {
+        int day = candidate.target().path("day").asInt();
+        long left = all.stream().filter(other -> other.target().path("day").asInt() == day).count();
+        ((ObjectNode) candidate.sourceSnapshot()).put("dayLessonsLeft", left);
     }
 
     private int estimatedMinutes(String type, int units) {

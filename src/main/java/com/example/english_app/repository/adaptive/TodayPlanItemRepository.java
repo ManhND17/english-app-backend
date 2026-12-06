@@ -17,23 +17,54 @@ public interface TodayPlanItemRepository extends JpaRepository<TodayPlanItem, Lo
             com.example.english_app.entity.enums.TodayPlanItemStatus status);
 
     /**
+     * Whether the student worked on roadmap item {@code i} of plan {@code p} on its date: finished lessons beyond those
+     * done before it was offered (unitsDoneBefore), or practised one of its lessons still to do that date even without
+     * passing (a word answered wrong, a phoneme under the threshold). Reviewing a word of the day already learned does
+     * not count.
+     */
+    String WORKED_ON_ITEM = """
+            (i.completed_units > COALESCE(CAST(i.source_snapshot ->> 'unitsDoneBefore' AS INTEGER), 0)
+             OR EXISTS (
+                 SELECT 1 FROM learning_events e
+                 WHERE e.student_id = p.student_id
+                   AND e.occurred_at >= p.plan_date AND e.occurred_at < p.plan_date + 1
+                   AND COALESCE(i.navigation_json -> 'remainingContentItemIds',
+                                i.source_snapshot -> 'contentItemIds') @> to_jsonb(CASE
+                       WHEN i.source_snapshot ->> 'moduleType' = 'VOCABULARY' THEN CASE e.event_type
+                           WHEN 'VOCAB_REVIEWED' THEN e.entity_id
+                           WHEN 'VOCAB_ROUND_COMPLETED' THEN CAST(e.payload ->> 'vocabularyId' AS BIGINT) END
+                       WHEN i.source_snapshot ->> 'moduleType' = 'IPA_PRONUNCIATION'
+                            AND e.event_type = 'PRONUNCIATION_PRACTICED'
+                           THEN CAST(e.payload ->> 'phonemeId' AS BIGINT)
+                       WHEN i.source_snapshot ->> 'moduleType' = 'SPEAKING'
+                            AND e.event_type = 'SPEAKING_SESSION_EVALUATED' THEN e.entity_id
+                       WHEN i.source_snapshot ->> 'moduleType' IN ('READING', 'LISTENING', 'GRAMMAR')
+                            AND e.event_type = 'SKILL_EXERCISE_COMPLETED' THEN e.entity_id END)))
+            """;
+
+    /**
      * How long one roadmap day has been in the student's plans: the first plan date that offered it, and on how
-     * many earlier dates the student worked on it. An item carried over to a new date already counts the lessons done
-     * before, so only lessons beyond those recorded when it was offered (unitsDoneBefore) count as work that date.
+     * many earlier dates the student worked on it but left some of the lessons offered that date unfinished. A date
+     * whose share (cut to the time budget) was all finished is progress, not a stall.
      */
     @Query(value = """
-            SELECT MIN(p.plan_date) AS firstPlannedOn,
-                   COUNT(DISTINCT p.plan_date) FILTER (
-                       WHERE i.completed_units > COALESCE(CAST(i.source_snapshot ->> 'unitsDoneBefore' AS INTEGER), 0)
-                         AND p.plan_date < :today) AS workedDays
-            FROM today_plan_items i
-            JOIN today_plans p ON p.id = i.plan_id
-            WHERE p.student_id = :studentId
-              AND i.type = 'ROADMAP_MODULE'
-              AND i.status <> 'REMOVED'
-              AND i.target_json ->> 'roadmapVersion' = CAST(:roadmapVersion AS TEXT)
-              AND i.target_json ->> 'week' = CAST(:week AS TEXT)
-              AND i.target_json ->> 'day' = CAST(:day AS TEXT)
+            WITH offered AS (
+                SELECT p.plan_date,
+                       BOOL_AND(i.status = 'COMPLETED') AS all_done,
+                       BOOL_OR(""" + WORKED_ON_ITEM + """
+            ) AS worked
+                FROM today_plan_items i
+                JOIN today_plans p ON p.id = i.plan_id
+                WHERE p.student_id = :studentId
+                  AND i.type = 'ROADMAP_MODULE'
+                  AND i.status <> 'REMOVED'
+                  AND i.target_json ->> 'roadmapVersion' = CAST(:roadmapVersion AS TEXT)
+                  AND i.target_json ->> 'week' = CAST(:week AS TEXT)
+                  AND i.target_json ->> 'day' = CAST(:day AS TEXT)
+                GROUP BY p.plan_date)
+            SELECT MIN(plan_date) AS firstPlannedOn,
+                   COUNT(*) FILTER (WHERE worked AND NOT all_done AND plan_date < :today) AS workedDays
+            FROM offered
             """, nativeQuery = true)
     RoadmapDayActivity roadmapDayActivity(
             @Param("studentId") Long studentId,
@@ -51,16 +82,18 @@ public interface TodayPlanItemRepository extends JpaRepository<TodayPlanItem, Lo
     /**
      * Per day number of a stage, over the roadmap days first offered in [from, to]: how many were started, finished,
      * finished on the day they were first offered, and left unfinished after at least {@code stallDays} dates of
-     * work; and the average calendar days from first offer to finish. A day is finished on the first date all its
-     * offered items were completed.
+     * work that did not finish the share offered that date; and the average calendar days from first offer to finish.
+     * A day is finished on the first date whose items were all completed and covered every lesson still left of it
+     * (dayLessonsLeft; items offered before it was recorded count as covering them), or, when the rest was learnt
+     * outside the plan, on its last offered date if that share was done and the plans moved on to other days.
      */
     @Query(value = """
             WITH roadmap_items AS (
                 SELECT p.student_id, i.target_json ->> 'roadmapVersion' AS roadmap_version,
                        i.target_json ->> 'week' AS week_number, CAST(i.target_json ->> 'day' AS INTEGER) AS day,
-                       p.plan_date, i.status,
-                       i.completed_units > COALESCE(CAST(i.source_snapshot ->> 'unitsDoneBefore' AS INTEGER), 0)
-                           AS progressed
+                       p.plan_date, i.status, CAST(i.source_snapshot ->> 'dayLessonsLeft' AS INTEGER) AS lessons_left,
+                       """ + WORKED_ON_ITEM + """
+             AS progressed
                 FROM today_plan_items i
                 JOIN today_plans p ON p.id = i.plan_id
                 WHERE i.type = 'ROADMAP_MODULE' AND i.status <> 'REMOVED'
@@ -68,14 +101,22 @@ public interface TodayPlanItemRepository extends JpaRepository<TodayPlanItem, Lo
             offered AS (
                 SELECT student_id, roadmap_version, week_number, day, plan_date,
                        BOOL_AND(status = 'COMPLETED') AS all_done,
+                       BOOL_AND(status = 'COMPLETED') AND COUNT(*) >= COALESCE(MAX(lessons_left), 0) AS day_done,
                        BOOL_OR(progressed) AS worked
                 FROM roadmap_items
                 GROUP BY student_id, roadmap_version, week_number, day, plan_date),
+            ranked AS (
+                SELECT offered.*,
+                       plan_date = MAX(plan_date) OVER (PARTITION BY student_id, roadmap_version, week_number, day)
+                           AS last_offer,
+                       plan_date < MAX(plan_date) OVER (PARTITION BY student_id, roadmap_version) AS moved_on
+                FROM offered),
             roadmap_days AS (
                 SELECT day, MIN(plan_date) AS first_date,
-                       MIN(plan_date) FILTER (WHERE all_done) AS finish_date,
+                       COALESCE(MIN(plan_date) FILTER (WHERE day_done),
+                                MIN(plan_date) FILTER (WHERE last_offer AND all_done AND moved_on)) AS finish_date,
                        COUNT(*) FILTER (WHERE worked AND NOT all_done) AS unfinished_work_dates
-                FROM offered
+                FROM ranked
                 GROUP BY student_id, roadmap_version, week_number, day)
             SELECT day AS dayNumber,
                    COUNT(*) AS started,

@@ -9,8 +9,9 @@ import java.time.LocalDate;
  *
  * @param since        first date Today Plan offered this day; null before it was ever offered
  * @param calendarDays days from {@code since} to today, both counted
- * @param workedDays   earlier dates on which the learner did some of it without finishing
- * @param stalled      worked on it on at least {@code adaptive.roadmap.stall-days} earlier dates
+ * @param workedDays   earlier dates on which the learner practised it, passed or not, but left some of the lessons
+ *                     offered that date unfinished
+ * @param stalled      {@code workedDays} reached {@code adaptive.roadmap.stall-days}
  */
 public record RoadmapDayStatus(
         int week,

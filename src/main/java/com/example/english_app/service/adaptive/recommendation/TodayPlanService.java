@@ -141,24 +141,24 @@ public class TodayPlanService {
                         (left, right) -> left));
         int lockedMinutes = lockedItems.values().stream()
                 .mapToInt(TodayPlanItem::getEstimatedMinutes).sum();
-        // Roadmap days are fixed by the first plan of the day: finishing them must not pull the next day of the
-        // stage in until tomorrow.
-        Set<String> roadmapDaysOffered = items.stream()
+        // The roadmap lessons are fixed by the first plan of the day: finishing them must not pull more lessons in
+        // until tomorrow, and the share cut to the budget stays whole while the learner works through it.
+        Set<String> roadmapLessonsOffered = items.stream()
                 .filter(item -> item.getType() == TodayPlanItemType.ROADMAP_MODULE)
                 .filter(item -> item.getStatus() != TodayPlanItemStatus.REMOVED)
                 .filter(item -> item.getTarget().path("roadmapVersion").asInt(-1)
                         == roadmap.progress().getRoadmapVersion())
-                .map(item -> roadmapDay(item.getTarget()))
+                .map(item -> roadmapLesson(item.getTarget()))
                 .collect(java.util.stream.Collectors.toSet());
         List<TodayPlanCandidate> candidates = candidateSources.stream()
                 .flatMap(source -> source.collect(context).stream())
                 .filter(candidate -> !lockedItems.containsKey(recommendationId(today, candidate)))
                 .filter(candidate -> candidate.type() != TodayPlanItemType.ROADMAP_MODULE
-                        || roadmapDaysOffered.isEmpty()
-                        || roadmapDaysOffered.contains(roadmapDay(candidate.target())))
+                        || roadmapLessonsOffered.isEmpty()
+                        || roadmapLessonsOffered.contains(roadmapLesson(candidate.target())))
                 .toList();
-        List<TodayPlanCandidate> selected = applyKeepStreak(
-                studentId, today, scorer.select(candidates, Math.max(0, budget - lockedMinutes)));
+        List<TodayPlanCandidate> selected = applyKeepStreak(studentId, today, scorer.select(
+                candidates, Math.max(0, budget - lockedMinutes), !roadmapLessonsOffered.isEmpty()));
         String inputHash = inputHash(profile.getProfileVersion(), budget, selected);
 
         boolean newlyCreated = plan == null;
@@ -444,9 +444,10 @@ public class TodayPlanService {
         return sha256(input.toString());
     }
 
-    /** Stage and day of a roadmap item; items made before roadmap days existed share one key that no day matches. */
-    private static String roadmapDay(com.fasterxml.jackson.databind.JsonNode target) {
-        return target.path("week").asText() + ":" + target.path("day").asText();
+    /** Stage, day and module of a roadmap item; items made before roadmap days existed match no lesson. */
+    private static String roadmapLesson(com.fasterxml.jackson.databind.JsonNode target) {
+        return target.path("week").asText() + ":" + target.path("day").asText() + ":"
+                + target.path("moduleKey").asText();
     }
 
     private String recommendationId(LocalDate date, TodayPlanCandidate candidate) {
