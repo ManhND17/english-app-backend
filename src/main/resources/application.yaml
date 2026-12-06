@@ -117,6 +117,27 @@ adaptive:
     ipa-max-per-module: ${ADAPTIVE_ROADMAP_IPA_MAX_PER_MODULE:12}
     # Longest generated roadmap, in weeks (one topic per week).
     max-weeks: ${ADAPTIVE_ROADMAP_MAX_WEEKS:12}
+    # Phút ước tính cho mỗi bài theo loại: dùng để chia 7 ngày của chặng cho đều và ước tính mục Today Plan.
+    minutes:
+      word: ${ADAPTIVE_ROADMAP_MINUTES_WORD:0.5}
+      phoneme: ${ADAPTIVE_ROADMAP_MINUTES_PHONEME:1.5}
+      scenario: ${ADAPTIVE_ROADMAP_MINUTES_SCENARIO:8}
+      reading: ${ADAPTIVE_ROADMAP_MINUTES_READING:10}
+      listening: ${ADAPTIVE_ROADMAP_MINUTES_LISTENING:10}
+      grammar: ${ADAPTIVE_ROADMAP_MINUTES_GRAMMAR:7}
+    # Từ của lộ trình tính là đã học sau ngần này lần trả lời đúng; âm cần một lần luyện đạt điểm này.
+    min-correct-answers: ${ADAPTIVE_ROADMAP_MIN_CORRECT_ANSWERS:1}
+    min-pronunciation-score: ${ADAPTIVE_ROADMAP_MIN_PRONUNCIATION_SCORE:60}
+    # Đã học dở một ngày lộ trình ở ngần này ngày lịch trước đó thì Today Plan giao thêm ngày kế tiếp.
+    stall-days: ${ADAPTIVE_ROADMAP_STALL_DAYS:2}
+    # Bài kiểm tra cuối chặng: đạt pass-percent mới mở chặng sau (trừ chặng cuối).
+    checkpoint:
+      enabled: ${ADAPTIVE_ROADMAP_CHECKPOINT_ENABLED:true}
+      questions: ${ADAPTIVE_ROADMAP_CHECKPOINT_QUESTIONS:10}
+      pass-percent: ${ADAPTIVE_ROADMAP_CHECKPOINT_PASS_PERCENT:70}
+      estimated-minutes: ${ADAPTIVE_ROADMAP_CHECKPOINT_MINUTES:5}
+      # Chặng học xong trước thời điểm này (lúc phát hành bài kiểm tra) không cần kiểm tra. Đặt bằng giờ deploy.
+      required-from: ${ADAPTIVE_ROADMAP_CHECKPOINT_REQUIRED_FROM:2026-12-07T00:00:00}
   learner:
     placement-confidence: ${ADAPTIVE_LEARNER_PLACEMENT_CONFIDENCE:0.3}
     final-test-confidence: ${ADAPTIVE_LEARNER_FINAL_TEST_CONFIDENCE:0.8}
@@ -151,7 +172,7 @@ adaptive:
     speaking-seconds: ${ADAPTIVE_STUDY_TIME_SPEAKING_SECONDS:480}
     skill-exercise-seconds: ${ADAPTIVE_STUDY_TIME_SKILL_EXERCISE_SECONDS:300}
   recommendation:
-    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-11-30.1}
+    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-12-06.1}
     default-budget-minutes: ${ADAPTIVE_RECOMMENDATION_DEFAULT_BUDGET_MINUTES:15}
     weak-phoneme-threshold: ${ADAPTIVE_RECOMMENDATION_WEAK_PHONEME_THRESHOLD:60}
     assignment-horizon-days: ${ADAPTIVE_RECOMMENDATION_ASSIGNMENT_HORIZON_DAYS:3}
@@ -204,6 +225,10 @@ reminders:
     lookahead-hours: ${REMINDERS_ASSIGNMENT_DUE_HOURS:24}
   final-test:
     enabled: ${REMINDERS_FINAL_TEST_ENABLED:true}
+  roadmap-day:
+    enabled: ${REMINDERS_ROADMAP_DAY_ENABLED:true}
+    # Giờ nhắc bài của ngày lộ trình cho học viên chưa chọn giờ nhắc (reminderTime); người đã chọn được nhắc đúng giờ đó.
+    default-hour: ${REMINDERS_ROADMAP_DAY_DEFAULT_HOUR:19}
 
 account:
   deletion:

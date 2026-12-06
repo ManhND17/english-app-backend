@@ -10,6 +10,7 @@ import com.example.english_app.entity.adaptive.TodayPlanItem;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
+import com.example.english_app.entity.enums.TodayPlanItemType;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
@@ -52,6 +53,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -139,9 +141,21 @@ public class TodayPlanService {
                         (left, right) -> left));
         int lockedMinutes = lockedItems.values().stream()
                 .mapToInt(TodayPlanItem::getEstimatedMinutes).sum();
+        // Roadmap days are fixed by the first plan of the day: finishing them must not pull the next day of the
+        // stage in until tomorrow.
+        Set<String> roadmapDaysOffered = items.stream()
+                .filter(item -> item.getType() == TodayPlanItemType.ROADMAP_MODULE)
+                .filter(item -> item.getStatus() != TodayPlanItemStatus.REMOVED)
+                .filter(item -> item.getTarget().path("roadmapVersion").asInt(-1)
+                        == roadmap.progress().getRoadmapVersion())
+                .map(item -> roadmapDay(item.getTarget()))
+                .collect(java.util.stream.Collectors.toSet());
         List<TodayPlanCandidate> candidates = candidateSources.stream()
                 .flatMap(source -> source.collect(context).stream())
                 .filter(candidate -> !lockedItems.containsKey(recommendationId(today, candidate)))
+                .filter(candidate -> candidate.type() != TodayPlanItemType.ROADMAP_MODULE
+                        || roadmapDaysOffered.isEmpty()
+                        || roadmapDaysOffered.contains(roadmapDay(candidate.target())))
                 .toList();
         List<TodayPlanCandidate> selected = applyKeepStreak(
                 studentId, today, scorer.select(candidates, Math.max(0, budget - lockedMinutes)));
@@ -401,8 +415,11 @@ public class TodayPlanService {
                 || completionService.hasLearningActivitySince(studentId, today.atStartOfDay());
         if (streak < 3 || studiedToday || selected.isEmpty()) return selected;
 
+        // Roadmap items keep their week/day reason, which the app shows.
         TodayPlanCandidate shortest = selected.stream()
                 .filter(candidate -> candidate.priority() == null)
+                .filter(candidate -> candidate.type() != TodayPlanItemType.ROADMAP_MODULE
+                        && candidate.type() != TodayPlanItemType.ROADMAP_CHECKPOINT)
                 .min(Comparator.comparingInt(TodayPlanCandidate::estimatedMinutes))
                 .orElse(null);
         if (shortest == null) return selected;
@@ -425,6 +442,11 @@ public class TodayPlanService {
                 .append(':').append(candidate.completedUnits())
                 .append(':').append(candidate.totalUnits()));
         return sha256(input.toString());
+    }
+
+    /** Stage and day of a roadmap item; items made before roadmap days existed share one key that no day matches. */
+    private static String roadmapDay(com.fasterxml.jackson.databind.JsonNode target) {
+        return target.path("week").asText() + ":" + target.path("day").asText();
     }
 
     private String recommendationId(LocalDate date, TodayPlanCandidate candidate) {

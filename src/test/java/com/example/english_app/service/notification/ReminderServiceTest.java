@@ -1,13 +1,20 @@
 package com.example.english_app.service.notification;
 
 import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
+import com.example.english_app.dto.response.roadmap.RoadmapModule;
+import com.example.english_app.dto.response.roadmap.RoadmapModuleDay;
+import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.gamification.StudentStat;
+import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.adaptive.LearningEventRepository;
 import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.gamification.StudentStatRepository;
+import com.example.english_app.repository.onboarding.OnboardingRepository;
+import com.example.english_app.service.adaptive.roadmap.RoadmapProgressService;
 import com.example.english_app.service.subscription.PlanAccessService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 
@@ -39,8 +47,10 @@ class ReminderServiceTest {
     private final LearningEventRepository learningEvents = mock(LearningEventRepository.class);
     private final PlanAccessService planAccess = mock(PlanAccessService.class);
     private final NotificationOutboxService outbox = mock(NotificationOutboxService.class);
+    private final OnboardingRepository onboardings = mock(OnboardingRepository.class);
+    private final RoadmapProgressService roadmapProgress = mock(RoadmapProgressService.class);
     private final ReminderService service = new ReminderService(
-            stats, assignments, learningEvents, planAccess, outbox);
+            stats, assignments, learningEvents, planAccess, outbox, onboardings, roadmapProgress);
 
     @BeforeEach
     void setUp() {
@@ -103,10 +113,57 @@ class ReminderServiceTest {
     }
 
     @Test
+    void roadmapReminderNamesWhatIsLeftOfTodaysRoadmapDay() {
+        RoadmapModuleDay words = RoadmapModuleDay.builder().dayNumber(3).contentItemIds(List.of(1L, 2L, 3L))
+                .completed(false).remainingContentItemIds(List.of(2L, 3L)).build();
+        RoadmapModuleDay phonemes = RoadmapModuleDay.builder().dayNumber(3).contentItemIds(List.of(9L))
+                .completed(false).build();
+        RoadmapModuleDay doneGrammar = RoadmapModuleDay.builder().dayNumber(3).contentItemIds(List.of(5L))
+                .completed(true).build();
+        RoadmapProgressResponse progress = RoadmapProgressResponse.builder()
+                .currentWeek(2)
+                .currentDay(3)
+                .milestones(List.of(RoadmapMilestone.builder().weekNumber(2).modules(List.of(
+                        RoadmapModule.builder().type("VOCABULARY").days(List.of(words)).build(),
+                        RoadmapModule.builder().type("IPA_PRONUNCIATION").days(List.of(phonemes)).build(),
+                        RoadmapModule.builder().type("GRAMMAR").days(List.of(doneGrammar)).build())).build()))
+                .build();
+
+        assertThat(ReminderService.roadmapDayMessage(progress))
+                .isEqualTo("Chặng 2 · Ngày 3: 2 từ mới, 1 âm. Mở kế hoạch hôm nay để học tiếp nhé!");
+    }
+
+    @Test
+    void roadmapReminderPointsToAPendingCheckpointAndSkipsAFinishedRoadmap() {
+        assertThat(ReminderService.roadmapDayMessage(RoadmapProgressResponse.builder()
+                .currentWeek(1).pendingCheckpointWeek(1).build())).contains("bài kiểm tra cuối chặng");
+        assertThat(ReminderService.roadmapDayMessage(RoadmapProgressResponse.builder().completed(true).build()))
+                .isNull();
+    }
+
+    @Test
+    void roadmapRemindersGoToLearnersWhoseReminderHourIsNow() {
+        ReflectionTestUtils.setField(service, "roadmapDayDefaultHour", 19);
+        LocalDateTime now = LocalDateTime.of(2026, 10, 24, 19, 0);
+        StudentOnboarding onboarding = StudentOnboarding.builder().student(User.builder().id(7L).build()).build();
+        when(onboardings.findRoadmapReminders(LocalTime.of(19, 0), LocalTime.of(20, 0), true, TODAY))
+                .thenReturn(List.of(onboarding));
+        when(roadmapProgress.compute(onboarding)).thenReturn(new RoadmapProgressService.RoadmapProgressResult(
+                null, RoadmapProgressResponse.builder().currentWeek(1).pendingCheckpointWeek(1).build()));
+
+        assertThat(service.remindRoadmapDays(now)).isEqualTo(1);
+
+        verify(outbox).enqueue(eq(7L), eq(NotificationType.SYSTEM), anyString(), anyString(),
+                eq("roadmap-day-reminder:7:2026-10-24"),
+                argThat(target -> "TODAY_PLAN".equals(target.path("route").asText())));
+    }
+
+    @Test
     void streakAndFinalTestRemindersRespectScheduleAndFeatureFlags() {
         ReflectionTestUtils.setField(service, "streakEnabled", true);
         ReflectionTestUtils.setField(service, "assignmentDueEnabled", false);
         ReflectionTestUtils.setField(service, "finalTestEnabled", false);
+        ReflectionTestUtils.setField(service, "roadmapDayEnabled", false);
         ReflectionTestUtils.setField(service, "streakHour",
                 (LocalDateTime.now(AppTimeZone.ZONE).getHour() + 1) % 24);
 

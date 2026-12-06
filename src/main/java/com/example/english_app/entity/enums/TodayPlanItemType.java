@@ -7,5 +7,6 @@ public enum TodayPlanItemType {
     SPEAKING,
     ASSIGNMENT,
     VOCABULARY_TOPIC,
-    SKILL_EXERCISE
+    SKILL_EXERCISE,
+    ROADMAP_CHECKPOINT
 }

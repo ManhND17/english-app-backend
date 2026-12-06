@@ -18,6 +18,14 @@ class OnboardingAuthorizationContractTest {
     }
 
     @Test
+    void roadmapCheckpointControllerIsRestrictedToStudents() {
+        PreAuthorize annotation = RoadmapCheckpointController.class.getAnnotation(PreAuthorize.class);
+
+        assertThat(annotation).isNotNull();
+        assertThat(annotation.value()).isEqualTo("hasRole('STUDENT')");
+    }
+
+    @Test
     void adminResetControllerIsRestrictedToAdmins() {
         PreAuthorize annotation = AdminOnboardingController.class.getAnnotation(PreAuthorize.class);
 

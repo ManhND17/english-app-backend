@@ -10,6 +10,7 @@ import org.springframework.stereotype.Repository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +34,24 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
             @Param("topicId") Short topicId);
 
     Optional<SpeakingScenario> findByIdAndOwnerIdIsNull(Integer id);
+
+    /** Approved system scenarios at a level that the student has never completed, outside the given IDs. */
+    @Query("SELECT s FROM SpeakingScenario s " +
+           "WHERE s.cefrLevel = :cefrLevel " +
+           "AND s.isActive = true " +
+           "AND s.ownerId IS NULL " +
+           "AND s.deletedAt IS NULL " +
+           "AND s.reviewStatus = com.example.english_app.entity.enums.ScenarioReviewStatus.APPROVED " +
+           "AND s.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
+           "AND s.id NOT IN :excludedIds " +
+           "AND NOT EXISTS (SELECT 1 FROM SpeakingSession x WHERE x.student.id = :studentId " +
+           "AND x.scenario.id = s.id AND x.status = 'COMPLETED') " +
+           "ORDER BY s.id")
+    List<SpeakingScenario> findPracticeSuggestions(
+            @Param("studentId") Long studentId,
+            @Param("cefrLevel") CefrLevel cefrLevel,
+            @Param("excludedIds") Collection<Integer> excludedIds,
+            Pageable pageable);
 
     boolean existsByIdAndOwnerIdIsNullAndReviewStatus(Integer id, ScenarioReviewStatus reviewStatus);
 

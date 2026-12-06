@@ -7,8 +7,10 @@ import com.example.english_app.dto.response.adaptive.evaluation.CatSimulationRes
 import com.example.english_app.dto.response.adaptive.evaluation.ModelEvaluationResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.RecommendationMetricsResponse;
 import com.example.english_app.dto.response.adaptive.evaluation.ReviewCalibrationResponse;
+import com.example.english_app.dto.response.adaptive.evaluation.RoadmapMetricsResponse;
 import com.example.english_app.entity.enums.TestPurpose;
 import com.example.english_app.service.adaptive.evaluation.AdaptiveEvaluationService;
+import com.example.english_app.service.adaptive.evaluation.RoadmapMetricsService;
 import com.example.english_app.service.assessment.cat.CatSimulationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -36,6 +38,7 @@ public class AdminAdaptiveController {
 
     private final AdaptiveEvaluationService evaluationService;
     private final CatSimulationService catSimulationService;
+    private final RoadmapMetricsService roadmapMetricsService;
 
     @Operation(summary = "Đánh giá mô hình Elo và Kalman",
             description = "80% lịch sử cũ để cập nhật mô hình, 20% mới nhất để kiểm tra dự đoán. Trả log-loss, AUC, "
@@ -67,6 +70,17 @@ public class AdminAdaptiveController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return ResponseEntity.ok(ApiResponse.success(evaluationService.recommendationMetrics(from, to)));
+    }
+
+    @Operation(summary = "Chỉ số lộ trình theo ngày",
+            description = "Theo từng ngày 1-7 của chặng: số ngày học đã bắt đầu, đã xong, xong ngay trong ngày đầu, "
+                    + "đang kẹt (học dở ở ít nhất stall-days ngày) và số ngày lịch trung bình để xong; thời gian xong "
+                    + "một chặng; kết quả bài kiểm tra cuối chặng. Lọc theo ngày bắt đầu (from, to).")
+    @GetMapping("/roadmap-metrics")
+    public ResponseEntity<ApiResponse<RoadmapMetricsResponse>> roadmapMetrics(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return ResponseEntity.ok(ApiResponse.success(roadmapMetricsService.metrics(from, to)));
     }
 
     @Operation(summary = "Tính trọng số ưu tiên bằng AHP",

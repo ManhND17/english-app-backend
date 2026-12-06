@@ -5,12 +5,15 @@ import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.entity.adaptive.TodayPlanItem;
 import com.example.english_app.entity.enums.ExerciseAttemptStatus;
+import com.example.english_app.entity.enums.RoadmapCheckpointStatus;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
+import com.example.english_app.repository.adaptive.RoadmapStageCheckpointRepository;
 import com.example.english_app.repository.course.AssignmentSubmissionRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
+import com.example.english_app.service.adaptive.roadmap.RoadmapContentCompletion;
 import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +33,8 @@ public class TodayPlanCompletionService {
     private final SpeakingSessionRepository speakingSessionRepository;
     private final AssignmentSubmissionRepository assignmentSubmissionRepository;
     private final SkillExerciseAttemptRepository skillExerciseAttemptRepository;
+    private final RoadmapContentCompletion roadmapContentCompletion;
+    private final RoadmapStageCheckpointRepository checkpointRepository;
 
     public boolean reconcile(
             Long studentId,
@@ -83,9 +88,10 @@ public class TodayPlanCompletionService {
         return switch (item.getType()) {
             case VOCABULARY_REVIEW, VOCABULARY_TOPIC -> vocabularyCompletedUnits(
                     studentId, item, since);
-            case ROADMAP_MODULE -> roadmapDone == null
-                    ? item.getCompletedUnits()
-                    : roadmapDone.getOrDefault(textValue(item.getTarget(), "moduleKey"), item.getCompletedUnits());
+            case ROADMAP_MODULE -> roadmapCompletedUnits(studentId, item, roadmapDone);
+            case ROADMAP_CHECKPOINT -> checkpointRepository.existsByStudentIdAndRoadmapVersionAndWeekNumberAndStatus(
+                    studentId, required(item.getTarget(), "roadmapVersion").intValue(),
+                    required(item.getTarget(), "week").intValue(), RoadmapCheckpointStatus.PASSED) ? 1 : 0;
             case PRONUNCIATION -> Math.toIntExact(Math.min(1,
                     pronunciationPracticeRepository.countPhonemePracticesSince(
                             studentId, shortValue(item.getTarget(), "phonemeId"), since)));
@@ -99,6 +105,18 @@ public class TodayPlanCompletionService {
                             longValue(item.getTarget(), "exerciseId"), studentId,
                             ExerciseAttemptStatus.SUBMITTED, since) ? 1 : 0;
         };
+    }
+
+    private int roadmapCompletedUnits(Long studentId, TodayPlanItem item, Map<String, Integer> roadmapDone) {
+        JsonNode moduleType = item.getSourceSnapshot() == null ? null : item.getSourceSnapshot().get("moduleType");
+        if (moduleType == null || moduleType.isNull()) {
+            // Items made before roadmap days existed cover the whole module, whose done count the roadmap keeps.
+            return roadmapDone == null
+                    ? item.getCompletedUnits()
+                    : roadmapDone.getOrDefault(textValue(item.getTarget(), "moduleKey"), item.getCompletedUnits());
+        }
+        List<Long> ids = longArray(item.getSourceSnapshot(), "contentItemIds");
+        return roadmapContentCompletion.doneIds(studentId, moduleType.asText(), ids).size();
     }
 
     private int vocabularyCompletedUnits(Long studentId, TodayPlanItem item, LocalDateTime since) {

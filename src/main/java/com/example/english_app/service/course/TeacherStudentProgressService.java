@@ -3,6 +3,7 @@ package com.example.english_app.service.course;
 import com.example.english_app.dto.response.StudentStatResponse;
 import com.example.english_app.dto.response.UserResponse;
 import com.example.english_app.dto.response.course.TeacherStudentProgressResponse;
+import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.entity.adaptive.RoadmapVersion;
 import com.example.english_app.repository.adaptive.RoadmapVersionRepository;
@@ -18,11 +19,13 @@ import com.example.english_app.repository.user.UserRepository;
 import com.example.english_app.service.adaptive.learner.LearnerProfileService;
 import com.example.english_app.service.adaptive.progress.ProgressHistoryService;
 import com.example.english_app.service.adaptive.progress.ProgressSummaryService;
+import com.example.english_app.service.adaptive.roadmap.RoadmapDayStatusService;
 import com.example.english_app.service.onboarding.OnboardingLifecycleService;
 import com.example.english_app.util.StreakCalculator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.function.Supplier;
 
 /**
@@ -44,6 +47,7 @@ public class TeacherStudentProgressService {
     private final OnboardingLifecycleService onboardingLifecycleService;
     private final RoadmapVersionRepository roadmapVersionRepository;
     private final StudentDailyActivityRepository studentDailyActivityRepository;
+    private final RoadmapDayStatusService roadmapDayStatusService;
 
     public TeacherStudentProgressResponse getProgress(Long actorId, Long studentId, String range) {
         courseAccessService.requireStudentViewer(actorId, studentId);
@@ -96,6 +100,9 @@ public class TeacherStudentProgressService {
                 .summary(unlessNoPlacement(() -> progressSummaryService.summary(studentId)))
                 .history(progressHistoryService.history(studentId, range))
                 .roadmap(roadmap)
+                .roadmapDay(roadmap == null ? null : roadmapDayStatusService
+                        .current(studentId, roadmap, LocalDate.now(AppTimeZone.ZONE))
+                        .orElse(null))
                 .roadmapStartedAt(roadmap == null ? null : roadmapVersionRepository
                         .findByStudentIdAndRoadmapVersion(studentId, roadmap.getRoadmapVersion())
                         .map(RoadmapVersion::getGeneratedAt)
