@@ -55,6 +55,9 @@ public class TodayPlanItem {
     @Column(length = 250)
     private String title;
 
+    @Column(length = 500)
+    private String description;
+
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private LearnerSkill skill;

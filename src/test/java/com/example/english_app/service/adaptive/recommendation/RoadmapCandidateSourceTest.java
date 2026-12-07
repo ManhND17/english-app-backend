@@ -7,8 +7,18 @@ import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapModuleDay;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapStageDay;
+import com.example.english_app.entity.enums.ContentScope;
 import com.example.english_app.entity.enums.LearningGoal;
 import com.example.english_app.entity.enums.TodayPlanItemType;
+import com.example.english_app.entity.ipa.IpaExampleWord;
+import com.example.english_app.entity.ipa.IpaPhoneme;
+import com.example.english_app.entity.practice.SkillExercise;
+import com.example.english_app.entity.speaking.SpeakingScenario;
+import com.example.english_app.entity.vocabulary.Vocabulary;
+import com.example.english_app.repository.ipa.IpaPhonemeRepository;
+import com.example.english_app.repository.practice.SkillExerciseRepository;
+import com.example.english_app.repository.speaking.SpeakingScenarioRepository;
+import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.adaptive.roadmap.RoadmapDayStatusService;
 import com.example.english_app.service.onboarding.GoalSurveyParser;
 import com.example.english_app.service.practice.SkillExerciseService;
@@ -31,8 +41,13 @@ class RoadmapCandidateSourceTest {
 
     private final RoadmapDayStatusService dayStatusService = mock(RoadmapDayStatusService.class);
     private final SkillExerciseService skillExerciseService = mock(SkillExerciseService.class);
+    private final IpaPhonemeRepository phonemeRepository = mock(IpaPhonemeRepository.class);
+    private final VocabularyRepository vocabularyRepository = mock(VocabularyRepository.class);
+    private final SpeakingScenarioRepository scenarioRepository = mock(SpeakingScenarioRepository.class);
+    private final SkillExerciseRepository exerciseRepository = mock(SkillExerciseRepository.class);
     private final RoadmapCandidateSource source = new RoadmapCandidateSource(new ObjectMapper(),
-            new AdaptiveRoadmapProperties(), dayStatusService, skillExerciseService);
+            new AdaptiveRoadmapProperties(), dayStatusService, skillExerciseService,
+            new TodayPlanWording(phonemeRepository, vocabularyRepository, scenarioRepository, exerciseRepository));
 
     @Test
     void givesOneItemPerModuleWithExactlyTheContentOfTheCurrentDay() {
@@ -117,6 +132,41 @@ class RoadmapCandidateSourceTest {
     }
 
     @Test
+    void titlesNameThePhonemesWordsAndLessonsStillToDoThatDay() {
+        RoadmapModuleDay sounds = day(3, List.of(20L, 21L, 22L), 1);
+        sounds.setRemainingContentItemIds(List.of(21L, 22L));
+        when(phonemeRepository.findAllWithWordsByIdIn(List.of((short) 21, (short) 22)))
+                .thenReturn(List.of(phoneme(22, "e", "bed"), phoneme(21, "æ", "cat")));
+        when(vocabularyRepository.findAllById(List.of(1L, 2L)))
+                .thenReturn(List.of(vocabulary(2L, "father"), vocabulary(1L, "mother")));
+        SpeakingScenario scenario = new SpeakingScenario();
+        scenario.setId(30);
+        scenario.setTitleVi("Gọi món ở nhà hàng");
+        when(scenarioRepository.findAllById(List.of(30))).thenReturn(List.of(scenario));
+        SkillExercise exercise = new SkillExercise();
+        exercise.setId(40L);
+        exercise.setTitle("Thì hiện tại đơn");
+        when(exerciseRepository.findAllById(List.of(40L))).thenReturn(List.of(exercise));
+
+        List<TodayPlanCandidate> candidates = source.collect(context(3,
+                module("IPA_PRONUNCIATION", false, sounds),
+                module("VOCABULARY", false, day(3, List.of(1L, 2L), 0)),
+                module("SPEAKING", false, day(3, List.of(30L), 0)),
+                module("GRAMMAR", false, day(3, List.of(40L), 0))));
+
+        assertThat(candidates).extracting(TodayPlanCandidate::title).containsExactly(
+                "IPA_PRONUNCIATION module: /æ/, /e/",
+                "VOCABULARY module (2 từ)",
+                "SPEAKING module",
+                "GRAMMAR module");
+        assertThat(candidates).extracting(TodayPlanCandidate::description).containsExactly(
+                "Nghe mẫu và luyện phát âm qua các từ cat, bed.",
+                "Gồm các từ: mother, father",
+                "Kịch bản: Gọi món ở nhà hàng",
+                "Bài: Thì hiện tại đơn");
+    }
+
+    @Test
     void aRevisedExerciseOpensItsPublishedVersion() {
         when(skillExerciseService.currentPublishedId(50L)).thenReturn(Optional.of(77L));
         RoadmapModule grammar = module("GRAMMAR", false, day(3, List.of(50L), 0));
@@ -165,6 +215,20 @@ class RoadmapCandidateSourceTest {
         RoadmapModule vocabulary = module("VOCABULARY", false, day(1, List.of(1L), 0));
 
         assertThat(source.collect(context(null, vocabulary))).isEmpty();
+    }
+
+    private static IpaPhoneme phoneme(int id, String symbol, String exampleWord) {
+        IpaPhoneme phoneme = IpaPhoneme.builder().id((short) id).symbol(symbol).build();
+        phoneme.getExampleWords().add(IpaExampleWord.builder().id((long) id).phoneme(phoneme).word(exampleWord)
+                .contentScope(ContentScope.SYSTEM).build());
+        return phoneme;
+    }
+
+    private static Vocabulary vocabulary(long id, String word) {
+        Vocabulary vocabulary = new Vocabulary();
+        vocabulary.setId(id);
+        vocabulary.setWord(word);
+        return vocabulary;
     }
 
     private static RoadmapModuleDay day(int dayNumber, List<Long> ids, int done) {

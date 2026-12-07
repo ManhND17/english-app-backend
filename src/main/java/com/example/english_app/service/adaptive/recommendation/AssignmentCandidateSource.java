@@ -77,6 +77,7 @@ public class AssignmentCandidateSource implements TodayPlanCandidateSource {
         return new TodayPlanCandidate(
                 TodayPlanItemType.ASSIGNMENT,
                 assignment.getTitle(),
+                TodayPlanWording.assignment(assignment),
                 skill,
                 objectMapper.createObjectNode()
                         .put("courseId", assignment.getCourse().getId())

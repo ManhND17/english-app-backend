@@ -84,7 +84,8 @@ GET /api/v1/recommendations/today?budgetMinutes=20
     {
       "recommendationId": "9f2c…(64 ký tự)",
       "type": "PRONUNCIATION",
-      "title": null,
+      "title": "Luyện phát âm /æ/",
+      "description": "Nghe mẫu và luyện phát âm qua các từ cat, apple, bag.",
       "skill": "PRONUNCIATION",
       "estimatedMinutes": 3,
       "target": { "phonemeId": 17 },
@@ -107,6 +108,9 @@ GET /api/v1/recommendations/today?budgetMinutes=20
 
 - Hiển thị `activities` **đúng thứ tự trả về**, không tự sắp xếp lại.
 - Dùng `recommendationId` làm key của item trong list (ổn định trong ngày).
+- `title` nói rõ học gì (âm nào, mấy từ, chủ đề nào); `description` (có thể `null`) ghi chi tiết: các từ, từ ví dụ
+  của âm, tên bài hoặc kịch bản, khóa và hạn nộp. Bảng đầy đủ ở
+  [changelog 07/12](../mobile/changelog/mobile_changes_2026-12-07_today_plan_titles.md).
 - `status`: `TODO` (chưa làm) · `IN_PROGRESS` (đang làm, xem `completedUnits/totalUnits`) · `COMPLETED`.
 - `ROADMAP_MODULE` là **bài của ngày hiện tại trong chặng** (mục 7.1), mỗi học phần có bài hôm đó một mục:
   `totalUnits` = số từ/âm/kịch bản/bài của ngày, `completedUnits` = số trong đó đã làm (tính cả khi làm ở màn Lộ trình).
