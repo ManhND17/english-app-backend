@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
  * @param source       who granted it: GOOGLE_PLAY or APPLE (store purchase), VNPAY (older online payment) or ADMIN
  * @param autoRenewing store purchases only: whether the store will renew it; null for other sources
  * @param storeState   store purchases only: the store's own state, e.g. IN_GRACE_PERIOD when a renewal payment failed
+ * @param offerType    store purchases only: REGULAR, PROMO_CODE, FREE_TRIAL or DISCOUNT_OFFER; null for other sources
  * @param sandbox      a license-tester purchase that was not charged
  * @param lastActiveOn the learner's last day of study, null if never
  */
@@ -30,6 +31,7 @@ public record AdminSubscriptionResponse(
         LocalDateTime createdAt,
         Boolean autoRenewing,
         String storeState,
+        String offerType,
         boolean sandbox,
         LocalDate lastActiveOn) {
 

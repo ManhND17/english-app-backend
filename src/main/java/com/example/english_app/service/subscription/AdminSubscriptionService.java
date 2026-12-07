@@ -11,6 +11,7 @@ import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.StoreEnvironment;
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
 import com.example.english_app.entity.subscription.UserSubscription;
@@ -19,6 +20,8 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.subscription.PaymentTransactionRepository;
+import com.example.english_app.repository.subscription.StoreOrderRepository;
+import com.example.english_app.repository.subscription.StoreOrderRepository.LatestOffer;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository.ListInfo;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
@@ -68,6 +71,7 @@ public class AdminSubscriptionService {
     private final UserSubscriptionRepository subscriptionRepository;
     private final SubscriptionPlanRepository planRepository;
     private final StoreSubscriptionRepository storeSubscriptionRepository;
+    private final StoreOrderRepository storeOrderRepository;
     private final PaymentTransactionRepository paymentTransactionRepository;
     private final UserRepository userRepository;
     private final StudentDailyActivityRepository activityRepository;
@@ -112,6 +116,9 @@ public class AdminSubscriptionService {
         Map<Long, ListInfo> fromStore = ids.isEmpty() ? Map.of()
                 : storeSubscriptionRepository.findListInfo(ids).stream()
                         .collect(Collectors.toMap(ListInfo::userSubscriptionId, Function.identity(), (a, b) -> a));
+        Map<Long, StoreOrderOfferType> offers = fromStore.isEmpty() ? Map.of()
+                : storeOrderRepository.findOffersByUserSubscriptionIds(fromStore.keySet()).stream()
+                        .collect(Collectors.toMap(LatestOffer::userSubscriptionId, LatestOffer::offerType, (a, b) -> a));
         Set<Long> paid = ids.isEmpty() ? Set.of()
                 : new HashSet<>(paymentTransactionRepository.findPaidSubscriptionIds(ids));
         List<Long> learnerIds = page.getContent().stream().map(row -> row.getUser().getId()).distinct().toList();
@@ -122,7 +129,8 @@ public class AdminSubscriptionService {
         return PageResponse.of(page.map(subscription -> {
             ListInfo store = fromStore.get(subscription.getId());
             String source = sourceOf(store, paid.contains(subscription.getId()));
-            return toResponse(subscription, now, source, store, lastActive.get(subscription.getUser().getId()));
+            StoreOrderOfferType offerType = offers.get(subscription.getId());
+            return toResponse(subscription, now, source, store, offerType, lastActive.get(subscription.getUser().getId()));
         }));
     }
 
@@ -180,7 +188,7 @@ public class AdminSubscriptionService {
                 learner, plan.getName(), "admin:" + saved.getId());
         adminAuditService.record(AdminAuditAction.SUBSCRIPTION_GRANTED, saved.getId(), label(plan.getName()),
                 days + " ngày cho học viên #" + learner.getId());
-        return toResponse(saved, now, "ADMIN", null, null);
+        return toResponse(saved, now, "ADMIN", null, null, null);
     }
 
     /**
@@ -210,7 +218,7 @@ public class AdminSubscriptionService {
         adminAuditService.record(AdminAuditAction.SUBSCRIPTION_CANCELLED, id, label(subscription.getPlan().getName()),
                 "Học viên #" + subscription.getUser().getId());
         return toResponse(subscription, now, paymentTransactionRepository.findPaidSubscriptionIds(List.of(id)).isEmpty()
-                ? "ADMIN" : "VNPAY", null, null);
+                ? "ADMIN" : "VNPAY", null, null, null);
     }
 
     /** ACTIVE only while running; an ACTIVE row past its end date is EXPIRED (no job rewrites those). */
@@ -229,7 +237,8 @@ public class AdminSubscriptionService {
     }
 
     private static AdminSubscriptionResponse toResponse(UserSubscription subscription, LocalDateTime now, String source,
-                                                        ListInfo store, LocalDate lastActiveOn) {
+                                                        ListInfo store, StoreOrderOfferType offerType,
+                                                        LocalDate lastActiveOn) {
         User user = subscription.getUser();
         return AdminSubscriptionResponse.builder()
                 .id(subscription.getId())
@@ -244,6 +253,7 @@ public class AdminSubscriptionService {
                 .createdAt(subscription.getCreatedAt())
                 .autoRenewing(store != null ? store.autoRenewing() : null)
                 .storeState(store != null ? store.state().name() : null)
+                .offerType(offerType != null ? offerType.name() : null)
                 .sandbox(store != null && store.environment() == StoreEnvironment.SANDBOX)
                 .lastActiveOn(lastActiveOn)
                 .build();

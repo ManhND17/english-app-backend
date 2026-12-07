@@ -1,5 +1,6 @@
 package com.example.english_app.service.subscription.appstore;
 
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
@@ -88,5 +89,24 @@ public record AppStoreTransaction(
             return BigDecimal.ZERO;
         }
         return fallback;
+    }
+
+    public StoreOrderOfferType offerType(BigDecimal planPrice) {
+        if ("FREE_TRIAL".equalsIgnoreCase(offerDiscountType)) {
+            return StoreOrderOfferType.FREE_TRIAL;
+        }
+        if (price != null && price <= 0L) {
+            return StoreOrderOfferType.PROMO_CODE;
+        }
+        if ("PAY_UP_FRONT".equalsIgnoreCase(offerDiscountType)
+                || "PAY_AS_YOU_GO".equalsIgnoreCase(offerDiscountType)
+                || "ONE_TIME".equalsIgnoreCase(offerDiscountType)) {
+            return StoreOrderOfferType.DISCOUNT_OFFER;
+        }
+        if (price != null && "VND".equalsIgnoreCase(currency) && planPrice != null
+                && paidAmountInVnd(planPrice).compareTo(planPrice) < 0) {
+            return StoreOrderOfferType.DISCOUNT_OFFER;
+        }
+        return StoreOrderOfferType.REGULAR;
     }
 }

@@ -4,6 +4,7 @@ import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.StoreOrderKind;
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.StoreOrder;
@@ -183,7 +184,9 @@ class StoreSubscriptionSyncAppleTest {
         sync.applyApple(1L, new AppStoreSubscriptionUpdate(tx, StoreSubscriptionState.ACTIVE,
                 LocalDateTime.now().plusDays(30), true, StoreEnvironment.PRODUCTION, false));
 
-        assertThat(order().getAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        StoreOrder saved = order();
+        assertThat(saved.getAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(saved.getOfferType()).isEqualTo(StoreOrderOfferType.FREE_TRIAL);
     }
 
     @Test
@@ -195,7 +198,9 @@ class StoreSubscriptionSyncAppleTest {
         sync.applyApple(1L, new AppStoreSubscriptionUpdate(tx, StoreSubscriptionState.ACTIVE,
                 LocalDateTime.now().plusDays(30), true, StoreEnvironment.PRODUCTION, false));
 
-        assertThat(order().getAmount()).isEqualByComparingTo(BigDecimal.valueOf(199_000));
+        StoreOrder saved = order();
+        assertThat(saved.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(199_000));
+        assertThat(saved.getOfferType()).isEqualTo(StoreOrderOfferType.DISCOUNT_OFFER);
     }
 
     private StoreSubscription givenStored(SubscriptionPlan plan, String latestTransactionId, LocalDateTime expiresAt) {

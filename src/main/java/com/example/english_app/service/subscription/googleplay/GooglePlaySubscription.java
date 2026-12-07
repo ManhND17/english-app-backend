@@ -30,9 +30,14 @@ public record GooglePlaySubscription(
         List<LineItem> lineItems,
         JsonNode raw) {
 
-    public record LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled, boolean signupPromotion) {
+    public record LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled,
+                           boolean signupPromotion, boolean freeTrial) {
         public LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled) {
-            this(productId, expiryTime, autoRenewEnabled, false);
+            this(productId, expiryTime, autoRenewEnabled, false, false);
+        }
+
+        public LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled, boolean signupPromotion) {
+            this(productId, expiryTime, autoRenewEnabled, signupPromotion, false);
         }
     }
 
@@ -42,11 +47,13 @@ public record GooglePlaySubscription(
         for (JsonNode item : json.path("lineItems")) {
             JsonNode promo = item.path("signupPromotion");
             boolean hasPromo = promo.isObject() && !promo.isEmpty();
+            boolean isFreeTrial = item.path("offerPhase").has("freeTrial");
             items.add(new LineItem(
                     text(item, "productId"),
                     instant(item, "expiryTime"),
                     item.path("autoRenewingPlan").path("autoRenewEnabled").asBoolean(false),
-                    hasPromo));
+                    hasPromo,
+                    isFreeTrial));
             if (latestOrderId == null) {
                 latestOrderId = text(item, "latestSuccessfulOrderId");
             }
@@ -83,6 +90,12 @@ public record GooglePlaySubscription(
     public boolean hasSignupPromotion() {
         LineItem item = lineItem();
         return item != null && item.signupPromotion();
+    }
+
+    /** True when the current line item is in a free-trial offer phase. */
+    public boolean hasFreeTrial() {
+        LineItem item = lineItem();
+        return item != null && item.freeTrial();
     }
 
     private static String text(JsonNode node, String field) {

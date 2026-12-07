@@ -5,6 +5,7 @@ import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.StoreOrderKind;
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.StoreNotification;
@@ -125,7 +126,9 @@ public class StoreSubscriptionSync {
         if (state == StoreSubscriptionState.REVOKED) {
             markLatestOrderRefunded(saved);
         } else if (state != StoreSubscriptionState.PENDING) {
-            recordOrder(saved, previousOrderId, replacedPlan, googleOrderAmount(purchase, plan, previousOrderId));
+            StoreOrderOfferType offerType = googleOfferType(purchase, previousOrderId);
+            BigDecimal amount = offerType == StoreOrderOfferType.REGULAR ? plan.getPrice() : BigDecimal.ZERO;
+            recordOrder(saved, previousOrderId, replacedPlan, amount, offerType);
         }
         afterEntitlementChange(saved, wasTokenActive, previousTokenPlan, "google:");
         log.info("Google Play subscription synced: userId={}, product={}, state={}, expiresAt={}",
@@ -192,12 +195,13 @@ public class StoreSubscriptionSync {
 
         StoreSubscription saved = storeSubscriptionRepository.save(subscription);
         BigDecimal appleAmount = transaction.paidAmountInVnd(plan.getPrice());
+        StoreOrderOfferType appleOfferType = transaction.offerType(plan.getPrice());
         if (state == StoreSubscriptionState.REVOKED) {
             markLatestOrderRefunded(saved);
         } else if (previousPlan != null && !previousPlan.getId().equals(plan.getId())) {
-            recordOrder(saved, null, previousPlan, appleAmount);
+            recordOrder(saved, null, previousPlan, appleAmount, appleOfferType);
         } else {
-            recordOrder(saved, previousOrderId, null, appleAmount);
+            recordOrder(saved, previousOrderId, null, appleAmount, appleOfferType);
         }
         afterEntitlementChange(saved, wasTokenActive, previousPlan != null ? previousPlan.getName() : null, "apple:");
         log.info("App Store subscription synced: userId={}, product={}, state={}, expiresAt={}",
@@ -290,7 +294,7 @@ public class StoreSubscriptionSync {
 
     /** One row per paid order id; the same purchase is synced many times (verify, notifications, reconcile). */
     private void recordOrder(StoreSubscription subscription, String previousOrderId, SubscriptionPlan replacedPlan,
-                             BigDecimal amount) {
+                             BigDecimal amount, StoreOrderOfferType offerType) {
         String orderId = subscription.getLatestOrderId();
         if (orderId == null || storeOrderRepository.existsByOrderId(orderId)) {
             return;
@@ -301,6 +305,7 @@ public class StoreSubscriptionSync {
                 .plan(subscription.getPlan())
                 .orderId(orderId)
                 .kind(orderKind(subscription.getPlan(), previousOrderId, replacedPlan))
+                .offerType(offerType != null ? offerType : StoreOrderOfferType.REGULAR)
                 .amount(amount != null ? amount : subscription.getPlan().getPrice())
                 .environment(subscription.getEnvironment())
                 .purchasedAt(LocalDateTime.now())
@@ -308,17 +313,19 @@ public class StoreSubscriptionSync {
     }
 
     /**
-     * Google Play promo codes (signupPromotion) grant the initial cycle at 0 VND; subsequent renewals carry ".."
-     * in the order id (e.g. GPA.1234..0) and charge the regular plan price.
+     * Google Play promo codes (signupPromotion) and free trials (offerPhase.freeTrial) grant the initial cycle at
+     * 0 VND; subsequent renewals carry ".." in the order id (e.g. GPA.1234..0) and charge the regular plan price.
      */
-    static BigDecimal googleOrderAmount(GooglePlaySubscription purchase, SubscriptionPlan plan,
-                                        String previousOrderId) {
+    static StoreOrderOfferType googleOfferType(GooglePlaySubscription purchase, String previousOrderId) {
         String orderId = purchase.latestOrderId();
         boolean isRenewal = previousOrderId != null || (orderId != null && orderId.contains(".."));
-        if (purchase.hasSignupPromotion() && !isRenewal) {
-            return BigDecimal.ZERO;
+        if (!isRenewal && purchase.hasSignupPromotion()) {
+            return StoreOrderOfferType.PROMO_CODE;
         }
-        return plan.getPrice();
+        if (!isRenewal && purchase.hasFreeTrial()) {
+            return StoreOrderOfferType.FREE_TRIAL;
+        }
+        return StoreOrderOfferType.REGULAR;
     }
 
     static StoreOrderKind orderKind(SubscriptionPlan plan, String previousOrderId, SubscriptionPlan replacedPlan) {
