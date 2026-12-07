@@ -28,6 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -124,7 +125,7 @@ public class StoreSubscriptionSync {
         if (state == StoreSubscriptionState.REVOKED) {
             markLatestOrderRefunded(saved);
         } else if (state != StoreSubscriptionState.PENDING) {
-            recordOrder(saved, previousOrderId, replacedPlan);
+            recordOrder(saved, previousOrderId, replacedPlan, googleOrderAmount(purchase, plan, previousOrderId));
         }
         afterEntitlementChange(saved, wasTokenActive, previousTokenPlan, "google:");
         log.info("Google Play subscription synced: userId={}, product={}, state={}, expiresAt={}",
@@ -190,12 +191,13 @@ public class StoreSubscriptionSync {
         syncEntitlement(subscription, toLocal(transaction.purchaseDate()));
 
         StoreSubscription saved = storeSubscriptionRepository.save(subscription);
+        BigDecimal appleAmount = transaction.paidAmountInVnd(plan.getPrice());
         if (state == StoreSubscriptionState.REVOKED) {
             markLatestOrderRefunded(saved);
         } else if (previousPlan != null && !previousPlan.getId().equals(plan.getId())) {
-            recordOrder(saved, null, previousPlan);
+            recordOrder(saved, null, previousPlan, appleAmount);
         } else {
-            recordOrder(saved, previousOrderId, null);
+            recordOrder(saved, previousOrderId, null, appleAmount);
         }
         afterEntitlementChange(saved, wasTokenActive, previousPlan != null ? previousPlan.getName() : null, "apple:");
         log.info("App Store subscription synced: userId={}, product={}, state={}, expiresAt={}",
@@ -287,7 +289,8 @@ public class StoreSubscriptionSync {
     }
 
     /** One row per paid order id; the same purchase is synced many times (verify, notifications, reconcile). */
-    private void recordOrder(StoreSubscription subscription, String previousOrderId, SubscriptionPlan replacedPlan) {
+    private void recordOrder(StoreSubscription subscription, String previousOrderId, SubscriptionPlan replacedPlan,
+                             BigDecimal amount) {
         String orderId = subscription.getLatestOrderId();
         if (orderId == null || storeOrderRepository.existsByOrderId(orderId)) {
             return;
@@ -298,10 +301,24 @@ public class StoreSubscriptionSync {
                 .plan(subscription.getPlan())
                 .orderId(orderId)
                 .kind(orderKind(subscription.getPlan(), previousOrderId, replacedPlan))
-                .amount(subscription.getPlan().getPrice())
+                .amount(amount != null ? amount : subscription.getPlan().getPrice())
                 .environment(subscription.getEnvironment())
                 .purchasedAt(LocalDateTime.now())
                 .build());
+    }
+
+    /**
+     * Google Play promo codes (signupPromotion) grant the initial cycle at 0 VND; subsequent renewals carry ".."
+     * in the order id (e.g. GPA.1234..0) and charge the regular plan price.
+     */
+    static BigDecimal googleOrderAmount(GooglePlaySubscription purchase, SubscriptionPlan plan,
+                                        String previousOrderId) {
+        String orderId = purchase.latestOrderId();
+        boolean isRenewal = previousOrderId != null || (orderId != null && orderId.contains(".."));
+        if (purchase.hasSignupPromotion() && !isRenewal) {
+            return BigDecimal.ZERO;
+        }
+        return plan.getPrice();
     }
 
     static StoreOrderKind orderKind(SubscriptionPlan plan, String previousOrderId, SubscriptionPlan replacedPlan) {

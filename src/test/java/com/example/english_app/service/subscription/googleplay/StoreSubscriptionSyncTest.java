@@ -248,6 +248,44 @@ class StoreSubscriptionSyncTest {
                 .isEqualTo(SubscriptionStatus.CANCELLED);
     }
 
+    @Test
+    void googlePromoCodeInitialOrderRecordsZeroAmount() {
+        Instant expiry = Instant.now().plus(30, ChronoUnit.DAYS);
+        GooglePlaySubscription promoPurchase = new GooglePlaySubscription(
+                "SUBSCRIPTION_STATE_ACTIVE",
+                "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                null,
+                "GPA.PROMO-1",
+                false,
+                null,
+                Instant.now(),
+                List.of(new GooglePlaySubscription.LineItem("pro_max", expiry, true, true)),
+                new ObjectMapper().createObjectNode());
+
+        sync.applyGoogle(1L, TOKEN, promoPurchase, false);
+
+        assertThat(savedOrder().getAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void googleRenewalAfterPromoCodeRecordsRegularPlanPrice() {
+        Instant expiry = Instant.now().plus(30, ChronoUnit.DAYS);
+        GooglePlaySubscription renewal = new GooglePlaySubscription(
+                "SUBSCRIPTION_STATE_ACTIVE",
+                "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                null,
+                "GPA.PROMO-1..0",
+                false,
+                null,
+                Instant.now(),
+                List.of(new GooglePlaySubscription.LineItem("pro_max", expiry, true, true)),
+                new ObjectMapper().createObjectNode());
+
+        sync.applyGoogle(1L, TOKEN, renewal, false);
+
+        assertThat(savedOrder().getAmount()).isEqualByComparingTo(proMax.getPrice());
+    }
+
     private StoreSubscription savedStoreSubscription() {
         ArgumentCaptor<StoreSubscription> captor = ArgumentCaptor.forClass(StoreSubscription.class);
         verify(storeSubscriptionRepository).save(captor.capture());

@@ -174,6 +174,30 @@ class StoreSubscriptionSyncAppleTest {
                 .isEqualTo(ErrorCode.IAP_PURCHASE_OWNED_BY_ANOTHER_ACCOUNT);
     }
 
+    @Test
+    void appleFreePromoCodeRecordsZeroAmount() {
+        AppStoreTransaction tx = new AppStoreTransaction("3001", ORIGINAL_ID, "com.nexlingo.app", "pro_max",
+                AppStoreTransaction.AUTO_RENEWABLE, null, AppStoreTransaction.PRODUCTION, null, null, null,
+                0L, "VND", "FREE_TRIAL", null);
+
+        sync.applyApple(1L, new AppStoreSubscriptionUpdate(tx, StoreSubscriptionState.ACTIVE,
+                LocalDateTime.now().plusDays(30), true, StoreEnvironment.PRODUCTION, false));
+
+        assertThat(order().getAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    @Test
+    void appleDiscountedVndOfferRecordsActualPaidAmount() {
+        AppStoreTransaction tx = new AppStoreTransaction("3002", ORIGINAL_ID, "com.nexlingo.app", "pro_max",
+                AppStoreTransaction.AUTO_RENEWABLE, null, AppStoreTransaction.PRODUCTION, null, null, null,
+                199_000_000L, "VND", "PAY_UP_FRONT", null);
+
+        sync.applyApple(1L, new AppStoreSubscriptionUpdate(tx, StoreSubscriptionState.ACTIVE,
+                LocalDateTime.now().plusDays(30), true, StoreEnvironment.PRODUCTION, false));
+
+        assertThat(order().getAmount()).isEqualByComparingTo(BigDecimal.valueOf(199_000));
+    }
+
     private StoreSubscription givenStored(SubscriptionPlan plan, String latestTransactionId, LocalDateTime expiresAt) {
         UserSubscription entitlement = UserSubscription.builder().id(7L).user(user).plan(plan)
                 .status(SubscriptionStatus.ACTIVE).startDate(LocalDateTime.now().minusDays(10)).endDate(expiresAt)
