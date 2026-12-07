@@ -10,7 +10,7 @@ const behind = git(['rev-list', '--count', 'HEAD..origin/main']);
 
 const lines = [`[harness] english-app-backend · nhánh ${branch} · ${dirty} file chưa commit · sau origin/main ${behind || '?'} commit (theo lần fetch gần nhất)`];
 if (branch === 'main' || branch === 'master') {
-  lines.push('Đang ở main: trước khi sửa code, tạo nhánh: git fetch origin && git switch -c feat/<tên>|fix/<tên> origin/main.');
+  lines.push('Đang ở main: trước khi sửa code, tạo nhánh: git fetch origin && git switch --no-track -c feat/<tên>|fix/<tên> origin/main.');
 }
 
 const migrationDir = 'src/main/resources/db/migration';
