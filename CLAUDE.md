@@ -51,6 +51,12 @@ Swagger: `http://localhost:8080/swagger-ui.html`.
 ## Bí mật — KHÔNG đọc, in, commit
 `src/main/resources/firebase-adminsdk.json`, `application-local.yaml`, `application-prod.yaml`, `.env*`. `application.yaml` chỉ chứa `${ENV_VAR}`.
 
+## Hooks (`.claude/hooks/`, khai báo trong `.claude/settings.json`, cần Node)
+- `guard.mjs` (PreToolUse): chặn lệnh/công cụ chạm file bí mật, `git commit`/`push` khi đang ở `main` hoặc push lên `main`, sửa migration đã có trên `origin/main`, tạo migration trùng version. Là rào chống nhầm, không phải ranh giới bảo mật.
+- `verify.mjs` (UserPromptSubmit + Stop): nếu lượt đó làm đổi `src/`/`pom.xml`, chạy `./mvnw -q compile` (gồm Checkstyle) trước khi Claude kết thúc; lỗi thì phải sửa tiếp (tối đa 3 lần). Lượt chỉ hỏi đáp hoặc cây code đã pass thì bỏ qua. Test vẫn chạy tay hoặc trên CI.
+- `session-context.mjs` (SessionStart): báo nhánh hiện tại, số file chưa commit, version Flyway kế tiếp.
+- Test hook: `node --test ".claude/hooks/*.test.mjs"` (chạy lại sau khi sửa hook).
+
 ## Skills của repo
 - `new-endpoint` — thêm API end-to-end (DTO, service, controller, ErrorCode, test, changelog).
 - `flyway-migration` — tạo migration đúng chuẩn.
