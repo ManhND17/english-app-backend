@@ -112,6 +112,7 @@ public class SkillExerciseCandidateSource implements TodayPlanCandidateSource {
         return new TodayPlanCandidate(
                 TodayPlanItemType.SKILL_EXERCISE,
                 exercise.getTitle(),
+                TodayPlanWording.exercise(exercise),
                 skill,
                 objectMapper.createObjectNode().put("exerciseId", exercise.getId()),
                 objectMapper.createObjectNode().put("route", "SKILL_EXERCISE")

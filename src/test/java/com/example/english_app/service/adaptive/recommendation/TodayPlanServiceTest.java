@@ -73,6 +73,7 @@ class TodayPlanServiceTest {
         candidate = new TodayPlanCandidate(
                 TodayPlanItemType.PRONUNCIATION,
                 "Practice /i:/",
+                "Nghe mẫu và luyện phát âm qua các từ see, tea.",
                 LearnerSkill.PRONUNCIATION,
                 objectMapper.createObjectNode().put("phonemeId", 7),
                 objectMapper.createObjectNode().put("route", "IPA_PHONEME").put("phonemeId", 7),
@@ -155,6 +156,8 @@ class TodayPlanServiceTest {
             assertThat(item.getRecommendationId()).isEqualTo(response.getNextRecommendationId());
             assertThat(item.getStatus()).isEqualTo(TodayPlanItemStatus.TODO);
             assertThat(item.getProgressPercent()).isEqualByComparingTo("0.00");
+            assertThat(item.getTitle()).isEqualTo("Practice /i:/");
+            assertThat(item.getDescription()).isEqualTo("Nghe mẫu và luyện phát âm qua các từ see, tea.");
             assertThat(item.getNavigation().path("route").asText()).isEqualTo("IPA_PHONEME");
         });
     }
@@ -378,6 +381,7 @@ class TodayPlanServiceTest {
         return new TodayPlanCandidate(
                 TodayPlanItemType.ROADMAP_MODULE,
                 "Next module",
+                null,
                 LearnerSkill.SPEAKING,
                 roadmapTarget(moduleKey, day),
                 objectMapper.createObjectNode().put("route", "ROADMAP_MODULE").put("moduleKey", moduleKey),

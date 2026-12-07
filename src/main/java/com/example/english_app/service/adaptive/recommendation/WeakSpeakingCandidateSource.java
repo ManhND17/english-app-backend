@@ -64,6 +64,7 @@ public class WeakSpeakingCandidateSource implements TodayPlanCandidateSource {
         return new TodayPlanCandidate(
                 TodayPlanItemType.SPEAKING,
                 scenario.getTitleVi(),
+                TodayPlanWording.scenario(scenario),
                 LearnerSkill.SPEAKING,
                 objectMapper.createObjectNode().put("scenarioId", scenario.getId()),
                 objectMapper.createObjectNode().put("route", "SPEAKING_SESSION").put("scenarioId", scenario.getId()),

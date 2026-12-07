@@ -317,7 +317,8 @@ public class TodayPlanService {
 
     private void copyCandidate(TodayPlanItem item, TodayPlanCandidate candidate) {
         item.setType(candidate.type());
-        item.setTitle(candidate.title());
+        item.setTitle(TodayPlanWording.clip(candidate.title(), TodayPlanWording.TITLE_LENGTH));
+        item.setDescription(TodayPlanWording.clip(candidate.description(), TodayPlanWording.DESCRIPTION_LENGTH));
         item.setSkill(candidate.skill());
         item.setTarget(candidate.target());
         item.setNavigation(candidate.navigation());
@@ -375,6 +376,7 @@ public class TodayPlanService {
                 .recommendationId(item.getRecommendationId())
                 .type(item.getType())
                 .title(item.getTitle())
+                .description(item.getDescription())
                 .skill(item.getSkill())
                 .estimatedMinutes(item.getEstimatedMinutes())
                 .target(item.getTarget())

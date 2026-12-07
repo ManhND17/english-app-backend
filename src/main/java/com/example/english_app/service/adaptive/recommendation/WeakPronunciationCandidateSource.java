@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
@@ -22,11 +23,12 @@ public class WeakPronunciationCandidateSource implements TodayPlanCandidateSourc
     private final PronunciationPracticeLogRepository practiceRepository;
     private final AdaptiveRecommendationProperties properties;
     private final ObjectMapper objectMapper;
+    private final TodayPlanWording wording;
 
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
         java.time.LocalDateTime recent = context.now().minusMinutes(properties.getRecentPracticeMinutes());
-        return practiceRepository.findPhonemeStatsByStudentId(context.studentId()).stream()
+        List<PhonemeStatProjection> weak = practiceRepository.findPhonemeStatsByStudentId(context.studentId()).stream()
                 .filter(stat -> stat.getAvgScore() != null
                         && stat.getAvgScore() < properties.getWeakPhonemeThreshold())
                 .sorted(Comparator.comparingDouble(PhonemeStatProjection::getAvgScore)
@@ -36,7 +38,11 @@ public class WeakPronunciationCandidateSource implements TodayPlanCandidateSourc
                         || practiceRepository.countPhonemePracticesSince(
                                 context.studentId(), stat.getPhonemeId(), recent) == 0)
                 .limit(properties.getMaxWeakPhonemes())
-                .map(stat -> candidate(context, stat))
+                .toList();
+        Map<Short, TodayPlanWording.Wording> wordings = wording.weakPhonemes(
+                weak.stream().map(PhonemeStatProjection::getPhonemeId).toList());
+        return weak.stream()
+                .map(stat -> candidate(context, stat, wordings.get(stat.getPhonemeId())))
                 .toList();
     }
 
@@ -50,10 +56,12 @@ public class WeakPronunciationCandidateSource implements TodayPlanCandidateSourc
                 CandidateSupport.goalFocus(context, LearnerSkill.PRONUNCIATION), false, null);
     }
 
-    private TodayPlanCandidate candidate(TodayPlanContext context, PhonemeStatProjection stat) {
+    private TodayPlanCandidate candidate(TodayPlanContext context, PhonemeStatProjection stat,
+                                         TodayPlanWording.Wording wording) {
         return new TodayPlanCandidate(
                 TodayPlanItemType.PRONUNCIATION,
-                null,
+                wording == null ? null : wording.title(),
+                wording == null ? null : wording.description(),
                 LearnerSkill.PRONUNCIATION,
                 objectMapper.createObjectNode().put("phonemeId", stat.getPhonemeId()),
                 objectMapper.createObjectNode().put("route", "IPA_PHONEME")

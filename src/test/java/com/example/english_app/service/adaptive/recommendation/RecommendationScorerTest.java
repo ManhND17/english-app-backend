@@ -154,7 +154,7 @@ class RecommendationScorerTest {
     void theDueWordReviewKeepsItsPlaceBesideTheRoadmap() {
         TodayPlanCandidate words = lesson(LearnerSkill.VOCABULARY, 3, 1L);
         TodayPlanCandidate phonemes = lesson(LearnerSkill.PRONUNCIATION, 4, 2L);
-        TodayPlanCandidate review = new TodayPlanCandidate(TodayPlanItemType.VOCABULARY_REVIEW, "Review",
+        TodayPlanCandidate review = new TodayPlanCandidate(TodayPlanItemType.VOCABULARY_REVIEW, "Review", null,
                 LearnerSkill.VOCABULARY, objectMapper.createObjectNode().put("mode", "DUE"),
                 objectMapper.createObjectNode().put("route", "VOCABULARY_REVIEW"), RecommendationReasonCode.SRS_DUE,
                 objectMapper.createObjectNode(), null, 3, 0, 12, objectMapper.createObjectNode(),
@@ -169,7 +169,8 @@ class RecommendationScorerTest {
     }
 
     private TodayPlanCandidate withStalledDay(TodayPlanCandidate lesson) {
-        return new TodayPlanCandidate(lesson.type(), lesson.title(), lesson.skill(), lesson.target(),
+        return new TodayPlanCandidate(lesson.type(), lesson.title(), lesson.description(), lesson.skill(),
+                lesson.target(),
                 lesson.navigation(), lesson.reasonCode(), objectMapper.createObjectNode().put("stalledDay", 3),
                 lesson.priority(), lesson.estimatedMinutes(), lesson.completedUnits(), lesson.totalUnits(),
                 lesson.sourceSnapshot(), lesson.features(), lesson.deadline());
@@ -205,6 +206,7 @@ class RecommendationScorerTest {
         return new TodayPlanCandidate(
                 type,
                 type.name(),
+                null,
                 skill,
                 objectMapper.createObjectNode().put("id", targetId),
                 objectMapper.createObjectNode().put("route", type.name()),

@@ -35,6 +35,7 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
     private final AdaptiveRoadmapProperties properties;
     private final RoadmapDayStatusService dayStatusService;
     private final SkillExerciseService skillExerciseService;
+    private final TodayPlanWording wording;
 
     @Override
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
@@ -105,6 +106,7 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
         ArrayNode remaining = navigation.putArray("remainingContentItemIds");
         remainingIds.forEach(remaining::add);
         if (destination.has("route")) navigation.set("destination", destination);
+        TodayPlanWording.Wording text = wording.roadmapDay(module, remainingIds);
         int doneBefore = day.getDoneCount() == null ? 0 : day.getDoneCount();
 
         ObjectNode snapshot = objectMapper.createObjectNode();
@@ -121,7 +123,8 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
 
         return new TodayPlanCandidate(
                 TodayPlanItemType.ROADMAP_MODULE,
-                module.getTitle(),
+                text.title(),
+                text.description(),
                 skill,
                 target,
                 navigation,

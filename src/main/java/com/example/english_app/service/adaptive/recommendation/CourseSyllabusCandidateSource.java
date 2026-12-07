@@ -50,6 +50,7 @@ public class CourseSyllabusCandidateSource implements TodayPlanCandidateSource {
             candidates.add(new TodayPlanCandidate(
                     TodayPlanItemType.VOCABULARY_TOPIC,
                     "Từ mới theo khóa học: " + course.getName(),
+                    TodayPlanWording.wordList(words.stream().map(Vocabulary::getWord).toList()),
                     LearnerSkill.VOCABULARY,
                     objectMapper.createObjectNode().put("topicId", first.getTopic().getId()),
                     objectMapper.createObjectNode().put("route", "VOCABULARY_TOPIC")

@@ -19,6 +19,7 @@ public class TodayPlanItemResponse {
     String recommendationId;
     TodayPlanItemType type;
     String title;
+    String description;
     LearnerSkill skill;
     int estimatedMinutes;
     JsonNode target;

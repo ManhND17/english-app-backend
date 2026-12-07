@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 public record TodayPlanCandidate(
         TodayPlanItemType type,
         String title,
+        String description,
         LearnerSkill skill,
         JsonNode target,
         JsonNode navigation,
@@ -26,7 +27,7 @@ public record TodayPlanCandidate(
 
     /** The same activity shown for another reason (keeping the streak). */
     public TodayPlanCandidate withReason(RecommendationReasonCode reason, JsonNode params) {
-        return new TodayPlanCandidate(type, title, skill, target, navigation, reason, params, priority,
+        return new TodayPlanCandidate(type, title, description, skill, target, navigation, reason, params, priority,
                 estimatedMinutes, completedUnits, totalUnits, sourceSnapshot, features, deadline);
     }
 }
