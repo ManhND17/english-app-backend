@@ -144,7 +144,6 @@ Các trường progress quan trọng:
 | `currentWeek` | Tuần accessible đầu tiên chưa hoàn tất |
 | `currentDay` | Ngày học (1–7) đầu tiên của chặng hiện tại còn bài chưa xong ([lịch ngày](../adaptive_learning/roadmap_daily_schedule.md)) |
 | `currentModuleKey` | Module đầu tiên còn bài của `currentDay` |
-| `pendingCheckpointWeek` | Chặng đã học xong, chờ bài kiểm tra cuối chặng ([chi tiết](../adaptive_learning/roadmap_daily_schedule.md#5-bài-kiểm-tra-cuối-chặng)); chặng sau khóa với `CHECKPOINT_REQUIRED` |
 | `completedWeeks`, `totalWeeks` | Tiến độ tuần |
 | `completedModules`, `totalModules` | Tiến độ module |
 | `percentCompleted` | Phần trăm hoàn thành theo item |

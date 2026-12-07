@@ -8,14 +8,12 @@ import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapStageDay;
 import com.example.english_app.entity.adaptive.RoadmapModuleProgress;
-import com.example.english_app.entity.enums.RoadmapCheckpointState;
 import com.example.english_app.entity.enums.RoadmapItemStatus;
 import com.example.english_app.entity.enums.RoadmapModuleStatus;
 import com.example.english_app.entity.enums.RoadmapUnlockReason;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.repository.adaptive.RoadmapModuleProgressRepository;
-import com.example.english_app.repository.adaptive.RoadmapStageCheckpointRepository;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
@@ -27,7 +25,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,7 +47,6 @@ class RoadmapProgressServiceTest {
     @Mock private SpeakingSessionRepository speakingSessionRepository;
     @Mock private PronunciationPracticeLogRepository pronunciationPracticeLogRepository;
     @Mock private com.example.english_app.repository.practice.SkillExerciseAttemptRepository skillExerciseAttemptRepository;
-    @Mock private RoadmapStageCheckpointRepository checkpointRepository;
     private final AdaptiveRoadmapProperties properties = new AdaptiveRoadmapProperties();
 
     private RoadmapProgressService service;
@@ -63,9 +59,7 @@ class RoadmapProgressServiceTest {
                 progressRepository,
                 progressBatchWriter,
                 new RoadmapContentCompletion(vocabularyProgressRepository, speakingSessionRepository,
-                        pronunciationPracticeLogRepository, skillExerciseAttemptRepository, properties),
-                checkpointRepository,
-                properties);
+                        pronunciationPracticeLogRepository, skillExerciseAttemptRepository, properties));
     }
 
     @Test
@@ -291,95 +285,35 @@ class RoadmapProgressServiceTest {
     }
 
     @Test
-    void aFinishedStageWaitsForItsCheckpointBeforeTheNextStageOpens() {
-        StudentOnboarding onboarding = twoStages(List.of());
+    void aFinishedStageOpensTheNextStage() {
+        StudentOnboarding onboarding = twoStages();
         when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
                 .thenReturn(List.of(1L, 2L, 3L, 4L));
 
         RoadmapProgressResponse result = service.compute(onboarding).progress();
 
-        RoadmapMilestone first = result.getMilestones().get(0);
-        RoadmapMilestone second = result.getMilestones().get(1);
-        assertThat(first.getCompleted()).isTrue();
-        assertThat(first.getCheckpoint().getState()).isEqualTo(RoadmapCheckpointState.AVAILABLE);
-        assertThat(first.getCheckpoint().getQuestionCount()).isEqualTo(4);
-        assertThat(second.getAccessible()).isFalse();
-        assertThat(second.getUnlockCondition().getReasonCode()).isEqualTo(RoadmapUnlockReason.CHECKPOINT_REQUIRED);
-        assertThat(second.getUnlockCondition().getPrerequisiteWeek()).isEqualTo(1);
-        assertThat(second.getCheckpoint()).isNull();
-        assertThat(result.getPendingCheckpointWeek()).isEqualTo(1);
-        assertThat(result.getCurrentWeek()).isEqualTo(1);
-        assertThat(result.getCurrentDay()).isNull();
-    }
-
-    @Test
-    void passingTheCheckpointOpensTheNextStage() {
-        StudentOnboarding onboarding = twoStages(List.of(summary(1, 2, 80, 1)));
-        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
-                .thenReturn(List.of(1L, 2L, 3L, 4L));
-
-        RoadmapProgressResponse result = service.compute(onboarding).progress();
-
-        assertThat(result.getMilestones().get(0).getCheckpoint().getState()).isEqualTo(RoadmapCheckpointState.PASSED);
-        assertThat(result.getMilestones().get(0).getCheckpoint().getAttempts()).isEqualTo(2);
-        assertThat(result.getMilestones().get(0).getCheckpoint().getBestScorePercent()).isEqualTo(80);
+        assertThat(result.getMilestones().get(0).getCompleted()).isTrue();
         assertThat(result.getMilestones().get(1).getAccessible()).isTrue();
-        assertThat(result.getPendingCheckpointWeek()).isNull();
+        assertThat(result.getMilestones().get(1).getUnlockCondition()).isNull();
         assertThat(result.getCurrentWeek()).isEqualTo(2);
     }
 
     @Test
-    void aStageStillBeingLearnedShowsALockedCheckpoint() {
-        StudentOnboarding onboarding = twoStages(List.of());
+    void aStageStillBeingLearnedKeepsTheNextStageLocked() {
+        StudentOnboarding onboarding = twoStages();
         when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
                 .thenReturn(List.of(1L));
 
         RoadmapProgressResponse result = service.compute(onboarding).progress();
 
-        assertThat(result.getMilestones().get(0).getCheckpoint().getState()).isEqualTo(RoadmapCheckpointState.LOCKED);
+        assertThat(result.getMilestones().get(1).getAccessible()).isFalse();
         assertThat(result.getMilestones().get(1).getUnlockCondition().getReasonCode())
                 .isEqualTo(RoadmapUnlockReason.PREVIOUS_WEEK_REQUIRED);
-        assertThat(result.getPendingCheckpointWeek()).isNull();
+        assertThat(result.getMilestones().get(1).getUnlockCondition().getPrerequisiteWeek()).isEqualTo(1);
+        assertThat(result.getCurrentWeek()).isEqualTo(1);
     }
 
-    @Test
-    void aStageFinishedBeforeCheckpointsWereRequiredDoesNotLockTheNextOne() {
-        properties.getCheckpoint().setRequiredFrom(LocalDateTime.of(2026, 12, 7, 0, 0));
-        StudentOnboarding onboarding = twoStages(List.of());
-        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
-                .thenReturn(List.of(1L, 2L, 3L, 4L));
-        RoadmapModuleProgress finished = progress("VOCABULARY:1", 1, 0, 4, 4, RoadmapModuleStatus.COMPLETED);
-        finished.setCompletedAt(LocalDateTime.of(2026, 12, 6, 20, 0));
-        when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(10L, 3))
-                .thenReturn(List.of(finished, progress("SPEAKING:2", 2, 0, 1, 2, RoadmapModuleStatus.IN_PROGRESS)));
-
-        RoadmapProgressResponse result = service.compute(onboarding).progress();
-
-        assertThat(result.getMilestones().get(0).getCheckpoint()).isNull();
-        assertThat(result.getMilestones().get(1).getAccessible()).isTrue();
-        assertThat(result.getPendingCheckpointWeek()).isNull();
-        assertThat(result.getCurrentWeek()).isEqualTo(2);
-    }
-
-    @Test
-    void practisingTheLockedStageElsewhereDoesNotSkipItsCheckpoint() {
-        properties.getCheckpoint().setRequiredFrom(LocalDateTime.of(2026, 12, 7, 0, 0));
-        StudentOnboarding onboarding = twoStages(List.of());
-        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
-                .thenReturn(List.of(1L, 2L, 3L, 4L));
-        RoadmapModuleProgress finished = progress("VOCABULARY:1", 1, 0, 4, 4, RoadmapModuleStatus.COMPLETED);
-        finished.setCompletedAt(LocalDateTime.of(2026, 12, 8, 9, 0));
-        when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(10L, 3))
-                .thenReturn(List.of(finished, progress("SPEAKING:2", 2, 0, 1, 2, RoadmapModuleStatus.IN_PROGRESS)));
-
-        RoadmapProgressResponse result = service.compute(onboarding).progress();
-
-        assertThat(result.getMilestones().get(0).getCheckpoint().getState()).isEqualTo(RoadmapCheckpointState.AVAILABLE);
-        assertThat(result.getMilestones().get(1).getAccessible()).isFalse();
-        assertThat(result.getPendingCheckpointWeek()).isEqualTo(1);
-    }
-
-    private StudentOnboarding twoStages(List<RoadmapStageCheckpointRepository.StageSummary> summaries) {
+    private StudentOnboarding twoStages() {
         RoadmapModule vocabulary = module("VOCABULARY", "VOCABULARY:1", List.of(1L, 2L, 3L, 4L));
         RoadmapModule speaking = module("SPEAKING", "SPEAKING:2", List.of(5L, 6L));
         RoadmapResponse roadmap = roadmap(List.of(
@@ -389,18 +323,7 @@ class RoadmapProgressServiceTest {
         when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
         lenient().when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(10L, 3))
                 .thenReturn(List.of());
-        when(checkpointRepository.summarize(10L, 3)).thenReturn(summaries);
         return onboarding;
-    }
-
-    private static RoadmapStageCheckpointRepository.StageSummary summary(
-            int week, long attempts, Integer best, long passed) {
-        return new RoadmapStageCheckpointRepository.StageSummary() {
-            @Override public Integer getWeekNumber() { return week; }
-            @Override public Long getAttempts() { return attempts; }
-            @Override public Integer getBestScorePercent() { return best; }
-            @Override public Long getPassedCount() { return passed; }
-        };
     }
 
     private static RoadmapModuleDay day(int dayNumber, Long... ids) {

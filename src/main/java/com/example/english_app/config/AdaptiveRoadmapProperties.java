@@ -10,8 +10,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
-import java.time.LocalDateTime;
-
 @Getter
 @Setter
 @Validated
@@ -47,9 +45,6 @@ public class AdaptiveRoadmapProperties {
      */
     @Min(1)
     private int stallDays = 2;
-
-    @Valid
-    private Checkpoint checkpoint = new Checkpoint();
 
     public double minutesPerItem(String moduleType) {
         return switch (moduleType) {
@@ -87,31 +82,5 @@ public class AdaptiveRoadmapProperties {
 
         @DecimalMin("0.1")
         private double other = 5;
-    }
-
-    @Getter
-    @Setter
-    public static class Checkpoint {
-
-        /** Off: stages unlock as soon as the previous one is done, as before. */
-        private boolean enabled = true;
-
-        @Min(4)
-        @Max(30)
-        private int questions = 10;
-
-        @Min(1)
-        @Max(100)
-        private int passPercent = 70;
-
-        /** Minutes Today Plan estimates for the checkpoint. */
-        @Min(1)
-        private int estimatedMinutes = 5;
-
-        /**
-         * Stages finished before this time (the release of checkpoints) need none, so learners already in the next
-         * stage are not locked out; null asks every stage for one.
-         */
-        private LocalDateTime requiredFrom;
     }
 }

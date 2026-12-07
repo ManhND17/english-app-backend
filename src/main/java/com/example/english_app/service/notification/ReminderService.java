@@ -107,10 +107,6 @@ public class ReminderService {
 
     static String roadmapDayMessage(RoadmapProgressResponse progress) {
         if (progress == null || progress.isCompleted()) return null;
-        if (progress.getPendingCheckpointWeek() != null) {
-            return "Bạn đã học xong chặng " + progress.getPendingCheckpointWeek()
-                    + ". Làm bài kiểm tra cuối chặng để mở chặng tiếp theo nhé!";
-        }
         if (progress.getCurrentWeek() == null || progress.getCurrentDay() == null || progress.getMilestones() == null) {
             return null;
         }

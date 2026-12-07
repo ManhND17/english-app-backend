@@ -50,7 +50,4 @@ public class RoadmapMilestone {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<RoadmapStageDay> days;
-
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    private RoadmapCheckpointInfo checkpoint;
 }

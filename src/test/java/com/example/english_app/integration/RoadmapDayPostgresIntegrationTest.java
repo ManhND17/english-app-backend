@@ -1,31 +1,24 @@
 package com.example.english_app.integration;
 
-import com.example.english_app.entity.adaptive.RoadmapStageCheckpoint;
-import com.example.english_app.entity.enums.RoadmapCheckpointStatus;
-import com.example.english_app.repository.adaptive.RoadmapStageCheckpointRepository;
 import com.example.english_app.repository.adaptive.TodayPlanItemRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The native queries over plan items (roadmap day activity, roadmap metrics) and the V160 checkpoint table. Dates
- * are in 2090 so that the population-wide metrics only see this test's rows.
+ * The native queries over plan items (roadmap day activity, roadmap metrics). Dates are in 2090 so that the
+ * population-wide metrics only see this test's rows.
  */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -46,9 +39,7 @@ class RoadmapDayPostgresIntegrationTest {
     }
 
     @Autowired private TodayPlanItemRepository itemRepository;
-    @Autowired private RoadmapStageCheckpointRepository checkpointRepository;
     @Autowired private JdbcTemplate jdbc;
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private Long studentId;
 
     @BeforeEach
@@ -155,30 +146,6 @@ class RoadmapDayPostgresIntegrationTest {
         assertThat(metric.getMedianCalendarDays()).isEqualTo(7.0);
     }
 
-    @Test
-    void checkpointAttemptsAreSummarisedPerStageAndOnlyOneCanBeOpen() {
-        checkpointRepository.saveAndFlush(checkpoint(RoadmapCheckpointStatus.FAILED, 50, D1.plusDays(7)));
-        checkpointRepository.saveAndFlush(checkpoint(RoadmapCheckpointStatus.PASSED, 80, D1.plusDays(8)));
-        checkpointRepository.saveAndFlush(checkpoint(RoadmapCheckpointStatus.IN_PROGRESS, null, null));
-
-        assertThat(checkpointRepository.summarize(studentId, 1)).singleElement().satisfies(summary -> {
-            assertThat(summary.getWeekNumber()).isEqualTo(1);
-            assertThat(summary.getAttempts()).isEqualTo(2);
-            assertThat(summary.getBestScorePercent()).isEqualTo(80);
-            assertThat(summary.getPassedCount()).isEqualTo(1);
-        });
-        assertThat(checkpointRepository.existsByStudentIdAndRoadmapVersionAndWeekNumberAndStatus(
-                studentId, 1, 1, RoadmapCheckpointStatus.PASSED)).isTrue();
-        RoadmapStageCheckpointRepository.CheckpointMetric metric = checkpointRepository.metric(D1, D1.plusDays(30));
-        assertThat(metric.getAttempts()).isEqualTo(2);
-        assertThat(metric.getPassed()).isEqualTo(1);
-        assertThat(metric.getStages()).isEqualTo(1);
-        assertThat(metric.getAvgScorePercent()).isEqualTo(65.0);
-        assertThatThrownBy(() -> checkpointRepository.saveAndFlush(
-                checkpoint(RoadmapCheckpointStatus.IN_PROGRESS, null, null)))
-                .isInstanceOf(DataIntegrityViolationException.class);
-    }
-
     private long plan(LocalDate date) {
         return jdbc.queryForObject("""
                 INSERT INTO today_plans (student_id, plan_date, timezone, rules_version, budget_minutes,
@@ -233,21 +200,5 @@ class RoadmapDayPostgresIntegrationTest {
                     module_key, module_type, done_count, total_count, status, completed_at)
                 VALUES (?, 1, 1, ?, ?, 'VOCABULARY', 2, 2, 'COMPLETED', ?)
                 """, studentId, index, moduleKey, D1.plusDays(6).atTime(10, 0));
-    }
-
-    private RoadmapStageCheckpoint checkpoint(RoadmapCheckpointStatus status, Integer score, LocalDate submittedOn) {
-        return RoadmapStageCheckpoint.builder()
-                .studentId(studentId)
-                .roadmapVersion(1)
-                .weekNumber(1)
-                .questions(objectMapper.createArrayNode().add(objectMapper.createObjectNode().put("answer", 0)))
-                .status(status)
-                .totalCount(10)
-                .correctCount(score == null ? null : score / 10)
-                .scorePercent(score)
-                .passPercent(70)
-                .createdAt(LocalDateTime.now())
-                .submittedAt(submittedOn == null ? null : submittedOn.atTime(9, 0))
-                .build();
     }
 }

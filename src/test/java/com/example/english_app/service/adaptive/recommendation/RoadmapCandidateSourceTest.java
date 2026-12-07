@@ -161,29 +161,6 @@ class RoadmapCandidateSourceTest {
     }
 
     @Test
-    void aStageAwaitingItsCheckpointGivesTheCheckpoint() {
-        RoadmapModule vocabulary = module("VOCABULARY", true, day(7, List.of(1L), 1));
-        RoadmapProgressResponse progress = RoadmapProgressResponse.builder()
-                .roadmapVersion(2)
-                .currentWeek(1)
-                .pendingCheckpointWeek(1)
-                .milestones(List.of(RoadmapMilestone.builder().weekNumber(1).title("Gia đình")
-                        .modules(List.of(vocabulary)).build()))
-                .build();
-
-        List<TodayPlanCandidate> candidates = source.collect(context(progress));
-
-        assertThat(candidates).singleElement().satisfies(candidate -> {
-            assertThat(candidate.type()).isEqualTo(TodayPlanItemType.ROADMAP_CHECKPOINT);
-            assertThat(candidate.title()).isEqualTo("Kiểm tra cuối chặng: Gia đình");
-            assertThat(candidate.target().get("roadmapVersion").asInt()).isEqualTo(2);
-            assertThat(candidate.target().get("week").asInt()).isEqualTo(1);
-            assertThat(candidate.navigation().get("route").asText()).isEqualTo("ROADMAP_CHECKPOINT");
-            assertThat(candidate.estimatedMinutes()).isEqualTo(5);
-        });
-    }
-
-    @Test
     void noCurrentDayGivesNoCandidate() {
         RoadmapModule vocabulary = module("VOCABULARY", false, day(1, List.of(1L), 0));
 

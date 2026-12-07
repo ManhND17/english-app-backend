@@ -29,7 +29,6 @@ public class RoadmapProgressResponse implements Serializable {
     private int completedWeeks;
     private Integer currentWeek;
     private Integer currentDay;
-    private Integer pendingCheckpointWeek;
     private int totalModules;
     private int completedModules;
     private double percentCompleted;

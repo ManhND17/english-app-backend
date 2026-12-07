@@ -1,7 +1,5 @@
 package com.example.english_app.service.adaptive.roadmap;
 
-import com.example.english_app.config.AdaptiveRoadmapProperties;
-import com.example.english_app.dto.response.roadmap.RoadmapCheckpointInfo;
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapModuleDay;
@@ -10,14 +8,12 @@ import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapStageDay;
 import com.example.english_app.dto.response.roadmap.RoadmapUnlockCondition;
 import com.example.english_app.entity.adaptive.RoadmapModuleProgress;
-import com.example.english_app.entity.enums.RoadmapCheckpointState;
 import com.example.english_app.entity.enums.RoadmapItemStatus;
 import com.example.english_app.entity.enums.RoadmapModuleStatus;
 import com.example.english_app.entity.enums.RoadmapUnlockReason;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.RoadmapModuleProgressRepository;
-import com.example.english_app.repository.adaptive.RoadmapStageCheckpointRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,8 +29,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -45,8 +39,6 @@ public class RoadmapProgressService {
     private final RoadmapModuleProgressRepository progressRepository;
     private final RoadmapProgressBatchWriter progressBatchWriter;
     private final RoadmapContentCompletion contentCompletion;
-    private final RoadmapStageCheckpointRepository checkpointRepository;
-    private final AdaptiveRoadmapProperties properties;
 
     @Transactional(readOnly = true)
     public RoadmapProgressResult compute(Long studentId) {
@@ -190,7 +182,7 @@ public class RoadmapProgressService {
                 }
             }
         }
-        return summarize(roadmap, studentId, roadmapVersion, byModuleKey, completionIndex);
+        return summarize(roadmap, roadmapVersion, byModuleKey, completionIndex);
     }
 
     private CompletionIndex loadCompletionIndex(Long studentId, List<RoadmapMilestone> milestones) {
@@ -225,7 +217,6 @@ public class RoadmapProgressService {
 
     private RoadmapProgressResult summarize(
             RoadmapResponse roadmap,
-            Long studentId,
             int roadmapVersion,
             Map<String, RoadmapModuleProgress> progressByModuleKey,
             CompletionIndex completionIndex) {
@@ -235,19 +226,14 @@ public class RoadmapProgressService {
         int completedWeeks = 0;
         int totalItems = 0;
         int completedItems = 0;
-        boolean allPriorWeeksPassed = true;
-        boolean previousWeekAwaitsCheckpoint = false;
-        Integer pendingCheckpointWeek = null;
-        Map<Integer, RoadmapStageCheckpointRepository.StageSummary> checkpoints = checkpointSummaries(
-                studentId, roadmapVersion);
+        boolean allPriorWeeksCompleted = true;
         Integer currentWeek = null;
         RoadmapModule firstInProgress = null;
         RoadmapModule firstAvailable = null;
         RoadmapModule firstOfCurrentDay = null;
         Integer currentDay = null;
 
-        for (int milestoneIndex = 0; milestoneIndex < milestones.size(); milestoneIndex++) {
-            RoadmapMilestone milestone = milestones.get(milestoneIndex);
+        for (RoadmapMilestone milestone : milestones) {
             List<RoadmapModule> weekModules = modules(milestone);
             if (weekModules.isEmpty()) {
                 throw new IllegalStateException("Roadmap contains an empty milestone");
@@ -270,10 +256,10 @@ public class RoadmapProgressService {
                 }
             }
 
-            boolean weekAccessible = allPriorWeeksPassed || weekCompleted;
+            boolean weekAccessible = allPriorWeeksCompleted || weekCompleted;
             RoadmapUnlockCondition unlockCondition = weekAccessible
                     ? null
-                    : previousWeekCondition(milestone.getWeekNumber(), previousWeekAwaitsCheckpoint);
+                    : previousWeekCondition(milestone.getWeekNumber());
 
             for (RoadmapModule module : weekModules) {
                 RoadmapModuleProgress progress = requireProgress(module, progressByModuleKey);
@@ -297,14 +283,6 @@ public class RoadmapProgressService {
                 firstOfCurrentDay = firstModuleOpenOn(weekModules, stageDay);
             }
 
-            RoadmapCheckpointInfo checkpoint = checkpoint(milestones, milestoneIndex, progressByModuleKey,
-                    checkpoints.get(milestone.getWeekNumber()), weekCompleted);
-            boolean awaitsCheckpoint = checkpoint != null && checkpoint.getState() == RoadmapCheckpointState.AVAILABLE;
-            if (awaitsCheckpoint && allPriorWeeksPassed && pendingCheckpointWeek == null) {
-                pendingCheckpointWeek = milestone.getWeekNumber();
-            }
-            milestone.setCheckpoint(checkpoint);
-
             if (weekCompleted) completedWeeks++;
             double weekPercent = percent(weekCompletedItems, weekTotalItems);
             milestone.setStatus(apiStatus(weekCompleted, weekAccessible, weekCompletedItems > 0));
@@ -312,8 +290,7 @@ public class RoadmapProgressService {
             milestone.setAccessible(weekAccessible);
             milestone.setProgressPercent(roundOneDecimal(weekPercent));
             milestone.setUnlockCondition(unlockCondition);
-            allPriorWeeksPassed = allPriorWeeksPassed && weekCompleted && !awaitsCheckpoint;
-            previousWeekAwaitsCheckpoint = awaitsCheckpoint;
+            allPriorWeeksCompleted = allPriorWeeksCompleted && weekCompleted;
         }
 
         boolean roadmapCompleted = totalModules > 0 && completedModules == totalModules;
@@ -323,9 +300,6 @@ public class RoadmapProgressService {
             currentWeek = null;
             currentDay = null;
             currentModule = null;
-            pendingCheckpointWeek = null;
-        } else if (pendingCheckpointWeek != null && currentWeek == null) {
-            currentWeek = pendingCheckpointWeek;
         }
         double overallProgress = percent(completedItems, totalItems);
         String currentCefr = roadmap.getCurrentCefrLevel() != null
@@ -344,7 +318,6 @@ public class RoadmapProgressService {
                 .completedWeeks(completedWeeks)
                 .currentWeek(currentWeek)
                 .currentDay(currentDay)
-                .pendingCheckpointWeek(pendingCheckpointWeek)
                 .totalModules(totalModules)
                 .completedModules(completedModules)
                 .percentCompleted(roundOneDecimal(overallProgress))
@@ -470,72 +443,11 @@ public class RoadmapProgressService {
         return RoadmapItemStatus.AVAILABLE;
     }
 
-    private RoadmapUnlockCondition previousWeekCondition(int weekNumber, boolean previousAwaitsCheckpoint) {
+    private RoadmapUnlockCondition previousWeekCondition(int weekNumber) {
         return RoadmapUnlockCondition.builder()
-                .reasonCode(previousAwaitsCheckpoint
-                        ? RoadmapUnlockReason.CHECKPOINT_REQUIRED
-                        : RoadmapUnlockReason.PREVIOUS_WEEK_REQUIRED)
+                .reasonCode(RoadmapUnlockReason.PREVIOUS_WEEK_REQUIRED)
                 .prerequisiteWeek(Math.max(1, weekNumber - 1))
                 .build();
-    }
-
-    private Map<Integer, RoadmapStageCheckpointRepository.StageSummary> checkpointSummaries(
-            Long studentId, int roadmapVersion) {
-        if (!properties.getCheckpoint().isEnabled()) return Map.of();
-        return checkpointRepository.summarize(studentId, roadmapVersion).stream()
-                .collect(Collectors.toMap(RoadmapStageCheckpointRepository.StageSummary::getWeekNumber,
-                        Function.identity(), (left, right) -> left));
-    }
-
-    /**
-     * The quiz that closes a stage, or null when the stage needs none: the last stage (the final test follows),
-     * a stage with too few words to ask about, or a stage finished before quizzes were required, whose next stage
-     * was already open and must not lock again.
-     */
-    private RoadmapCheckpointInfo checkpoint(
-            List<RoadmapMilestone> milestones,
-            int index,
-            Map<String, RoadmapModuleProgress> progressByModuleKey,
-            RoadmapStageCheckpointRepository.StageSummary summary,
-            boolean modulesCompleted) {
-        if (!properties.getCheckpoint().isEnabled() || index == milestones.size() - 1) return null;
-        int words = checkpointWordIds(milestones.get(index)).size();
-        if (words < RoadmapCheckpointService.OPTIONS) return null;
-        boolean passed = summary != null && summary.getPassedCount() != null && summary.getPassedCount() > 0;
-        if (!passed && finishedBeforeCheckpoints(milestones.get(index), progressByModuleKey)) return null;
-        RoadmapCheckpointState state = passed ? RoadmapCheckpointState.PASSED
-                : modulesCompleted ? RoadmapCheckpointState.AVAILABLE : RoadmapCheckpointState.LOCKED;
-        return RoadmapCheckpointInfo.builder()
-                .state(state)
-                .questionCount(Math.min(words, properties.getCheckpoint().getQuestions()))
-                .passPercent(properties.getCheckpoint().getPassPercent())
-                .attempts(summary == null || summary.getAttempts() == null ? 0 : Math.toIntExact(summary.getAttempts()))
-                .bestScorePercent(summary == null ? null : summary.getBestScorePercent())
-                .build();
-    }
-
-    // Judged from when the stage was finished, not from progress in the next stage: words and phonemes of a locked
-    // stage can still be practised elsewhere, which would otherwise lift the lock.
-    private boolean finishedBeforeCheckpoints(
-            RoadmapMilestone stage, Map<String, RoadmapModuleProgress> progressByModuleKey) {
-        LocalDateTime requiredFrom = properties.getCheckpoint().getRequiredFrom();
-        List<RoadmapModule> modules = modules(stage);
-        if (requiredFrom == null || modules.isEmpty()) return false;
-        return modules.stream()
-                .map(module -> progressByModuleKey.get(module.getModuleKey()))
-                .allMatch(progress -> progress != null && progress.getStatus() == RoadmapModuleStatus.COMPLETED
-                        && (progress.getCompletedAt() == null || progress.getCompletedAt().isBefore(requiredFrom)));
-    }
-
-    /** The stage's words in roadmap order, which the checkpoint asks about. */
-    public static List<Long> checkpointWordIds(RoadmapMilestone milestone) {
-        if (milestone.getModules() == null) return List.of();
-        return milestone.getModules().stream()
-                .filter(module -> RoadmapContentSnapshotService.VOCABULARY.equals(module.getType()))
-                .filter(module -> module.getContentItemIds() != null)
-                .flatMap(module -> module.getContentItemIds().stream())
-                .distinct()
-                .toList();
     }
 
     private double percent(int doneCount, int totalCount) {

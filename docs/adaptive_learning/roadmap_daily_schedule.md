@@ -1,16 +1,17 @@
-# Lộ trình theo ngày · chặng 7 ngày, kiểm tra cuối chặng và Today Plan
+# Lộ trình theo ngày · chặng 7 ngày và Today Plan
 
-> Áp dụng từ `rulesVersion` `2026-12-06.2`, roadmap `schemaVersion` 4, migration `V160`. Tài liệu liên quan:
+> Áp dụng từ `rulesVersion` `2026-12-07.1`, roadmap `schemaVersion` 4. Tài liệu liên quan:
 > [Thiết kế Module 5](adaptive_learning_design.md) (mục 2.5, 6.1) · [Hướng dẫn mobile](adaptive_learning_mobile_guide.md)
 > (mục 4.1, 7.1) · [Tham số v2](v2/adaptive_v2_parameters.md) (mục 6) · Changelog mobile
-> [05/12](../mobile/changelog/mobile_changes_2026-12-05_roadmap_days.md) và
-> [06/12](../mobile/changelog/mobile_changes_2026-12-06_roadmap_checkpoint.md) (mục 7: giới hạn theo số phút).
+> [05/12](../mobile/changelog/mobile_changes_2026-12-05_roadmap_days.md),
+> [06/12](../mobile/changelog/mobile_changes_2026-12-06_roadmap_checkpoint.md) (mục 7: giới hạn theo số phút) và
+> [07/12](../mobile/changelog/mobile_changes_2026-12-07_remove_stage_checkpoint.md) (bỏ bài kiểm tra cuối chặng).
 
 Mỗi chặng của lộ trình được chia sẵn thành **7 ngày học** có thời lượng gần bằng nhau. Mỗi bài (từ, âm, kịch bản giao
 tiếp, bài đọc/nghe/ngữ pháp) thuộc đúng một ngày và được lưu trong lộ trình. Today Plan giao bài của **ngày hiện tại**,
 vừa với số phút học viên chọn lúc onboarding; phần không vừa để hôm sau. Ngày chưa xong thì hôm sau chỉ giao phần còn
-thiếu, không lấy ngày mới. Học xong 7 ngày thì làm **bài kiểm tra cuối
-chặng**; đạt 70% mới mở chặng sau.
+thiếu, không lấy ngày mới. Học xong 7 ngày thì mở chặng sau; học xong mọi chặng thì làm **bài kiểm tra cuối khóa**
+(`docs/final_assessment`). Không có bài kiểm tra giữa các chặng.
 
 ## 1. Vì sao đổi
 
@@ -18,7 +19,6 @@ chặng**; đạt 70% mới mở chặng sau.
   phần kế tiếp vào trong ngày. Học viên vì vậy phải làm gần hết một chặng trong một ngày.
 - Lộ trình không có khái niệm ngày: không biết bài nào thuộc ngày mấy, phát âm ngày nào học âm gì.
 - Bài được tính xong chỉ cần "đã mở": từ có bản ghi tiến độ, âm có một lần luyện bất kỳ điểm nào.
-- Chặng sau mở ngay khi học phần chặng trước xong, không có bước kiểm tra lại.
 
 ## 2. Chia chặng thành 7 ngày (`RoadmapDayPlanner`)
 
@@ -77,46 +77,18 @@ chưa xong.
 - Mỗi ngày của học phần có `doneCount`, `isCompleted` và `remainingContentItemIds` (id bài còn thiếu, giữ thứ tự).
 - Chặng có `days[]` tổng theo ngày và `currentDay` = ngày nhỏ nhất còn bài chưa xong (chỉ chặng đang học).
 - Gốc response có `currentDay`; `currentModuleKey` trỏ vào học phần đầu tiên còn bài của ngày đó.
-- Chặng (trừ chặng cuối) có `checkpoint`: `state` (`LOCKED` · `AVAILABLE` · `PASSED`), `questionCount`, `passPercent`,
-  `attempts`, `bestScorePercent`.
-- `pendingCheckpointWeek`: chặng đã học xong mọi bài nhưng chưa qua kiểm tra. Khi có giá trị này, chặng sau
-  `isAccessible = false`, `unlockCondition.reasonCode = CHECKPOINT_REQUIRED`, và `currentWeek` trỏ vào chặng chờ kiểm tra.
+- Chặng sau mở khi mọi bài của chặng trước xong; chưa xong thì `isAccessible = false`,
+  `unlockCondition.reasonCode = PREVIOUS_WEEK_REQUIRED`.
 
-## 5. Bài kiểm tra cuối chặng
+## 5. Today Plan
 
-| | |
-|---|---|
-| Nội dung | Mỗi câu một từ của chặng (tối đa 10, xáo trộn), chọn nghĩa tiếng Việt đúng trong 4 đáp án; 3 đáp án nhiễu là nghĩa của từ khác cùng chặng; chặng có dưới 4 nghĩa khác nhau thì lấy thêm nghĩa của từ cùng trình độ ở chủ đề khác |
-| Đạt | `correct × 100 / total` làm tròn ≥ 70 |
-| Làm lại | Không giới hạn. Mỗi lần bắt đầu sinh đề mới; đang có lần chưa nộp thì trả lại lần đó |
-| Không áp dụng | Chặng cuối; chặng có dưới 4 từ; `adaptive.roadmap.checkpoint.enabled = false` |
-| Học viên cũ | Chặng đã học xong trước `adaptive.roadmap.checkpoint.required-from` (giờ phát hành tính năng) không cần kiểm tra (checkpoint = `null`), nên học viên đang ở chặng sau không bị khoá lại. Xét theo thời điểm xong chặng chứ không theo tiến độ chặng sau, vì từ và âm của chặng đang khoá vẫn luyện được ở chỗ khác |
-
-API (chỉ `STUDENT`):
-
-- `POST /api/v1/onboarding/roadmap/stages/{weekNumber}/checkpoint` → bắt đầu hoặc tiếp tục. Lỗi `5026`
-  `ROADMAP_CHECKPOINT_NOT_AVAILABLE` (409) khi chặng chưa học xong, đã qua, hoặc không có bài kiểm tra.
-- `POST /api/v1/onboarding/roadmap/checkpoints/{checkpointId}/submit` với `{"answers": [0, 2, null, ...]}` (chỉ số đáp
-  án 0–3, `null` = bỏ qua). Lỗi `5027` (404, không phải của mình), `5028` (409, đã nộp), `5029` (400, số đáp án lệch).
-
-Đáp án đúng chỉ trả sau khi nộp. Qua bài thì kế hoạch hôm nay được đánh dấu cần tạo lại, nên chặng sau xuất hiện ngay.
-
-Bảng `roadmap_stage_checkpoints` (V160) lưu đề (`questions_json`, có đáp án), câu trả lời, điểm. Unique index một phần
-`uk_roadmap_checkpoint_open` bảo đảm mỗi học viên chỉ có một lần chưa nộp cho mỗi chặng; `start` khoá dòng `users` để hai
-request đồng thời không cùng tạo đề.
-
-## 6. Today Plan
-
-1. `RoadmapCandidateSource`
-   - Có `pendingCheckpointWeek` → một mục `ROADMAP_CHECKPOINT` (5 phút, `navigation.route = ROADMAP_CHECKPOINT`,
-     `navigation.weekNumber`), không giao bài ngày nào.
-   - Ngược lại → một mục `ROADMAP_MODULE` cho mỗi học phần còn bài ở `currentDay`: `totalUnits` = số bài của ngày,
-     `completedUnits` = số đã xong, `target` = `{roadmapVersion, moduleKey, week, day}`,
-     `navigation.remainingContentItemIds` = bài còn thiếu, `navigation.destination` = màn của bài còn thiếu đầu tiên
-     (`VOCABULARY_TOPIC` + `vocabularyIds` · `IPA_PHONEME` + `phonemeId` · `SPEAKING_SESSION` + `scenarioId` ·
-     `SKILL_EXERCISE` + `exerciseId` bản đang xuất bản), `sourceSnapshot.unitsDoneBefore` = số bài đã xong lúc giao,
-     `sourceSnapshot.dayLessonsLeft` = số học phần của ngày còn bài lúc giao. Phút = số bài **còn thiếu** × phút mỗi
-     bài, làm tròn lên.
+1. `RoadmapCandidateSource` tạo một mục `ROADMAP_MODULE` cho mỗi học phần còn bài ở `currentDay`: `totalUnits` = số
+   bài của ngày, `completedUnits` = số đã xong, `target` = `{roadmapVersion, moduleKey, week, day}`,
+   `navigation.remainingContentItemIds` = bài còn thiếu, `navigation.destination` = màn của bài còn thiếu đầu tiên
+   (`VOCABULARY_TOPIC` + `vocabularyIds` · `IPA_PHONEME` + `phonemeId` · `SPEAKING_SESSION` + `scenarioId` ·
+   `SKILL_EXERCISE` + `exerciseId` bản đang xuất bản), `sourceSnapshot.unitsDoneBefore` = số bài đã xong lúc giao,
+   `sourceSnapshot.dayLessonsLeft` = số học phần của ngày còn bài lúc giao. Phút = số bài **còn thiếu** × phút mỗi
+   bài, làm tròn lên.
 2. **Chống kẹt.** Ngày hiện tại đã được luyện ở ít nhất `stall-days` (2) ngày lịch trước mà các mục giao hôm đó chưa
    xong hết → giao thêm bài của ngày kế tiếp, các mục này có `reasonParams.stalledDay`. Học viên vướng một bài khó (ví
    dụ một âm chưa đạt 60 điểm) vẫn tiến được.
@@ -142,27 +114,26 @@ request đồng thời không cùng tạo đề.
    phần được giao thì hôm đó không thêm bài; muốn học trước thì vào màn Lộ trình. Mục của phiên bản lộ trình cũ (sau khi
    sinh lại lộ trình) không khoá.
 5. Mục lộ trình giữ lý do `ROADMAP_NEXT` với `week`/`day`; bước giữ streak (`KEEP_STREAK`) không ghi đè lý do này.
-6. `TodayPlanCompletionService` đếm bài của ngày bằng `RoadmapContentCompletion`; mục `ROADMAP_CHECKPOINT` xong khi có
-   lần nộp `PASSED` cho chặng đó.
+6. `TodayPlanCompletionService` đếm bài của ngày bằng `RoadmapContentCompletion`.
 7. `WeakSpeakingCandidateSource` thay `SpeakingCandidateSource`: chỉ khi kỹ năng nói yếu (mastery < 60) hoặc học viên
    chọn mục tiêu nói, gợi ý một kịch bản hệ thống cùng trình độ, chưa hoàn thành và **không thuộc lộ trình**
    (lý do `WEAK_SKILL` / `GOAL_FOCUS`). Kịch bản của lộ trình chỉ đến theo lịch ngày 4–5.
 
-## 7. Thông báo nhắc bài của ngày
+## 6. Thông báo nhắc bài của ngày
 
 `ReminderService` (chạy mỗi giờ) gửi thông báo `SYSTEM` cho học viên có lộ trình, hôm nay chưa học gì:
 
 - Học viên đã chọn `reminderTime` lúc onboarding → nhắc trong giờ đó; chưa chọn → `reminders.roadmap-day.default-hour` (19).
-- Nội dung: "Chặng 2 · Ngày 3: 3 từ mới, 2 âm, bài Ngữ pháp. Mở kế hoạch hôm nay để học tiếp nhé!"; nếu đang chờ
-  kiểm tra thì nhắc làm bài kiểm tra. `navigation.route = TODAY_PLAN`.
+- Nội dung: "Chặng 2 · Ngày 3: 3 từ mới, 2 âm, bài Ngữ pháp. Mở kế hoạch hôm nay để học tiếp nhé!".
+  `navigation.route = TODAY_PLAN`.
 - Mỗi học viên tối đa một lần mỗi ngày (khoá `roadmap-day-reminder:{id}:{date}`). Tắt bằng
   `reminders.roadmap-day.enabled = false`.
 
-## 8. Web quản trị
+## 7. Web quản trị
 
 - `GET /api/v1/teacher/students/{studentId}/progress` có thêm `roadmapDay`: `{week, day, since, calendarDays,
   workedDays, isStalled}` — chặng/ngày hiện tại, ngày lịch bắt đầu được giao, số ngày đã trôi qua, số ngày đã luyện mà
-  chưa xong phần được giao hôm đó, và cờ kẹt (`workedDays ≥ stall-days`). `null` khi chưa có lộ trình, đã xong lộ trình hoặc đang chờ kiểm tra cuối chặng;
+  chưa xong phần được giao hôm đó, và cờ kẹt (`workedDays ≥ stall-days`). `null` khi chưa có lộ trình hoặc đã xong lộ trình;
   `since = null`, `calendarDays = 0` khi ngày hiện tại chưa từng được Today Plan giao.
 - `GET /api/v1/admin/adaptive/roadmap-metrics?from&to` (ADMIN), số liệu cho báo cáo:
   - `days[]` theo ngày 1–7: số ngày học đã bắt đầu, đã xong, % xong, % xong ngay trong ngày đầu, số đang kẹt, số ngày
@@ -171,90 +142,79 @@ request đồng thời không cùng tạo đề.
     nếu phần giao hôm ấy đã xong và các hôm sau kế hoạch đã sang ngày khác. Người chọn ít phút học một ngày trong nhiều
     ngày lịch là bình thường, nên "% xong ngay trong ngày đầu" thấp chưa chắc là ngày quá nặng.
   - `stages`: số chặng đã xong, số ngày lịch trung bình và trung vị để xong một chặng.
-  - `checkpoints`: số lần làm, số lần đạt, số chặng có người làm, % đạt, điểm trung bình.
 
-## 9. File đã sửa
+## 8. File đã sửa
 
 Đường dẫn tính từ `src/main/java/com/example/english_app/`.
 
 | File | Thay đổi |
 |---|---|
-| `config/AdaptiveRoadmapProperties.java`, `resources/application.yaml` | `minutes.*`, `min-correct-answers`, `min-pronunciation-score`, `stall-days`, `checkpoint.*`; `reminders.roadmap-day.*` |
-| `config/AdaptiveRecommendationProperties.java` | `rulesVersion` `2026-12-06.2`; bỏ `roadmap-minutes-per-word/-phoneme` |
+| `config/AdaptiveRoadmapProperties.java`, `resources/application.yaml` | `minutes.*`, `min-correct-answers`, `min-pronunciation-score`, `stall-days`; `reminders.roadmap-day.*` |
+| `config/AdaptiveRecommendationProperties.java` | `rulesVersion` `2026-12-07.1`; bỏ `roadmap-minutes-per-word/-phoneme` |
 | `service/adaptive/roadmap/RoadmapDayPlanner.java` (mới) | Chia 7 ngày cân theo phút |
 | `service/adaptive/roadmap/RoadmapContentCompletion.java` (mới) | Điều kiện xong của từng loại bài |
-| `service/adaptive/roadmap/RoadmapCheckpointService.java` (mới), `controller/onboarding/RoadmapCheckpointController.java` (mới) | Bài kiểm tra cuối chặng |
 | `service/adaptive/roadmap/RoadmapDayStatusService.java` (mới) | Ngày hiện tại, số ngày học dở, cờ kẹt |
-| `service/adaptive/roadmap/RoadmapProgressService.java` | Tiến độ ngày, `remainingContentItemIds`, `checkpoint`, `pendingCheckpointWeek`, `CHECKPOINT_REQUIRED` |
+| `service/adaptive/roadmap/RoadmapProgressService.java` | Tiến độ ngày, `remainingContentItemIds` |
 | `service/adaptive/roadmap/RoadmapContentResolver.java`, `service/onboarding/RoadmapGenerationService.java` | Chia ngày cho lộ trình cũ/mới; xoá field chỉ có ở API trước khi lưu |
-| `service/adaptive/recommendation/RoadmapCandidateSource.java` | Bài của ngày, chống kẹt, mục kiểm tra, `dayLessonsLeft`, `navigation.destination` |
+| `service/adaptive/recommendation/RoadmapCandidateSource.java` | Bài của ngày, chống kẹt, `dayLessonsLeft`, `navigation.destination` |
 | `service/practice/SkillExerciseService.java` | `currentPublishedId`: bản đang xuất bản của bài đã sửa |
 | `service/adaptive/recommendation/TodayPlanService.java` | Khoá phần lộ trình theo học phần đã giao; giữ lý do mục lộ trình |
 | `service/adaptive/recommendation/RecommendationScorer.java` | Cắt ngày lộ trình theo số phút (ít nhất một bài), giữ chỗ ôn từ đến hạn |
-| `service/adaptive/recommendation/TodayPlanCompletionService.java` | Đếm theo bài của ngày; mục kiểm tra |
+| `service/adaptive/recommendation/TodayPlanCompletionService.java` | Đếm theo bài của ngày |
 | `repository/adaptive/TodayPlanItemRepository.java` | Ngày "có luyện" tính cả lần luyện chưa đạt (`learning_events`); kẹt chỉ khi chưa xong phần được giao |
 | `service/adaptive/recommendation/WeakSpeakingCandidateSource.java` (mới), `SpeakingCandidateSource.java` (xoá) | Luyện nói ngoài lộ trình |
 | `service/notification/ReminderService.java` | Nhắc bài của ngày |
 | `service/course/TeacherStudentProgressService.java` | `roadmapDay` |
 | `service/adaptive/evaluation/RoadmapMetricsService.java` (mới), `controller/admin/AdminAdaptiveController.java` | `roadmap-metrics` |
-| `entity/adaptive/RoadmapStageCheckpoint.java`, `repository/adaptive/RoadmapStageCheckpointRepository.java` (mới) | Lần làm kiểm tra |
 | `repository/adaptive/TodayPlanItemRepository.java` | `roadmapDayActivity`, `roadmapDayMetrics`, `roadmapStageMetric` |
 | `repository/vocabulary/StudentVocabularyProgressRepository.java`, `repository/ipa/PronunciationPracticeLogRepository.java` | Truy vấn xong theo ngưỡng |
 | `repository/speaking/SpeakingScenarioRepository.java`, `repository/onboarding/OnboardingRepository.java` | Gợi ý kịch bản; học viên cần nhắc |
-| `entity/enums/*` | `RoadmapCheckpointStatus`, `RoadmapCheckpointState` (mới); `CHECKPOINT_REQUIRED`; `ROADMAP_CHECKPOINT` |
-| `exception/ErrorCode.java` | `5026`–`5029` |
-| `resources/db/migration/V160__roadmap_stage_checkpoints.sql` | Bảng kiểm tra; thêm `ROADMAP_CHECKPOINT` vào `ck_today_plan_item_type` |
+| `resources/db/migration/V160__roadmap_stage_checkpoints.sql`, `V161__drop_roadmap_stage_checkpoints.sql` | Bài kiểm tra cuối chặng thêm ở V160, bỏ ở V161 (xoá bảng và loại mục `ROADMAP_CHECKPOINT`) |
 
-## 10. Triển khai và tương thích
+## 9. Triển khai và tương thích
 
-- Migration `V160` (bảng mới, sửa check constraint). `rulesVersion` mới làm kế hoạch hôm nay được tạo lại ở lần gọi
-  tiếp theo.
-- Đặt `ADAPTIVE_ROADMAP_CHECKPOINT_REQUIRED_FROM` bằng giờ deploy (mặc định `2026-12-07T00:00:00`): chặng học xong
-  trước giờ đó không cần kiểm tra.
-- API chỉ **thêm** field và giá trị enum. App hiện tại coi `ROADMAP_CHECKPOINT` là loại chưa biết và `reasonCode` mở
-  khoá là chuỗi, nên không lỗi; nhưng chưa có màn kiểm tra thì học viên xong chặng sẽ thấy chặng sau khoá với lý do
-  `CHECKPOINT_REQUIRED`. Muốn deploy backend trước app thì đặt `ADAPTIVE_ROADMAP_CHECKPOINT_ENABLED=false`, bật lại khi
-  app có màn kiểm tra.
+- `rulesVersion` mới làm kế hoạch hôm nay được tạo lại ở lần gọi tiếp theo.
+- Bài kiểm tra cuối chặng (V160, 06/12) đã bỏ ở V161: xoá bảng `roadmap_stage_checkpoints` và các mục
+  `ROADMAP_CHECKPOINT`; API bỏ `milestones[].checkpoint`, `pendingCheckpointWeek`, `CHECKPOINT_REQUIRED` và hai endpoint
+  kiểm tra. App chưa dùng các field này nên không ảnh hưởng. Biến môi trường `ADAPTIVE_ROADMAP_CHECKPOINT_*` không còn
+  tác dụng, có thể xoá khỏi Azure.
 - Điều kiện xong chặt hơn: học viên đang học dở có thể thấy `doneCount` của học phần chưa xong giảm (từ đã mở nhưng
   chưa trả lời đúng, âm luyện dưới 60 điểm). Học phần đã `COMPLETED` không đổi.
 - Mục lộ trình đã giao trước khi deploy (cả học phần, không có `day`) được giữ đến hết ngày; từ hôm sau mọi mục theo
   lịch ngày.
 
-## 11. Giới hạn và điểm có thể chỉnh
+## 10. Giới hạn và điểm có thể chỉnh
 
 - Khung ngày là hằng số trong `RoadmapDayPlanner`. Đổi khung hoặc phút mỗi bài thì lộ trình đã chia vẫn giữ lịch đã lưu.
 - Lịch không phụ thuộc số phút học viên chọn lúc onboarding (mặc định 7 ngày mỗi chặng).
 - Ngày là ngày học, không phải ngày lịch: nghỉ 3 hôm thì quay lại vẫn ở ngày đang dở (chống kẹt chỉ tính ngày đã học dở,
   không tính ngày nghỉ).
 - `reminderTime` chỉ đặt được lúc onboarding; chưa có API đổi giờ nhắc.
-- Bài kiểm tra chỉ hỏi nghĩa từ vựng; phát âm, ngữ pháp, đọc, nghe chưa có câu hỏi.
 
-## 12. Kiểm thử
+## 11. Kiểm thử
 
 ```bash
-./mvnw test -Dtest='RoadmapDayPlannerTest,RoadmapContentResolverTest,RoadmapProgressServiceTest,RoadmapCheckpointServiceTest,RoadmapDayStatusServiceTest,RoadmapGenerationServiceTest,RoadmapCandidateSourceTest,WeakSpeakingCandidateSourceTest,TodayPlanCompletionServiceTest,TodayPlanServiceTest,RecommendationScorerTest,ReminderServiceTest,TeacherStudentProgressServiceTest,RoadmapProgressResponseContractTest,OnboardingAuthorizationContractTest'
+./mvnw test -Dtest='RoadmapDayPlannerTest,RoadmapContentResolverTest,RoadmapProgressServiceTest,RoadmapDayStatusServiceTest,RoadmapGenerationServiceTest,RoadmapCandidateSourceTest,WeakSpeakingCandidateSourceTest,TodayPlanCompletionServiceTest,TodayPlanServiceTest,RecommendationScorerTest,ReminderServiceTest,TeacherStudentProgressServiceTest,RoadmapProgressResponseContractTest,OnboardingAuthorizationContractTest'
 ONBOARDING_TEST_JDBC_URL=jdbc:postgresql://127.0.0.1:55440/postgres ./mvnw test -Dtest='RoadmapDayPostgresIntegrationTest'
 ```
 
 | Class | Trường hợp chính |
 |---|---|
 | `RoadmapDayPlannerTest` | Âm rải đều 1–2 âm/ngày; khung bài dài; từ tránh ngày ngữ pháp; 7 ngày chênh ≤ 5 phút; giữ lịch hợp lệ, chia lại lịch lệch |
-| `RoadmapProgressServiceTest` | `currentDay`, `remainingContentItemIds`; checkpoint `AVAILABLE`/`LOCKED`/`PASSED`; `CHECKPOINT_REQUIRED`; chặng xong trước `required-from` không khoá chặng sau; luyện bài chặng sau ở chỗ khác không bỏ qua được kiểm tra |
-| `RoadmapCheckpointServiceTest` | Đề 4 đáp án không trùng, ẩn đáp án; từ trùng nghĩa lấy đáp án nhiễu từ chủ đề khác; từ chối khi chưa học xong; tiếp tục lần chưa nộp; đạt/không đạt; nộp lại; số đáp án lệch; bài của người khác |
-| `RoadmapCandidateSourceTest` | Mục theo ngày có bài còn thiếu, phút tính theo bài còn thiếu; lý do giữ week/day; kẹt thì thêm ngày sau; mục kiểm tra |
+| `RoadmapProgressServiceTest` | `currentDay`, `remainingContentItemIds`; xong chặng thì mở chặng sau, chưa xong thì `PREVIOUS_WEEK_REQUIRED` |
+| `RoadmapCandidateSourceTest` | Mục theo ngày có bài còn thiếu, phút tính theo bài còn thiếu; lý do giữ week/day; kẹt thì thêm ngày sau |
 | `TodayPlanServiceTest` | Ngày đã giao chặn ngày sau; phiên bản lộ trình cũ không chặn; giữ streak không ghi đè lý do |
-| `TodayPlanCompletionServiceTest` | Đếm đúng bài của ngày; âm dưới 60 chưa xong; mục kiểm tra xong khi đạt |
+| `TodayPlanCompletionServiceTest` | Đếm đúng bài của ngày; âm dưới 60 chưa xong |
 | `WeakSpeakingCandidateSourceTest` | Chỉ khi nói yếu hoặc mục tiêu nói; loại kịch bản của lộ trình |
-| `ReminderServiceTest` | Nội dung theo ngày; nhắc kiểm tra; giờ nhắc |
+| `ReminderServiceTest` | Nội dung theo ngày; giờ nhắc |
 | `RoadmapDayStatusServiceTest`, `TeacherStudentProgressServiceTest` | Cờ kẹt; `roadmapDay` cho giáo viên |
-| `RoadmapDayPostgresIntegrationTest` | SQL thật: số ngày học dở (ngày chuyển sang mà không học thì không tính), số liệu theo ngày/chặng, tổng hợp kiểm tra, chỉ một lần chưa nộp |
+| `RoadmapDayPostgresIntegrationTest` | SQL thật: số ngày học dở (ngày chuyển sang mà không học thì không tính), số liệu theo ngày/chặng |
 
 Kiểm tra tay (`./mvnw spring-boot:run -Dspring-boot.run.profiles=local`, học viên A1 đã có lộ trình):
 
-1. `GET /api/v1/onboarding/roadmap/progress`: chặng 1 có `days` 1–7, `currentDay = 1`, `checkpoint.state = LOCKED`.
+1. `GET /api/v1/onboarding/roadmap/progress`: chặng 1 có `days` 1–7, `currentDay = 1`; chặng 2 `PREVIOUS_WEEK_REQUIRED`.
 2. `GET /api/v1/recommendations/today`: các mục `ROADMAP_MODULE` đúng bài của ngày 1, có `navigation.remainingContentItemIds`.
 3. Học một phần ngày 1, sang ngày lịch sau (hoặc sửa `plan_date` trong DB local): kế hoạch chỉ giao phần còn thiếu của ngày 1.
 4. Học dở ngày 1 ở 2 ngày lịch: ngày thứ 3 có thêm bài ngày 2 với `reasonParams.stalledDay`.
-5. Học xong 7 ngày: `pendingCheckpointWeek = 1`, chặng 2 `CHECKPOINT_REQUIRED`, Today Plan có một mục `ROADMAP_CHECKPOINT`.
-6. Gọi `POST .../stages/1/checkpoint`, nộp sai nhiều → `FAILED`; làm lại, đạt ≥ 70% → `PASSED`, chặng 2 mở, Today Plan giao ngày 1 của chặng 2.
-7. `GET /api/v1/admin/adaptive/roadmap-metrics` và màn tiến độ học viên của giáo viên có số liệu tương ứng.
+5. Học xong 7 ngày: chặng 2 mở, Today Plan giao ngày 1 của chặng 2.
+6. `GET /api/v1/admin/adaptive/roadmap-metrics` và màn tiến độ học viên của giáo viên có số liệu tương ứng.

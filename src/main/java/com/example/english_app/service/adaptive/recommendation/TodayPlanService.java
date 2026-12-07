@@ -418,8 +418,7 @@ public class TodayPlanService {
         // Roadmap items keep their week/day reason, which the app shows.
         TodayPlanCandidate shortest = selected.stream()
                 .filter(candidate -> candidate.priority() == null)
-                .filter(candidate -> candidate.type() != TodayPlanItemType.ROADMAP_MODULE
-                        && candidate.type() != TodayPlanItemType.ROADMAP_CHECKPOINT)
+                .filter(candidate -> candidate.type() != TodayPlanItemType.ROADMAP_MODULE)
                 .min(Comparator.comparingInt(TodayPlanCandidate::estimatedMinutes))
                 .orElse(null);
         if (shortest == null) return selected;

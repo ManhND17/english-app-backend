@@ -87,7 +87,7 @@ Thêm vào `RoadmapModule` (chỉ thêm trường, JSON cũ vẫn đọc đượ
 
 - `progressPercent = done_count × 100 / total_count`; `status = COMPLETED` khi `done_count = total_count`, `IN_PROGRESS` khi `0 < done_count`, còn lại `NOT_STARTED`.
 - "Đã làm" chỉ tăng, nên `COMPLETED` không quay lại.
-- **Tuần** hoàn thành khi mọi module trong tuần `COMPLETED`. Tuần đầu luôn mở; tuần sau chỉ mở khi tuần trước hoàn thành **và** đã đạt bài kiểm tra cuối chặng (≥ 70%, làm lại không giới hạn; không áp dụng cho chặng cuối và chặng dưới 4 từ), nếu chưa thì `unlockCondition.reasonCode = CHECKPOINT_REQUIRED`. Mọi module trong tuần hiện tại đều có thể truy cập. Nội dung mỗi tuần (chặng) được chia sẵn thành 7 ngày học cân theo phút; Today Plan giao bài của ngày hiện tại (mục 6.1, [chi tiết](roadmap_daily_schedule.md)).
+- **Tuần** hoàn thành khi mọi module trong tuần `COMPLETED`. Tuần đầu luôn mở; tuần sau mở khi tuần trước hoàn thành, nếu chưa thì `unlockCondition.reasonCode = PREVIOUS_WEEK_REQUIRED`. Không có bài kiểm tra giữa các chặng; học xong toàn bộ lộ trình thì làm bài kiểm tra cuối khóa (`docs/final_assessment`). Mọi module trong tuần hiện tại đều có thể truy cập. Nội dung mỗi tuần (chặng) được chia sẵn thành 7 ngày học cân theo phút; Today Plan giao bài của ngày hiện tại (mục 6.1, [chi tiết](roadmap_daily_schedule.md)).
 - Tiến độ tổng và tiến độ tuần tính theo `sum(done_count) / sum(total_count)`, không chia đều trọng số cho các module có kích thước khác nhau.
 - Module có `total_count = 0` là dữ liệu roadmap không hợp lệ. Roadmap mới có module rỗng không được chuyển sang `READY`.
 
@@ -272,7 +272,6 @@ overall      = Σ(mastery × confidence) / Σ(confidence)   trên các kỹ năn
 |---|---|---|---|---|
 | Từ đến hạn ôn | Có từ `next_review_at ≤ now` | `VOCABULARY_REVIEW` · `{mode: DUE}` | `SRS_DUE` `{dueCount}` | `min(due, 20) × 10 s` |
 | Bài của ngày lộ trình | Mỗi module có bài chưa xong ở ngày hiện tại của chặng hiện tại; lấy các module vừa `budgetMinutes` (ít nhất một, phần còn lại để hôm sau); module đã giao hôm nay giữ đến hết ngày và không thêm module khác; ngày đã luyện mà chưa xong phần được giao ở ≥ 2 ngày lịch trước thì giao thêm ngày sau (`reasonParams.stalledDay`) ([chi tiết](roadmap_daily_schedule.md)) | `ROADMAP_MODULE` · `{roadmapVersion, moduleKey, week, day}` | `ROADMAP_NEXT` `{week, day}` | `adaptive.roadmap.minutes.*`: từ 0,5 · âm 1,5 · nói 8 · đọc/nghe 10 · ngữ pháp 7 |
-| Kiểm tra cuối chặng | Chặng đã học xong mọi bài, chưa đạt bài kiểm tra (`pendingCheckpointWeek`); thay cho bài của ngày | `ROADMAP_CHECKPOINT` · `{roadmapVersion, week}` | `ROADMAP_NEXT` `{week}` | 5 |
 | Luyện nói ngoài lộ trình | Mastery nói < 60 hoặc học viên chọn mục tiêu nói; kịch bản hệ thống cùng trình độ, chưa hoàn thành, không thuộc lộ trình | `SPEAKING` · `{scenarioId}` | `WEAK_SKILL` / `GOAL_FOCUS` `{skill}` | 8 |
 | Âm yếu | Âm đã luyện, điểm TB < 60 (tối đa 3 âm yếu nhất) | `PRONUNCIATION` · `{phonemeId}` | `WEAK_PHONEME` `{phonemeId, avgScore}` | 3 |
 | Bài tập | Bài chưa nộp: đã quá hạn (P0), hạn < 24 giờ (P1), hoặc hạn trong 3 ngày (xếp theo điểm) | `ASSIGNMENT` · `{courseId, assignmentId}` | `ASSIGNMENT_OVERDUE` `{daysOverdue}` / `ASSIGNMENT_DUE` `{hoursRemaining}` | Từ vựng 5 · Phát âm 3 · Nói 8 |

@@ -134,9 +134,7 @@ class ReminderServiceTest {
     }
 
     @Test
-    void roadmapReminderPointsToAPendingCheckpointAndSkipsAFinishedRoadmap() {
-        assertThat(ReminderService.roadmapDayMessage(RoadmapProgressResponse.builder()
-                .currentWeek(1).pendingCheckpointWeek(1).build())).contains("bài kiểm tra cuối chặng");
+    void roadmapReminderSkipsAFinishedRoadmap() {
         assertThat(ReminderService.roadmapDayMessage(RoadmapProgressResponse.builder().completed(true).build()))
                 .isNull();
     }
@@ -148,8 +146,13 @@ class ReminderServiceTest {
         StudentOnboarding onboarding = StudentOnboarding.builder().student(User.builder().id(7L).build()).build();
         when(onboardings.findRoadmapReminders(LocalTime.of(19, 0), LocalTime.of(20, 0), true, TODAY))
                 .thenReturn(List.of(onboarding));
+        RoadmapModuleDay words = RoadmapModuleDay.builder().dayNumber(1).contentItemIds(List.of(1L))
+                .completed(false).build();
         when(roadmapProgress.compute(onboarding)).thenReturn(new RoadmapProgressService.RoadmapProgressResult(
-                null, RoadmapProgressResponse.builder().currentWeek(1).pendingCheckpointWeek(1).build()));
+                null, RoadmapProgressResponse.builder().currentWeek(1).currentDay(1)
+                        .milestones(List.of(RoadmapMilestone.builder().weekNumber(1).modules(List.of(
+                                RoadmapModule.builder().type("VOCABULARY").days(List.of(words)).build())).build()))
+                        .build()));
 
         assertThat(service.remindRoadmapDays(now)).isEqualTo(1);
 
