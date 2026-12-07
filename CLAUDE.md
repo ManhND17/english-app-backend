@@ -44,7 +44,8 @@ Swagger: `http://localhost:8080/swagger-ui.html`.
 ## Git
 - Commit message viết tiếng Anh, theo Conventional Commits: `feat|fix|refactor|test|docs|chore(scope): short description` (ví dụ `fix(auth): reject expired OTP`); mỗi commit một mục đích.
 - `main` là nhánh triển khai, chỉ merge qua PR khi CI xanh. Commit/push chỉ khi người dùng yêu cầu.
-- Không làm việc hay commit trực tiếp trên `main`. Trước khi làm chức năng hoặc sửa lỗi, tạo nhánh từ `main` mới nhất: `git fetch origin && git switch -c <tên-nhánh> origin/main`.
+- Không làm việc hay commit trực tiếp trên `main`. Trước khi làm chức năng hoặc sửa lỗi, tạo nhánh từ `main` mới nhất: `git fetch origin && git switch --no-track -c <tên-nhánh> origin/main`.
+- Luôn thêm `--no-track` khi tạo nhánh từ `origin/main` (không thì `git push` đẩy thẳng vào `main`); lần push đầu dùng `git push -u origin <tên-nhánh>`.
 - Tên nhánh theo kebab-case: `feat/<tên>` cho chức năng, `fix/<tên>` cho sửa lỗi. Một nhánh một chức năng; chức năng đụng cả backend và frontend dùng cùng tên nhánh ở hai repo.
 - Nếu đang ở `main` (hoặc nhánh không liên quan) mà đã có thay đổi chưa commit: dừng, báo người dùng rồi tạo nhánh mới trước khi commit; thay đổi chưa commit đi theo sang nhánh mới.
 

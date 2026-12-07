@@ -33,7 +33,7 @@ function checkShell(command) {
     const repoDir = path.resolve(input.cwd || projectDir, dirOption || '.');
     const branch = git(['branch', '--show-current'], repoDir);
     if (PROTECTED_BRANCHES.has(branch)) {
-      deny(`Đang ở nhánh ${branch}. Không ${subcommand} trực tiếp trên ${branch}: tạo nhánh feat/<tên> hoặc fix/<tên> từ origin/main (git switch -c <nhánh>; thay đổi chưa commit sẽ đi theo).`);
+      deny(`Đang ở nhánh ${branch}. Không ${subcommand} trực tiếp trên ${branch}: tạo nhánh feat/<tên> hoặc fix/<tên> từ origin/main (git switch --no-track -c <nhánh>; thay đổi chưa commit sẽ đi theo).`);
     }
     if (subcommand === 'push' && /(\s|:)(main|master)(\s|$)/.test(rest)) {
       deny('Không push lên main; main chỉ nhận merge qua PR khi CI xanh.');
