@@ -113,8 +113,6 @@ GET /api/v1/recommendations/today?budgetMinutes=20
   Ngày chưa xong thì hôm sau vẫn là ngày đó, chỉ còn bài thiếu (`navigation.remainingContentItemIds`). Xong ngày thì
   trong hôm đó không thêm ngày kế tiếp; muốn học trước thì vào màn Lộ trình. Ngày đã học dở ở 2 ngày lịch trước mà
   chưa xong thì kế hoạch có thêm bài của ngày sau, các mục đó có `reasonParams.stalledDay` (ngày đang dở).
-- `ROADMAP_CHECKPOINT` là **bài kiểm tra cuối chặng**: xuất hiện khi học xong mọi bài của chặng mà chưa đạt kiểm tra,
-  thay cho bài của ngày. Mở màn kiểm tra của chặng `navigation.weekNumber` (mục 7.1). Xong khi đạt ≥ 70%.
 - `priority`: `P0` = bài tập **quá hạn**, `P1` = bài tập **hết hạn trong 24 giờ**, `null` = hoạt động thường. Nên làm
   nổi bật P0/P1. Chỉ P0/P1 và mục lộ trình bắt buộc (ít nhất một mỗi ngày, dù dài hơn số phút còn lại) được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`; các mục lộ trình khác của ngày chỉ vào khi vừa số phút, phần còn lại để hôm sau.
 - Trạng thái đặc biệt:
@@ -133,7 +131,6 @@ Mở màn hình theo `navigation.route`; tham số lấy trong `navigation`:
 |---|---|---|
 | `VOCABULARY_REVIEW` | `VOCABULARY_REVIEW` | `mode` (`DUE`) |
 | `ROADMAP_MODULE` | `ROADMAP_MODULE` | `moduleKey`, `moduleType`, `topicId` (nếu có), `dayNumber`, `contentItemIds` (từ/âm/kịch bản/bài của ngày), `remainingContentItemIds` (phần còn thiếu, cùng thứ tự), `exerciseId` (Đọc/Nghe/Ngữ pháp, bản đang xuất bản), `destination` (màn của bài còn thiếu đầu tiên, xem dưới) |
-| `ROADMAP_CHECKPOINT` | `ROADMAP_CHECKPOINT` | `weekNumber` |
 | `PRONUNCIATION` | `IPA_PHONEME` | `phonemeId` |
 | `SPEAKING` | `SPEAKING_SESSION` | `scenarioId` |
 | `ASSIGNMENT` | `ASSIGNMENT` | `courseId`, `assignmentId` |
@@ -161,7 +158,7 @@ Mobile tự dịch theo mã; có thể chèn `reasonParams`. Gợi ý câu tiế
 | `reasonCode` | `reasonParams` | Câu gợi ý |
 |---|---|---|
 | `SRS_DUE` | `dueCount` | "Có {dueCount} từ đến hạn ôn" |
-| `ROADMAP_NEXT` | `week`, `day`, `stalledDay` (khi giao thêm ngày sau) | "Chặng {week} · Ngày {day}"; có `stalledDay` → "Học tiếp ngày {day} trong lúc hoàn thành ngày {stalledDay}"; mục `ROADMAP_CHECKPOINT` chỉ có `week` → "Kiểm tra cuối chặng {week}" |
+| `ROADMAP_NEXT` | `week`, `day`, `stalledDay` (khi giao thêm ngày sau) | "Chặng {week} · Ngày {day}"; có `stalledDay` → "Học tiếp ngày {day} trong lúc hoàn thành ngày {stalledDay}" |
 | `WEAK_PHONEME` | `phonemeId`, `avgScore` | "Âm này bạn đang đạt {avgScore} điểm" |
 | `WEAK_SKILL` | `skill` | "Kỹ năng cần luyện thêm" |
 | `GOAL_FOCUS` | `skill` | "Đúng mục tiêu bạn đã chọn" |
@@ -441,7 +438,8 @@ GET /api/v1/onboarding/roadmap/progress
 
 Các field cũ giữ nguyên: `roadmapVersion`, `currentWeek`, `currentModuleKey`, `completedWeeks/totalWeeks`,
 `completedModules/totalModules`, `percentCompleted`, `milestones` (chặng → module, có `status`, `isAccessible`,
-`unlockCondition`). Chặng N chỉ mở khi chặng N−1 xong và đã đạt bài kiểm tra cuối chặng N−1 (nếu chặng đó có).
+`unlockCondition`). Chặng N mở khi chặng N−1 xong. Không có bài kiểm tra cuối chặng; học xong cả lộ trình thì làm
+bài kiểm tra cuối khóa.
 
 **Lịch ngày trong chặng** ([chi tiết](roadmap_daily_schedule.md)): mỗi chặng chia thành 7 ngày học.
 
@@ -454,17 +452,6 @@ Các field cũ giữ nguyên: `roadmapVersion`, `currentWeek`, `currentModuleKey
 `currentModuleKey` trỏ vào học phần đầu tiên còn bài của `currentDay`. Ngày là ngày học, không phải ngày lịch:
 hôm nay chưa xong ngày 3 thì mai vẫn là ngày 3. Từ tính là xong khi đã trả lời đúng ít nhất một lần, âm khi có lần luyện
 đạt ≥ 60 điểm.
-
-**Kiểm tra cuối chặng** ([changelog](../mobile/changelog/mobile_changes_2026-12-06_roadmap_checkpoint.md)):
-
-| Field | Ở đâu | Ý nghĩa |
-|---|---|---|
-| `checkpoint` | `milestones[]` | `state` (`LOCKED` chưa học xong · `AVAILABLE` làm được · `PASSED`), `questionCount`, `passPercent`, `attempts`, `bestScorePercent`. `null` = chặng không có kiểm tra (chặng cuối, ít từ) |
-| `pendingCheckpointWeek` | gốc | Chặng đã học xong, đang chờ kiểm tra; `currentWeek` trỏ vào chặng này. Chặng sau có `unlockCondition.reasonCode = CHECKPOINT_REQUIRED` |
-
-Làm bài: `POST /api/v1/onboarding/roadmap/stages/{weekNumber}/checkpoint` (bắt đầu hoặc tiếp tục lần chưa nộp) →
-`POST /api/v1/onboarding/roadmap/checkpoints/{checkpointId}/submit` với `{"answers": [chỉ số 0–3 hoặc null, ...]}`.
-Kết quả có `isPassed`, `scorePercent`, đáp án đúng từng câu. Không đạt thì gọi lại bước bắt đầu để có đề mới.
 
 ### 7.2. Lịch sử roadmap (mới)
 

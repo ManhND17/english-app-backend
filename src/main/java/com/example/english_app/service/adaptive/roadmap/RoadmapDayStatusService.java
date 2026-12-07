@@ -19,7 +19,7 @@ public class RoadmapDayStatusService {
     private final TodayPlanItemRepository itemRepository;
     private final AdaptiveRoadmapProperties properties;
 
-    /** Empty when the learner is on no roadmap day (roadmap done, or waiting for a stage checkpoint). */
+    /** Empty when the learner is on no roadmap day (roadmap done). */
     @Transactional(readOnly = true)
     public Optional<RoadmapDayStatus> current(Long studentId, RoadmapProgressResponse progress, LocalDate today) {
         if (progress == null || progress.getCurrentWeek() == null || progress.getCurrentDay() == null) {

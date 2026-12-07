@@ -90,10 +90,6 @@ public enum ErrorCode {
     GOAL_SURVEY_LOCKED(5023, "Không thể thay đổi khảo sát mục tiêu sau khi đã bắt đầu bài kiểm tra phân loại", HttpStatus.CONFLICT),
     QUESTION_NOT_FOUND(5024, "Không tìm thấy câu hỏi kiểm tra phân loại", HttpStatus.NOT_FOUND),
     QUESTION_IN_USE(5025, "Câu hỏi đã được sử dụng trong bài kiểm tra phân loại; hãy vô hiệu hóa thay vì xóa", HttpStatus.CONFLICT),
-    ROADMAP_CHECKPOINT_NOT_AVAILABLE(5026, "Bạn cần hoàn thành mọi bài của chặng trước khi làm bài kiểm tra cuối chặng", HttpStatus.CONFLICT),
-    ROADMAP_CHECKPOINT_NOT_FOUND(5027, "Không tìm thấy bài kiểm tra cuối chặng", HttpStatus.NOT_FOUND),
-    ROADMAP_CHECKPOINT_ALREADY_SUBMITTED(5028, "Bài kiểm tra cuối chặng này đã được nộp", HttpStatus.CONFLICT),
-    ROADMAP_CHECKPOINT_ANSWERS_MISMATCH(5029, "Số câu trả lời không khớp với số câu hỏi của bài kiểm tra", HttpStatus.BAD_REQUEST),
     // Final test (docs/final_assessment); FINAL_TEST_NOT_ELIGIBLE carries data.reason
     FINAL_TEST_NOT_ELIGIBLE(5101, "Chưa đủ điều kiện làm bài kiểm tra cuối khóa", HttpStatus.CONFLICT),
     FINAL_TEST_ALREADY_TAKEN(5102, "Bạn đã làm bài kiểm tra cuối khóa cho lộ trình này", HttpStatus.CONFLICT),

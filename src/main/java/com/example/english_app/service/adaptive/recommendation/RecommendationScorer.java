@@ -186,8 +186,7 @@ public class RecommendationScorer {
     }
 
     private boolean roadmapDay(TodayPlanCandidate candidate) {
-        return candidate.priority() == null && (candidate.type() == TodayPlanItemType.ROADMAP_MODULE
-                || candidate.type() == TodayPlanItemType.ROADMAP_CHECKPOINT);
+        return candidate.priority() == null && candidate.type() == TodayPlanItemType.ROADMAP_MODULE;
     }
 
     private boolean valid(TodayPlanCandidate candidate) {

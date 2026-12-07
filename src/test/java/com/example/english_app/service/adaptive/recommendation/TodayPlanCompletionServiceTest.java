@@ -3,10 +3,8 @@ package com.example.english_app.service.adaptive.recommendation;
 import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.entity.adaptive.TodayPlanItem;
 import com.example.english_app.entity.enums.ExerciseAttemptStatus;
-import com.example.english_app.entity.enums.RoadmapCheckpointStatus;
 import com.example.english_app.entity.enums.TodayPlanItemStatus;
 import com.example.english_app.entity.enums.TodayPlanItemType;
-import com.example.english_app.repository.adaptive.RoadmapStageCheckpointRepository;
 import com.example.english_app.repository.course.AssignmentSubmissionRepository;
 import com.example.english_app.service.adaptive.roadmap.RoadmapContentCompletion;
 import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
@@ -36,7 +34,6 @@ class TodayPlanCompletionServiceTest {
     @Mock private SpeakingSessionRepository speakingRepository;
     @Mock private AssignmentSubmissionRepository assignmentRepository;
     @Mock private SkillExerciseAttemptRepository skillExerciseAttemptRepository;
-    @Mock private RoadmapStageCheckpointRepository checkpointRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TodayPlanCompletionService service;
@@ -50,8 +47,7 @@ class TodayPlanCompletionServiceTest {
                 assignmentRepository,
                 skillExerciseAttemptRepository,
                 new RoadmapContentCompletion(vocabularyRepository, speakingRepository, pronunciationRepository,
-                        skillExerciseAttemptRepository, new AdaptiveRoadmapProperties()),
-                checkpointRepository);
+                        skillExerciseAttemptRepository, new AdaptiveRoadmapProperties()));
     }
 
     @Test
@@ -155,18 +151,6 @@ class TodayPlanCompletionServiceTest {
 
         assertThat(item.getCompletedUnits()).isEqualTo(14);
         assertThat(item.getStatus()).isEqualTo(TodayPlanItemStatus.IN_PROGRESS);
-    }
-
-    @Test
-    void checkpointItemIsCompletedOnceTheStageCheckpointIsPassed() {
-        TodayPlanItem item = baseItem(TodayPlanItemType.ROADMAP_CHECKPOINT, LocalDateTime.now().minusMinutes(5));
-        item.setTarget(objectMapper.createObjectNode().put("roadmapVersion", 2).put("week", 1));
-        when(checkpointRepository.existsByStudentIdAndRoadmapVersionAndWeekNumberAndStatus(
-                1L, 2, 1, RoadmapCheckpointStatus.PASSED)).thenReturn(true);
-
-        service.reconcile(1L, List.of(item), null, LocalDateTime.now());
-
-        assertThat(item.getStatus()).isEqualTo(TodayPlanItemStatus.COMPLETED);
     }
 
     @Test

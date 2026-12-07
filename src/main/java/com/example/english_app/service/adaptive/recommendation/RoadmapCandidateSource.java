@@ -21,13 +21,11 @@ import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
  * One candidate per module that still has lessons on the current day of the current stage. A day the learner has
  * practised on {@code stall-days} earlier dates without finishing the lessons offered those dates also brings the next
- * day in, so one hard lesson cannot hold the stage. A stage whose lessons are all done but whose checkpoint is not
- * passed gives the checkpoint.
+ * day in, so one hard lesson cannot hold the stage.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,13 +40,11 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
     public List<TodayPlanCandidate> collect(TodayPlanContext context) {
         RoadmapProgressResponse progress = context.roadmapProgress();
         if (progress == null || progress.getMilestones() == null) return List.of();
-        if (progress.getPendingCheckpointWeek() != null) {
-            return stage(progress, progress.getPendingCheckpointWeek())
-                    .map(stage -> List.of(checkpoint(context, progress, stage)))
-                    .orElse(List.of());
-        }
         if (progress.getCurrentWeek() == null || progress.getCurrentDay() == null) return List.of();
-        RoadmapMilestone stage = stage(progress, progress.getCurrentWeek()).orElse(null);
+        RoadmapMilestone stage = progress.getMilestones().stream()
+                .filter(milestone -> Objects.equals(milestone.getWeekNumber(), progress.getCurrentWeek()))
+                .findFirst()
+                .orElse(null);
         if (stage == null || stage.getModules() == null) return List.of();
 
         int currentDay = progress.getCurrentDay();
@@ -73,12 +69,6 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
         return candidates;
     }
 
-    private Optional<RoadmapMilestone> stage(RoadmapProgressResponse progress, int week) {
-        return progress.getMilestones().stream()
-                .filter(milestone -> Objects.equals(milestone.getWeekNumber(), week))
-                .findFirst();
-    }
-
     private Integer nextOpenDay(RoadmapMilestone stage, int currentDay) {
         if (stage.getDays() == null) return null;
         return stage.getDays().stream()
@@ -86,30 +76,6 @@ public class RoadmapCandidateSource implements TodayPlanCandidateSource {
                 .map(RoadmapStageDay::getDayNumber)
                 .findFirst()
                 .orElse(null);
-    }
-
-    private TodayPlanCandidate checkpoint(TodayPlanContext context, RoadmapProgressResponse progress,
-                                          RoadmapMilestone stage) {
-        ObjectNode target = objectMapper.createObjectNode()
-                .put("roadmapVersion", progress.getRoadmapVersion())
-                .put("week", stage.getWeekNumber());
-        return new TodayPlanCandidate(
-                TodayPlanItemType.ROADMAP_CHECKPOINT,
-                "Kiểm tra cuối chặng: " + stage.getTitle(),
-                LearnerSkill.VOCABULARY,
-                target,
-                objectMapper.createObjectNode()
-                        .put("route", "ROADMAP_CHECKPOINT")
-                        .put("weekNumber", stage.getWeekNumber()),
-                RecommendationReasonCode.ROADMAP_NEXT,
-                objectMapper.createObjectNode().put("week", stage.getWeekNumber()),
-                null,
-                properties.getCheckpoint().getEstimatedMinutes(),
-                0,
-                1,
-                target.deepCopy(),
-                CandidateSupport.skillNeed(context, LearnerSkill.VOCABULARY, true, null, null),
-                null);
     }
 
     private TodayPlanCandidate candidate(TodayPlanContext context, RoadmapProgressResponse progress,

@@ -184,7 +184,6 @@ public class RoadmapContentResolver {
         milestone.setUnlockCondition(null);
         milestone.setCurrentDay(null);
         milestone.setDays(null);
-        milestone.setCheckpoint(null);
     }
 
     private CefrLevel nextLevel(CefrLevel level) {

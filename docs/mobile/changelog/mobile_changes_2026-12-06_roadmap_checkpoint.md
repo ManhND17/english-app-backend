@@ -1,5 +1,9 @@
 # Thay đổi API cho Mobile — Bài kiểm tra cuối chặng, bài còn lại của ngày, chống kẹt ngày (06/12/2026)
 
+> ⚠️ **07/12/2026: bài kiểm tra cuối chặng đã bị huỷ** ([chi tiết](mobile_changes_2026-12-07_remove_stage_checkpoint.md)).
+> Bỏ qua mục 2, 3, 4.2 và mọi field/enum có chữ `checkpoint`/`CHECKPOINT`; **không cần làm màn kiểm tra cuối chặng**. Các phần
+> còn lại (bài của ngày, `remainingContentItemIds`, `destination`, chống kẹt, giới hạn số phút, thông báo) vẫn giữ.
+
 > Base path: `/api/v1`, header `Authorization: Bearer <access-token>`. Mọi response bọc trong `ApiResponse<T>` (`success`, `message`, `data`, `timestamp`).
 
 Tiếp theo [lộ trình theo ngày (05/12)](mobile_changes_2026-12-05_roadmap_days.md). Chỉ **thêm** field, endpoint và giá
@@ -8,13 +12,13 @@ trị enum; không đổi tên hay xoá field nào. Nghiệp vụ chi tiết: [r
 ## Tóm tắt
 | Loại | Vị trí | Ghi chú |
 |---|---|---|
-| MỚI | `POST /onboarding/roadmap/stages/{weekNumber}/checkpoint` | Bắt đầu / tiếp tục bài kiểm tra cuối chặng |
-| MỚI | `POST /onboarding/roadmap/checkpoints/{checkpointId}/submit` | Nộp bài, nhận điểm và đáp án |
-| MỚI | `GET /onboarding/roadmap/progress` → `pendingCheckpointWeek`, `milestones[].checkpoint` | Trạng thái bài kiểm tra của chặng |
-| GIÁ TRỊ ENUM MỚI | `unlockCondition.reasonCode = CHECKPOINT_REQUIRED` | Chặng bị khoá vì chặng trước chưa qua bài kiểm tra |
-| THAY ĐỔI (hành vi) | Mở chặng | Chặng sau chỉ mở khi chặng trước xong **và** qua bài kiểm tra (trừ chặng cuối) |
+| **ĐÃ HUỶ 07/12** · MỚI | `POST /onboarding/roadmap/stages/{weekNumber}/checkpoint` | Bắt đầu / tiếp tục bài kiểm tra cuối chặng |
+| **ĐÃ HUỶ 07/12** · MỚI | `POST /onboarding/roadmap/checkpoints/{checkpointId}/submit` | Nộp bài, nhận điểm và đáp án |
+| **ĐÃ HUỶ 07/12** · MỚI | `GET /onboarding/roadmap/progress` → `pendingCheckpointWeek`, `milestones[].checkpoint` | Trạng thái bài kiểm tra của chặng |
+| **ĐÃ HUỶ 07/12** · GIÁ TRỊ ENUM MỚI | `unlockCondition.reasonCode = CHECKPOINT_REQUIRED` | Chặng bị khoá vì chặng trước chưa qua bài kiểm tra |
+| **ĐÃ HUỶ 07/12** · THAY ĐỔI (hành vi) | Mở chặng | Chặng sau chỉ mở khi chặng trước xong **và** qua bài kiểm tra (trừ chặng cuối) |
 | MỚI | `modules[].days[].remainingContentItemIds` | Bài của ngày chưa làm xong |
-| GIÁ TRỊ ENUM MỚI | `GET /recommendations/today`: `type = ROADMAP_CHECKPOINT` | Mục "Kiểm tra cuối chặng" |
+| **ĐÃ HUỶ 07/12** · GIÁ TRỊ ENUM MỚI | `GET /recommendations/today`: `type = ROADMAP_CHECKPOINT` | Mục "Kiểm tra cuối chặng" |
 | MỚI | Mục `ROADMAP_MODULE`: `navigation.remainingContentItemIds`, `reasonParams.stalledDay` | |
 | MỚI | Mục `ROADMAP_MODULE`: `navigation.destination` | Màn của bài còn thiếu đầu tiên, cùng dạng navigation của mục Luyện tập / âm yếu / giao tiếp (mục 4.1) |
 | THAY ĐỔI (giá trị) | Mục `ROADMAP_MODULE`: `navigation.exerciseId` | Bài đọc/nghe/ngữ pháp còn thiếu đầu tiên, **bản đang xuất bản** (trước là bản đầu tiên, có thể đã lưu trữ và không mở được) |
@@ -81,7 +85,7 @@ Request không đổi. Phần thêm vào `data` (rút gọn), khi học viên đ
 - Tiêu chí "đã học" chặt hơn: từ phải được trả lời **đúng** ít nhất 1 lần (ôn tập hoặc mini-game), âm phải có một lần
   luyện đạt ≥ 60 điểm. Học phần đã `COMPLETED` giữ nguyên; ngày đang dở có thể giảm `doneCount` so với trước.
 
-## 2. Bắt đầu bài kiểm tra (`POST /onboarding/roadmap/stages/{weekNumber}/checkpoint`)
+## 2. ~~Bắt đầu bài kiểm tra~~ — đã huỷ 07/12 (`POST /onboarding/roadmap/stages/{weekNumber}/checkpoint`)
 
 Gọi khi `milestones[].checkpoint.state = AVAILABLE` (hoặc khi bấm mục Today Plan `ROADMAP_CHECKPOINT`). Nếu đang có lượt
 chưa nộp thì trả lại lượt đó (cùng câu hỏi), nên gọi lại an toàn.
@@ -127,7 +131,7 @@ Câu hỏi: hiện `word` (kèm `ipa`, nút phát `audioUrl`), chọn nghĩa ti�
 | 404 | 5014 | Chưa có lộ trình | Về luồng onboarding |
 | 409 | 5026 | Chặng chưa học xong, chặng không có bài kiểm tra, đã qua, hoặc chặng đang bị khoá | Tải lại tiến độ, ẩn nút |
 
-## 3. Nộp bài (`POST /onboarding/roadmap/checkpoints/{checkpointId}/submit`)
+## 3. ~~Nộp bài~~ — đã huỷ 07/12 (`POST /onboarding/roadmap/checkpoints/{checkpointId}/submit`)
 
 **Request**
 
@@ -184,7 +188,7 @@ Câu hỏi: hiện `word` (kèm `ipa`, nút phát `audioUrl`), chọn nghĩa ti�
   `exerciseId` (cả `navigation.exerciseId`) là bản đang xuất bản: bài sửa sau khi sinh lộ trình mở bản mới, không còn
   lỗi bài đã lưu trữ. Không có `destination` (học phần từ vựng không có chủ đề) thì mở màn học phần như cũ.
 
-### 4.2 Mục mới `ROADMAP_CHECKPOINT`
+### 4.2 ~~Mục mới `ROADMAP_CHECKPOINT`~~ — đã huỷ 07/12
 Có khi `pendingCheckpointWeek != null`:
 
 ```json
@@ -232,20 +236,19 @@ Mỗi ngày, học viên có lộ trình mà chưa học gì trong hôm đó nh�
 onboarding qua `POST /onboarding/settings` (không gửi thì 19:00):
 
 - `type = SYSTEM`, tiêu đề "📚 Bài học hôm nay đang chờ bạn", `target = {"route": "TODAY_PLAN"}`.
-- Nội dung ví dụ: "Chặng 2 · Ngày 3: 6 từ mới, 2 âm, bài Ngữ pháp. Mở kế hoạch hôm nay để học tiếp nhé!" hoặc, khi chờ bài
-  kiểm tra, "Bạn đã học xong chặng 1. Làm bài kiểm tra cuối chặng để mở chặng tiếp theo nhé!".
+- Nội dung ví dụ: "Chặng 2 · Ngày 3: 6 từ mới, 2 âm, bài Ngữ pháp. Mở kế hoạch hôm nay để học tiếp nhé!".
 
-## Giá trị enum mới
+## Giá trị enum mới (đã huỷ 07/12, không còn trả về)
 - `TodayPlanItemType`: `ROADMAP_CHECKPOINT`.
 - `RoadmapUnlockReason`: `CHECKPOINT_REQUIRED`.
 - `RoadmapCheckpointState` (mới): `LOCKED`, `AVAILABLE`, `PASSED`.
 - `RoadmapCheckpointStatus` (mới, `status` của bài kiểm tra): `IN_PROGRESS`, `PASSED`, `FAILED`.
 
 ## Hành động cần làm phía mobile
-- [ ] Màn chặng: hiện thẻ "Kiểm tra cuối chặng" từ `milestones[].checkpoint` (khóa / làm bài / đã qua, điểm cao nhất).
-- [ ] Màn làm bài: gọi mục 2, hiện từ + 4 nghĩa, nộp ở mục 3, hiện kết quả từng câu; trượt thì cho làm lại.
-- [ ] Chặng khoá với `CHECKPOINT_REQUIRED`: thông báo "Qua bài kiểm tra chặng {prerequisiteWeek} để mở".
-- [ ] Today Plan: thêm loại `ROADMAP_CHECKPOINT` (route `ROADMAP_CHECKPOINT` → mục 2).
+- ~~[ ] Màn chặng: hiện thẻ "Kiểm tra cuối chặng" từ `milestones[].checkpoint` (khóa / làm bài / đã qua, điểm cao nhất).~~ Huỷ.
+- ~~[ ] Màn làm bài: gọi mục 2, hiện từ + 4 nghĩa, nộp ở mục 3, hiện kết quả từng câu; trượt thì cho làm lại.~~ Huỷ.
+- ~~[ ] Chặng khoá với `CHECKPOINT_REQUIRED`: thông báo "Qua bài kiểm tra chặng {prerequisiteWeek} để mở".~~ Huỷ.
+- ~~[ ] Today Plan: thêm loại `ROADMAP_CHECKPOINT` (route `ROADMAP_CHECKPOINT` → mục 2).~~ Huỷ.
 - [ ] Mục `ROADMAP_MODULE`: mở thẳng `navigation.destination` (ánh xạ `destination.route` như các mục khác); có `reasonParams.stalledDay` thì hiện câu giải thích.
 - [ ] Today Plan xong mà ngày học chưa xong: hiện "mai học tiếp Ngày {day}" (mục 4.4), không coi là xong ngày học.
 - [ ] Gửi `reminderTime` ở bước cài đặt onboarding (đã có field); hiện backend chưa cho đổi giờ nhắc sau onboarding.

@@ -24,7 +24,7 @@ import java.util.Map;
 public class AdaptiveRecommendationProperties {
 
     @NotBlank
-    private String rulesVersion = "2026-12-06.2";
+    private String rulesVersion = "2026-12-07.1";
 
     @Min(5)
     @Max(120)
