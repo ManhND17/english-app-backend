@@ -1,5 +1,8 @@
 # Thay đổi API cho Mobile — Lộ trình theo ngày (05/12/2026)
 
+> **Cập nhật 08/12:** các field ngày của response lộ trình (`currentDay`, `days[]`) không còn trả cho học viên, xem
+> [changelog 08/12](mobile_changes_2026-12-08_roadmap_hide_days.md). Today Plan không đổi.
+
 > Base path: `/api/v1`, header `Authorization: Bearer <access-token>`. Mọi response bọc trong `ApiResponse<T>` (`success`, `message`, `data`, `timestamp`).
 
 Mỗi chặng của lộ trình giờ được chia sẵn thành **7 ngày học**; mỗi bài (từ, âm, kịch bản, bài đọc/nghe/ngữ pháp) thuộc

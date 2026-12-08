@@ -74,9 +74,13 @@ chưa xong.
 
 ## 4. Tiến độ (`GET /onboarding/roadmap/progress`)
 
-- Mỗi ngày của học phần có `doneCount`, `isCompleted` và `remainingContentItemIds` (id bài còn thiếu, giữ thứ tự).
-- Chặng có `days[]` tổng theo ngày và `currentDay` = ngày nhỏ nhất còn bài chưa xong (chỉ chặng đang học).
-- Gốc response có `currentDay`; `currentModuleKey` trỏ vào học phần đầu tiên còn bài của ngày đó.
+- Bên trong backend, mỗi ngày của học phần có `doneCount`, `isCompleted` và `remainingContentItemIds` (id bài còn
+  thiếu, giữ thứ tự); chặng có `days[]` tổng theo ngày và `currentDay` = ngày nhỏ nhất còn bài chưa xong (chỉ chặng
+  đang học); gốc response có `currentDay`.
+- Các field ngày đó chỉ phục vụ Today Plan, thông báo nhắc bài và web quản trị. `RoadmapLearnerView` cắt chúng khỏi
+  bản sao trả cho học viên ở `GET /onboarding/roadmap`, `GET /onboarding/roadmap/progress` và
+  `GET /student/history/roadmaps/{version}` (từ 08/12), nên app chỉ thấy chặng, học phần và tiến độ.
+- `currentModuleKey` trỏ vào học phần đầu tiên còn bài của ngày đang học.
 - Chặng sau mở khi mọi bài của chặng trước xong; chưa xong thì `isAccessible = false`,
   `unlockCondition.reasonCode = PREVIOUS_WEEK_REQUIRED`.
 

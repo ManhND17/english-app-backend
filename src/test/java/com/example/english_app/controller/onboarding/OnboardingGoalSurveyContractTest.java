@@ -1,9 +1,11 @@
 package com.example.english_app.controller.onboarding;
 
 import com.example.english_app.exception.GlobalExceptionHandler;
+import com.example.english_app.service.adaptive.roadmap.RoadmapLearnerView;
 import com.example.english_app.service.onboarding.OnboardingLifecycleService;
 import com.example.english_app.service.onboarding.PlacementTestService;
 import com.example.english_app.service.onboarding.PronunciationService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,7 +32,8 @@ class OnboardingGoalSurveyContractTest {
     @BeforeEach
     void setUp() {
         OnboardingController controller = new OnboardingController(
-                lifecycleService, placementTestService, pronunciationService);
+                lifecycleService, new RoadmapLearnerView(new ObjectMapper()), placementTestService,
+                pronunciationService);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
