@@ -135,8 +135,8 @@ public class ReminderService {
             }
         }
         if (parts.isEmpty()) return null;
-        return "Chặng " + progress.getCurrentWeek() + " · Ngày " + progress.getCurrentDay() + ": "
-                + String.join(", ", parts) + ". Mở kế hoạch hôm nay để học tiếp nhé!";
+        return "Chặng " + progress.getCurrentWeek() + " hôm nay: " + String.join(", ", parts)
+                + ". Mở kế hoạch hôm nay để học tiếp nhé!";
     }
 
     int remindStreaks(LocalDate today) {

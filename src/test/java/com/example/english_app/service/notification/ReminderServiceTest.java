@@ -130,7 +130,7 @@ class ReminderServiceTest {
                 .build();
 
         assertThat(ReminderService.roadmapDayMessage(progress))
-                .isEqualTo("Chặng 2 · Ngày 3: 2 từ mới, 1 âm. Mở kế hoạch hôm nay để học tiếp nhé!");
+                .isEqualTo("Chặng 2 hôm nay: 2 từ mới, 1 âm. Mở kế hoạch hôm nay để học tiếp nhé!");
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.example.english_app.dto.response.course.StudentHistoryResponses.TestD
 import com.example.english_app.dto.response.course.StudentHistoryResponses.TestHistoryItem;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.adaptive.roadmap.RoadmapLearnerView;
 import com.example.english_app.service.course.StudentHistoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -35,6 +36,7 @@ import java.util.List;
 public class StudentHistoryController {
 
     private final StudentHistoryService historyService;
+    private final RoadmapLearnerView roadmapLearnerView;
 
     @Operation(summary = "Các lộ trình của tôi", description = "Mới nhất trước, lộ trình hiện tại có current = true.")
     @GetMapping("/roadmaps")
@@ -46,7 +48,7 @@ public class StudentHistoryController {
     @GetMapping("/roadmaps/{version}")
     public ResponseEntity<ApiResponse<RoadmapProgressResponse>> roadmap(
             Authentication authentication, @PathVariable int version) {
-        return ok(historyService.ownRoadmap(userId(authentication), version));
+        return ok(roadmapLearnerView.of(historyService.ownRoadmap(userId(authentication), version)));
     }
 
     @Operation(summary = "Các bài kiểm tra của tôi", description = "Đầu vào và cuối khóa, mới nhất trước, kể cả bài bỏ dở và bỏ qua.")

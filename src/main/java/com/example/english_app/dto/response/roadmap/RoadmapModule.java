@@ -31,6 +31,7 @@ public class RoadmapModule {
 
     private String contentVersion;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     private List<RoadmapModuleDay> days;
 
     /**

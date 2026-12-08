@@ -445,16 +445,15 @@ Các field cũ giữ nguyên: `roadmapVersion`, `currentWeek`, `currentModuleKey
 `unlockCondition`). Chặng N mở khi chặng N−1 xong. Không có bài kiểm tra cuối chặng; học xong cả lộ trình thì làm
 bài kiểm tra cuối khóa.
 
-**Lịch ngày trong chặng** ([chi tiết](roadmap_daily_schedule.md)): mỗi chặng chia thành 7 ngày học.
+**Lịch ngày trong chặng** ([chi tiết](roadmap_daily_schedule.md)): mỗi chặng chia thành 7 ngày học, nhưng đó là cơ
+chế nội bộ của Today Plan. Từ 08/12 các endpoint lộ trình của học viên (`/onboarding/roadmap`,
+`/onboarding/roadmap/progress`, `/student/history/roadmaps/{version}`) **không trả** `currentDay`, `milestones[].days`,
+`milestones[].currentDay` và `modules[].days` (gồm `remainingContentItemIds`); màn Lộ trình chỉ hiện chặng → học phần
+kèm `doneCount/totalCount`. Bài của ngày hôm nay lấy từ Today Plan (`navigation.dayNumber`,
+`navigation.remainingContentItemIds`). Web quản trị vẫn nhận đủ các field ngày.
 
-| Field | Ở đâu | Ý nghĩa |
-|---|---|---|
-| `currentDay` | gốc, `milestones[]` | Ngày đang học của chặng hiện tại: ngày nhỏ nhất còn bài chưa xong. `null` khi chặng đã xong hoặc chưa mở |
-| `days[]` | `milestones[]` | Tổng theo ngày: `dayNumber`, `totalCount`, `doneCount`, `isCompleted`. Ngày không có bài thì không có phần tử |
-| `days[]` | `milestones[].modules[]` | Bài của học phần theo ngày: `dayNumber`, `contentItemIds` (id từ / âm / kịch bản / bài tập), `remainingContentItemIds` (phần chưa xong), `doneCount`, `isCompleted` |
-
-`currentModuleKey` trỏ vào học phần đầu tiên còn bài của `currentDay`. Ngày là ngày học, không phải ngày lịch:
-hôm nay chưa xong ngày 3 thì mai vẫn là ngày 3. Từ tính là xong khi đã trả lời đúng ít nhất một lần, âm khi có lần luyện
+`currentModuleKey` trỏ vào học phần đầu tiên còn bài của ngày đang học. Ngày là ngày học, không phải ngày lịch: hôm
+nay chưa xong ngày 3 thì mai vẫn là ngày 3. Từ tính là xong khi đã trả lời đúng ít nhất một lần, âm khi có lần luyện
 đạt ≥ 60 điểm.
 
 ### 7.2. Lịch sử roadmap (mới)

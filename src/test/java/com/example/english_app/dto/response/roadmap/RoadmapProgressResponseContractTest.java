@@ -80,12 +80,13 @@ class RoadmapProgressResponseContractTest {
                 .build();
         RoadmapProgressResponse response = RoadmapProgressResponse.builder()
                 .currentWeek(1)
+                .currentDay(3)
                 .milestones(List.of(stage))
                 .build();
 
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsBytes(response));
 
-        assertThat(json.has("currentDay")).isTrue();
+        assertThat(json.path("currentDay").asInt()).isEqualTo(3);
         assertThat(json.path("milestones").get(0).path("unlockCondition").path("reasonCode").asText())
                 .isEqualTo("PREVIOUS_WEEK_REQUIRED");
         JsonNode day = json.path("milestones").get(0).path("modules").get(0).path("days").get(0);
