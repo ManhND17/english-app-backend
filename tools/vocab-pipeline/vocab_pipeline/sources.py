@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -121,8 +122,20 @@ def fetch_kaikki(word: str, cache_dir: Path, delay_seconds: float = 0.3) -> list
     return entries
 
 
+UNSUITABLE_SENSE_TAGS = {"slang", "informal", "colloquial", "vulgar", "derogatory", "offensive", "obsolete", "archaic",
+                         "dated", "rare", "dialectal", "proscribed", "figuratively", "humorous", "ironic"}
+LETTER_NAME_SENSE = re.compile(r"\bletter\b", re.IGNORECASE)
+MAX_EXAMPLE_WORDS = 14
+
+
+def is_suitable_example(text: str, word: str) -> bool:
+    """A full sentence a beginner can read: not a fragment, not too long, containing the word itself."""
+    return (15 <= len(text) <= 140 and len(text.split()) <= MAX_EXAMPLE_WORDS and text[-1] in ".!?"
+            and word.lower() in text.lower())
+
+
 def parse_kaikki(entries: list[dict], word: str, pos: list[str],
-                 max_translations: int = 4, max_examples: int = 2) -> tuple[list[str], list[str]]:
+                 max_translations: int = 3, max_examples: int = 2) -> tuple[list[str], list[str]]:
     """Vietnamese translations and short example sentences, preferring entries of the CEFR-J parts of speech."""
     wanted = set().union(*(wiktionary_pos(p) for p in pos))
     matching = [entry for entry in entries if entry.get("pos") in wanted] if wanted else []
@@ -135,15 +148,20 @@ def parse_kaikki(entries: list[dict], word: str, pos: list[str],
         candidates = list(entry.get("translations") or [])
         for sense in entry.get("senses") or []:
             candidates.extend(sense.get("translations") or [])
+            if UNSUITABLE_SENSE_TAGS & set(sense.get("tags") or []):
+                continue
             for example in sense.get("examples") or []:
                 text = (example.get("text") or "").strip()
                 # Dated literary quotations (type "quotation" or with a "ref") read badly in a beginner app.
                 if example.get("type") != "example" or example.get("ref") or "\n" in text:
                     continue
-                if 15 <= len(text) <= 140 and lowered in text.lower() and text not in examples:
+                if is_suitable_example(text, lowered) and text not in examples:
                     examples.append(text)
         for translation in candidates:
             value = (translation.get("word") or "").strip()
+            # "bê" and "bờ" translate the name of the letter B, not the word "bee".
+            if LETTER_NAME_SENSE.search(translation.get("sense") or ""):
+                continue
             if translation.get("code") == "vi" and value and value not in translations:
                 translations.append(value)
     return translations[:max_translations], examples[:max_examples]

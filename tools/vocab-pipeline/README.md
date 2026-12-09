@@ -34,6 +34,18 @@ Mỗi dòng ghi rõ nguồn từng trường trong `attribution`; mã nguồn ph
    ```
 4. Đọc `out/report.md`, xem `out/rejected.jsonl`, rồi tải `out/bundle.jsonl` lên trang "Nhập dữ liệu" của web quản trị.
 
+## Chạy không cần Gemini
+
+Khi Gemini hết hạn mức, phần Gemini đảm nhận (chủ đề, dịch ví dụ, nghĩa và ví dụ còn thiếu, IPA) có thể do người hoặc một mô hình khác viết:
+
+1. `python -m vocab_pipeline --topics topics.json --levels A1 --existing-words words.txt --limit 300 --export-needs out/needs.jsonl` ghi mỗi từ còn thiếu gì ra một dòng JSON rồi dừng.
+2. Viết `answers.jsonl`, mỗi từ một dòng theo định dạng câu trả lời của Gemini (`word`, `topicId`, `topicConfidence`, và `translations`, `examples`, `definitionVi`, `ipa` khi từ đó cần).
+3. Chạy lại với `--answers answers.jsonl --no-llm`. Có thể truyền nhiều tệp; tệp sau chỉ điền phần còn thiếu.
+
+Một câu trả lời có thể thêm `"replaceExamples": true` hoặc `"replaceDefinition": true` để thay ví dụ hoặc nghĩa lấy từ Wiktionary mà người mới học không dùng được (nghĩa hiếm, thành ngữ, tiếng Anh cổ). Nội dung mới được ghi là AI viết (`AI_ASSISTED`, cờ `AI_GENERATED`), không ghi là nguồn mở.
+
+Bộ lọc ví dụ tự động bỏ nghĩa gắn nhãn lóng, thân mật, lỗi thời, nghĩa là tên chữ cái, và chỉ giữ câu hoàn chỉnh tối đa 14 từ, nhưng không phân biệt được nghĩa hiếm; nên đọc ví dụ trước khi tải lên. `--workers 4` tải Wiktionary và gọi Gemini song song.
+
 Tuỳ chọn khác: `--existing-words words.txt` (mỗi dòng một từ đã có trong app, sẽ bị bỏ qua; backend cũng tự bỏ qua từ trùng), `--llm-batch 20`, `--min-topic-confidence 0.6`, `--out`, `--cache`.
 
 Khi Gemini trả lỗi 429 hoặc 503 (vượt hạn mức, quá tải), pipeline chờ đúng thời gian Google yêu cầu rồi thử lại, tối đa 6 lần. Nếu phải chờ hơn 10 phút (thường là hết hạn mức ngày) thì dừng và báo lỗi; các lô đã nhận được vẫn nằm trong cache, chạy lại cùng lệnh sau đó để làm tiếp. Gói miễn phí có hạn mức theo ngày không đảm bảo, nên chạy theo đợt nhỏ bằng `--limit`.
