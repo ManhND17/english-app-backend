@@ -139,3 +139,81 @@ class ValidateTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VerifyExistingTest(unittest.TestCase):
+    def test_level_comparison(self):
+        from vocab_pipeline.verify_existing import compare_level
+        self.assertEqual(compare_level("A2", "A2"), "MATCH")
+        self.assertEqual(compare_level("B1", "A2"), "NEAR")
+        self.assertEqual(compare_level("C1", "A2"), "MISMATCH")
+        self.assertEqual(compare_level("A1", None), "NOT_IN_SOURCE")
+
+    def test_ipa_comparison_ignores_stress_and_symbol_style(self):
+        from vocab_pipeline.verify_existing import compare_ipa
+        self.assertEqual(compare_ipa("/əˈdres/", ["/əˈdɹɛs/"]), "MATCH")
+        self.assertEqual(compare_ipa("/ˈɔːθər/", ["/ˈɔθɝ/"]), "MATCH")
+        self.assertEqual(compare_ipa("/ˈɒf.ɪs/", ["/ˈɔfɪs/"]), "CLOSE")
+        self.assertEqual(compare_ipa("/ˈstuːdioʊ/", ["/ˈstudioʊ/"]), "MATCH")
+        self.assertEqual(compare_ipa("/kæt/", ["/dɔg/"]), "MISMATCH")
+        self.assertEqual(compare_ipa(None, ["/kæt/"]), "MISSING")
+        self.assertEqual(compare_ipa("/kæt/", None), "NOT_IN_SOURCE")
+
+
+class GeminiThrottleTest(unittest.TestCase):
+    @staticmethod
+    def http_error(code, body="", retry_after=None):
+        import io
+        import urllib.error
+        from email.message import Message
+        headers = Message()
+        if retry_after is not None:
+            headers["Retry-After"] = str(retry_after)
+        return urllib.error.HTTPError("http://x", code, "err", headers, io.BytesIO(body.encode("utf-8")))
+
+    @staticmethod
+    def ok_response():
+        import io
+        import json as json_module
+        payload = {"candidates": [{"content": {"parts": [{"text": json_module.dumps([{"word": "a"}])}]}}]}
+        return io.BytesIO(json_module.dumps(payload).encode("utf-8"))
+
+    def client(self, directory):
+        from vocab_pipeline.llm import GeminiClient
+        client = GeminiClient(Path(directory), api_key="k")
+        client.sleep = lambda seconds: self.sleeps.append(seconds)
+        return client
+
+    def setUp(self):
+        self.sleeps = []
+
+    def test_waits_for_the_delay_google_asks_for_then_succeeds(self):
+        from unittest import mock
+        responses = [self.http_error(429, '{"error":{"details":[{"retryDelay":"34s"}]}}'), self.ok_response()]
+        with tempfile.TemporaryDirectory() as directory, mock.patch("urllib.request.urlopen", side_effect=responses):
+            answers = self.client(directory)._call("prompt")
+        self.assertEqual(answers, [{"word": "a"}])
+        self.assertEqual(self.sleeps, [35.0])
+
+    def test_retry_after_header_wins_and_backoff_doubles_without_a_hint(self):
+        from unittest import mock
+        responses = [self.http_error(429, retry_after=7), self.http_error(503), self.http_error(429), self.ok_response()]
+        with tempfile.TemporaryDirectory() as directory, mock.patch("urllib.request.urlopen", side_effect=responses):
+            self.client(directory)._call("prompt")
+        self.assertEqual(self.sleeps, [8.0, 60.0, 120.0])
+
+    def test_gives_up_with_a_rerun_hint_when_the_wait_is_too_long(self):
+        from unittest import mock
+        responses = [self.http_error(429, '{"retryDelay":"3600s"}')]
+        with tempfile.TemporaryDirectory() as directory, mock.patch("urllib.request.urlopen", side_effect=responses):
+            with self.assertRaisesRegex(RuntimeError, "rerun"):
+                self.client(directory)._call("prompt")
+        self.assertEqual(self.sleeps, [])
+
+    def test_other_http_errors_still_stop_after_three_attempts(self):
+        from unittest import mock
+        responses = [self.http_error(400), self.http_error(400), self.http_error(400)]
+        with tempfile.TemporaryDirectory() as directory, mock.patch("urllib.request.urlopen", side_effect=responses):
+            with self.assertRaisesRegex(RuntimeError, "after 3 attempts"):
+                self.client(directory)._call("prompt")
+        self.assertEqual(self.sleeps, [2, 4])

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -29,9 +30,31 @@ Fill the following ONLY when the word lists it in "needs":
 Return only the JSON array."""
 
 
+THROTTLE_CODES = {429, 503}
+THROTTLE_ATTEMPTS = 6
+FIRST_THROTTLE_WAIT_SECONDS = 30
+MAX_THROTTLE_WAIT_SECONDS = 600
+RETRY_DELAY_PATTERN = re.compile(r'"retryDelay"\s*:\s*"([\d.]+)s"')
+
+
+def throttle_wait(error: urllib.error.HTTPError, throttles: int) -> float:
+    """Seconds to wait: Google's own hint (Retry-After header or retryDelay in the body) if given, else a backoff."""
+    header = error.headers.get("Retry-After") if error.headers else None
+    if header and header.replace(".", "", 1).isdigit():
+        return float(header) + 1
+    try:
+        match = RETRY_DELAY_PATTERN.search(error.read().decode("utf-8", errors="replace"))
+    except OSError:
+        match = None
+    if match:
+        return float(match.group(1)) + 1
+    return float(FIRST_THROTTLE_WAIT_SECONDS * 2 ** (throttles - 1))
+
+
 class GeminiClient:
     def __init__(self, cache_dir: Path, api_key: str | None = None, api_url: str | None = None,
                  delay_seconds: float = 1.0):
+        self.sleep = time.sleep
         self.api_key = api_key or os.environ.get("GEMINI_API_KEY")
         if not self.api_key:
             raise RuntimeError("GEMINI_API_KEY is not set (or run with --no-llm)")
@@ -73,7 +96,8 @@ class GeminiClient:
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 0.2},
         }).encode("utf-8")
-        for attempt in range(1, attempts + 1):
+        failures = throttles = 0
+        while True:
             request = urllib.request.Request(self.api_url, data=body, method="POST", headers={
                 "Content-Type": "application/json",
                 "x-goog-api-key": self.api_key,
@@ -86,8 +110,26 @@ class GeminiClient:
                 if isinstance(answers, list):
                     return answers
                 raise ValueError("Gemini did not return a JSON array")
+            except urllib.error.HTTPError as error:
+                if error.code not in THROTTLE_CODES:
+                    failures += 1
+                    self._give_up_or_wait(failures, attempts, error)
+                    continue
+                throttles += 1
+                wait = throttle_wait(error, throttles)
+                if throttles > THROTTLE_ATTEMPTS or wait > MAX_THROTTLE_WAIT_SECONDS:
+                    raise RuntimeError(
+                        f"Gemini is rate limiting (HTTP {error.code}, asked to wait {wait:.0f}s): the daily quota may be "
+                        "used up. Answers already received are cached; rerun the same command later to continue."
+                    ) from error
+                print(f"  Gemini rate limit (HTTP {error.code}), waiting {wait:.0f}s "
+                      f"(retry {throttles}/{THROTTLE_ATTEMPTS})", flush=True)
+                self.sleep(wait)
             except (urllib.error.URLError, KeyError, ValueError) as error:
-                if attempt == attempts:
-                    raise RuntimeError(f"Gemini request failed after {attempts} attempts: {error}") from error
-                time.sleep(2 ** attempt)
-        return []
+                failures += 1
+                self._give_up_or_wait(failures, attempts, error)
+
+    def _give_up_or_wait(self, failures: int, attempts: int, error: Exception) -> None:
+        if failures >= attempts:
+            raise RuntimeError(f"Gemini request failed after {attempts} attempts: {error}") from error
+        self.sleep(2 ** failures)
