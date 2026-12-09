@@ -132,6 +132,18 @@ public class LeagueService {
 
     /** Settles finished weeks, places the next one and tells students how last week ended. Idempotent. */
     public RunResult runDaily(LocalDate today) {
+        return run(today, true);
+    }
+
+    /**
+     * {@link #runDaily} for a day in the past, without telling anyone the results: rebuilds league history from
+     * student_daily_activity when it is replayed day by day in date order.
+     */
+    public RunResult replay(LocalDate day) {
+        return run(day, false);
+    }
+
+    private RunResult run(LocalDate today, boolean notify) {
         LocalDate weekStart = weekStartOf(today);
         // Fixes this week's rules from what is saved now, before anything below can read them: a later change applies from next week.
         weekConfigs.forWeek(weekStart);
@@ -152,7 +164,7 @@ public class LeagueService {
             placed += placeParticipants(weekStart);
         }
         placed += placeLateJoiners(weekStart, today);
-        int notifications = weekJustStarted ? sendResults(weekStart.minusWeeks(1)) : 0;
+        int notifications = notify && weekJustStarted ? sendResults(weekStart.minusWeeks(1)) : 0;
         return new RunResult(notifications, settled, placed, failures);
     }
 

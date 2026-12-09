@@ -287,6 +287,11 @@ public enum ErrorCode {
     VOCABULARY_REVIEW_ANSWER_INVALID(9605, "Câu trả lời không hợp lệ cho dạng bài này", HttpStatus.BAD_REQUEST),
     VOCABULARY_REVIEW_WORD_ALREADY_STUDIED(9606, "Từ này đã có trong lịch ôn, hãy ôn trong phiên ôn từ vựng", HttpStatus.CONFLICT),
 
+    // Demo data
+    DEMO_SEEDER_NOT_CONFIGURED(9700, "Chưa cấu hình mật khẩu cho tài khoản demo (DEMO_SEEDER_PASSWORD)", HttpStatus.CONFLICT),
+    DEMO_SEEDER_RUNNING(9701, "Đang tạo dữ liệu demo, vui lòng chờ", HttpStatus.CONFLICT),
+    DEMO_SEEDER_NO_VOCABULARY(9702, "Chưa có từ vựng đã xuất bản để tạo lịch sử học", HttpStatus.CONFLICT),
+
     // System
     SYSTEM_ERROR(9999, "Lỗi hệ thống máy chủ", HttpStatus.INTERNAL_SERVER_ERROR);
 
