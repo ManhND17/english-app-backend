@@ -2,3 +2,6 @@ cache/
 out/
 __pycache__/
 *.pyc
+out_*/
+topics.json
+words.txt

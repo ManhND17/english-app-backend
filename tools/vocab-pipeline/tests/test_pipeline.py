@@ -217,3 +217,83 @@ class GeminiThrottleTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "after 3 attempts"):
                 self.client(directory)._call("prompt")
         self.assertEqual(self.sleeps, [2, 4])
+
+
+class KaikkiSuitabilityTest(unittest.TestCase):
+    def entry(self, senses, translations=None):
+        return [{"pos": "noun", "translations": translations or [], "senses": senses}]
+
+    def example(self, text):
+        return {"text": text, "type": "example"}
+
+    def test_examples_of_slang_senses_and_fragments_are_dropped(self):
+        senses = [
+            {"tags": ["slang"], "examples": [self.example("Don't be a grass with your friends.")]},
+            {"examples": [self.example("foreign markets; foreign soil")]},
+            {"examples": [self.example("She keeps a green grass mat by the door in autumn and winter, and it is very old.")]},
+            {"examples": [self.example("The grass is green.")]},
+        ]
+        _, examples = sources.parse_kaikki(self.entry(senses), "grass", ["noun"])
+        self.assertEqual(examples, ["The grass is green."])
+
+    def test_letter_name_translations_are_dropped_and_translations_capped_at_three(self):
+        translations = [{"code": "vi", "word": "bê", "sense": "name of the letter B, b"},
+                        {"code": "vi", "word": "ong", "sense": "insect"}] + \
+                       [{"code": "vi", "word": f"w{i}", "sense": "insect"} for i in range(5)]
+        words, _ = sources.parse_kaikki(self.entry([], translations), "bee", ["noun"])
+        self.assertEqual(words, ["ong", "w0", "w1"])
+
+
+class ParallelBuildTest(unittest.TestCase):
+    def test_records_keep_the_order_of_the_words(self):
+        from unittest import mock
+        from vocab_pipeline.__main__ import build_records
+        words = [sources.WordEntry(f"w{i}", "A1", "CEFR_J", ["noun"]) for i in range(12)]
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(sources, "download", return_value=write(directory, "ipa.txt", "w1\t/x/\n")), \
+                mock.patch.object(sources, "fetch_kaikki", return_value=[]):
+            records = build_records(words, Path(directory), workers=4)
+        self.assertEqual([record.word for record in records], [word.headword for word in words])
+
+
+class AnswersFileTest(unittest.TestCase):
+    def record(self):
+        from vocab_pipeline.enrich import build_record
+        entry = sources.WordEntry("cat", "A1", "CEFR_J", ["noun"])
+        return build_record(entry, ["/ˈkæt/"], ["mèo"], ["The cat sleeps on the sofa."])
+
+    def test_answers_fill_gaps_and_keep_ai_attribution(self):
+        from vocab_pipeline.__main__ import apply_answers, export_needs
+        record = self.record()
+        with tempfile.TemporaryDirectory() as directory:
+            answers = write(directory, "answers.jsonl",
+                            '{"word": "Cat", "topicId": 2, "topicConfidence": 0.9, "translations": ["Con mèo ngủ trên ghế."]}\n')
+            applied = apply_answers([record], [answers], [{"id": 2, "nameEn": "Pets"}], 0.6)
+            self.assertEqual(applied, 1)
+            self.assertEqual(record.topic_id, 2)
+            self.assertEqual(record.examples[0]["translationVi"], "Con mèo ngủ trên ghế.")
+            self.assertEqual(record.attribution["exampleTranslations"], "AI_ASSISTED")
+            self.assertEqual(record.needs(), set())
+            self.assertEqual(export_needs([record], Path(directory) / "needs.jsonl"), 0)
+
+    def test_export_lists_only_words_that_still_need_something(self):
+        from vocab_pipeline.__main__ import export_needs
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "needs.jsonl"
+            self.assertEqual(export_needs([self.record()], target), 1)
+            self.assertIn('"topic"', target.read_text(encoding="utf-8"))
+
+    def test_replace_flags_swap_sourced_examples_for_ai_written_ones(self):
+        from vocab_pipeline.__main__ import apply_answers
+        record = self.record()
+        with tempfile.TemporaryDirectory() as directory:
+            fix = write(directory, "fix.jsonl", '{"word": "cat", "replaceExamples": true, "examples": '
+                                                '[{"sentence": "The cat is small.", "translationVi": "Con mèo nhỏ."}]}')
+            main = write(directory, "main.jsonl", '{"word": "cat", "topicId": 2, "topicConfidence": 0.9, '
+                                                  '"translations": ["sẽ bị bỏ qua"]}')
+            apply_answers([record], [fix, main], [{"id": 2, "nameEn": "Pets"}], 0.6)
+        self.assertEqual(record.examples, [{"sentence": "The cat is small.", "translationVi": "Con mèo nhỏ."}])
+        self.assertEqual(record.attribution["exampleSentences"], "AI_ASSISTED")
+        self.assertNotIn("exampleTranslations", record.attribution)
+        self.assertIn("AI_GENERATED", record.flags)
+        self.assertEqual(record.topic_id, 2)

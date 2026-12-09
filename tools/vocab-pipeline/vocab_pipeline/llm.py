@@ -51,6 +51,21 @@ def throttle_wait(error: urllib.error.HTTPError, throttles: int) -> float:
     return float(FIRST_THROTTLE_WAIT_SECONDS * 2 ** (throttles - 1))
 
 
+def word_request(record: Record) -> dict:
+    """What a model (or a person) has to fill in for one word."""
+    request = {
+        "word": record.word,
+        "partOfSpeech": record.part_of_speech,
+        "cefrLevel": record.cefr_level,
+        "needs": sorted(record.needs()),
+    }
+    if record.examples:
+        request["examples"] = [example["sentence"] for example in record.examples]
+    if record.definition_vi:
+        request["definitionVi"] = record.definition_vi
+    return request
+
+
 class GeminiClient:
     def __init__(self, cache_dir: Path, api_key: str | None = None, api_url: str | None = None,
                  delay_seconds: float = 1.0):
@@ -81,15 +96,7 @@ class GeminiClient:
 
     @staticmethod
     def _word_request(record: Record) -> dict:
-        request = {
-            "word": record.word,
-            "partOfSpeech": record.part_of_speech,
-            "cefrLevel": record.cefr_level,
-            "needs": sorted(record.needs()),
-        }
-        if record.examples:
-            request["examples"] = [example["sentence"] for example in record.examples]
-        return request
+        return word_request(record)
 
     def _call(self, prompt: str, attempts: int = 3) -> list:
         body = json.dumps({
