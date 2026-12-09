@@ -378,6 +378,18 @@ notification:
 
 # Weekly league (docs/notifications/leaderboard_notifications_ops.md). While off, GET /leagues/me returns 404 (9473).
 # Cohort and promotion rules are edited by admins in system settings, not here.
+demo:
+  seeder:
+    # Simulated users; a reseed deletes only the accounts listed in demo_seed_accounts.
+    enabled: ${DEMO_SEEDER_ENABLED:false}
+    run-on-startup: ${DEMO_SEEDER_RUN_ON_STARTUP:false}
+    password: ${DEMO_SEEDER_PASSWORD:}
+    learner-count: ${DEMO_SEEDER_LEARNER_COUNT:296}
+    teacher-count: ${DEMO_SEEDER_TEACHER_COUNT:8}
+    history-days: ${DEMO_SEEDER_HISTORY_DAYS:182}
+    paying-share: ${DEMO_SEEDER_PAYING_SHARE:0.18}
+    league-weeks: ${DEMO_SEEDER_LEAGUE_WEEKS:12}
+
 league:
   enabled: ${LEAGUE_ENABLED:false}
   cron: ${LEAGUE_CRON:0 5 0 * * *}

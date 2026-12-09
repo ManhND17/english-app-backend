@@ -98,4 +98,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("anyPlan") boolean anyPlan, @Param("plans") Collection<PlanName> plans,
             @Param("now") LocalDateTime now,
             @Param("courseId") Long courseId, Pageable pageable);
+
+    @Query(value = "SELECT EXISTS (SELECT 1 FROM demo_seed_accounts WHERE user_id = :userId)", nativeQuery = true)
+    boolean isDemoSeeded(@Param("userId") Long userId);
 }

@@ -51,7 +51,8 @@ public class PasswordResetService {
         User user = userRepository.findByEmail(email)
                 .filter(found -> found.getDeletedAt() == null && !AuthProvider.GOOGLE.equals(found.getProvider()))
                 .orElse(null);
-        if (user == null) {
+        // Simulated accounts carry realistic Gmail addresses: whoever really owns one must not get a code for it.
+        if (user == null || userRepository.isDemoSeeded(user.getId())) {
             return;
         }
 

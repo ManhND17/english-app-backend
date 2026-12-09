@@ -187,6 +187,16 @@ class LeagueServiceTest {
     }
 
     @Test
+    @DisplayName("replay dựng lại tuần cũ nhưng không gửi thông báo kết quả")
+    void replaySettlesWithoutNotifying() {
+        when(store.resultRecipients(PREVIOUS_MONDAY)).thenReturn(List.of(
+                new ResultRecipient(5L, "vi", LeagueTier.SILVER, 2, 400, "PROMOTED")));
+
+        assertEquals(0, service.replay(MONDAY).notifications());
+        verify(outbox, never()).enqueue(anyLong(), any(), anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
     @DisplayName("Chạy lại: thông báo đã có không bị đếm lại")
     void rerunDoesNotCountDuplicateNotifications() {
         when(store.resultRecipients(PREVIOUS_MONDAY)).thenReturn(List.of(
