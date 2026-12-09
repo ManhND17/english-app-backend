@@ -1,0 +1,141 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from vocab_pipeline import sources
+from vocab_pipeline.enrich import apply_llm, build_record
+from vocab_pipeline.validate import mentions_word, problems
+
+
+def write(directory: str, name: str, content: str) -> Path:
+    path = Path(directory) / name
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+class WordListTest(unittest.TestCase):
+    def test_rows_of_one_headword_merge_with_the_lowest_level(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cefrj = write(directory, "cefrj.csv", "headword,pos,CEFR\n"
+                                                  "record,verb,B1\n"
+                                                  "record,noun,A2\n"
+                                                  "a.m./A.M./am/AM,adverb,A1\n"
+                                                  "x-ray3,noun,B1\n")
+            words = sources.load_word_list(cefrj, "CEFR_J")
+
+        self.assertEqual(words["record"].level, "A2")
+        self.assertEqual(words["record"].pos, ["verb", "noun"])
+        self.assertIn("a.m.", words)
+        self.assertNotIn("x-ray3", words)
+
+    def test_octanove_never_raises_the_level_of_a_cefrj_word(self):
+        with tempfile.TemporaryDirectory() as directory:
+            words = sources.load_word_list(write(directory, "c.csv", "headword,pos,CEFR\ntimid,adjective,B2\n"), "CEFR_J")
+            sources.load_word_list(write(directory, "o.csv", "headword,pos,CEFR,notes\ntimid,adjective,C1,\n"),
+                                   "OCTANOVE", words)
+
+        self.assertEqual((words["timid"].level, words["timid"].source), ("B2", "CEFR_J"))
+
+    def test_ipa_variants_are_split(self):
+        with tempfile.TemporaryDirectory() as directory:
+            ipa = sources.load_ipa(write(directory, "ipa.txt", "Record\t/ˈɹɛkɝd/, /ɹɪˈkɔɹd/\nabandon\t/əˈbændən/\n"))
+
+        self.assertEqual(ipa["record"], ["/ˈɹɛkɝd/", "/ɹɪˈkɔɹd/"])
+
+
+class KaikkiTest(unittest.TestCase):
+    ENTRIES = [
+        {"pos": "intj", "senses": [{"translations": [{"code": "vi", "word": "ờ"}]}]},
+        {"pos": "article", "translations": [{"code": "vi", "word": "một"}], "senses": [{"examples": [
+            {"text": "There was a man here looking for you.", "type": "example"},
+            {"text": "Let not mercy and truth forsake thee: bind a them.", "type": "quotation", "ref": "1769, KJV"},
+            {"text": "A short one.", "type": "example"},
+        ]}]},
+    ]
+
+    def test_only_entries_of_the_word_class_and_plain_examples_are_used(self):
+        translations, examples = sources.parse_kaikki(self.ENTRIES, "a", ["determiner"])
+
+        self.assertEqual(translations, ["một"])
+        self.assertEqual(examples, ["There was a man here looking for you."])
+
+    def test_all_entries_are_used_when_no_word_class_matches(self):
+        translations, _ = sources.parse_kaikki(self.ENTRIES, "a", ["modal verb"])
+
+        self.assertEqual(translations, ["ờ", "một"])
+
+
+class EnrichTest(unittest.TestCase):
+    def entry(self):
+        return sources.WordEntry("record", "A2", "CEFR_J", ["noun", "verb"])
+
+    def test_sourced_fields_are_attributed_and_heteronyms_flagged(self):
+        record = build_record(self.entry(), ["/ˈɹɛkɝd/", "/ɹɪˈkɔɹd/"], ["hồ sơ", "ghi lại"],
+                              ["She broke the world record."])
+
+        self.assertEqual(record.ipa, "/ˈɹɛkɝd/")
+        self.assertEqual(record.definition_vi, "hồ sơ; ghi lại")
+        self.assertEqual(record.flags, {"IPA_HETERONYM"})
+        self.assertEqual(record.attribution["definitionVi"], "WIKTIONARY")
+        self.assertEqual(record.needs(), {"translations", "topic"})
+
+    def test_llm_translation_of_a_sourced_sentence_is_not_flagged(self):
+        record = build_record(self.entry(), ["/ˈɹɛkɝd/"], ["hồ sơ"], ["She broke the world record."])
+
+        apply_llm(record, {"topicId": 4, "topicConfidence": 0.9, "translations": ["Cô ấy phá kỷ lục thế giới."]},
+                  {4}, 0.6)
+
+        self.assertEqual(record.flags, set())
+        self.assertEqual(record.examples[0]["translationVi"], "Cô ấy phá kỷ lục thế giới.")
+        self.assertEqual(record.attribution["exampleTranslations"], "AI_ASSISTED")
+        self.assertEqual(record.topic_id, 4)
+
+    def test_meaning_written_by_the_llm_is_flagged(self):
+        record = build_record(self.entry(), ["/ˈɹɛkɝd/"], [], ["She broke the world record."])
+
+        apply_llm(record, {"topicId": 4, "topicConfidence": 0.4, "definitionVi": "kỷ lục"}, {4}, 0.6)
+
+        self.assertEqual(record.flags, {"AI_GENERATED", "TOPIC_UNCERTAIN"})
+        self.assertEqual(record.attribution["definitionVi"], "AI_ASSISTED")
+
+    def test_invented_topic_id_is_ignored(self):
+        record = build_record(self.entry(), ["/ˈɹɛkɝd/"], ["hồ sơ"], ["She broke the world record."])
+
+        apply_llm(record, {"topicId": 999, "topicConfidence": 1.0}, {4}, 0.6)
+
+        self.assertIsNone(record.topic_id)
+
+
+class ValidateTest(unittest.TestCase):
+    def row(self, **changes):
+        row = {"word": "record", "cefrLevel": "A2", "ipaTranscription": "/ˈɹɛkɝd/", "definitionVi": "kỷ lục",
+               "topicId": 4, "exampleSentences": [{"sentence": "She recorded a song.", "translationVi": "x"}],
+               "qualityFlags": [], "attribution": {"word": "CEFR_J"}}
+        row.update(changes)
+        return row
+
+    def test_complete_row_passes(self):
+        self.assertEqual(problems(self.row()), [])
+
+    def test_missing_pieces_are_reported(self):
+        found = problems(self.row(definitionVi="", topicId=None, exampleSentences=[]))
+
+        self.assertIn("Thiếu nghĩa tiếng Việt", found)
+        self.assertIn("Chưa chọn được chủ đề", found)
+        self.assertIn("Thiếu câu ví dụ", found)
+
+    def test_unknown_source_and_flag_are_reported(self):
+        found = problems(self.row(attribution={"definitionVi": "SKYPEDIA"}, qualityFlags=["WHATEVER"]))
+
+        self.assertEqual(len(found), 2)
+
+    def test_example_must_mention_the_word_or_an_inflection(self):
+        self.assertTrue(mentions_word("They abandoned the car.", "abandon"))
+        self.assertTrue(mentions_word("She studied hard.", "study"))
+        self.assertFalse(mentions_word("We packed our bags.", "luggage"))
+        self.assertIn("Không câu ví dụ nào chứa từ (mini-game cần câu chứa từ)",
+                      problems(self.row(exampleSentences=[{"sentence": "Nothing here."}])))
+
+
+if __name__ == "__main__":
+    unittest.main()
