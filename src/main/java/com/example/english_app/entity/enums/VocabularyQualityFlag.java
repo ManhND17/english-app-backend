@@ -7,5 +7,6 @@ public enum VocabularyQualityFlag {
     IPA_HETERONYM,
     MEANING_MISSING,
     EXAMPLE_MISSING,
-    TOPIC_UNCERTAIN
+    TOPIC_UNCERTAIN,
+    LEVEL_MISMATCH
 }

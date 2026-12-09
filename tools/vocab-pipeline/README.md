@@ -36,6 +36,8 @@ Mỗi dòng ghi rõ nguồn từng trường trong `attribution`; mã nguồn ph
 
 Tuỳ chọn khác: `--existing-words words.txt` (mỗi dòng một từ đã có trong app, sẽ bị bỏ qua; backend cũng tự bỏ qua từ trùng), `--llm-batch 20`, `--min-topic-confidence 0.6`, `--out`, `--cache`.
 
+Khi Gemini trả lỗi 429 hoặc 503 (vượt hạn mức, quá tải), pipeline chờ đúng thời gian Google yêu cầu rồi thử lại, tối đa 6 lần. Nếu phải chờ hơn 10 phút (thường là hết hạn mức ngày) thì dừng và báo lỗi; các lô đã nhận được vẫn nằm trong cache, chạy lại cùng lệnh sau đó để làm tiếp. Gói miễn phí có hạn mức theo ngày không đảm bảo, nên chạy theo đợt nhỏ bằng `--limit`.
+
 Dữ liệu tải về và câu trả lời của Gemini được cache trong `cache/`, nên chạy lại không tải lại hay tốn thêm lượt gọi. Xoá `cache/gemini` nếu muốn sinh lại.
 
 ## Cờ chất lượng
