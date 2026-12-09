@@ -8,6 +8,7 @@ import com.example.english_app.entity.enums.PracticeSkill;
 import java.time.LocalDateTime;
 import java.util.List;
 import com.example.english_app.entity.enums.ContentScope;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record AdminSkillExerciseResponse(
         Long id,
@@ -50,5 +51,10 @@ public record AdminSkillExerciseResponse(
     }
 
     public record UserBrief(Long id, String email, String fullName) {
+    }
+
+    @JsonProperty("sourceCode")
+    public String sourceCode() {
+        return origin == null ? null : origin.contentSourceCode();
     }
 }

@@ -242,6 +242,16 @@ vnpay:
   return-url: ${VNPAY_RETURN_URL:https://english-app-backend-jq3h.onrender.com/api/v1/payments/vnpay-return}
   api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
 
+vocabulary:
+  importing:
+    max-file-size: ${VOCABULARY_IMPORT_MAX_FILE_SIZE:10MB}
+    max-rows: ${VOCABULARY_IMPORT_MAX_ROWS:5000}
+    delay-between-words: ${VOCABULARY_IMPORT_DELAY_BETWEEN_WORDS:200ms}
+  review:
+    require-distinct-approver: ${VOCABULARY_REVIEW_REQUIRE_DISTINCT_APPROVER:true}
+    bulk-sample-percent: ${VOCABULARY_REVIEW_BULK_SAMPLE_PERCENT:5}
+    bulk-sample-min: ${VOCABULARY_REVIEW_BULK_SAMPLE_MIN:20}
+
 course:
   default-max-students: ${COURSE_DEFAULT_MAX_STUDENTS:30}
   lifecycle:

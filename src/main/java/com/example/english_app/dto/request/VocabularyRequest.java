@@ -39,6 +39,9 @@ public class VocabularyRequest {
     private String audioUsUrl;
 
     private String audioUkUrl;
+
+    @Size(max = 100, message = "Từ loại tối đa 100 ký tự")
+    private String partOfSpeech;
     private String collocationJson;
     private String nuanceNote;
     private String exampleSentencesJson;

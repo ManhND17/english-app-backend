@@ -8,6 +8,7 @@ public enum AdminAuditTarget {
     COURSE,
     ENROLLMENT_REQUEST,
     VOCABULARY,
+    VOCABULARY_IMPORT,
     TOPIC,
     QUESTION,
     SKILL_EXERCISE,

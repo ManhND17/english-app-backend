@@ -13,10 +13,23 @@ import org.springframework.data.domain.Pageable;
 
 import java.util.Collection;
 import java.util.List;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
+import jakarta.persistence.LockModeType;
+import java.util.Optional;
 
 public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
     boolean existsByWord(String word);
+
+    boolean existsByWordIgnoreCase(String word);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Vocabulary v WHERE v.id = :id")
+    Optional<Vocabulary> findForReview(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT v FROM Vocabulary v WHERE v.id IN :ids ORDER BY v.id")
+    List<Vocabulary> findAllForReview(@Param("ids") Collection<Long> ids);
     
     long countByTopicId(Short topicId);
 
@@ -41,12 +54,15 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
             @Param("topicId") Short topicId,
             @Param("publishedOnly") boolean publishedOnly);
 
-    @EntityGraph(attributePaths = {"topic", "createdBy"})
+    @EntityGraph(attributePaths = {"topic", "createdBy", "updatedBy", "reviewedBy"})
     @Query("SELECT v FROM Vocabulary v WHERE " +
         "(:topicId IS NULL OR v.topic.id = :topicId) AND " +
         "(:createdById IS NULL OR v.createdBy.id = :createdById) AND " + 
         "(:status IS NULL OR v.status = :status) AND " +
         "(:cefrLevel IS NULL OR v.cefrLevel = :cefrLevel) AND " +
+        "(:importBatchId IS NULL OR v.importBatch.id = :importBatchId) AND " +
+        "(:flagged IS NULL OR (:flagged = true AND v.qualityFlags IS NOT NULL) " +
+        "OR (:flagged = false AND v.qualityFlags IS NULL)) AND " +
         // Learners (activeTopicOnly) see words of active topics of the shared library only.
         "(:activeTopicOnly = false OR (v.topic.isActive = true AND v.topic.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM)) AND " +
         "(:wordSearch IS NULL OR LOWER(v.word) LIKE LOWER(CONCAT('%', CAST(:wordSearch AS string), '%')))")
@@ -55,6 +71,8 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
             @Param("createdById") Long createdById,
             @Param("status") VocabularyStatus status,
             @Param("cefrLevel") CefrLevel cefrLevel,
+            @Param("importBatchId") Long importBatchId,
+            @Param("flagged") Boolean flagged,
             @Param("activeTopicOnly") boolean activeTopicOnly,
             @Param("wordSearch") String wordSearch,
             Pageable pageable);

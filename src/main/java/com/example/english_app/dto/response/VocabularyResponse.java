@@ -3,6 +3,7 @@ package com.example.english_app.dto.response;
 import com.example.english_app.entity.enums.LearningStatus;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -47,6 +48,18 @@ public class VocabularyResponse {
      * Null nếu student chưa học từ này, hoặc requester không phải student.
      */
     private UserProgressBrief userProgress;
+
+    private String partOfSpeech;
+
+    /** Review and provenance fields below are filled for admins and teachers only; students get null. */
+    private String source;
+    private List<String> qualityFlags;
+    private JsonNode attribution;
+    private Long importBatchId;
+    private UserBrief updatedBy;
+    private UserBrief reviewedBy;
+    private LocalDateTime reviewedAt;
+    private String reviewNote;
 
     @Data
     @Builder

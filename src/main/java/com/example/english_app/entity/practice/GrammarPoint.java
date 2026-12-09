@@ -4,6 +4,8 @@ import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.ContentScope;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** A grammar topic (e.g. present perfect) that grammar exercises are written for. */
 @Entity
@@ -44,6 +46,16 @@ public class GrammarPoint {
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean isActive = true;
+
+    @Column(name = "reference_source", length = 30)
+    private String referenceSource;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "reference_items", columnDefinition = "jsonb")
+    private String referenceItems;
+
+    @Column(name = "reference_note", length = 500)
+    private String referenceNote;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "content_scope", nullable = false, length = 20)

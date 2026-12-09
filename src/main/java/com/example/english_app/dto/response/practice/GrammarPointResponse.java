@@ -9,5 +9,6 @@ public record GrammarPointResponse(
         String nameEn,
         CefrLevel cefrLevel,
         String summaryVi,
-        Short sortOrder) {
+        Short sortOrder,
+        GrammarPointReferenceResponse reference) {
 }
