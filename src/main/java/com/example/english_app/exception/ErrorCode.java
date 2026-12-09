@@ -132,6 +132,15 @@ public enum ErrorCode {
     TOPIC_NOT_PLAYABLE(8017, "Chủ đề cần ít nhất 4 từ chơi được để giao bài tập", HttpStatus.BAD_REQUEST),
     TOPIC_IN_USE(8018, "Chủ đề còn từ vựng hoặc đã có dữ liệu học; hãy tạm ngưng chủ đề thay vì xóa", HttpStatus.CONFLICT),
     VOCABULARY_IN_USE(8019, "Từ vựng đã có dữ liệu học của học viên; hãy chuyển sang lưu trữ thay vì xóa", HttpStatus.CONFLICT),
+    VOCABULARY_STATUS_TRANSITION_INVALID(8020, "Chỉ có thể lưu nháp hoặc gửi duyệt; từ vựng được xuất bản qua bước kiểm duyệt", HttpStatus.BAD_REQUEST),
+    VOCABULARY_NOT_PENDING_REVIEW(8021, "Từ vựng không ở trạng thái chờ duyệt", HttpStatus.CONFLICT),
+    VOCABULARY_SELF_APPROVAL_FORBIDDEN(8022, "Người soạn hoặc sửa từ vựng lần cuối không được tự duyệt; cần một quản trị viên khác", HttpStatus.FORBIDDEN),
+    VOCABULARY_BULK_REVIEW_FLAGGED(8023, "Có từ được đánh dấu cần kiểm tra riêng; hãy duyệt từng từ", HttpStatus.CONFLICT),
+    VOCABULARY_BULK_REVIEW_SAMPLE_REQUIRED(8024, "Cần duyệt tay đủ số từ mẫu của đợt nhập trước khi duyệt hàng loạt", HttpStatus.CONFLICT),
+    VOCABULARY_IMPORT_FILE_INVALID(8025, "Tệp nhập không hợp lệ; cần tệp .jsonl, mỗi dòng là một từ vựng", HttpStatus.BAD_REQUEST),
+    VOCABULARY_IMPORT_TOO_LARGE(8026, "Tệp nhập vượt quá giới hạn dung lượng hoặc số dòng", HttpStatus.BAD_REQUEST),
+    VOCABULARY_IMPORT_BATCH_NOT_FOUND(8027, "Đợt nhập dữ liệu không tồn tại", HttpStatus.NOT_FOUND),
+    VOCABULARY_IMPORT_BATCH_RUNNING(8028, "Đợt nhập dữ liệu đang được xử lý", HttpStatus.CONFLICT),
 
     // Speaking Coach
     SCENARIO_NOT_FOUND(8101, "Kịch bản giao tiếp không tồn tại", HttpStatus.NOT_FOUND),

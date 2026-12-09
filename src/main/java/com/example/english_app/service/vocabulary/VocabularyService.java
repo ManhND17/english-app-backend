@@ -19,7 +19,9 @@ import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import com.example.english_app.service.gamification.MinigameQuestions;
 import com.example.english_app.service.user.ContentAuthorAccess;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.example.english_app.entity.enums.Role;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -68,6 +70,8 @@ public class VocabularyService {
             Long createdById,
             VocabularyStatus status,
             CefrLevel cefrLevel,
+            Long importBatchId,
+            Boolean flagged,
             String wordSearch,
             Pageable pageable) {
 
@@ -77,12 +81,14 @@ public class VocabularyService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_STUDENT"));
         if (isStudent) {
             status = VocabularyStatus.PUBLISHED;
+            importBatchId = null;
+            flagged = null;
         }
 
         Long studentId = isStudent ? resolveCurrentStudentId() : null;
 
         Page<Vocabulary> vocabularies = vocabularyRepository.filterVocabularies(
-                topicId, createdById, status, cefrLevel, isStudent, wordSearch, pageable);
+                topicId, createdById, status, cefrLevel, importBatchId, flagged, isStudent, wordSearch, pageable);
 
         return PageResponse.of(vocabularies.map(v -> toResponse(v, studentId)));
     }
@@ -95,8 +101,7 @@ public class VocabularyService {
 
         User actor = authorAccess.currentUser();
         boolean admin = ContentAuthorAccess.isAdmin(actor);
-        VocabularyStatus status = request.getStatus() != null ? request.getStatus() : VocabularyStatus.DRAFT;
-        requireAllowedStatus(admin, status);
+        VocabularyStatus status = statusAfterEdit(null, request.getStatus());
         User createdBy = admin && request.getCreatedById() != null
                 ? userRepository.findById(request.getCreatedById())
                         .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException())
@@ -117,9 +122,10 @@ public class VocabularyService {
                 .nuanceNote(request.getNuanceNote())
                 .exampleSentencesJson(request.getExampleSentencesJson())
                 .dialogueJson(request.getDialogueJson())
+                .partOfSpeech(request.getPartOfSpeech())
                 .status(status)
                 .createdBy(createdBy)
-                .publishedAt(admin ? request.getPublishedAt() : null)
+                .updatedBy(actor)
                 .build();
 
         return toResponse(vocabularyRepository.save(vocabulary), null);
@@ -132,8 +138,7 @@ public class VocabularyService {
         User actor = authorAccess.currentUser();
         boolean admin = ContentAuthorAccess.isAdmin(actor);
         requireMayChange(actor, vocabulary);
-        VocabularyStatus status = request.getStatus() != null ? request.getStatus() : vocabulary.getStatus();
-        requireAllowedStatus(admin, status);
+        VocabularyStatus status = statusAfterEdit(vocabulary.getStatus(), request.getStatus());
 
         boolean isWordChanged = !vocabulary.getWord().equals(request.getWord());
 
@@ -161,9 +166,11 @@ public class VocabularyService {
         vocabulary.setNuanceNote(request.getNuanceNote());
         vocabulary.setExampleSentencesJson(request.getExampleSentencesJson());
         vocabulary.setDialogueJson(request.getDialogueJson());
+        vocabulary.setPartOfSpeech(request.getPartOfSpeech());
         vocabulary.setStatus(status);
         vocabulary.setCreatedBy(createdBy);
-        if (admin) {
+        vocabulary.setUpdatedBy(actor);
+        if (admin && status == VocabularyStatus.PUBLISHED && request.getPublishedAt() != null) {
             vocabulary.setPublishedAt(request.getPublishedAt());
         }
 
@@ -174,7 +181,12 @@ public class VocabularyService {
     public void delete(Long id) {
         Vocabulary vocabulary = vocabularyRepository.findById(id)
                 .orElseThrow(() -> ErrorCode.VOCABULARY_NOT_FOUND.toException());
-        requireMayChange(authorAccess.currentUser(), vocabulary);
+        User actor = authorAccess.currentUser();
+        requireMayChange(actor, vocabulary);
+        // Teachers review imported words but do not remove them; rejecting with a reason is the admin's call.
+        if (vocabulary.getImportBatch() != null && !ContentAuthorAccess.isAdmin(actor)) {
+            throw ErrorCode.ACCESS_DENIED.toException();
+        }
         try {
             vocabularyRepository.delete(vocabulary);
             // Flush here so a word students already learned or played fails as a clear 409 instead of a 500.
@@ -186,23 +198,43 @@ public class VocabularyService {
 
     // ─── Private helpers ──────────────────────────────────────────────────────
 
-    /** A teacher changes only their own words, and only before they are published to students. */
+    /**
+     * A teacher changes only their own words, and only before they are published to students. Imported words have no
+     * personal author: teachers edit them as reviewers until an admin publishes them.
+     */
     private void requireMayChange(User actor, Vocabulary vocabulary) {
         if (ContentAuthorAccess.isAdmin(actor)) {
             return;
         }
-        authorAccess.requireAdminOrAuthor(actor,
-                vocabulary.getCreatedBy() != null ? vocabulary.getCreatedBy().getId() : null);
         if (vocabulary.getStatus() == VocabularyStatus.PUBLISHED) {
             throw ErrorCode.ACCESS_DENIED.toException();
         }
+        if (vocabulary.getImportBatch() != null && actor.getRole() == Role.TEACHER) {
+            return;
+        }
+        authorAccess.requireAdminOrAuthor(actor,
+                vocabulary.getCreatedBy() != null ? vocabulary.getCreatedBy().getId() : null);
     }
 
-    /** Teachers draft or submit for review; publishing to every student is an admin decision. */
-    private static void requireAllowedStatus(boolean admin, VocabularyStatus status) {
-        if (!admin && status == VocabularyStatus.PUBLISHED) {
-            throw ErrorCode.ACCESS_DENIED.toException();
+    /**
+     * Editing never publishes: a word reaches students only through approval by someone other than its last editor.
+     * An admin may still edit a published word in place or take it down. An edited rejected word goes back to draft.
+     */
+    static VocabularyStatus statusAfterEdit(VocabularyStatus current, VocabularyStatus requested) {
+        boolean keepsCurrent = requested == null || requested == current;
+        if (keepsCurrent && (current == null || current == VocabularyStatus.REJECTED)) {
+            return VocabularyStatus.DRAFT;
         }
+        if (keepsCurrent) {
+            return current;
+        }
+        if (requested == VocabularyStatus.DRAFT || requested == VocabularyStatus.PENDING_REVIEW) {
+            return requested;
+        }
+        if (requested == VocabularyStatus.PUBLISHED && current == VocabularyStatus.PUBLISHED) {
+            return VocabularyStatus.PUBLISHED;
+        }
+        throw ErrorCode.VOCABULARY_STATUS_TRANSITION_INVALID.toException();
     }
 
     /**
@@ -250,6 +282,26 @@ public class VocabularyService {
         }
     }
 
+    private static VocabularyResponse.UserBrief userBrief(User user) {
+        if (user == null) {
+            return null;
+        }
+        return VocabularyResponse.UserBrief.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .build();
+    }
+
+    private JsonNode parseAttribution(String json) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            return objectMapper.readTree(json);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     /**
      * Map Vocabulary entity sang VocabularyResponse.
      * @param studentId null = không populate userProgress (admin/anonymous context)
@@ -263,13 +315,7 @@ public class VocabularyService {
                         .build()
                 : null;
 
-        VocabularyResponse.UserBrief userResponse = vocabulary.getCreatedBy() != null
-                ? VocabularyResponse.UserBrief.builder()
-                        .id(vocabulary.getCreatedBy().getId())
-                        .email(vocabulary.getCreatedBy().getEmail())
-                        .fullName(vocabulary.getCreatedBy().getFullName())
-                        .build()
-                : null;
+        VocabularyResponse.UserBrief userResponse = userBrief(vocabulary.getCreatedBy());
 
         // Populate userProgress nếu là student request
         VocabularyResponse.UserProgressBrief progressBrief = null;
@@ -287,7 +333,19 @@ public class VocabularyService {
         }
 
         List<String> missingForGames = minigameQuestions.missingForGames(vocabulary);
-        return VocabularyResponse.builder()
+        VocabularyResponse.VocabularyResponseBuilder builder = VocabularyResponse.builder();
+        if (studentId == null) {
+            builder.source(vocabulary.getSource() != null ? vocabulary.getSource().name() : null)
+                    .qualityFlags(vocabulary.getQualityFlags() == null ? List.of()
+                            : vocabulary.getQualityFlags().stream().map(Enum::name).toList())
+                    .attribution(parseAttribution(vocabulary.getAttributionJson()))
+                    .importBatchId(vocabulary.getImportBatch() != null ? vocabulary.getImportBatch().getId() : null)
+                    .updatedBy(userBrief(vocabulary.getUpdatedBy()))
+                    .reviewedBy(userBrief(vocabulary.getReviewedBy()))
+                    .reviewedAt(vocabulary.getReviewedAt())
+                    .reviewNote(vocabulary.getReviewNote());
+        }
+        return builder
                 .id(vocabulary.getId())
                 .topic(topicResponse)
                 .word(vocabulary.getWord())
@@ -308,6 +366,7 @@ public class VocabularyService {
                 .userProgress(progressBrief)
                 .playable(missingForGames.isEmpty())
                 .missingForGames(missingForGames)
+                .partOfSpeech(vocabulary.getPartOfSpeech())
                 .build();
     }
 }

@@ -51,6 +51,7 @@ class AdminSkillExerciseControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.id").value(12))
                 .andExpect(jsonPath("$.data.status").value("DRAFT"))
+                .andExpect(jsonPath("$.data.sourceCode").value("PROJECT_AUTHORED"))
                 .andExpect(jsonPath("$.data.publishValidation.valid").value(true));
 
         verify(adminService).get(12L);
