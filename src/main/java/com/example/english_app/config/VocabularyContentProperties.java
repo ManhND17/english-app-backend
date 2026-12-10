@@ -35,5 +35,7 @@ public class VocabularyContentProperties {
         /** Share of an import batch that must be reviewed one by one before bulk approval is allowed. */
         private int bulkSamplePercent = 5;
         private int bulkSampleMin = 20;
+        /** When true, words carrying quality flags can also be bulk-approved; the flags stay on the record. */
+        private boolean bulkApproveFlagged = false;
     }
 }

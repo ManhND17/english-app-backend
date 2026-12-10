@@ -251,6 +251,7 @@ vocabulary:
     require-distinct-approver: ${VOCABULARY_REVIEW_REQUIRE_DISTINCT_APPROVER:true}
     bulk-sample-percent: ${VOCABULARY_REVIEW_BULK_SAMPLE_PERCENT:5}
     bulk-sample-min: ${VOCABULARY_REVIEW_BULK_SAMPLE_MIN:20}
+    bulk-approve-flagged: ${VOCABULARY_REVIEW_BULK_APPROVE_FLAGGED:false}
 
 course:
   default-max-students: ${COURSE_DEFAULT_MAX_STUDENTS:30}

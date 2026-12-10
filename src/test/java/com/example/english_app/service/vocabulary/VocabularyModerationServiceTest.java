@@ -136,6 +136,34 @@ class VocabularyModerationServiceTest {
     }
 
     @Test
+    void bulkApprovalPublishesFlaggedWordsWhenTheDeploymentAllowsIt() {
+        properties.getReview().setBulkApproveFlagged(true);
+        Vocabulary flagged = pending(11L).qualityFlags(EnumSet.of(VocabularyQualityFlag.AI_GENERATED)).build();
+        when(vocabularyRepository.findAllForReview(anyCollection())).thenReturn(List.of(flagged));
+
+        var result = service.bulkReview(
+                new VocabularyBulkReviewRequest(List.of(11L), VocabularyReviewAction.APPROVE, null));
+
+        assertThat(result.count()).isEqualTo(1);
+        assertThat(flagged.getStatus()).isEqualTo(VocabularyStatus.PUBLISHED);
+        assertThat(flagged.getQualityFlags()).containsExactly(VocabularyQualityFlag.AI_GENERATED);
+    }
+
+    @Test
+    void bulkApprovalOfFlaggedWordsStillWaitsForTheManualSample() {
+        properties.getReview().setBulkApproveFlagged(true);
+        Vocabulary flagged = pending(11L).importBatch(batch(5L, 3))
+                .qualityFlags(EnumSet.of(VocabularyQualityFlag.TOPIC_UNCERTAIN)).build();
+        when(vocabularyRepository.findAllForReview(anyCollection())).thenReturn(List.of(flagged));
+        when(itemRepository.countByStatus(anyCollection())).thenReturn(List.of(count(5L, 300)));
+
+        AppException error = assertThrows(AppException.class, () -> service.bulkReview(
+                new VocabularyBulkReviewRequest(List.of(11L), VocabularyReviewAction.APPROVE, null)));
+
+        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VOCABULARY_BULK_REVIEW_SAMPLE_REQUIRED);
+    }
+
+    @Test
     void bulkApprovalOfImportedWordsWaitsForTheManualSample() {
         VocabularyImportBatch batch = batch(5L, 19);
         when(vocabularyRepository.findAllForReview(anyCollection()))
