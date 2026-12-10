@@ -29,7 +29,6 @@ import static org.assertj.core.api.Assertions.*;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.repository.speaking.SpeakingSessionRepository;
-import com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository;
 import com.example.english_app.service.course.CourseContentAccess;
 import jakarta.persistence.EntityManagerFactory;
 import org.mockito.Mockito;
@@ -64,11 +63,10 @@ class SpeakingStorePostgresTest {
         @Bean SpeakingStore store(SpeakingSessionRepository sessions, SpeakingScenarioRepository scenarios,
                                   SpeakingStartRequestRepository startRequests, SpeakingTurnRepository turns,
                                   UserRepository users, SpeakingJobRepository jobs,
-                                  SpeakingRewardRepository rewards, StudentStatRepository stats, SpeakingJson json,
-                                  ApplicationEventPublisher publisher,
-                                  SpeakingTurnAudioSegmentRepository segments) {
-            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,rewards,stats,new XpLedgerService(stats, Mockito.mock(StudentDailyActivityRepository.class), java.time.Clock.systemDefaultZone()),json, publisher,
-                    Mockito.mock(LearningActivityEvents.class), segments, new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), com.example.english_app.service.systemsetting.DefaultSystemSettings.defaults());
+                                  StudentStatRepository stats, SpeakingJson json,
+                                  ApplicationEventPublisher publisher) {
+            return new SpeakingStore(sessions,scenarios,startRequests,turns,users,jobs,stats,new XpLedgerService(stats, Mockito.mock(StudentDailyActivityRepository.class), java.time.Clock.systemDefaultZone()),json, publisher,
+                    Mockito.mock(LearningActivityEvents.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)), com.example.english_app.service.systemsetting.DefaultSystemSettings.defaults());
         }
     }
     @BeforeAll void initialize() throws Exception {
@@ -78,7 +76,7 @@ class SpeakingStorePostgresTest {
         new JdbcTemplate(admin).execute("create schema "+schema);
         source=new DriverManagerDataSource(url+"?currentSchema="+schema,"phase123","");
         try(var connection=source.getConnection()) {
-            for(String file:List.of("V1__init.sql","V33__durable_speaking_sessions.sql","V34__speaking_scenario_library.sql","V35__speaking_job_audit_and_invariants.sql","V36__speaking_audio_and_reward_invariants.sql","V39__speaking_start_idempotency.sql","V45__normalize_speaking_input_audio_status.sql","V71__custom_speaking_scenarios.sql","V102__speaking_audio_segments.sql")) {
+            for(String file:List.of("V1__init.sql","V33__durable_speaking_sessions.sql","V34__speaking_scenario_library.sql","V35__speaking_job_audit_and_invariants.sql","V36__speaking_audio_and_reward_invariants.sql","V39__speaking_start_idempotency.sql","V45__normalize_speaking_input_audio_status.sql","V71__custom_speaking_scenarios.sql","V157__trim_speaking_job_and_reward_columns.sql","V158__drop_speaking_reward_ledger.sql")) {
                 String sql=Files.readString(Path.of("src/main/resources/db/migration",file),StandardCharsets.UTF_8)
                     .replace("public.",schema+".").replace("SELECT pg_catalog.set_config('search_path', '', false);","SET search_path TO "+schema+";");
                 ScriptUtils.executeSqlScript(connection,new ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8)));
@@ -96,7 +94,7 @@ class SpeakingStorePostgresTest {
             new JdbcTemplate(source).execute("drop schema "+schema+" cascade");
     }
     @BeforeEach void reset() {
-        jdbc.execute("truncate speaking_turn_audio_segments,speaking_job_attempts,speaking_jobs,speaking_turns,speaking_start_requests,speaking_reward_ledger,speaking_sessions,student_stats restart identity");
+        jdbc.execute("truncate speaking_jobs,speaking_turns,speaking_start_requests,speaking_sessions,student_stats restart identity");
     }
     private SpeakingSession readySession() {
         var session=store.start(1L,scenarioId,"startkey1",10);
@@ -185,16 +183,5 @@ class SpeakingStorePostgresTest {
         // The reply is still being voiced (job RUNNING), yet its text is final: the report can start.
         assertThat(jdbc.queryForObject("select status from speaking_jobs where id=?",String.class,reply.id())).isEqualTo("RUNNING");
         assertThat(store.claim().kind()).isEqualTo("SESSION_EVALUATION");
-    }
-    @Test void readSentencesAreStoredCountedAndJoinedInOrder() {
-        var s=store.start(1L,scenarioId,"startkey4",10);
-        var greeting=store.claim();
-        assertThat(store.segmentReady(greeting,1,new byte[]{3,4})).isTrue();
-        assertThat(store.segmentReady(greeting,0,new byte[]{1,2})).isTrue();
-        assertThat(store.joinedSegments(greeting.turnId())).containsExactly(1,2,3,4);
-        assertThat(store.segmentCounts(s.getId())).containsEntry(greeting.turnId(),2);
-        assertThat(store.segmentAudio(greeting.turnId(),1)).containsExactly(3,4);
-        store.clearSegments(greeting);
-        assertThat(store.segmentCounts(s.getId())).isEmpty();
     }
 }

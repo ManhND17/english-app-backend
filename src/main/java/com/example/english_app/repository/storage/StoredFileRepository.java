@@ -120,6 +120,9 @@ public interface StoredFileRepository extends JpaRepository<StoredFileRecord, Lo
                         "OR EXISTS(SELECT 1 FROM vocabulary WHERE image_url=:url) " +
                         "OR EXISTS(SELECT 1 FROM ipa_example_words WHERE image_url=:url) " +
                         "OR EXISTS(SELECT 1 FROM speaking_scenarios WHERE ai_role_avatar_url=:url) " +
-                        "OR EXISTS(SELECT 1 FROM users WHERE avatar_url=:url AND deleted_at IS NULL)", nativeQuery = true)
+                        "OR EXISTS(SELECT 1 FROM users WHERE avatar_url=:url AND deleted_at IS NULL) " +
+                        "OR EXISTS(SELECT 1 FROM chat_conversations WHERE avatar_url=:url) " +
+                        "OR EXISTS(SELECT 1 FROM chat_messages WHERE attachment_url=:url AND deleted_at IS NULL)",
+                        nativeQuery = true)
         boolean hasReferences(@Param("url") String url);
 }

@@ -1,6 +1,8 @@
 package com.example.english_app.entity.vocabulary;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.VocabularyQualityFlag;
+import com.example.english_app.entity.enums.VocabularySource;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.*;
@@ -10,6 +12,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.EnumSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "vocabulary")
@@ -76,6 +80,47 @@ public class Vocabulary {
 
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
+
+    @Column(name = "part_of_speech", length = 100)
+    private String partOfSpeech;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    @Builder.Default
+    private VocabularySource source = VocabularySource.MANUAL;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "attribution", columnDefinition = "jsonb")
+    private String attributionJson;
+
+    /** Replace the set instead of mutating it: Hibernate compares converted values to detect a change. */
+    @Convert(converter = VocabularyQualityFlagsConverter.class)
+    @Column(name = "quality_flags", length = 300)
+    @Builder.Default
+    private Set<VocabularyQualityFlag> qualityFlags = EnumSet.noneOf(VocabularyQualityFlag.class);
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "import_batch_id")
+    private VocabularyImportBatch importBatch;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "updated_by")
+    private User updatedBy;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by")
+    private User reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private LocalDateTime reviewedAt;
+
+    @Column(name = "review_note", length = 500)
+    private String reviewNote;
+
+    /** The person whose content a reviewer approves: the last editor, or the author when nobody edited it since. */
+    public User lastEditor() {
+        return updatedBy != null ? updatedBy : createdBy;
+    }
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

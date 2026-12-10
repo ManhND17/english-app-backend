@@ -47,7 +47,7 @@ public class MinigameRoundResponse {
                 .roundId(round.getId())
                 .vocabularyId(round.getVocabulary() == null ? null : round.getVocabulary().getId())
                 .word(round.getVocabulary() == null ? null : round.getVocabulary().getWord())
-                .topicId(round.getTopic().getId())
+                .topicId(round.getVocabulary() == null ? null : round.getVocabulary().getTopic().getId())
                 .status(round.getStatus())
                 .score(round.getScore())
                 .correctCount(round.getCorrectCount())

@@ -1,5 +1,7 @@
 # Thay đổi API cho mobile · Luyện nói với AI nhanh hơn (07/11/2026)
 
+> **Cập nhật 2026-12-02:** mục 3.2 (đọc từng câu, SSE `audio-segment`, endpoint `audio/segments/{index}`, cờ `SPEAKING_SEGMENTED_AUDIO`) đã bị gỡ vì chưa app nào dùng; sự kiện `audio` không còn trường `segmentCount`. Bảng `speaking_turn_audio_segments` bị xóa ở V156.
+
 > Quy ước chung (base path `/api/v1`, `ApiResponse<T>`, `ErrorResponse`) như [mobile_api.md](../mobile_api.md). Luồng đầy đủ xem [../../speaking/speaking_mobile_guide.md](../../speaking/speaking_mobile_guide.md).
 
 Backend đã phát hành phần tối ưu luyện nói. Có hai nhóm thay đổi:

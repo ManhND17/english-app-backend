@@ -82,22 +82,6 @@ class AiStreamingServiceContractTest {
         verify(sessions, never()).retryTurn(anyLong(), anyLong());
     }
 
-    @Test void readSentencesAreAnnouncedOnceEachBeforeTheWholeAudio() throws Exception {
-        var reading = snapshot("PENDING", "NOT_APPLICABLE", true);
-        var completed = snapshot("COMPLETED", "NOT_APPLICABLE", true);
-        when(sessions.streamingSnapshot(42L, 7L)).thenReturn(
-                new SpeakingSessionService.StreamingSnapshot(reading.report(), reading.finalizedAiTurnIds(), java.util.Map.of(103L, 1)),
-                new SpeakingSessionService.StreamingSnapshot(reading.report(), reading.finalizedAiTurnIds(), java.util.Map.of(103L, 2)),
-                new SpeakingSessionService.StreamingSnapshot(completed.report(), completed.finalizedAiTurnIds(), java.util.Map.of(103L, 2)));
-
-        String body = readStream();
-
-        assertThat(body.split("event:audio-segment", -1)).hasSize(3);
-        assertThat(body).contains("/api/v1/speaking-session/42/turns/103/audio/segments/0",
-                "/api/v1/speaking-session/42/turns/103/audio/segments/1", "\"segmentCount\":2");
-        assertThat(body.indexOf("segments/1")).isLessThan(body.indexOf("event:audio\n"));
-    }
-
     @Test void afterEndTheStreamStaysOpenUntilTheReportIsDone() throws Exception {
         var answered = snapshot("COMPLETED", "NOT_APPLICABLE", true);
         var grading = SessionEvaluationResponse.builder().sessionId(42L).status("EVALUATING").turns(answered.report().getTurns()).build();

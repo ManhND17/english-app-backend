@@ -33,7 +33,7 @@ class RecommendationScorerTest {
                 TodayPlanItemType.ASSIGNMENT, LearnerSkill.VOCABULARY, 5,
                 RecommendationPriority.P1, 1, 1, 2L);
 
-        List<TodayPlanCandidate> selected = scorer.select(List.of(dueSoon, overdue), 5);
+        List<TodayPlanCandidate> selected = scorer.select(List.of(dueSoon, overdue), 5, false);
 
         assertThat(selected).containsExactly(overdue, dueSoon);
         assertThat(selected.stream().mapToInt(TodayPlanCandidate::estimatedMinutes).sum()).isEqualTo(13);
@@ -52,7 +52,7 @@ class RecommendationScorerTest {
                 null, 0.8, 0.8, 3L);
 
         List<TodayPlanCandidate> selected = scorer.select(
-                List.of(vocabulary, vocabularyTopic, pronunciation), 8);
+                List.of(vocabulary, vocabularyTopic, pronunciation), 8, false);
 
         assertThat(selected).contains(vocabulary, pronunciation);
         assertThat(selected).doesNotContain(vocabularyTopic);
@@ -100,14 +100,80 @@ class RecommendationScorerTest {
                 new RecommendationFeatures(0.6, 1, null, null, false, false, null), 1L);
         TodayPlanCandidate grammarB = candidate(TodayPlanItemType.ASSIGNMENT, LearnerSkill.GRAMMAR, 5, null,
                 new RecommendationFeatures(0.55, 1, null, null, false, false, null), 2L);
-        TodayPlanCandidate listening = candidate(TodayPlanItemType.ROADMAP_MODULE, LearnerSkill.LISTENING, 5, null,
+        TodayPlanCandidate listening = candidate(TodayPlanItemType.SKILL_EXERCISE, LearnerSkill.LISTENING, 5, null,
                 new RecommendationFeatures(0.45, 1, null, null, false, false, null), 3L);
         TodayPlanCandidate reading = candidate(TodayPlanItemType.VOCABULARY_TOPIC, LearnerSkill.READING, 5, null,
                 new RecommendationFeatures(0.4, 1, null, null, false, false, null), 4L);
 
         // Without diversity: grammar A, grammar B (0.55), listening. With it, grammar B is worth 0.55 x 0.7 < 0.4.
-        assertThat(scorer.select(List.of(grammarA, grammarB, listening, reading), 15))
+        assertThat(scorer.select(List.of(grammarA, grammarB, listening, reading), 15, false))
                 .containsExactly(grammarA, listening, reading);
+    }
+
+    @Test
+    void lessonsAlreadyGivenTodayAreAllKeptBeyondTheBudgetAndTypeCap() {
+        TodayPlanCandidate words = lesson(LearnerSkill.VOCABULARY, 3, 1L);
+        TodayPlanCandidate phonemes = lesson(LearnerSkill.PRONUNCIATION, 3, 2L);
+        TodayPlanCandidate speaking = lesson(LearnerSkill.SPEAKING, 8, 3L);
+        TodayPlanCandidate weakPhoneme = candidate(
+                TodayPlanItemType.PRONUNCIATION, LearnerSkill.PRONUNCIATION, 3, null, 0, 0.9, 4L);
+
+        assertThat(scorer.select(List.of(weakPhoneme, words, phonemes, speaking), 10, true))
+                .containsExactly(words, phonemes, speaking);
+    }
+
+    @Test
+    void theRoadmapDayIsCutToTheBudgetAndTheRestWaits() {
+        TodayPlanCandidate words = lesson(LearnerSkill.VOCABULARY, 3, 1L);
+        TodayPlanCandidate speaking = lesson(LearnerSkill.SPEAKING, 8, 2L);
+        TodayPlanCandidate phonemes = lesson(LearnerSkill.PRONUNCIATION, 4, 3L);
+
+        List<TodayPlanCandidate> selected = scorer.select(List.of(words, speaking, phonemes), 10, false);
+
+        assertThat(selected).containsExactly(words, phonemes);
+    }
+
+    @Test
+    void theFirstLessonComesEvenWhenItAloneExceedsTheBudget() {
+        TodayPlanCandidate speaking = lesson(LearnerSkill.SPEAKING, 8, 1L);
+        TodayPlanCandidate words = lesson(LearnerSkill.VOCABULARY, 3, 2L);
+
+        assertThat(scorer.select(List.of(speaking, words), 5, false)).containsExactly(speaking);
+    }
+
+    @Test
+    void aStuckLearnerAlsoGetsTheFirstLessonOfTheNextDay() {
+        TodayPlanCandidate stuck = lesson(LearnerSkill.PRONUNCIATION, 4, 1L);
+        TodayPlanCandidate next = withStalledDay(lesson(LearnerSkill.VOCABULARY, 3, 2L));
+        TodayPlanCandidate nextSpeaking = withStalledDay(lesson(LearnerSkill.SPEAKING, 8, 3L));
+
+        assertThat(scorer.select(List.of(next, nextSpeaking, stuck), 5, false)).containsExactly(stuck, next);
+    }
+
+    @Test
+    void theDueWordReviewKeepsItsPlaceBesideTheRoadmap() {
+        TodayPlanCandidate words = lesson(LearnerSkill.VOCABULARY, 3, 1L);
+        TodayPlanCandidate phonemes = lesson(LearnerSkill.PRONUNCIATION, 4, 2L);
+        TodayPlanCandidate review = new TodayPlanCandidate(TodayPlanItemType.VOCABULARY_REVIEW, "Review", null,
+                LearnerSkill.VOCABULARY, objectMapper.createObjectNode().put("mode", "DUE"),
+                objectMapper.createObjectNode().put("route", "VOCABULARY_REVIEW"), RecommendationReasonCode.SRS_DUE,
+                objectMapper.createObjectNode(), null, 3, 0, 12, objectMapper.createObjectNode(),
+                new RecommendationFeatures(0.1, 1, null, null, false, false, null), null);
+
+        assertThat(scorer.select(List.of(words, phonemes, review), 7, false)).containsExactly(words, review);
+    }
+
+    private TodayPlanCandidate lesson(LearnerSkill skill, int minutes, long targetId) {
+        return candidate(TodayPlanItemType.ROADMAP_MODULE, skill, minutes, null,
+                new RecommendationFeatures(0.1, 1, null, null, false, true, null), targetId);
+    }
+
+    private TodayPlanCandidate withStalledDay(TodayPlanCandidate lesson) {
+        return new TodayPlanCandidate(lesson.type(), lesson.title(), lesson.description(), lesson.skill(),
+                lesson.target(),
+                lesson.navigation(), lesson.reasonCode(), objectMapper.createObjectNode().put("stalledDay", 3),
+                lesson.priority(), lesson.estimatedMinutes(), lesson.completedUnits(), lesson.totalUnits(),
+                lesson.sourceSnapshot(), lesson.features(), lesson.deadline());
     }
 
     @Test
@@ -119,7 +185,7 @@ class RecommendationScorerTest {
                 TodayPlanItemType.PRONUNCIATION, LearnerSkill.PRONUNCIATION, 3,
                 null, 0, 0.9, 9L);
 
-        assertThat(scorer.select(List.of(lower, higher), 10)).containsExactly(higher);
+        assertThat(scorer.select(List.of(lower, higher), 10, false)).containsExactly(higher);
     }
 
     private TodayPlanCandidate candidate(
@@ -140,6 +206,7 @@ class RecommendationScorerTest {
         return new TodayPlanCandidate(
                 type,
                 type.name(),
+                null,
                 skill,
                 objectMapper.createObjectNode().put("id", targetId),
                 objectMapper.createObjectNode().put("route", type.name()),

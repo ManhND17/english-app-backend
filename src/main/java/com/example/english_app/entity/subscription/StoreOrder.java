@@ -2,6 +2,7 @@ package com.example.english_app.entity.subscription;
 
 import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.StoreOrderKind;
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.example.english_app.entity.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -55,6 +56,11 @@ public class StoreOrder {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private StoreOrderKind kind;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "offer_type", nullable = false, length = 20)
+    @Builder.Default
+    private StoreOrderOfferType offerType = StoreOrderOfferType.REGULAR;
 
     /** The plan's price when the order was recorded. */
     @Column(nullable = false, precision = 10, scale = 2)

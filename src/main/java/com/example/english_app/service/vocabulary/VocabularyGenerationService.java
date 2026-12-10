@@ -1,5 +1,6 @@
 package com.example.english_app.service.vocabulary;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -11,6 +12,8 @@ import org.springframework.stereotype.Service;
 import com.example.english_app.dto.response.AiVocabularyResponse;
 import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.VocabularyQualityFlag;
+import com.example.english_app.entity.enums.VocabularySource;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.vocabulary.Vocabulary;
@@ -74,6 +77,7 @@ public class VocabularyGenerationService {
             CompletableFuture.allOf(text, image, audioUs, audioUk).join();
             Vocabulary draft = vocabulary(word, topic, cefr, text.join(), image.join(), audioUs.join(), audioUk.join());
             draft.setCreatedBy(author);
+            draft.setUpdatedBy(author);
             saved = vocabularyRepository.save(draft);
         } catch (RuntimeException e) {
             // Waits for the other tasks so files they upload after the failure are removed as well.
@@ -111,6 +115,8 @@ public class VocabularyGenerationService {
                     .audioUsUrl(audioUs.url())
                     .audioUkUrl(audioUk.url())
                     .status(VocabularyStatus.DRAFT)
+                    .source(VocabularySource.AI_GENERATED)
+                    .qualityFlags(EnumSet.of(VocabularyQualityFlag.AI_GENERATED))
                     .build();
         } catch (Exception e) {
             throw ErrorCode.VOCABULARY_GENERATION_FAILED.toException();

@@ -3,6 +3,7 @@ package com.example.english_app.service.adaptive.recommendation;
 import com.example.english_app.config.AdaptiveRecommendationProperties;
 import com.example.english_app.entity.enums.LearnerSkill;
 import com.example.english_app.entity.enums.RecommendationPriority;
+import com.example.english_app.entity.enums.RecommendationReasonCode;
 import com.example.english_app.entity.enums.TodayPlanItemType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -15,8 +16,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Builds the daily plan from the candidates: hard-priority assignments first, then the rest by learning value per
- * minute within the time budget, keeping at least two skills and a cap per type and per skill.
+ * Builds the daily plan from the candidates: hard-priority assignments first, then the lessons of the roadmap's current
+ * day that fit the time budget (at least one, the rest wait for the next date) beside the due word review, then the
+ * rest by learning value per minute within the budget, keeping at least two skills and a cap per type and per skill.
  */
 @Component
 @RequiredArgsConstructor
@@ -24,7 +26,12 @@ public class RecommendationScorer {
 
     private final AdaptiveRecommendationProperties properties;
 
-    public List<TodayPlanCandidate> select(List<TodayPlanCandidate> candidates, int budgetMinutes) {
+    /**
+     * @param roadmapFixed today's plan already gave its roadmap lessons: they are all kept, none is cut or added, so
+     *                     the day's share does not change while the learner works through it
+     */
+    public List<TodayPlanCandidate> select(List<TodayPlanCandidate> candidates, int budgetMinutes,
+                                           boolean roadmapFixed) {
         List<TodayPlanCandidate> distinct = candidates.stream()
                 .filter(this::valid)
                 .collect(java.util.stream.Collectors.toMap(
@@ -46,14 +53,22 @@ public class RecommendationScorer {
         List<TodayPlanCandidate> selected = new ArrayList<>();
         distinct.stream().filter(candidate -> candidate.priority() != null)
                 .sorted(urgentOrder).forEach(selected::add);
+        List<TodayPlanCandidate> roadmap = distinct.stream().filter(this::roadmapDay).toList();
+        TodayPlanCandidate dueReview = distinct.stream().filter(this::dueReview).findFirst().orElse(null);
+        int left = budgetMinutes - minutes(selected);
+        int reserved = dueReview != null && dueReview.estimatedMinutes() <= left ? dueReview.estimatedMinutes() : 0;
+        selected.addAll(roadmapFixed ? roadmap : roadmapShare(roadmap, left - reserved));
+        if (dueReview != null && dueReview.estimatedMinutes() <= budgetMinutes - minutes(selected)) {
+            selected.add(dueReview);
+        }
 
         List<TodayPlanCandidate> regular = distinct.stream()
-                .filter(candidate -> candidate.priority() == null)
+                .filter(candidate -> candidate.priority() == null && !roadmapDay(candidate)
+                        && !selected.contains(candidate))
                 .sorted(scoreOrder)
                 .toList();
         SelectionState state = SelectionState.from(selected);
-        int remaining = budgetMinutes - selected.stream()
-                .mapToInt(TodayPlanCandidate::estimatedMinutes).sum();
+        int remaining = budgetMinutes - minutes(selected);
 
         if (selected.isEmpty()) {
             for (TodayPlanCandidate candidate : regular) {
@@ -137,6 +152,41 @@ public class RecommendationScorer {
 
     private static double clamp(double value) {
         return Math.min(1, Math.max(0, value));
+    }
+
+    /**
+     * The roadmap lessons that fit {@code minutes}, current day first. The first lesson of the current day, and of the
+     * next day when the learner is stuck, always comes, so a short budget still moves the roadmap on.
+     */
+    private List<TodayPlanCandidate> roadmapShare(List<TodayPlanCandidate> roadmap, int minutes) {
+        List<TodayPlanCandidate> share = new ArrayList<>();
+        Set<Boolean> started = new HashSet<>();
+        int left = minutes;
+        for (TodayPlanCandidate candidate : roadmap.stream().sorted(Comparator.comparing(this::aheadOfDay)).toList()) {
+            boolean ahead = aheadOfDay(candidate);
+            if (started.contains(ahead) && candidate.estimatedMinutes() > left) continue;
+            share.add(candidate);
+            started.add(ahead);
+            left -= candidate.estimatedMinutes();
+        }
+        return share;
+    }
+
+    private boolean aheadOfDay(TodayPlanCandidate candidate) {
+        return candidate.reasonParams() != null && candidate.reasonParams().hasNonNull("stalledDay");
+    }
+
+    private boolean dueReview(TodayPlanCandidate candidate) {
+        return candidate.priority() == null && candidate.type() == TodayPlanItemType.VOCABULARY_REVIEW
+                && candidate.reasonCode() == RecommendationReasonCode.SRS_DUE;
+    }
+
+    private static int minutes(List<TodayPlanCandidate> candidates) {
+        return candidates.stream().mapToInt(TodayPlanCandidate::estimatedMinutes).sum();
+    }
+
+    private boolean roadmapDay(TodayPlanCandidate candidate) {
+        return candidate.priority() == null && candidate.type() == TodayPlanItemType.ROADMAP_MODULE;
     }
 
     private boolean valid(TodayPlanCandidate candidate) {

@@ -2,7 +2,6 @@ package com.example.english_app.service.league;
 
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.config.LeagueProperties;
-import com.example.english_app.dto.response.league.LeagueOverviewResponse;
 import com.example.english_app.entity.enums.LeagueTier;
 import com.example.english_app.repository.leaderboard.LeaderboardJobRunStore;
 import com.example.english_app.repository.league.LeagueStore;
@@ -118,23 +117,5 @@ class LeagueServiceWeekRulesTest {
         InOrder order = inOrder(weekConfigs, store);
         order.verify(weekConfigs).forWeek(MONDAY);
         order.verify(store).activeCohortsBefore(MONDAY);
-    }
-
-    @Test
-    void overviewShowsTheRulesThisWeekRunsUnder() {
-        when(weekConfigs.find(MONDAY)).thenReturn(Optional.of(THIS_WEEK_RULES));
-        when(store.overview(MONDAY)).thenReturn(List.of());
-
-        LeagueOverviewResponse overview = service.overview();
-
-        assertThat(overview.activeRules()).isEqualTo(THIS_WEEK_RULES);
-    }
-
-    @Test
-    void overviewHasNoRulesBeforeTheWeekIsFixed() {
-        when(weekConfigs.find(MONDAY)).thenReturn(Optional.empty());
-        when(store.overview(MONDAY)).thenReturn(List.of());
-
-        assertThat(service.overview().activeRules()).isNull();
     }
 }

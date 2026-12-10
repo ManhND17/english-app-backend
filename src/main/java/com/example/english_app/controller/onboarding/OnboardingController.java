@@ -10,6 +10,7 @@ import com.example.english_app.dto.response.PlacementResultResponse;
 import com.example.english_app.dto.response.RoadmapGenerationStatusResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
+import com.example.english_app.service.adaptive.roadmap.RoadmapLearnerView;
 import com.example.english_app.service.onboarding.OnboardingLifecycleService;
 import com.example.english_app.service.onboarding.PlacementTestService;
 import com.example.english_app.service.onboarding.PronunciationService;
@@ -38,6 +39,7 @@ import java.util.UUID;
 public class OnboardingController {
 
     private final OnboardingLifecycleService lifecycleService;
+    private final RoadmapLearnerView roadmapLearnerView;
     private final PlacementTestService placementTestService;
     private final PronunciationService pronunciationService;
 
@@ -156,7 +158,7 @@ public class OnboardingController {
     @GetMapping("/roadmap")
     public ResponseEntity<ApiResponse<RoadmapResponse>> getRoadmap(Authentication auth) {
         return ResponseEntity.ok(ApiResponse.success(
-                lifecycleService.getRoadmap(userId(auth))));
+                roadmapLearnerView.of(lifecycleService.getRoadmap(userId(auth)))));
     }
 
     @Operation(summary = "Lấy trạng thái tạo lộ trình để client polling")
@@ -177,7 +179,7 @@ public class OnboardingController {
     @GetMapping("/roadmap/progress")
     public ResponseEntity<ApiResponse<RoadmapProgressResponse>> getRoadmapProgress(Authentication auth) {
         return ResponseEntity.ok(ApiResponse.success(
-                lifecycleService.getRoadmapProgress(userId(auth))));
+                roadmapLearnerView.of(lifecycleService.getRoadmapProgress(userId(auth)))));
     }
 
     // Settings

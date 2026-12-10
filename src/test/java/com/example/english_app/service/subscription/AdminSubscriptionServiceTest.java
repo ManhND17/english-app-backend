@@ -3,9 +3,11 @@ package com.example.english_app.service.subscription;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.subscription.GrantSubscriptionRequest;
 import com.example.english_app.dto.response.subscription.AdminSubscriptionResponse;
+import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.StoreEnvironment;
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.SubscriptionPlan;
@@ -15,6 +17,7 @@ import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.StudentDailyActivityRepository;
 import com.example.english_app.repository.subscription.PaymentTransactionRepository;
+import com.example.english_app.repository.subscription.StoreOrderRepository;
 import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
@@ -48,13 +51,14 @@ class AdminSubscriptionServiceTest {
     private final UserSubscriptionRepository subscriptions = mock(UserSubscriptionRepository.class);
     private final SubscriptionPlanRepository plans = mock(SubscriptionPlanRepository.class);
     private final StoreSubscriptionRepository stores = mock(StoreSubscriptionRepository.class);
+    private final StoreOrderRepository orders = mock(StoreOrderRepository.class);
     private final PaymentTransactionRepository payments = mock(PaymentTransactionRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final NotificationOutboxService outbox = mock(NotificationOutboxService.class);
     private final EnrollmentLifecycleService enrollmentLifecycle = mock(EnrollmentLifecycleService.class);
     private final StudentDailyActivityRepository activity = mock(StudentDailyActivityRepository.class);
     private final AdminAuditService audit = mock(AdminAuditService.class);
-    private final AdminSubscriptionService service = new AdminSubscriptionService(subscriptions, plans, stores,
+    private final AdminSubscriptionService service = new AdminSubscriptionService(subscriptions, plans, stores, orders,
             payments, users, activity, outbox, enrollmentLifecycle, audit);
 
     private final User learner = User.builder().id(7L).fullName("Lan").email("lan@example.com").role(Role.STUDENT).build();
@@ -119,7 +123,7 @@ class AdminSubscriptionServiceTest {
         when(subscriptions.searchForAdmin(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(),
                 any())).thenReturn(new PageImpl<>(List.of(ended), PageRequest.of(0, 20), 1));
         when(stores.findListInfo(List.of(5L))).thenReturn(List.of(new StoreSubscriptionRepository.ListInfo(
-                5L, false, StoreSubscriptionState.CANCELED, StoreEnvironment.SANDBOX)));
+                5L, BillingStore.GOOGLE, false, StoreSubscriptionState.CANCELED, StoreEnvironment.SANDBOX)));
         LocalDate studied = LocalDate.now().minusDays(9);
         when(activity.findLastActiveDays(List.of(7L)))
                 .thenReturn(List.of(new StudentDailyActivityRepository.LastActiveDay(7L, studied)));
@@ -132,6 +136,22 @@ class AdminSubscriptionServiceTest {
         assertThat(row.storeState()).isEqualTo("CANCELED");
         assertThat(row.sandbox()).isTrue();
         assertThat(row.lastActiveOn()).isEqualTo(studied);
+    }
+
+    @Test
+    void anAppStorePurchaseIsListedWithAppleAsItsSource() {
+        when(subscriptions.searchForAdmin(any(), any(), any(), any(), any(), any(), anyBoolean(), any(), any(), any(),
+                any())).thenReturn(new PageImpl<>(List.of(running()), PageRequest.of(0, 20), 1));
+        when(stores.findListInfo(List.of(5L))).thenReturn(List.of(new StoreSubscriptionRepository.ListInfo(
+                5L, BillingStore.APPLE, true, StoreSubscriptionState.ACTIVE, StoreEnvironment.PRODUCTION)));
+        when(orders.findOffersByUserSubscriptionIds(any())).thenReturn(List.of(
+                new StoreOrderRepository.LatestOffer(5L, StoreOrderOfferType.PROMO_CODE)));
+
+        AdminSubscriptionResponse row = service.list(filter(null), PageRequest.of(0, 20)).getContent().getFirst();
+
+        assertThat(row.source()).isEqualTo("APPLE");
+        assertThat(row.autoRenewing()).isTrue();
+        assertThat(row.offerType()).isEqualTo("PROMO_CODE");
     }
 
     @Test

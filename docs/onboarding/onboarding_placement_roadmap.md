@@ -142,7 +142,8 @@ Các trường progress quan trọng:
 | `roadmapVersion`, `schemaVersion` | Phiên bản roadmap và JSON contract |
 | `status`, `isCompleted` | Trạng thái tổng do backend sở hữu |
 | `currentWeek` | Tuần accessible đầu tiên chưa hoàn tất |
-| `currentModuleKey` | Module chưa hoàn tất được ưu tiên |
+| `currentDay` | Ngày học (1–7) đầu tiên của chặng hiện tại còn bài chưa xong ([lịch ngày](../adaptive_learning/roadmap_daily_schedule.md)) |
+| `currentModuleKey` | Module đầu tiên còn bài của `currentDay` |
 | `completedWeeks`, `totalWeeks` | Tiến độ tuần |
 | `completedModules`, `totalModules` | Tiến độ module |
 | `percentCompleted` | Phần trăm hoàn thành theo item |
@@ -156,9 +157,9 @@ Nguồn hoàn thành module:
 
 | Module | Nguồn dữ liệu |
 |---|---|
-| `VOCABULARY` | Vocabulary có `lastPracticedAt` |
+| `VOCABULARY` | Vocabulary có `correctCount ≥ 1` (`adaptive.roadmap.min-correct-answers`) |
 | `SPEAKING` | Có speaking session hoàn tất |
-| `IPA_PRONUNCIATION` | Có pronunciation practice log |
+| `IPA_PRONUNCIATION` | Có pronunciation practice log đạt `overallScore ≥ 60` (`adaptive.roadmap.min-pronunciation-score`) |
 
 Read API vẫn đối chiếu source tables để bảo đảm đúng khi event worker bị trễ.
 

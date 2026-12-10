@@ -17,6 +17,8 @@ Kết quả mỗi ngày nằm ở bảng `leaderboard_job_runs` (`SUCCESS`, `PAR
 | `leaderboard.notification.cron` | `0 30 19 * * *` | Giờ chạy (giờ VN) |
 | `leaderboard.notification.course-metric` | `XP` | `XP` hoặc `STUDY_TIME` cho thông báo khóa học |
 
+Biến môi trường tương ứng: `LEADERBOARD_NOTIFICATION_ENABLED`, `LEADERBOARD_NOTIFICATION_DRY_RUN`, `LEADERBOARD_NOTIFICATION_CRON`, `LEADERBOARD_NOTIFICATION_COURSE_METRIC` (khai báo trong `application.yaml`).
+
 ## Triển khai an toàn
 
 1. Deploy với `enabled=false`; migration V112–V114 tự chạy.
@@ -55,6 +57,8 @@ Job `LeagueJob` chạy lúc 00:05 giờ VN, có `@SchedulerLock`. Mặc định 
 | `league.demote-count` | `5` | Tối đa bao nhiêu người cuối nhóm xuống hạng (không quá một phần sáu nhóm) |
 | `league.min-xp-to-promote` | `10` | XP tối thiểu trong tuần để được lên hạng |
 
+Bật bằng biến môi trường `LEAGUE_ENABLED=true` (giờ chạy: `LEAGUE_CRON`). Bốn giá trị nhóm/lên/xuống hạng ở trên chỉ là mặc định; admin sửa trong Cài đặt hệ thống, nhóm Giải đấu. Tab Giải đấu trên web hiện cảnh báo khi tính năng đang tắt (`enabled` trong `GET /admin/leagues/overview`).
+
 Mỗi lần chạy (an toàn khi lặp lại, kết quả ghi trong `leaderboard_job_runs` với `job_type = LEAGUE_DAILY`):
 1. Chốt mọi nhóm `ACTIVE` đã hết tuần: xếp hạng theo XP, lưu hạng, XP, kết quả và cập nhật hạng giải của từng người. Mỗi nhóm một transaction và có khóa trạng thái nên hai lần chạy không chốt trùng.
 2. Thứ Hai và thứ Ba (hoặc khi tuần chưa có nhóm nào): xếp người có XP tuần trước vào nhóm mới theo hạng mới, chia ngẫu nhiên nhưng cố định theo tuần.
@@ -63,7 +67,20 @@ Mỗi lần chạy (an toàn khi lặp lại, kết quả ghi trong `leaderboard
 
 Trong bảng `leaderboard_job_runs` của job giải đấu: `global_notifications` = số thông báo, `course_count` = số nhóm đã chốt, `course_notifications` = số học viên đã xếp nhóm.
 
-API quản trị: `GET /api/v1/admin/leagues/overview`, `GET /api/v1/admin/leagues/job-runs`, `POST /api/v1/admin/leagues/job-runs/rerun` (web: Bảng xếp hạng, tab Giải đấu).
+API quản trị giải đấu (chỉ ADMIN; teacher và học viên nhận 403). Web: Bảng xếp hạng, tab Giải đấu; vị trí đang xem (tuần, hạng, nhóm, học viên) nằm trong URL nên gửi link được.
+
+| Method | Endpoint | Mô tả |
+|---|---|---|
+| GET | `/api/v1/admin/leagues/weeks?limit=` | Các tuần đã có nhóm, mới nhất trước; luôn gồm tuần hiện tại |
+| GET | `/api/v1/admin/leagues/overview?weekStart=` | Số nhóm, số người theo hạng; tuần đã chốt có thêm lên/xuống/giữ hạng. Bỏ trống `weekStart` là tuần hiện tại. Sai tuần (không phải thứ Hai hoặc ở tương lai): 400, mã 9474 |
+| GET | `/api/v1/admin/leagues/cohorts?tier=&weekStart=&page=&size=` | Các nhóm của một hạng trong tuần (phân trang, tối đa 100): số thứ tự nhóm, số người, tổng XP, XP cao nhất |
+| GET | `/api/v1/admin/leagues/cohorts/{cohortId}` | Từng thành viên của nhóm: tên, email, XP, thứ hạng, vùng. Tuần đang diễn ra là vùng dự kiến theo luật của tuần đó; tuần đã chốt là kết quả đã lưu. Người bị loại, tự ẩn hoặc tài khoản khóa vẫn hiện, không có hạng, kèm lý do. Nhóm không tồn tại: 404, mã 9475 |
+| GET | `/api/v1/admin/leagues/students?q=` | Tìm học viên theo tên hoặc email (tối đa 20): hạng và nhóm tuần này |
+| GET | `/api/v1/admin/leagues/students/{userId}` | Hạng hiện tại, nhóm và thứ hạng tuần này, lịch sử các tuần đã chốt |
+| GET | `/api/v1/admin/leagues/job-runs` | Lịch sử chạy job |
+| POST | `/api/v1/admin/leagues/job-runs/rerun` | Chạy lại job của hôm nay (nền, an toàn khi lặp lại) |
+
+Số thứ tự nhóm ("Nhóm 3") là vị trí của nhóm trong hạng và tuần đó, ổn định vì nhóm chỉ được thêm. Việc loại học viên khỏi bảng xếp hạng và đưa trở lại được ghi vào Nhật ký quản trị (`LEADERBOARD_EXCLUDED`, `LEADERBOARD_INCLUDED`).
 
 ### Triển khai
 

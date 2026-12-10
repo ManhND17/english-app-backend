@@ -37,6 +37,7 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
         WHERE a.week.course.id = :courseId
           AND a.activityType = com.example.english_app.entity.enums.CourseActivityType.LIVE_SESSION
           AND (:excludeId IS NULL OR a.id <> :excludeId)
+          AND (a.liveStatus IS NULL OR a.liveStatus <> com.example.english_app.entity.enums.CourseLiveStatus.CANCELLED)
           AND a.exactStartsAt IS NOT NULL
           AND a.exactEndsAt IS NOT NULL
           AND a.exactStartsAt < :endsAt
@@ -56,6 +57,7 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
           AND a.week.course.status <> com.example.english_app.entity.enums.CourseStatus.ENDED
           AND a.activityType = com.example.english_app.entity.enums.CourseActivityType.LIVE_SESSION
           AND (:excludeId IS NULL OR a.id <> :excludeId)
+          AND (a.liveStatus IS NULL OR a.liveStatus <> com.example.english_app.entity.enums.CourseLiveStatus.CANCELLED)
           AND a.exactStartsAt IS NOT NULL
           AND a.exactEndsAt IS NOT NULL
           AND a.exactStartsAt < :endsAt
@@ -67,6 +69,24 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
             @Param("startsAt") LocalDateTime startsAt,
             @Param("endsAt") LocalDateTime endsAt,
             @Param("excludeId") Long excludeId);
+
+    @Query("""
+        SELECT a FROM CourseWeekActivity a
+        JOIN FETCH a.week w
+        WHERE w.course.id = :courseId
+          AND a.activityType = com.example.english_app.entity.enums.CourseActivityType.LIVE_SESSION
+          AND (a.liveStatus IS NULL OR a.liveStatus <> com.example.english_app.entity.enums.CourseLiveStatus.CANCELLED)
+          AND a.exactEndsAt > :from
+        ORDER BY a.exactStartsAt
+    """)
+    List<CourseWeekActivity> findUpcomingLiveSessionsInCourse(
+            @Param("courseId") Long courseId,
+            @Param("from") LocalDateTime from);
+
+    /** Transaction-scoped PostgreSQL advisory lock; released on commit or rollback. */
+    @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(:scope), CAST(:id AS integer))) AS l",
+            nativeQuery = true)
+    Integer lockLiveSchedule(@Param("scope") String scope, @Param("id") Long id);
 
     /** Live sessions of published weeks of some courses starting in [from, to), with week and course, soonest first. */
     @Query("""
@@ -82,6 +102,24 @@ public interface CourseWeekActivityRepository extends JpaRepository<CourseWeekAc
     """)
     List<CourseWeekActivity> findLiveSessionsStartingBetween(@Param("courseIds") Collection<Long> courseIds,
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** Sessions students can join that start in (from, to]: published week of a running Pro Max course, not cancelled. */
+    @Query("""
+        SELECT a FROM CourseWeekActivity a
+        JOIN FETCH a.week w
+        JOIN FETCH w.course c
+        JOIN FETCH c.teacher
+        WHERE a.activityType = com.example.english_app.entity.enums.CourseActivityType.LIVE_SESSION
+          AND (a.liveStatus IS NULL OR a.liveStatus <> com.example.english_app.entity.enums.CourseLiveStatus.CANCELLED)
+          AND w.status = com.example.english_app.entity.enums.CourseWeekStatus.PUBLISHED
+          AND c.requiredPlan = com.example.english_app.entity.enums.PlanName.PRO_MAX
+          AND c.isActive = true
+          AND c.status <> com.example.english_app.entity.enums.CourseStatus.ENDED
+          AND a.exactStartsAt > :from
+          AND a.exactStartsAt <= :to
+        ORDER BY a.exactStartsAt ASC, a.id ASC
+    """)
+    List<CourseWeekActivity> findLiveSessionsToRemind(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Activities with an assignment in published weeks of some courses starting in [from, to], with week and course. */
     @Query("""

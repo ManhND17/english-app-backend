@@ -1,5 +1,7 @@
 # Kế hoạch tối ưu tốc độ phản hồi luyện nói AI
 
+> **Cập nhật 2026-12-02:** bước 3.2 (đọc từng câu, SSE `audio-segment`) đã bị gỡ ở V156 vì chưa app nào phát các đoạn này; câu trả lời của AI được đọc một lần như trước.
+
 | | |
 |---|---|
 | Ngày lập | 06/11/2026 |
@@ -71,6 +73,8 @@ Thời gian chờ đến chủ yếu từ **cách sắp xếp các bước**, kh
 **Không tạo bảng mới.** Phần lớn mốc đã có trong DB; phần chi tiết bên trong một job chỉ cần log.
 
 **a. Lấy từ bảng có sẵn (V33, V35):**
+
+> Từ V157 bảng `speaking_job_attempts` và các cột `speaking_jobs.started_at`, `finished_at`, `error_code`, `error_message` đã bị bỏ; các mốc dưới đây lấy từ log của worker (`Speaking job started` / `Speaking job handled`, kèm `jobId`, `kind`, `attempt`) thay cho truy vấn DB.
 
 | Mốc | Nguồn |
 |---|---|

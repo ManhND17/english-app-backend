@@ -46,7 +46,8 @@ public class SrsDueCandidateSource implements TodayPlanCandidateSource {
                 CandidateSupport.goalFocus(context, LearnerSkill.VOCABULARY), false, null);
         return List.of(new TodayPlanCandidate(
                 TodayPlanItemType.VOCABULARY_REVIEW,
-                "Ôn từ đến hạn",
+                "Ôn " + due.size() + " từ đến hạn",
+                TodayPlanWording.wordList(due.stream().map(progress -> progress.getVocabulary().getWord()).toList()),
                 LearnerSkill.VOCABULARY,
                 objectMapper.createObjectNode().put("mode", "DUE"),
                 objectMapper.createObjectNode().put("route", "VOCABULARY_REVIEW").put("mode", "DUE"),

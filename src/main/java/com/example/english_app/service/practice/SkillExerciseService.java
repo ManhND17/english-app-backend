@@ -107,16 +107,22 @@ public class SkillExerciseService {
      * If archived and replaced by a newer version, follows previous_version_id forwards to the published one.
      */
     public Long findCurrentPublishedId(Long exerciseId) {
-        SkillExercise current = exerciseRepository.findById(exerciseId)
+        SkillExercise exercise = exerciseRepository.findById(exerciseId)
                 .orElseThrow(() -> ErrorCode.EXERCISE_NOT_FOUND.toException());
-        while (current.getStatus() != ExerciseStatus.PUBLISHED) {
-            Optional<SkillExercise> next = exerciseRepository.findByPreviousVersionId(current.getId());
-            if (next.isEmpty()) {
-                throw ErrorCode.EXERCISE_NOT_AVAILABLE.toException();
-            }
-            current = next.get();
+        return currentPublished(exercise).orElseThrow(() -> ErrorCode.EXERCISE_NOT_AVAILABLE.toException());
+    }
+
+    /** Empty when the exercise does not exist or its version chain ends without a published version. */
+    public Optional<Long> currentPublishedId(Long exerciseId) {
+        return exerciseRepository.findById(exerciseId).flatMap(this::currentPublished);
+    }
+
+    private Optional<Long> currentPublished(SkillExercise exercise) {
+        Optional<SkillExercise> current = Optional.of(exercise);
+        while (current.isPresent() && current.get().getStatus() != ExerciseStatus.PUBLISHED) {
+            current = exerciseRepository.findByPreviousVersionId(current.get().getId());
         }
-        return current.getId();
+        return current.map(SkillExercise::getId);
     }
 
     /** Starts an attempt, or returns the student's open one so it can be continued (also after a lost response). */

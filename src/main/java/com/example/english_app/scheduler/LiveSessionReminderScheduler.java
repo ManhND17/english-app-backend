@@ -1,23 +1,24 @@
 package com.example.english_app.scheduler;
 
+import com.example.english_app.config.AppTimeZone;
+import com.example.english_app.config.CourseProperties;
 import com.example.english_app.entity.course.Course;
 import com.example.english_app.entity.course.CourseStudent;
-import com.example.english_app.entity.course.CourseWeek;
 import com.example.english_app.entity.course.CourseWeekActivity;
-import com.example.english_app.entity.enums.*;
-import com.example.english_app.repository.course.CourseRepository;
+import com.example.english_app.entity.enums.CourseStudentStatus;
+import com.example.english_app.entity.enums.NotificationType;
 import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.course.CourseWeekActivityRepository;
-import com.example.english_app.repository.course.CourseWeekRepository;
 import com.example.english_app.service.notification.NotificationOutboxService;
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Component
@@ -25,77 +26,60 @@ import java.util.List;
 @Slf4j
 public class LiveSessionReminderScheduler {
 
-    private final CourseRepository courseRepository;
-    private final CourseWeekRepository courseWeekRepository;
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+
     private final CourseWeekActivityRepository courseWeekActivityRepository;
     private final CourseStudentRepository courseStudentRepository;
     private final NotificationOutboxService notificationOutboxService;
+    private final CourseProperties courseProperties;
 
-    @Scheduled(cron = "${course.live.remind-cron:0 */5 * * * *}")
+    @Scheduled(cron = "${course.live.remind-cron:0 */5 * * * *}", zone = AppTimeZone.ID)
     @Transactional
     public void remindUpcomingLiveSessions() {
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
-        LocalTime windowEnd = now.plusMinutes(20);
+        remindUpcomingLiveSessions(AppTimeZone.now());
+    }
 
-        int currentDayOfWeek = today.getDayOfWeek().getValue(); // 1 = Monday .. 7 = Sunday
-
-        List<Course> proMaxCourses = courseRepository.findAll().stream()
-                .filter(c -> c.getRequiredPlan() == PlanName.PRO_MAX
-                        && Boolean.TRUE.equals(c.getIsActive())
-                        && c.getStatus() != CourseStatus.ENDED)
-                .toList();
-
-        for (Course course : proMaxCourses) {
-            List<CourseWeek> weeks = courseWeekRepository.findByCourseIdOrderByWeekNumberAsc(course.getId());
-
-            for (CourseWeek week : weeks) {
-                if (week.getStatus() != CourseWeekStatus.PUBLISHED) {
-                    continue;
-                }
-                LocalDate weekStart = week.getStartDate();
-                LocalDate weekEnd = weekStart.plusDays(6);
-
-                if (!today.isBefore(weekStart) && !today.isAfter(weekEnd)) {
-                    List<CourseWeekActivity> activities = courseWeekActivityRepository
-                            .findByWeekIdOrderByDayOfWeekAscSortOrderAsc(week.getId());
-
-                    for (CourseWeekActivity act : activities) {
-                        if (act.getActivityType() == CourseActivityType.LIVE_SESSION
-                                && act.getDayOfWeek() == currentDayOfWeek
-                                && act.getLiveStartsAt() != null) {
-
-                            LocalTime startsAt = act.getLiveStartsAt();
-                            // Check if starting within 0..20 minutes
-                            if (!startsAt.isBefore(now) && startsAt.isBefore(windowEnd)) {
-                                sendRemindersForSession(course, act, today);
-                            }
-                        }
-                    }
-                }
-            }
+    void remindUpcomingLiveSessions(LocalDateTime now) {
+        List<CourseWeekActivity> sessions = courseWeekActivityRepository
+                .findLiveSessionsToRemind(now, now.plus(courseProperties.getLive().getRemindBefore()));
+        int queued = 0;
+        for (CourseWeekActivity session : sessions) {
+            queued += remind(session);
+        }
+        if (queued > 0) {
+            log.info("Queued {} live session reminders for {} sessions", queued, sessions.size());
         }
     }
 
-    private void sendRemindersForSession(Course course, CourseWeekActivity act, LocalDate today) {
-        List<CourseStudent> activeStudents = courseStudentRepository
-                .findByCourseIdAndStatus(course.getId(), CourseStudentStatus.ACTIVE);
+    private int remind(CourseWeekActivity session) {
+        Course course = session.getWeek().getCourse();
+        String time = session.getExactStartsAt().format(TIME_FORMAT);
+        JsonNode target = NotificationOutboxService.target("COURSE", course.getId().toString());
+        int queued = 0;
 
-        String timeStr = act.getLiveStartsAt().toString().substring(0, 5);
-        String title = "Buổi học trực tuyến sắp bắt đầu!";
-        String body = String.format("Buổi học '%s' của khóa học %s sẽ bắt đầu lúc %s. Hãy chuẩn bị vào học nhé!",
-                act.getTitle(), course.getName(), timeStr);
-
-        for (CourseStudent cs : activeStudents) {
-            String idempotencyKey = "live-session-remind:" + act.getId() + ":" + cs.getStudent().getId() + ":" + today;
-            notificationOutboxService.enqueue(
-                    cs.getStudent().getId(),
-                    NotificationType.SYSTEM,
-                    title,
-                    body,
-                    idempotencyKey,
-                    NotificationOutboxService.target("COURSE", course.getId().toString())
-            );
+        String studentBody = String.format("Buổi học '%s' của khóa học %s sẽ bắt đầu lúc %s. Hãy chuẩn bị vào học nhé!",
+                session.getTitle(), course.getName(), time);
+        for (CourseStudent enrollment : courseStudentRepository
+                .findByCourseIdAndStatus(course.getId(), CourseStudentStatus.ACTIVE)) {
+            Long studentId = enrollment.getStudent().getId();
+            if (notificationOutboxService.enqueue(studentId, NotificationType.SYSTEM,
+                    "Buổi học trực tuyến sắp bắt đầu!", studentBody, key(session, studentId), target)) {
+                queued++;
+            }
         }
+
+        Long teacherId = course.getTeacher().getId();
+        String teacherBody = String.format("Buổi dạy '%s' của khóa học %s bắt đầu lúc %s.",
+                session.getTitle(), course.getName(), time);
+        if (notificationOutboxService.enqueue(teacherId, NotificationType.SYSTEM,
+                "Sắp đến giờ dạy trực tuyến", teacherBody, key(session, teacherId), target)) {
+            queued++;
+        }
+        return queued;
+    }
+
+    /** Includes the start time, so a session moved to another time is reminded again. */
+    private static String key(CourseWeekActivity session, Long userId) {
+        return "live-session-remind:" + session.getId() + ":" + userId + ":" + session.getExactStartsAt();
     }
 }

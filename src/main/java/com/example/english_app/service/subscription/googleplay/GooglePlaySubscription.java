@@ -30,17 +30,30 @@ public record GooglePlaySubscription(
         List<LineItem> lineItems,
         JsonNode raw) {
 
-    public record LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled) {
+    public record LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled,
+                           boolean signupPromotion, boolean freeTrial) {
+        public LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled) {
+            this(productId, expiryTime, autoRenewEnabled, false, false);
+        }
+
+        public LineItem(String productId, Instant expiryTime, boolean autoRenewEnabled, boolean signupPromotion) {
+            this(productId, expiryTime, autoRenewEnabled, signupPromotion, false);
+        }
     }
 
     public static GooglePlaySubscription from(JsonNode json) {
         List<LineItem> items = new ArrayList<>();
         String latestOrderId = null;
         for (JsonNode item : json.path("lineItems")) {
+            JsonNode promo = item.path("signupPromotion");
+            boolean hasPromo = promo.isObject() && !promo.isEmpty();
+            boolean isFreeTrial = item.path("offerPhase").has("freeTrial");
             items.add(new LineItem(
                     text(item, "productId"),
                     instant(item, "expiryTime"),
-                    item.path("autoRenewingPlan").path("autoRenewEnabled").asBoolean(false)));
+                    item.path("autoRenewingPlan").path("autoRenewEnabled").asBoolean(false),
+                    hasPromo,
+                    isFreeTrial));
             if (latestOrderId == null) {
                 latestOrderId = text(item, "latestSuccessfulOrderId");
             }
@@ -71,6 +84,18 @@ public record GooglePlaySubscription(
 
     public boolean hasProduct(String productId) {
         return lineItems.stream().anyMatch(item -> productId.equals(item.productId()));
+    }
+
+    /** True when the subscription was redeemed with a Google Play one-time or vanity promo code. */
+    public boolean hasSignupPromotion() {
+        LineItem item = lineItem();
+        return item != null && item.signupPromotion();
+    }
+
+    /** True when the current line item is in a free-trial offer phase. */
+    public boolean hasFreeTrial() {
+        LineItem item = lineItem();
+        return item != null && item.freeTrial();
     }
 
     private static String text(JsonNode node, String field) {

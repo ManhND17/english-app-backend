@@ -47,7 +47,8 @@ The payload below is inside the existing `ApiResponse.data` field.
     {
       "recommendationId": "64-char-sha256-id",
       "type": "PRONUNCIATION",
-      "title": null,
+      "title": "Luyện phát âm /æ/",
+      "description": "Nghe mẫu và luyện phát âm qua các từ cat, apple, bag.",
       "skill": "PRONUNCIATION",
       "estimatedMinutes": 3,
       "target": { "phonemeId": 17 },
@@ -69,6 +70,8 @@ The payload below is inside the existing `ApiResponse.data` field.
 ### Stable fields and refresh behavior
 
 - `recommendationId` is stable for the same date, type and target. Use it as the Flutter list key.
+- `title` names what the item teaches; `description` (nullable) gives the details: words, a phoneme's example words,
+  the lesson or scenario, the course and deadline of an assignment.
 - `revision` increases only when backend rebuilds the set of pending recommendations.
 - Items already `IN_PROGRESS` or `COMPLETED` remain in that day's plan after a rebuild.
 - Refresh this endpoint whenever the learner returns from an activity. The API reconciles source

@@ -1,5 +1,9 @@
 package com.example.english_app.service.course;
 
+import java.time.LocalTime;
+import java.time.LocalDateTime;
+import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.dto.request.course.UpdateCourseWeekRequest;
 import com.example.english_app.dto.request.course.CopyCourseWeekRequest;
 import com.example.english_app.dto.request.course.CreateCourseWeekRequest;
 import com.example.english_app.dto.request.course.ReorderCourseWeeksRequest;
@@ -44,6 +48,9 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -61,6 +68,7 @@ class CourseWeekServiceTest {
     @Mock private GrammarPointRepository grammarPointRepository;
     @Mock private TeachingMaterialRepository teachingMaterialRepository;
     @Mock private com.example.english_app.repository.course.AssignmentExtensionRepository assignmentExtensionRepository;
+    @Mock private LiveSessionConflictGuard liveSessionConflictGuard;
 
     @InjectMocks private CourseWeekService courseWeekService;
 
@@ -400,7 +408,7 @@ class CourseWeekServiceTest {
                 .build();
         when(courseWeekRepository.save(any(CourseWeek.class))).thenReturn(targetWeek);
         when(courseWeekActivityRepository.findByWeekIdOrderByDayOfWeekAscSortOrderAsc(101L)).thenReturn(List.of(sa1));
-        when(courseWeekActivityRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
+        when(courseWeekActivityRepository.saveAllAndFlush(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
         CourseWeekDetailResponse response = courseWeekService.copyWeek(10L, 101L, req, 1L);
 
@@ -426,5 +434,90 @@ class CourseWeekServiceTest {
 
         assertEquals(ErrorCode.COURSE_CLOSED, error.getErrorCode());
     }
-}
 
+    @Test
+    void movingAWeekToAnotherDateMovesItsLiveSessionsAndChecksThemForClashes() {
+        CourseWeek week = CourseWeek.builder().id(101L).course(course).weekNumber((short) 1)
+                .startDate(LocalDate.of(2026, 11, 9)).title("Tuần 1").createdBy(teacher).build();
+        CourseWeekActivity live = CourseWeekActivity.builder().id(7L).week(week).dayOfWeek((short) 3)
+                .activityType(CourseActivityType.LIVE_SESSION).liveStartsAt(LocalTime.of(19, 0))
+                .liveDurationMinutes((short) 90).exactStartsAt(LocalDateTime.of(2026, 11, 11, 19, 0))
+                .exactEndsAt(LocalDateTime.of(2026, 11, 11, 20, 30)).build();
+        CourseWeekActivity lesson = CourseWeekActivity.builder().id(8L).week(week).dayOfWeek((short) 1)
+                .activityType(CourseActivityType.VOCABULARY).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week));
+        when(courseWeekRepository.save(week)).thenReturn(week);
+        when(courseWeekActivityRepository.findByWeekIdOrderByDayOfWeekAscSortOrderAsc(101L))
+                .thenReturn(List.of(lesson, live));
+
+        courseWeekService.updateWeek(10L, 101L, UpdateCourseWeekRequest.builder()
+                .startDate(LocalDate.of(2026, 11, 16)).title("Tuần 1").build(), 1L);
+
+        assertEquals(LocalDateTime.of(2026, 11, 18, 19, 0), live.getExactStartsAt());
+        assertEquals(LocalDateTime.of(2026, 11, 18, 20, 30), live.getExactEndsAt());
+        InOrder order = inOrder(liveSessionConflictGuard, courseWeekActivityRepository);
+        order.verify(liveSessionConflictGuard).lockSchedule(course);
+        order.verify(courseWeekActivityRepository).saveAllAndFlush(List.of(live));
+        order.verify(liveSessionConflictGuard).requireNoConflicts(course, List.of(live));
+    }
+
+    @Test
+    void movingAWeekOntoABusySlotIsRejected() {
+        CourseWeek week = CourseWeek.builder().id(101L).course(course).weekNumber((short) 1)
+                .startDate(LocalDate.of(2026, 11, 9)).title("Tuần 1").createdBy(teacher).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week));
+        when(courseWeekRepository.save(week)).thenReturn(week);
+        doThrow(new AppException(ErrorCode.TEACHER_SCHEDULE_CONFLICT)).when(liveSessionConflictGuard)
+                .requireNoConflicts(eq(course), anyList());
+        UpdateCourseWeekRequest request = UpdateCourseWeekRequest.builder()
+                .startDate(LocalDate.of(2026, 11, 16)).title("Tuần 1").build();
+
+        AppException error = assertThrows(AppException.class,
+                () -> courseWeekService.updateWeek(10L, 101L, request, 1L));
+
+        assertEquals(ErrorCode.TEACHER_SCHEDULE_CONFLICT, error.getErrorCode());
+    }
+
+    @Test
+    void renamingAWeekWithoutMovingItLeavesTheScheduleAlone() {
+        CourseWeek week = CourseWeek.builder().id(101L).course(course).weekNumber((short) 1)
+                .startDate(LocalDate.of(2026, 11, 9)).title("Tuần 1").createdBy(teacher).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(week));
+        when(courseWeekRepository.save(week)).thenReturn(week);
+
+        courseWeekService.updateWeek(10L, 101L, UpdateCourseWeekRequest.builder()
+                .startDate(LocalDate.of(2026, 11, 9)).title("Tuần 1: Ôn tập").build(), 1L);
+
+        verifyNoInteractions(liveSessionConflictGuard);
+        verify(courseWeekActivityRepository, never()).saveAllAndFlush(anyList());
+    }
+
+    @Test
+    void copiedLiveSessionsAreCheckedForClashesInTheTargetCourse() {
+        course.setRequiredPlan(PlanName.PRO_MAX);
+        CourseWeek sourceWeek = CourseWeek.builder().id(101L).course(course).weekNumber((short) 1)
+                .startDate(LocalDate.of(2026, 11, 9)).title("Tuần 1").createdBy(teacher).build();
+        CourseWeekActivity live = CourseWeekActivity.builder().id(7L).week(sourceWeek).dayOfWeek((short) 2)
+                .activityType(CourseActivityType.LIVE_SESSION).liveStartsAt(LocalTime.of(19, 0))
+                .liveDurationMinutes((short) 60).title("Live").sortOrder((short) 0).build();
+        CourseWeek targetWeek = CourseWeek.builder().id(102L).course(course).weekNumber((short) 2)
+                .startDate(LocalDate.of(2026, 11, 16)).title("Tuần 2").status(CourseWeekStatus.DRAFT).build();
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
+        when(courseWeekRepository.findById(101L)).thenReturn(Optional.of(sourceWeek));
+        when(courseAccessService.requireWeekPlanner(1L, course)).thenReturn(teacher);
+        when(courseWeekRepository.save(any(CourseWeek.class))).thenReturn(targetWeek);
+        when(courseWeekActivityRepository.findByWeekIdOrderByDayOfWeekAscSortOrderAsc(101L)).thenReturn(List.of(live));
+        when(courseWeekActivityRepository.saveAllAndFlush(anyList())).thenAnswer(inv -> inv.getArgument(0));
+        CopyCourseWeekRequest request = CopyCourseWeekRequest.builder().targetCourseId(10L)
+                .targetWeekNumber((short) 2).startDate(LocalDate.of(2026, 11, 16)).build();
+
+        courseWeekService.copyWeek(10L, 101L, request, 1L);
+
+        verify(liveSessionConflictGuard).lockSchedule(course);
+        verify(liveSessionConflictGuard).requireNoConflicts(eq(course), argThat(copies -> copies.size() == 1
+                && LocalDateTime.of(2026, 11, 17, 19, 0).equals(copies.iterator().next().getExactStartsAt())));
+    }
+}

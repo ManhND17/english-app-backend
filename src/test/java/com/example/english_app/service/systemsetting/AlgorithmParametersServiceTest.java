@@ -83,7 +83,7 @@ class AlgorithmParametersServiceTest {
 
         var result = service.parameters().recommendation();
 
-        assertThat(result.rulesVersion()).isEqualTo("2026-11-30.1");
+        assertThat(result.rulesVersion()).isEqualTo("2026-12-07.1");
         assertThat(result.defaultBudgetMinutes()).isEqualTo(20);
         assertThat(result.weakPhonemeThreshold()).isEqualTo(60);
         assertThat(result.algorithmVersion()).isEqualTo("v2");

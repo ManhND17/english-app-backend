@@ -52,12 +52,18 @@ public class VocabularyController {
             @RequestParam(required = false) VocabularyStatus status,
             @Parameter(description = "Lọc theo khung CEFR (A1, A2, B1, B2, C1, C2)")
             @RequestParam(required = false) CefrLevel cefrLevel,
+            @Parameter(description = "Lọc theo đợt nhập dữ liệu (chỉ ADMIN/TEACHER)")
+            @RequestParam(required = false) Long importBatchId,
+            @Parameter(description = "true: chỉ từ có cờ cần kiểm tra riêng; false: chỉ từ không có cờ (chỉ ADMIN/TEACHER)")
+            @RequestParam(required = false) Boolean flagged,
+            @Parameter(description = "Lọc theo mã nguồn dữ liệu đã ghi cho từ, ví dụ WIKTIONARY hoặc AI_ASSISTED (chỉ ADMIN/TEACHER)")
+            @RequestParam(required = false) String sourceCode,
             @Parameter(description = "Từ khóa tìm kiếm theo từ tiếng Anh")
             @RequestParam(required = false) String wordSearch,
             @PageableDefault(size = 10, page = 0) Pageable pageable
     ) {
         PageResponse<VocabularyResponse> response = vocabularyService.filterVocabularies(
-                topicId, createdById, status, cefrLevel, wordSearch, pageable);
+                topicId, createdById, status, cefrLevel, importBatchId, flagged, sourceCode, wordSearch, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

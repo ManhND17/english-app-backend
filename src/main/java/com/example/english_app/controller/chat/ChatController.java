@@ -132,6 +132,20 @@ public class ChatController {
         return ResponseEntity.ok(ApiResponse.success(chatGroupService.renameGroup(userId, id, request.getName())));
     }
 
+    @PatchMapping("/groups/{id}/avatar")
+    @Operation(summary = "Đổi ảnh nhóm",
+            description = "Chỉ quản trị viên nhóm. `avatarUrl` là URL do chính người gọi tải lên qua `POST /upload-image`; "
+                    + "để trống để xóa ảnh nhóm.")
+    public ResponseEntity<ApiResponse<ChatConversationResponse>> updateGroupAvatar(
+            Authentication authentication,
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateGroupAvatarRequest request
+    ) {
+        Long userId = extractUserId(authentication);
+        return ResponseEntity.ok(ApiResponse.success(
+                chatGroupService.updateAvatar(userId, id, request.getAvatarUrl())));
+    }
+
     @PostMapping("/groups/{id}/members")
     @Operation(summary = "Thêm thành viên vào nhóm", description = "Chỉ quản trị viên nhóm.")
     public ResponseEntity<ApiResponse<ChatConversationResponse>> addMembers(

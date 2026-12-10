@@ -26,7 +26,6 @@ import static org.mockito.Mockito.*;
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.repository.course.AssignmentRepository;
-import com.example.english_app.repository.speaking.SpeakingTurnAudioSegmentRepository;
 import com.example.english_app.service.course.CourseContentAccess;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,15 +38,14 @@ class SpeakingStoreTest {
     final SpeakingStartRequestRepository startRequests = mock(SpeakingStartRequestRepository.class);
     final SpeakingTurnRepository turns = mock(SpeakingTurnRepository.class);
     final SpeakingJobRepository jobs = mock(SpeakingJobRepository.class);
-    final SpeakingRewardRepository rewards = mock(SpeakingRewardRepository.class);
     final StudentStatRepository stats = mock(StudentStatRepository.class);
     final XpLedgerService xpLedger = mock(XpLedgerService.class);
     final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
     final LearningActivityEvents learningActivityEvents = mock(LearningActivityEvents.class);
     final SystemSettingService settings = DefaultSystemSettings.defaults();
-    final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, rewards, stats, xpLedger,
+    final SpeakingStore store = new SpeakingStore(sessions, scenarios, startRequests, turns, mock(UserRepository.class), jobs, stats, xpLedger,
             new SpeakingJson(new ObjectMapper()), publisher, learningActivityEvents,
-            mock(SpeakingTurnAudioSegmentRepository.class), new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)),
+            new CourseContentAccess(Mockito.mock(AssignmentRepository.class), Mockito.mock(UserRepository.class)),
             settings);
     SpeakingSession session;
 
@@ -78,14 +76,14 @@ class SpeakingStoreTest {
         assertThatThrownBy(() -> store.end(1L, 8L)).isInstanceOf(RuntimeException.class);
         assertThatThrownBy(() -> store.submit(1L, 8L, "request01", "hash", null, null, "Hi"))
                 .isInstanceOf(RuntimeException.class);
-        verifyNoInteractions(jobs, rewards, turns);
+        verifyNoInteractions(jobs, turns);
     }
 
     @Test void inactiveScenarioCannotStart() {
         when(scenarios.findById(1)).thenReturn(Optional.of(SpeakingScenario.builder().isActive(false).build()));
         assertThatThrownBy(() -> store.start(7L, 1, "startkey1", 10)).isInstanceOf(RuntimeException.class);
         verify(sessions, never()).saveAndFlush(any());
-        verifyNoInteractions(jobs, rewards);
+        verifyNoInteractions(jobs);
     }
 
     @Test void anotherLearnersScenarioCannotStart() {
@@ -151,7 +149,6 @@ class SpeakingStoreTest {
         session.setStatus("EVALUATING");
         session.setScenarioSnapshotJson("{\"custom\":true,\"studentTurnLimit\":10}");
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, SpeakingXpConfig.DEFAULT.xpFor(true, 0))).thenReturn(1);
 
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 100), null, null);
 
@@ -172,7 +169,7 @@ class SpeakingStoreTest {
     @Test void completedEndNeverEnqueuesOrAwardsAgain() {
         session.setStatus("COMPLETED");
         assertThat(store.end(1L, 7L)).isSameAs(session);
-        verifyNoInteractions(jobs, rewards, turns);
+        verifyNoInteractions(jobs, turns);
     }
 
     @Test void endWithoutStudentTurnCompletesWithoutCreatingReportJobOrReward() {
@@ -181,7 +178,7 @@ class SpeakingStoreTest {
         assertThat(store.end(1L, 7L).getStatus()).isEqualTo("CANCELLED");
         assertThat(session.getEndedAt()).isNotNull();
         assertThat(session.getEvaluationJson()).isNull();
-        verifyNoInteractions(jobs, rewards);
+        verifyNoInteractions(jobs);
     }
 
     @Test void duplicateKeyReturnsExistingEvenAfterEndButChangedPayloadConflicts() {
@@ -191,7 +188,7 @@ class SpeakingStoreTest {
         assertThat(store.submit(1L, 7L, "request01", "same", null, null, "Hi")).isSameAs(existing);
         assertThatThrownBy(() -> store.submit(1L, 7L, "request01", "different", null, null, "Bye"))
                 .isInstanceOf(RuntimeException.class);
-        verifyNoInteractions(jobs, rewards);
+        verifyNoInteractions(jobs);
         verify(turns, never()).saveAndFlush(any());
     }
 
@@ -216,8 +213,7 @@ class SpeakingStoreTest {
         assertThat(turn.getEvaluationStatus()).isEqualTo("NOT_APPLICABLE");
         // The job is closed, not FAILED, so a session retry never transcribes the same silence again.
         verify(jobs).complete(11L);
-        verify(jobs, never()).updateFailure(anyLong(), anyString(), anyBoolean(), anyString(), anyString(), anyInt());
-        verify(jobs).finishAttempt(eq(11L), eq("lease-token"), eq("FAILED"), eq("SPEAKING_AUDIO_NO_SPEECH"), anyString(), eq(false));
+        verify(jobs, never()).updateFailure(anyLong(), anyString(), anyInt());
     }
 
     @Test void lateUploadOnlyWritesTheAudioLinkSoTheTranscriptStays() {
@@ -282,15 +278,13 @@ class SpeakingStoreTest {
         verify(publisher, never()).publishEvent(any());
     }
 
-    @Test void completingReportDoesNotAddXpWhenRewardAlreadyExists() {
+    @Test void aRepeatedReportOfACompletedSessionAddsNoXp() {
         var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
-        session.setStatus("EVALUATING");
+        session.setStatus("COMPLETED");
+        session.setTaskCompletionScore((short) 80);
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 30)).thenReturn(0);
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 100), null, null);
-        assertThat(session.getStatus()).isEqualTo("COMPLETED");
-        assertThat(session.getTaskCompletionScore()).isEqualTo((short) 100);
-        assertThat(session.getXpEarned()).isEqualTo((short) 30);
+        assertThat(session.getTaskCompletionScore()).isEqualTo((short) 80);
         verify(xpLedger, never()).award(anyLong(), anyInt());
         verify(stats, never()).recordActivityDay(anyLong(), any());
         verify(jobs).complete(11L);
@@ -301,7 +295,6 @@ class SpeakingStoreTest {
         session.setStatus("EVALUATING");
         when(settings.get(SpeakingXpConfig.class)).thenReturn(new SpeakingXpConfig(40, 0, 0, 7));
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 40)).thenReturn(1);
 
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 90), null, null);
 
@@ -311,11 +304,10 @@ class SpeakingStoreTest {
 
     @Test void aRepeatedReportKeepsTheXpAwardedBeforeTheAmountsChanged() {
         var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
-        session.setStatus("EVALUATING");
+        session.setStatus("COMPLETED");
         session.setXpEarned((short) 30);
         when(settings.get(SpeakingXpConfig.class)).thenReturn(new SpeakingXpConfig(40, 0, 0, 7));
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 40)).thenReturn(0);
 
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 90), null, null);
 
@@ -327,7 +319,6 @@ class SpeakingStoreTest {
         var job = new SpeakingStore.Job(11L, 1L, null, "SESSION_EVALUATION", 1, "lease-token");
         session.setStatus("EVALUATING");
         when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
-        when(rewards.insertOnce(1L, 7L, (short) 30)).thenReturn(1);
         store.reportDone(job, new ObjectMapper().createObjectNode().put("task_completion_score", 80), null, null);
         verify(xpLedger).award(7L, 30);
         verify(stats).recordActivityDay(7L, LocalDate.now(AppTimeZone.ZONE));

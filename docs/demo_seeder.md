@@ -1,0 +1,47 @@
+# Dữ liệu người dùng mô phỏng
+
+Tạo một tập người dùng mô phỏng có lịch sử nhiều tháng để hệ thống trông như đang vận hành thật: học viên, giáo viên, khóa học, bài nộp, gói trả phí, bảng xếp hạng và giải đấu tuần. Nội dung học (từ vựng, ngữ pháp, bài luyện) **không** do seeder tạo; seeder chỉ dùng nội dung đã xuất bản.
+
+Mỗi tài khoản seeder tạo ra được ghi vào bảng `demo_seed_accounts`. Lần tạo lại chỉ xóa đúng các tài khoản này cùng dữ liệu của chúng (khóa học của giáo viên mô phỏng, bài nộp, đơn mua…), không bao giờ xóa tài khoản thật. Lưu ý: phần dựng lại giải đấu các tuần cũ cũng xếp nhóm cho học viên thật nếu họ có XP trong các tuần đó.
+
+## Bật
+
+| Biến môi trường | Mặc định | Ý nghĩa |
+|---|---|---|
+| `DEMO_SEEDER_ENABLED` | `false` | Bật seeder và endpoint admin |
+| `DEMO_SEEDER_PASSWORD` | trống | Mật khẩu chung của nhân vật chính, giáo viên và học viên đăng nhập bằng e-mail (bắt buộc) |
+| `DEMO_SEEDER_RUN_ON_STARTUP` | `false` | Tự tạo khi khởi động nếu chưa có tài khoản mô phỏng nào |
+| `DEMO_SEEDER_LEARNER_COUNT` | `296` | Số học viên nền (ngoài 4 nhân vật chính) |
+| `DEMO_SEEDER_TEACHER_COUNT` | `8` | Số giáo viên |
+| `DEMO_SEEDER_HISTORY_DAYS` | `182` | Ngày đăng ký trải đều trong ngần này ngày gần nhất |
+| `DEMO_SEEDER_PAYING_SHARE` | `0.18` | Tỉ lệ học viên từng mua gói trả phí |
+| `LEAGUE_ENABLED` | `false` | Cần `true` để app hiển thị giải đấu |
+
+Tạo lại bằng tay: `POST /api/v1/admin/demo-seed` (ADMIN), chạy nền và trả về ngay (202); xem tiến độ và kết quả (gồm e-mail giáo viên) bằng `GET /api/v1/admin/demo-seed`. Endpoint chỉ tồn tại khi `DEMO_SEEDER_ENABLED=true`.
+
+## Tài khoản
+
+| E-mail | Hồ sơ |
+|---|---|
+| `minhanh.nguyen2004@gmail.com` | Học 6 tháng, chuỗi ~120 ngày, A2 lên B1 qua bài kiểm tra cuối kỳ |
+| `tranquocbao.97@gmail.com` | Học 3 tháng, lúc học lúc nghỉ |
+| `lethuha.0312@gmail.com` | Mới học 2 tuần, A1 |
+| `phamduchuy.hn@gmail.com` | Học 2 tháng rồi bỏ 3 tuần nay |
+| Giáo viên | Tên và e-mail sinh ngẫu nhiên (cố định theo `randomSeed`), xem trong kết quả `GET /api/v1/admin/demo-seed` |
+| Học viên nền | Tên Việt, e-mail Gmail; ~40% đăng nhập Google (không đăng nhập được bằng mật khẩu) |
+
+Tài khoản mô phỏng mang địa chỉ Gmail trông thật. Vì vậy chức năng quên mật khẩu không gửi mã cho các tài khoản này, để chủ thật của địa chỉ không chiếm được tài khoản.
+
+## Cách dựng lịch sử
+
+- **Nhân vật chính**: mỗi ngày học, từ vựng được ôn theo FSRS thật (`WordMemory`). Bài luyện, phát âm và luyện nói tạo bản ghi thật (lượt làm bài và câu trả lời, nhật ký phát âm, buổi nói có lượt thoại và báo cáo). Sự kiện học được chạy qua đúng các consumer thật (`LearningEventProcessor`), nên thời gian học, kỹ năng, mốc thành tích và ảnh chụp tiến độ khớp như học viên thật.
+- **Học viên nền**: cùng loại bản ghi, nhưng cả lịch sử được tính trong bộ nhớ rồi ghi một lần cho mỗi người. Sự kiện học lưu ở trạng thái đã xử lý; thời gian học theo đúng quy tắc của consumer thời gian học. Có 4 kiểu người học: bỏ ngang sau vài ngày, thỉnh thoảng, đều đặn, rất chăm. Lượng đăng ký tăng dần về gần đây, và ngày cuối tuần ít người học hơn.
+- **Khóa học**: giáo viên mô phỏng có khóa học ở nhiều trạng thái (đã kết thúc, đang học, đang tuyển sinh, nháp), với tuần học, hoạt động, bài tập gắn nội dung thật, học viên ghi danh, yêu cầu vào khóa, bài nộp và điểm chấm.
+- **Gói trả phí**: thuê bao Google Play mô phỏng (môi trường PRODUCTION) với đơn mua theo từng kỳ (mua mới, gia hạn), một số huỷ, hoàn tiền hoặc gia hạn lỗi. Dữ liệu này hiện trong thống kê doanh thu của trang tổng quan.
+- Giải đấu được dựng lại từng ngày bằng `LeagueService.replay` (cùng luật chia nhóm, lên/xuống hạng; không gửi thông báo).
+- Không tạo lộ trình học; không đụng `item_difficulties` và `today_plans`.
+- Cùng `randomSeed` cho cùng lịch sử, nên kịch bản demo không đổi giữa các lần tạo lại.
+
+## Tắt sau khi tạo
+
+Sau khi dữ liệu đã tạo xong, có thể đặt lại `DEMO_SEEDER_ENABLED=false`: dữ liệu vẫn còn, chỉ endpoint tạo lại biến mất. Muốn làm mới (vì lịch sử tính theo "hôm nay"), bật lại rồi gọi `POST /api/v1/admin/demo-seed`.

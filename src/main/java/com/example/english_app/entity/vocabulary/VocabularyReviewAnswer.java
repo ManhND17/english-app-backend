@@ -39,9 +39,6 @@ public class VocabularyReviewAnswer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "session_id", nullable = false)
-    private Long sessionId;
-
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "review_word_id", nullable = false)
     private VocabularyReviewWord reviewWord;

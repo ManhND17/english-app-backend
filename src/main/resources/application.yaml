@@ -117,6 +117,19 @@ adaptive:
     ipa-max-per-module: ${ADAPTIVE_ROADMAP_IPA_MAX_PER_MODULE:12}
     # Longest generated roadmap, in weeks (one topic per week).
     max-weeks: ${ADAPTIVE_ROADMAP_MAX_WEEKS:12}
+    # Phút ước tính cho mỗi bài theo loại: dùng để chia 7 ngày của chặng cho đều và ước tính mục Today Plan.
+    minutes:
+      word: ${ADAPTIVE_ROADMAP_MINUTES_WORD:0.5}
+      phoneme: ${ADAPTIVE_ROADMAP_MINUTES_PHONEME:1.5}
+      scenario: ${ADAPTIVE_ROADMAP_MINUTES_SCENARIO:8}
+      reading: ${ADAPTIVE_ROADMAP_MINUTES_READING:10}
+      listening: ${ADAPTIVE_ROADMAP_MINUTES_LISTENING:10}
+      grammar: ${ADAPTIVE_ROADMAP_MINUTES_GRAMMAR:7}
+    # Từ của lộ trình tính là đã học sau ngần này lần trả lời đúng; âm cần một lần luyện đạt điểm này.
+    min-correct-answers: ${ADAPTIVE_ROADMAP_MIN_CORRECT_ANSWERS:1}
+    min-pronunciation-score: ${ADAPTIVE_ROADMAP_MIN_PRONUNCIATION_SCORE:60}
+    # Đã học dở một ngày lộ trình ở ngần này ngày lịch trước đó thì Today Plan giao thêm ngày kế tiếp.
+    stall-days: ${ADAPTIVE_ROADMAP_STALL_DAYS:2}
   learner:
     placement-confidence: ${ADAPTIVE_LEARNER_PLACEMENT_CONFIDENCE:0.3}
     final-test-confidence: ${ADAPTIVE_LEARNER_FINAL_TEST_CONFIDENCE:0.8}
@@ -151,7 +164,7 @@ adaptive:
     speaking-seconds: ${ADAPTIVE_STUDY_TIME_SPEAKING_SECONDS:480}
     skill-exercise-seconds: ${ADAPTIVE_STUDY_TIME_SKILL_EXERCISE_SECONDS:300}
   recommendation:
-    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-11-30.1}
+    rules-version: ${ADAPTIVE_RECOMMENDATION_RULES_VERSION:2026-12-07.1}
     default-budget-minutes: ${ADAPTIVE_RECOMMENDATION_DEFAULT_BUDGET_MINUTES:15}
     weak-phoneme-threshold: ${ADAPTIVE_RECOMMENDATION_WEAK_PHONEME_THRESHOLD:60}
     assignment-horizon-days: ${ADAPTIVE_RECOMMENDATION_ASSIGNMENT_HORIZON_DAYS:3}
@@ -204,6 +217,10 @@ reminders:
     lookahead-hours: ${REMINDERS_ASSIGNMENT_DUE_HOURS:24}
   final-test:
     enabled: ${REMINDERS_FINAL_TEST_ENABLED:true}
+  roadmap-day:
+    enabled: ${REMINDERS_ROADMAP_DAY_ENABLED:true}
+    # Giờ nhắc bài của ngày lộ trình cho học viên chưa chọn giờ nhắc (reminderTime); người đã chọn được nhắc đúng giờ đó.
+    default-hour: ${REMINDERS_ROADMAP_DAY_DEFAULT_HOUR:19}
 
 account:
   deletion:
@@ -225,6 +242,17 @@ vnpay:
   return-url: ${VNPAY_RETURN_URL:https://english-app-backend-jq3h.onrender.com/api/v1/payments/vnpay-return}
   api-url: ${VNPAY_API_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
 
+vocabulary:
+  importing:
+    max-file-size: ${VOCABULARY_IMPORT_MAX_FILE_SIZE:10MB}
+    max-rows: ${VOCABULARY_IMPORT_MAX_ROWS:5000}
+    delay-between-words: ${VOCABULARY_IMPORT_DELAY_BETWEEN_WORDS:200ms}
+  review:
+    require-distinct-approver: ${VOCABULARY_REVIEW_REQUIRE_DISTINCT_APPROVER:true}
+    bulk-sample-percent: ${VOCABULARY_REVIEW_BULK_SAMPLE_PERCENT:5}
+    bulk-sample-min: ${VOCABULARY_REVIEW_BULK_SAMPLE_MIN:20}
+    bulk-approve-flagged: ${VOCABULARY_REVIEW_BULK_APPROVE_FLAGGED:false}
+
 course:
   default-max-students: ${COURSE_DEFAULT_MAX_STUDENTS:30}
   lifecycle:
@@ -242,6 +270,10 @@ course:
     reminder-cron: ${COURSE_ENROLLMENT_REMINDER_CRON:0 0 9 * * *}
   extension:
     max-days: ${COURSE_EXTENSION_MAX_DAYS:7}
+  live:
+    remind-cron: ${COURSE_LIVE_REMIND_CRON:0 */5 * * * *}
+    # Học viên và giáo viên được nhắc khi buổi live sắp bắt đầu trong khoảng này.
+    remind-before: ${COURSE_LIVE_REMIND_BEFORE:PT30M}
 
 google-play:
   # Bật khi đã có package, service account và Pub/Sub (docs/payment/setup.md).
@@ -260,6 +292,17 @@ google-play:
   reconcile:
     cron: ${GOOGLE_PLAY_RECONCILE_CRON:0 30 3 * * *}
     expiring-within-hours: ${GOOGLE_PLAY_RECONCILE_EXPIRING_WITHIN_HOURS:48}
+app-store:
+  # Bật khi đã có bundle id, sản phẩm trên App Store Connect và chứng chỉ Apple Root CA - G3 (docs/payment/app-store.md).
+  enabled: ${APP_STORE_ENABLED:false}
+  bundle-id: ${APP_STORE_BUNDLE_ID:}
+  app-apple-id: ${APP_STORE_APP_APPLE_ID:}
+  account-token-salt: ${APP_STORE_ACCOUNT_TOKEN_SALT:}
+  # Production chỉ nhận giao dịch thật; đặt true khi thử bằng TestFlight hoặc tài khoản sandbox.
+  allow-sandbox: ${APP_STORE_ALLOW_SANDBOX:false}
+  # PEM hoặc base64 DER của Apple Root CA - G3; hoặc dùng root-certificate-paths trỏ tới file .cer.
+  root-certificates: ${APP_STORE_ROOT_CERTIFICATES:}
+  root-certificate-paths: ${APP_STORE_ROOT_CERTIFICATE_PATHS:}
 
 auth:
   # Mã OTP 6 số gửi qua email, dùng cho đăng ký và quên mật khẩu.
@@ -291,9 +334,6 @@ speaking:
   stt-provider: ${SPEAKING_STT_PROVIDER:azure}
   # Voice of the speaking partner (Azure TTS).
   azure-voice: ${SPEAKING_AZURE_VOICE:en-US-AvaMultilingualNeural}
-  # Read the partner's reply aloud sentence by sentence while it is written (SSE audio-segment). Turn on only once the
-  # app plays audio-segment events; off, replies are read in one go as before.
-  segmented-audio: ${SPEAKING_SEGMENTED_AUDIO:false}
   # Upload the partner's voice to Cloudinary (audioUrl = public link, what current app builds play). Off, the reply is
   # ready about 2 s sooner and audioUrl is the BE path /turns/{turnId}/audio, which needs the Bearer token.
   ai-audio-upload: ${SPEAKING_AI_AUDIO_UPLOAD:true}
@@ -336,6 +376,32 @@ notification:
     # Chu kỳ xử lý thông báo đang chờ (mili giây).
     poll-ms: ${NOTIFICATION_OUTBOX_POLL_MS:5000}
     max-events-per-poll: ${NOTIFICATION_OUTBOX_MAX_EVENTS_PER_POLL:50}
+
+# Weekly league (docs/notifications/leaderboard_notifications_ops.md). While off, GET /leagues/me returns 404 (9473).
+# Cohort and promotion rules are edited by admins in system settings, not here.
+demo:
+  seeder:
+    # Simulated users; a reseed deletes only the accounts listed in demo_seed_accounts.
+    enabled: ${DEMO_SEEDER_ENABLED:false}
+    run-on-startup: ${DEMO_SEEDER_RUN_ON_STARTUP:false}
+    password: ${DEMO_SEEDER_PASSWORD:}
+    learner-count: ${DEMO_SEEDER_LEARNER_COUNT:296}
+    teacher-count: ${DEMO_SEEDER_TEACHER_COUNT:8}
+    history-days: ${DEMO_SEEDER_HISTORY_DAYS:182}
+    paying-share: ${DEMO_SEEDER_PAYING_SHARE:0.18}
+    league-weeks: ${DEMO_SEEDER_LEAGUE_WEEKS:12}
+
+league:
+  enabled: ${LEAGUE_ENABLED:false}
+  cron: ${LEAGUE_CRON:0 5 0 * * *}
+
+leaderboard:
+  notification:
+    enabled: ${LEADERBOARD_NOTIFICATION_ENABLED:false}
+    # Ranks and snapshots without sending; try it on staging before going live.
+    dry-run: ${LEADERBOARD_NOTIFICATION_DRY_RUN:false}
+    cron: ${LEADERBOARD_NOTIFICATION_CRON:0 30 19 * * *}
+    course-metric: ${LEADERBOARD_NOTIFICATION_COURSE_METRIC:XP}
 
 storage:
   cleanup:

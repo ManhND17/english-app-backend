@@ -15,6 +15,7 @@ import com.example.english_app.entity.enums.LearningGoal;
 import com.example.english_app.entity.enums.TopicCategory;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.config.AdaptiveRoadmapProperties;
+import com.example.english_app.service.adaptive.roadmap.RoadmapDayPlanner;
 import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.service.adaptive.roadmap.RoadmapContentSnapshotService;
 import com.example.english_app.entity.practice.GrammarPoint;
@@ -34,7 +35,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class RoadmapGenerationService {
 
-    public static final int ROADMAP_SCHEMA_VERSION = 3;
+    public static final int ROADMAP_SCHEMA_VERSION = 4;
 
     private final GoalSurveyParser goalSurveyParser;
     private final TopicRepository topicRepository;
@@ -44,7 +45,7 @@ public class RoadmapGenerationService {
     private final SkillExerciseAttemptRepository attemptRepository;
     private final ObjectMapper objectMapper;
 
-    /** Builds a stable weekly roadmap. Daily allocation belongs to Today Plan. */
+    /** Builds a stable roadmap of stages, each spread over a fixed set of days that Today Plan follows. */
     @Transactional(readOnly = true)
     public RoadmapResponse generateRoadmap(CefrLevel level, String goalSurveyJson) {
         return generateRoadmap(level, goalSurveyJson, RoadmapOptions.NONE);
@@ -201,6 +202,7 @@ public class RoadmapGenerationService {
                 .filter(milestone -> milestone.getDescription() == null)
                 .forEach(milestone -> milestone.setDescription(
                         RoadmapMilestoneText.description(milestone.getTitle(), milestone.getModules())));
+        milestones.forEach(milestone -> RoadmapDayPlanner.ensureDays(milestone, roadmapProperties::minutesPerItem));
         return milestones;
     }
 

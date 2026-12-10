@@ -84,7 +84,8 @@ GET /api/v1/recommendations/today?budgetMinutes=20
     {
       "recommendationId": "9f2c…(64 ký tự)",
       "type": "PRONUNCIATION",
-      "title": null,
+      "title": "Luyện phát âm /æ/",
+      "description": "Nghe mẫu và luyện phát âm qua các từ cat, apple, bag.",
       "skill": "PRONUNCIATION",
       "estimatedMinutes": 3,
       "target": { "phonemeId": 17 },
@@ -107,9 +108,17 @@ GET /api/v1/recommendations/today?budgetMinutes=20
 
 - Hiển thị `activities` **đúng thứ tự trả về**, không tự sắp xếp lại.
 - Dùng `recommendationId` làm key của item trong list (ổn định trong ngày).
+- `title` nói rõ học gì (âm nào, mấy từ, chủ đề nào); `description` (có thể `null`) ghi chi tiết: các từ, từ ví dụ
+  của âm, tên bài hoặc kịch bản, khóa và hạn nộp. Bảng đầy đủ ở
+  [changelog 07/12](../mobile/changelog/mobile_changes_2026-12-07_today_plan_titles.md).
 - `status`: `TODO` (chưa làm) · `IN_PROGRESS` (đang làm, xem `completedUnits/totalUnits`) · `COMPLETED`.
+- `ROADMAP_MODULE` là **bài của ngày hiện tại trong chặng** (mục 7.1), mỗi học phần có bài hôm đó một mục:
+  `totalUnits` = số từ/âm/kịch bản/bài của ngày, `completedUnits` = số trong đó đã làm (tính cả khi làm ở màn Lộ trình).
+  Ngày chưa xong thì hôm sau vẫn là ngày đó, chỉ còn bài thiếu (`navigation.remainingContentItemIds`). Xong ngày thì
+  trong hôm đó không thêm ngày kế tiếp; muốn học trước thì vào màn Lộ trình. Ngày đã học dở ở 2 ngày lịch trước mà
+  chưa xong thì kế hoạch có thêm bài của ngày sau, các mục đó có `reasonParams.stalledDay` (ngày đang dở).
 - `priority`: `P0` = bài tập **quá hạn**, `P1` = bài tập **hết hạn trong 24 giờ**, `null` = hoạt động thường. Nên làm
-  nổi bật P0/P1. Chỉ P0/P1 được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`.
+  nổi bật P0/P1. Chỉ P0/P1 và mục lộ trình bắt buộc (ít nhất một mỗi ngày, dù dài hơn số phút còn lại) được phép làm tổng `estimatedMinutes` vượt `budgetMinutes`; các mục lộ trình khác của ngày chỉ vào khi vừa số phút, phần còn lại để hôm sau.
 - Trạng thái đặc biệt:
 
   | Điều kiện | Hiển thị |
@@ -125,11 +134,23 @@ Mở màn hình theo `navigation.route`; tham số lấy trong `navigation`:
 | `type` | `navigation.route` | Tham số |
 |---|---|---|
 | `VOCABULARY_REVIEW` | `VOCABULARY_REVIEW` | `mode` (`DUE`) |
-| `ROADMAP_MODULE` | `ROADMAP_MODULE` | `moduleKey`, `moduleType`, `topicId` (nếu có) |
+| `ROADMAP_MODULE` | `ROADMAP_MODULE` | `moduleKey`, `moduleType`, `topicId` (nếu có), `dayNumber`, `contentItemIds` (từ/âm/kịch bản/bài của ngày), `remainingContentItemIds` (phần còn thiếu, cùng thứ tự), `exerciseId` (Đọc/Nghe/Ngữ pháp, bản đang xuất bản), `destination` (màn của bài còn thiếu đầu tiên, xem dưới) |
 | `PRONUNCIATION` | `IPA_PHONEME` | `phonemeId` |
 | `SPEAKING` | `SPEAKING_SESSION` | `scenarioId` |
 | `ASSIGNMENT` | `ASSIGNMENT` | `courseId`, `assignmentId` |
 | `VOCABULARY_TOPIC` | `VOCABULARY_TOPIC` | `topicId` |
+
+`ROADMAP_MODULE` có `navigation.destination` cùng dạng với navigation của các loại trên, để mở thẳng bài như mục Luyện
+tập (`SKILL_EXERCISE`): ánh xạ `destination.route` theo bảng này.
+
+| `moduleType` | `destination` |
+|---|---|
+| `VOCABULARY` | `{"route": "VOCABULARY_TOPIC", "topicId", "vocabularyIds"}` — `vocabularyIds` = từ còn thiếu của ngày |
+| `IPA_PRONUNCIATION` | `{"route": "IPA_PHONEME", "phonemeId", "phonemeIds"}` — `phonemeId` = âm còn thiếu đầu tiên |
+| `SPEAKING` | `{"route": "SPEAKING_SESSION", "scenarioId"}` |
+| `READING` / `LISTENING` / `GRAMMAR` | `{"route": "SKILL_EXERCISE", "exerciseId", "skill"}` |
+
+Thiếu `destination` (học phần từ vựng không có chủ đề) thì mở màn học phần như trước.
 | `SKILL_EXERCISE` | `SKILL_EXERCISE` | `exerciseId`, `skill` ([chi tiết](../skill_practice/skill_practice_mobile_guide.md)) |
 
 Gặp `route` chưa biết (bản app cũ, backend thêm loại mới) → ẩn nút mở hoặc hiển thị "Cập nhật ứng dụng", không crash.
@@ -141,7 +162,7 @@ Mobile tự dịch theo mã; có thể chèn `reasonParams`. Gợi ý câu tiế
 | `reasonCode` | `reasonParams` | Câu gợi ý |
 |---|---|---|
 | `SRS_DUE` | `dueCount` | "Có {dueCount} từ đến hạn ôn" |
-| `ROADMAP_NEXT` | `week` | "Bài tiếp theo của lộ trình tuần {week}" |
+| `ROADMAP_NEXT` | `week`, `day`, `stalledDay` (khi giao thêm ngày sau) | "Chặng {week} · Ngày {day}"; có `stalledDay` → "Học tiếp ngày {day} trong lúc hoàn thành ngày {stalledDay}" |
 | `WEAK_PHONEME` | `phonemeId`, `avgScore` | "Âm này bạn đang đạt {avgScore} điểm" |
 | `WEAK_SKILL` | `skill` | "Kỹ năng cần luyện thêm" |
 | `GOAL_FOCUS` | `skill` | "Đúng mục tiêu bạn đã chọn" |
@@ -419,9 +440,21 @@ GET /api/v1/learner/milestones
 GET /api/v1/onboarding/roadmap/progress
 ```
 
-Không đổi so với trước: `roadmapVersion`, `currentWeek`, `currentModuleKey`, `completedWeeks/totalWeeks`,
-`completedModules/totalModules`, `percentCompleted`, `milestones` (tuần → module, có `status`, `isAccessible`,
-`unlockCondition`). Tuần N chỉ mở khi tuần N−1 xong.
+Các field cũ giữ nguyên: `roadmapVersion`, `currentWeek`, `currentModuleKey`, `completedWeeks/totalWeeks`,
+`completedModules/totalModules`, `percentCompleted`, `milestones` (chặng → module, có `status`, `isAccessible`,
+`unlockCondition`). Chặng N mở khi chặng N−1 xong. Không có bài kiểm tra cuối chặng; học xong cả lộ trình thì làm
+bài kiểm tra cuối khóa.
+
+**Lịch ngày trong chặng** ([chi tiết](roadmap_daily_schedule.md)): mỗi chặng chia thành 7 ngày học, nhưng đó là cơ
+chế nội bộ của Today Plan. Từ 08/12 các endpoint lộ trình của học viên (`/onboarding/roadmap`,
+`/onboarding/roadmap/progress`, `/student/history/roadmaps/{version}`) **không trả** `currentDay`, `milestones[].days`,
+`milestones[].currentDay` và `modules[].days` (gồm `remainingContentItemIds`); màn Lộ trình chỉ hiện chặng → học phần
+kèm `doneCount/totalCount`. Bài của ngày hôm nay lấy từ Today Plan (`navigation.dayNumber`,
+`navigation.remainingContentItemIds`). Web quản trị vẫn nhận đủ các field ngày.
+
+`currentModuleKey` trỏ vào học phần đầu tiên còn bài của ngày đang học. Ngày là ngày học, không phải ngày lịch: hôm
+nay chưa xong ngày 3 thì mai vẫn là ngày 3. Từ tính là xong khi đã trả lời đúng ít nhất một lần, âm khi có lần luyện
+đạt ≥ 60 điểm.
 
 ### 7.2. Lịch sử roadmap (mới)
 

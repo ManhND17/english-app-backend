@@ -3,7 +3,6 @@ package com.example.english_app.service.league;
 import com.example.english_app.config.LeagueProperties;
 import com.example.english_app.service.systemsetting.config.LeagueConfig;
 import com.example.english_app.dto.response.league.LeagueLastResult;
-import com.example.english_app.dto.response.league.LeagueOverviewResponse;
 import com.example.english_app.dto.response.league.LeagueStandingEntry;
 import com.example.english_app.dto.response.league.LeagueZone;
 import com.example.english_app.dto.response.league.MyLeagueResponse;
@@ -113,16 +112,6 @@ public class LeagueService {
                 rules.minXpToPromote(), standings, last);
     }
 
-    @Transactional(readOnly = true)
-    public LeagueOverviewResponse overview() {
-        LocalDate weekStart = weekStartOf(LocalDate.now(clock));
-        List<LeagueOverviewResponse.TierStat> tiers = store.overview(weekStart).stream()
-                .map(t -> new LeagueOverviewResponse.TierStat(t.tier(), t.cohorts(), t.members())).toList();
-        LeagueConfig activeRules = weekConfigs.find(weekStart).orElse(null);
-        return new LeagueOverviewResponse(weekStart, weekStart.plusDays(6),
-                tiers.stream().mapToInt(LeagueOverviewResponse.TierStat::members).sum(), tiers, activeRules);
-    }
-
     /** {@link #runDaily} with its outcome recorded in leaderboard_job_runs; never throws. */
     public RunResult runTracked(LocalDate today) {
         jobRunStore.start(JOB_TYPE, today, false, AppTimeZone.now());
@@ -143,6 +132,18 @@ public class LeagueService {
 
     /** Settles finished weeks, places the next one and tells students how last week ended. Idempotent. */
     public RunResult runDaily(LocalDate today) {
+        return run(today, true);
+    }
+
+    /**
+     * {@link #runDaily} for a day in the past, without telling anyone the results: rebuilds league history from
+     * student_daily_activity when it is replayed day by day in date order.
+     */
+    public RunResult replay(LocalDate day) {
+        return run(day, false);
+    }
+
+    private RunResult run(LocalDate today, boolean notify) {
         LocalDate weekStart = weekStartOf(today);
         // Fixes this week's rules from what is saved now, before anything below can read them: a later change applies from next week.
         weekConfigs.forWeek(weekStart);
@@ -163,7 +164,7 @@ public class LeagueService {
             placed += placeParticipants(weekStart);
         }
         placed += placeLateJoiners(weekStart, today);
-        int notifications = weekJustStarted ? sendResults(weekStart.minusWeeks(1)) : 0;
+        int notifications = notify && weekJustStarted ? sendResults(weekStart.minusWeeks(1)) : 0;
         return new RunResult(notifications, settled, placed, failures);
     }
 

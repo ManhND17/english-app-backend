@@ -44,7 +44,7 @@ public interface MinigameRoundRepository extends JpaRepository<MinigameRound, Lo
            "max(case when r.status = " + COMPLETED + " and r.completedAt > :cutoff then r.completedAt end), " +
            "max(case when r.status = " + COMPLETED + " then r.completedAt end), " +
            "sum(case when r.status = " + IN_PROGRESS + " then 1L else 0L end)) " +
-           "from MinigameRound r where r.student.id in :studentIds and r.topic.id = :topicId " +
+           "from MinigameRound r where r.student.id in :studentIds and r.vocabulary.topic.id = :topicId " +
            "and r.vocabulary is not null group by r.student.id, r.vocabulary.id")
     List<WordRoundSummary> summarizeWords(@Param("studentIds") Collection<Long> studentIds,
             @Param("topicId") Short topicId, @Param("cutoff") LocalDateTime cutoff);
@@ -64,24 +64,26 @@ public interface MinigameRoundRepository extends JpaRepository<MinigameRound, Lo
             @Param("vocabularyIds") Collection<Long> vocabularyIds);
 
     /** The student's word rounds, newest first, optionally of one word and/or one topic. */
-    @EntityGraph(attributePaths = {"vocabulary", "topic"})
+    @EntityGraph(attributePaths = {"vocabulary", "vocabulary.topic"})
     @Query("select r from MinigameRound r where r.student.id = :studentId and r.vocabulary is not null " +
            "and (:vocabularyId is null or r.vocabulary.id = :vocabularyId) " +
-           "and (:topicId is null or r.topic.id = :topicId) order by r.startedAt desc, r.id desc")
+           "and (:topicId is null or r.vocabulary.topic.id = :topicId) order by r.startedAt desc, r.id desc")
     Page<MinigameRound> findHistory(@Param("studentId") Long studentId, @Param("vocabularyId") Long vocabularyId,
             @Param("topicId") Short topicId, Pageable pageable);
 
     /** Topics the student has played word rounds of. */
-    @Query("select distinct r.topic from MinigameRound r where r.student.id = :studentId and r.vocabulary is not null")
+    @Query("select distinct r.vocabulary.topic from MinigameRound r where r.student.id = :studentId " +
+           "and r.vocabulary is not null")
     List<Topic> findPlayedTopics(@Param("studentId") Long studentId);
 
     /** Average score of the student's completed word rounds in the topic; null before the first one. */
-    @Query("select avg(r.score) from MinigameRound r where r.student.id = :studentId and r.topic.id = :topicId " +
+    @Query("select avg(r.score) from MinigameRound r where r.student.id = :studentId " +
+           "and r.vocabulary.topic.id = :topicId " +
            "and r.vocabulary is not null and r.status = " + COMPLETED)
     Double averageScoreInTopic(@Param("studentId") Long studentId, @Param("topicId") Short topicId);
 
     /** XP the student earned in the topic's word rounds, finished or not. */
     @Query("select coalesce(sum(r.xpEarned), 0) from MinigameRound r where r.student.id = :studentId " +
-           "and r.topic.id = :topicId and r.vocabulary is not null")
+           "and r.vocabulary.topic.id = :topicId and r.vocabulary is not null")
     long totalXpInTopic(@Param("studentId") Long studentId, @Param("topicId") Short topicId);
 }

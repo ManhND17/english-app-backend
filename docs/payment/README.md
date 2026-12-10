@@ -7,13 +7,14 @@ Tổng quan cách NexLingo bán gói PREMIUM và PRO_MAX.
 | [backend.md](backend.md) | Google Play: API backend, trạng thái gói |
 | [setup.md](setup.md) | Google Play: cấu hình Play Console, Google Cloud, Azure và deploy |
 | [mobile.md](mobile.md) | Google Play: luồng và API cho mobile |
+| [app-store.md](app-store.md) | App Store: API backend, cấu hình App Store Connect và luồng iOS |
 
 ## 1. Kênh bán
 
 | Kênh | Cổng thanh toán | Trạng thái |
 |---|---|---|
 | App Android | Google Play Billing | Đã làm (backend) |
-| App iOS | Apple In-App Purchase | Chưa làm |
+| App iOS | Apple In-App Purchase | Đã làm (backend) |
 | Web | VNPay | Đã có |
 
 Google Play và Apple **bắt buộc** bán gói đăng ký nội dung số trong app qua cổng của họ; dùng VNPay trong app thì app bị từ chối hoặc gỡ. Vì vậy:
@@ -55,7 +56,7 @@ Thủ tục tài khoản có thể mất vài ngày tới vài tuần, nên làm
 |---|---|
 | Cấu hình Google Play và deploy | Theo `setup.md` |
 | Tích hợp mobile Android | Theo `mobile.md` |
-| Apple In-App Purchase | Dùng App Store Server Library (Java), xác minh `transactionId`, nhận App Store Server Notifications V2. Bảng `store_subscriptions` đã có cột `store` cho `APPLE` |
+| Apple In-App Purchase | Backend đã xong (`app-store.md`); còn cấu hình App Store Connect và tích hợp app iOS |
 | Chốt giá trên store | Giá trên store đặt riêng trong Play Console / App Store Connect, không lấy từ `subscription_plans.price` |
 
 ## Nguồn

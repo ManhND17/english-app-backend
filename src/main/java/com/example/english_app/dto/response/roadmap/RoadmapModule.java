@@ -31,6 +31,9 @@ public class RoadmapModule {
 
     private String contentVersion;
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<RoadmapModuleDay> days;
+
     /**
      * Các trường dưới đây chỉ được enrich khi trả API, không lưu vào roadmap_json.
      */

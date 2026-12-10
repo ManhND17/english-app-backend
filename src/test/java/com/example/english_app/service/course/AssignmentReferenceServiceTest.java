@@ -124,7 +124,7 @@ class AssignmentReferenceServiceTest {
 
     @Test
     void describesAnOldVocabularySubmissionByItsRound() {
-        when(roundRepository.findById(11L)).thenReturn(Optional.of(round((short) 5, MinigameRoundStatus.COMPLETED)));
+        when(roundRepository.findById(11L)).thenReturn(Optional.of(round(MinigameRoundStatus.COMPLETED)));
 
         SubmissionResultResponse result = service.describeResult(submission(vocabularyAssignment((short) 5), 11L))
                 .orElseThrow();
@@ -243,9 +243,8 @@ class AssignmentReferenceServiceTest {
         return Assignment.builder().id(4L).moduleType(ModuleType.VOCABULARY).refId((long) topicId).build();
     }
 
-    private MinigameRound round(short topicId, MinigameRoundStatus status) {
-        return MinigameRound.builder().id(11L).student(User.builder().id(7L).build())
-                .topic(Topic.builder().id(topicId).build()).status(status)
+    private MinigameRound round(MinigameRoundStatus status) {
+        return MinigameRound.builder().id(11L).student(User.builder().id(7L).build()).status(status)
                 .totalQuestions(10).correctCount(8).score((short) 80).xpEarned(40).durationSeconds(120).build();
     }
 

@@ -11,6 +11,7 @@ import com.example.english_app.dto.response.course.TeacherDashboardResponses.Ove
 import com.example.english_app.dto.response.course.TeacherDashboardResponses.RecentActivity;
 import com.example.english_app.dto.response.course.TeacherDashboardResponses.ScoreDistribution;
 import com.example.english_app.dto.response.course.TeacherDashboardResponses.SkillSummary;
+import com.example.english_app.dto.response.course.TeacherDashboardResponses.WeekSchedule;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.service.course.TeacherAgendaService;
 import com.example.english_app.service.course.TeacherCourseHealthService;
@@ -70,6 +71,16 @@ public class TeacherDashboardController {
     public ResponseEntity<ApiResponse<Agenda>> agenda(
             Authentication authentication, @RequestParam(required = false) Long courseId) {
         return ResponseEntity.ok(ApiResponse.success(agendaService.agenda(scope(authentication, courseId))));
+    }
+
+    @Operation(summary = "Lịch 7 ngày của giáo viên: buổi live của các tuần đã công bố (kể cả buổi đã hủy) và hạn nộp bài",
+            description = "from (yyyy-MM-dd) mặc định thứ Hai tuần này; trả 7 ngày tính từ from.")
+    @GetMapping("/schedule")
+    public ResponseEntity<ApiResponse<WeekSchedule>> schedule(
+            Authentication authentication,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from) {
+        return ResponseEntity.ok(ApiResponse.success(agendaService.schedule(scope(authentication, courseId), from)));
     }
 
     @Operation(summary = "Tình hình từng khóa học: học viên học trong 7 ngày, tỉ lệ nộp đúng hạn, hoàn thành kế hoạch tuần, "

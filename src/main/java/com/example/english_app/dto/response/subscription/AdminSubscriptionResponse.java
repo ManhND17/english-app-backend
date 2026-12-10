@@ -11,9 +11,10 @@ import java.time.LocalDateTime;
  * One subscription in the admin list.
  *
  * @param state  what it means today: ACTIVE (running), EXPIRED (ended), CANCELLED or PENDING_PAYMENT
- * @param source       who granted it: GOOGLE_PLAY (store purchase), VNPAY (older online payment) or ADMIN
- * @param autoRenewing Google Play only: whether the store will renew it; null for other sources
- * @param storeState   Google Play only: the store's own state, e.g. IN_GRACE_PERIOD when a renewal payment failed
+ * @param source       who granted it: GOOGLE_PLAY or APPLE (store purchase), VNPAY (older online payment) or ADMIN
+ * @param autoRenewing store purchases only: whether the store will renew it; null for other sources
+ * @param storeState   store purchases only: the store's own state, e.g. IN_GRACE_PERIOD when a renewal payment failed
+ * @param offerType    store purchases only: REGULAR, PROMO_CODE, FREE_TRIAL or DISCOUNT_OFFER; null for other sources
  * @param sandbox      a license-tester purchase that was not charged
  * @param lastActiveOn the learner's last day of study, null if never
  */
@@ -30,6 +31,7 @@ public record AdminSubscriptionResponse(
         LocalDateTime createdAt,
         Boolean autoRenewing,
         String storeState,
+        String offerType,
         boolean sandbox,
         LocalDate lastActiveOn) {
 

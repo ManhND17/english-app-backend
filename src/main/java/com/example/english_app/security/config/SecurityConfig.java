@@ -53,6 +53,8 @@ public class SecurityConfig {
 
         // Google Pub/Sub sends its own OIDC bearer token verified in GooglePlayPushVerifier.
         private static final String GOOGLE_PLAY_NOTIFICATIONS_PATH = "/api/v1/iap/google/notifications";
+        // Apple signs the notification body itself (verified in AppStoreJwsVerifier) and sends no bearer token.
+        private static final String APP_STORE_NOTIFICATIONS_PATH = "/api/v1/iap/apple/notifications";
 
         private final CustomUserDetailsService userDetailsService;
         private final CustomOAuth2UserService oAuth2UserService;
@@ -101,6 +103,7 @@ public class SecurityConfig {
                                                                 "/api/v1/payments/vnpay-return",
                                                                 "/api/v1/payments/vnpay-ipn",
                                                                 GOOGLE_PLAY_NOTIFICATIONS_PATH,
+                                                                APP_STORE_NOTIFICATIONS_PATH,
                                                                 "/api/v1/ws/**",
                                                                 "/actuator/health")
                                                 .permitAll()

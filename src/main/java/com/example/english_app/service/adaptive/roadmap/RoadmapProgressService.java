@@ -2,8 +2,10 @@ package com.example.english_app.service.adaptive.roadmap;
 
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
+import com.example.english_app.dto.response.roadmap.RoadmapModuleDay;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
+import com.example.english_app.dto.response.roadmap.RoadmapStageDay;
 import com.example.english_app.dto.response.roadmap.RoadmapUnlockCondition;
 import com.example.english_app.entity.adaptive.RoadmapModuleProgress;
 import com.example.english_app.entity.enums.RoadmapItemStatus;
@@ -12,11 +14,7 @@ import com.example.english_app.entity.enums.RoadmapUnlockReason;
 import com.example.english_app.entity.onboarding.StudentOnboarding;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.adaptive.RoadmapModuleProgressRepository;
-import com.example.english_app.repository.ipa.PronunciationPracticeLogRepository;
 import com.example.english_app.repository.onboarding.OnboardingRepository;
-import com.example.english_app.repository.speaking.SpeakingSessionRepository;
-import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
-import com.example.english_app.repository.practice.SkillExerciseAttemptRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,8 +26,9 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.TreeMap;
 
 @Service
 @RequiredArgsConstructor
@@ -39,10 +38,7 @@ public class RoadmapProgressService {
     private final RoadmapContentResolver contentResolver;
     private final RoadmapModuleProgressRepository progressRepository;
     private final RoadmapProgressBatchWriter progressBatchWriter;
-    private final StudentVocabularyProgressRepository vocabularyProgressRepository;
-    private final SpeakingSessionRepository speakingSessionRepository;
-    private final PronunciationPracticeLogRepository pronunciationPracticeLogRepository;
-    private final SkillExerciseAttemptRepository skillExerciseAttemptRepository;
+    private final RoadmapContentCompletion contentCompletion;
 
     @Transactional(readOnly = true)
     public RoadmapProgressResult compute(Long studentId) {
@@ -186,7 +182,7 @@ public class RoadmapProgressService {
                 }
             }
         }
-        return summarize(roadmap, roadmapVersion, byModuleKey);
+        return summarize(roadmap, roadmapVersion, byModuleKey, completionIndex);
     }
 
     private CompletionIndex loadCompletionIndex(Long studentId, List<RoadmapMilestone> milestones) {
@@ -211,30 +207,19 @@ public class RoadmapProgressService {
             }
         }
 
-        Set<Long> practicedVocabulary = vocabularyIds.isEmpty()
-                ? Set.of()
-                : Set.copyOf(vocabularyProgressRepository.findPracticedVocabularyIds(
-                        studentId, List.copyOf(vocabularyIds)));
-        Set<Long> completedSpeaking = speakingIds.isEmpty()
-                ? Set.of()
-                : speakingSessionRepository.findCompletedScenarioIds(
-                        studentId, speakingIds.stream().map(Long::intValue).toList()).stream()
-                        .map(Integer::longValue).collect(Collectors.toUnmodifiableSet());
-        Set<Long> practicedPronunciation = pronunciationIds.isEmpty()
-                ? Set.of()
-                : toLongSet(pronunciationPracticeLogRepository.findPracticedPhonemeIds(
-                        studentId, toShortIds(List.copyOf(pronunciationIds))));
-        Set<Long> completedSkillExercises = skillExerciseIds.isEmpty()
-                ? Set.of()
-                : Set.copyOf(skillExerciseAttemptRepository.findSubmittedLineageRootIds(
-                        studentId, List.copyOf(skillExerciseIds)));
-        return new CompletionIndex(practicedVocabulary, completedSpeaking, practicedPronunciation, completedSkillExercises);
+        return new CompletionIndex(
+                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.VOCABULARY, vocabularyIds),
+                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.SPEAKING, speakingIds),
+                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.IPA_PRONUNCIATION,
+                        pronunciationIds),
+                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.READING, skillExerciseIds));
     }
 
     private RoadmapProgressResult summarize(
             RoadmapResponse roadmap,
             int roadmapVersion,
-            Map<String, RoadmapModuleProgress> progressByModuleKey) {
+            Map<String, RoadmapModuleProgress> progressByModuleKey,
+            CompletionIndex completionIndex) {
         List<RoadmapMilestone> milestones = milestones(roadmap);
         int totalModules = 0;
         int completedModules = 0;
@@ -245,6 +230,8 @@ public class RoadmapProgressService {
         Integer currentWeek = null;
         RoadmapModule firstInProgress = null;
         RoadmapModule firstAvailable = null;
+        RoadmapModule firstOfCurrentDay = null;
+        Integer currentDay = null;
 
         for (RoadmapMilestone milestone : milestones) {
             List<RoadmapModule> weekModules = modules(milestone);
@@ -270,7 +257,7 @@ public class RoadmapProgressService {
             }
 
             boolean weekAccessible = allPriorWeeksCompleted || weekCompleted;
-            RoadmapUnlockCondition unlockCondition = weekAccessible || weekCompleted
+            RoadmapUnlockCondition unlockCondition = weekAccessible
                     ? null
                     : previousWeekCondition(milestone.getWeekNumber());
 
@@ -287,6 +274,15 @@ public class RoadmapProgressService {
                 }
             }
 
+            List<RoadmapStageDay> stageDays = enrichDays(weekModules, progressByModuleKey, completionIndex);
+            Integer stageDay = weekAccessible && !weekCompleted ? firstOpenDay(stageDays) : null;
+            milestone.setDays(stageDays.isEmpty() ? null : stageDays);
+            milestone.setCurrentDay(stageDay);
+            if (stageDay != null && Objects.equals(currentWeek, milestone.getWeekNumber()) && currentDay == null) {
+                currentDay = stageDay;
+                firstOfCurrentDay = firstModuleOpenOn(weekModules, stageDay);
+            }
+
             if (weekCompleted) completedWeeks++;
             double weekPercent = percent(weekCompletedItems, weekTotalItems);
             milestone.setStatus(apiStatus(weekCompleted, weekAccessible, weekCompletedItems > 0));
@@ -298,9 +294,11 @@ public class RoadmapProgressService {
         }
 
         boolean roadmapCompleted = totalModules > 0 && completedModules == totalModules;
-        RoadmapModule currentModule = firstInProgress != null ? firstInProgress : firstAvailable;
+        RoadmapModule currentModule = firstOfCurrentDay != null ? firstOfCurrentDay
+                : firstInProgress != null ? firstInProgress : firstAvailable;
         if (roadmapCompleted) {
             currentWeek = null;
+            currentDay = null;
             currentModule = null;
         }
         double overallProgress = percent(completedItems, totalItems);
@@ -319,6 +317,7 @@ public class RoadmapProgressService {
                 .totalWeeks(milestones.size())
                 .completedWeeks(completedWeeks)
                 .currentWeek(currentWeek)
+                .currentDay(currentDay)
                 .totalModules(totalModules)
                 .completedModules(completedModules)
                 .percentCompleted(roundOneDecimal(overallProgress))
@@ -327,6 +326,53 @@ public class RoadmapProgressService {
                 .milestones(milestones)
                 .build();
         return new RoadmapProgressResult(roadmap, response);
+    }
+
+    /** Fills each module day's progress and sums the stage's days; a completed module counts all its days done. */
+    private List<RoadmapStageDay> enrichDays(
+            List<RoadmapModule> modules,
+            Map<String, RoadmapModuleProgress> progressByModuleKey,
+            CompletionIndex completionIndex) {
+        Map<Integer, int[]> totals = new TreeMap<>();
+        for (RoadmapModule module : modules) {
+            if (module.getDays() == null) continue;
+            boolean moduleCompleted = requireProgress(module, progressByModuleKey).getStatus()
+                    == RoadmapModuleStatus.COMPLETED;
+            for (RoadmapModuleDay day : module.getDays()) {
+                int total = day.getContentItemIds().size();
+                List<Long> remaining = moduleCompleted
+                        ? List.of()
+                        : completionIndex.remaining(module.getType(), day.getContentItemIds());
+                int done = total - remaining.size();
+                day.setDoneCount(done);
+                day.setCompleted(remaining.isEmpty());
+                day.setRemainingContentItemIds(remaining);
+                int[] sum = totals.computeIfAbsent(day.getDayNumber(), ignored -> new int[2]);
+                sum[0] += total;
+                sum[1] += done;
+            }
+        }
+        return totals.entrySet().stream()
+                .map(entry -> RoadmapStageDay.builder()
+                        .dayNumber(entry.getKey())
+                        .totalCount(entry.getValue()[0])
+                        .doneCount(entry.getValue()[1])
+                        .completed(entry.getValue()[1] >= entry.getValue()[0])
+                        .build())
+                .toList();
+    }
+
+    private Integer firstOpenDay(List<RoadmapStageDay> days) {
+        return days.stream().filter(day -> !day.isCompleted())
+                .map(RoadmapStageDay::getDayNumber).findFirst().orElse(null);
+    }
+
+    private RoadmapModule firstModuleOpenOn(List<RoadmapModule> modules, int dayNumber) {
+        return modules.stream()
+                .filter(module -> module.getDays() != null && module.getDays().stream()
+                        .anyMatch(day -> day.getDayNumber() == dayNumber && !Boolean.TRUE.equals(day.getCompleted())))
+                .findFirst()
+                .orElse(null);
     }
 
     private void enrich(
@@ -413,19 +459,6 @@ public class RoadmapProgressService {
         return Math.round(value * 10.0) / 10.0;
     }
 
-    private List<Short> toShortIds(List<Long> ids) {
-        return ids.stream().map(id -> {
-            if (id < 0 || id > Short.MAX_VALUE) {
-                throw new IllegalStateException("Roadmap content ID is outside SMALLINT range: " + id);
-            }
-            return id.shortValue();
-        }).toList();
-    }
-
-    private Set<Long> toLongSet(List<Short> ids) {
-        return ids.stream().map(Short::longValue).collect(Collectors.toUnmodifiableSet());
-    }
-
     private List<RoadmapMilestone> milestones(RoadmapResponse roadmap) {
         return roadmap.getMilestones() == null ? Collections.emptyList() : roadmap.getMilestones();
     }
@@ -441,7 +474,20 @@ public class RoadmapProgressService {
             Set<Long> skillExerciseIds) {
 
         int doneCount(String moduleType, List<Long> contentIds) {
-            Set<Long> completedIds = switch (moduleType) {
+            Set<Long> completedIds = completed(moduleType);
+            return Math.toIntExact(contentIds.stream()
+                    .filter(completedIds::contains)
+                    .distinct()
+                    .count());
+        }
+
+        List<Long> remaining(String moduleType, List<Long> contentIds) {
+            Set<Long> completedIds = completed(moduleType);
+            return contentIds.stream().filter(id -> !completedIds.contains(id)).toList();
+        }
+
+        private Set<Long> completed(String moduleType) {
+            return switch (moduleType) {
                 case RoadmapContentSnapshotService.VOCABULARY -> vocabularyIds;
                 case RoadmapContentSnapshotService.SPEAKING -> speakingIds;
                 case RoadmapContentSnapshotService.IPA_PRONUNCIATION -> pronunciationIds;
@@ -451,10 +497,6 @@ public class RoadmapProgressService {
                 default -> throw new IllegalStateException(
                         "Unsupported roadmap module type: " + moduleType);
             };
-            return Math.toIntExact(contentIds.stream()
-                    .filter(completedIds::contains)
-                    .distinct()
-                    .count());
         }
     }
 

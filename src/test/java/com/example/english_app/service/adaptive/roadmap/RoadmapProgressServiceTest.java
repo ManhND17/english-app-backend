@@ -1,9 +1,12 @@
 package com.example.english_app.service.adaptive.roadmap;
 
+import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
+import com.example.english_app.dto.response.roadmap.RoadmapModuleDay;
 import com.example.english_app.dto.response.roadmap.RoadmapProgressResponse;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
+import com.example.english_app.dto.response.roadmap.RoadmapStageDay;
 import com.example.english_app.entity.adaptive.RoadmapModuleProgress;
 import com.example.english_app.entity.enums.RoadmapItemStatus;
 import com.example.english_app.entity.enums.RoadmapModuleStatus;
@@ -26,7 +29,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,6 +47,7 @@ class RoadmapProgressServiceTest {
     @Mock private SpeakingSessionRepository speakingSessionRepository;
     @Mock private PronunciationPracticeLogRepository pronunciationPracticeLogRepository;
     @Mock private com.example.english_app.repository.practice.SkillExerciseAttemptRepository skillExerciseAttemptRepository;
+    private final AdaptiveRoadmapProperties properties = new AdaptiveRoadmapProperties();
 
     private RoadmapProgressService service;
 
@@ -52,10 +58,8 @@ class RoadmapProgressServiceTest {
                 contentResolver,
                 progressRepository,
                 progressBatchWriter,
-                vocabularyProgressRepository,
-                speakingSessionRepository,
-                pronunciationPracticeLogRepository,
-                skillExerciseAttemptRepository);
+                new RoadmapContentCompletion(vocabularyProgressRepository, speakingSessionRepository,
+                        pronunciationPracticeLogRepository, skillExerciseAttemptRepository, properties));
     }
 
     @Test
@@ -68,10 +72,10 @@ class RoadmapProgressServiceTest {
                 RoadmapMilestone.builder().weekNumber(2).modules(List.of(speaking)).build()));
         StudentOnboarding onboarding = onboarding(roadmap, 3);
         when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
-        when(vocabularyProgressRepository.findPracticedVocabularyIds(10L, List.of(1L, 2L)))
+        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L), (short) 1))
                 .thenReturn(List.of(1L, 2L));
-        when(pronunciationPracticeLogRepository.findPracticedPhonemeIds(
-                10L, List.of((short) 3, (short) 4))).thenReturn(List.of((short) 3));
+        when(pronunciationPracticeLogRepository.findPassedPhonemeIds(
+                10L, List.of((short) 3, (short) 4), (short) 60)).thenReturn(List.of((short) 3));
         when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(5)))
                 .thenReturn(List.of(5));
         when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
@@ -108,10 +112,10 @@ class RoadmapProgressServiceTest {
                 RoadmapMilestone.builder().weekNumber(2).modules(List.of(speaking)).build()));
         StudentOnboarding onboarding = onboarding(roadmap, 3);
         when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
-        when(vocabularyProgressRepository.findPracticedVocabularyIds(10L, List.of(1L, 2L)))
+        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L), (short) 1))
                 .thenReturn(List.of(1L, 2L));
-        when(pronunciationPracticeLogRepository.findPracticedPhonemeIds(
-                10L, List.of((short) 3, (short) 4))).thenReturn(List.of((short) 3));
+        when(pronunciationPracticeLogRepository.findPassedPhonemeIds(
+                10L, List.of((short) 3, (short) 4), (short) 60)).thenReturn(List.of((short) 3));
         when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(5)))
                 .thenReturn(List.of(5));
         when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(
@@ -139,9 +143,9 @@ class RoadmapProgressServiceTest {
                 RoadmapMilestone.builder().weekNumber(2).modules(List.of(speaking)).build()));
         StudentOnboarding onboarding = onboarding(roadmap, 4);
         when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
-        when(vocabularyProgressRepository.findPracticedVocabularyIds(10L, List.of(1L)))
+        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L), (short) 1))
                 .thenReturn(List.of());
-        when(pronunciationPracticeLogRepository.findPracticedPhonemeIds(10L, List.of((short) 2)))
+        when(pronunciationPracticeLogRepository.findPassedPhonemeIds(10L, List.of((short) 2), (short) 60))
                 .thenReturn(List.of());
         when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(3)))
                 .thenReturn(List.of());
@@ -199,7 +203,7 @@ class RoadmapProgressServiceTest {
                 RoadmapMilestone.builder().weekNumber(2).modules(List.of(speaking)).build()));
         StudentOnboarding onboarding = onboarding(roadmap, 5);
         when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
-        when(vocabularyProgressRepository.findPracticedVocabularyIds(10L, List.of(1L)))
+        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L), (short) 1))
                 .thenReturn(List.of(1L));
         when(speakingSessionRepository.findCompletedScenarioIds(10L, List.of(2)))
                 .thenReturn(List.of(2));
@@ -246,6 +250,84 @@ class RoadmapProgressServiceTest {
         assertThat(listening.getProgressPercent()).isEqualTo(100.0);
         assertThat(grammar.getStatus()).isEqualTo(RoadmapItemStatus.COMPLETED);
         assertThat(grammar.getProgressPercent()).isEqualTo(100.0);
+    }
+
+    @Test
+    void currentDayIsTheFirstDayOfTheStageWithLessonsLeft() {
+        RoadmapModule vocabulary = module("VOCABULARY", "VOCABULARY:1", List.of(1L, 2L, 3L, 4L));
+        vocabulary.setDays(List.of(day(1, 1L, 2L), day(2, 3L, 4L)));
+        RoadmapModule ipa = module("IPA_PRONUNCIATION", "IPA:BASIC", List.of(10L, 11L));
+        ipa.setDays(List.of(day(1, 10L), day(2, 11L)));
+        RoadmapResponse roadmap = roadmap(List.of(
+                RoadmapMilestone.builder().weekNumber(1).modules(List.of(vocabulary, ipa)).build()));
+        StudentOnboarding onboarding = onboarding(roadmap, 3);
+        when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
+        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
+                .thenReturn(List.of(1L, 2L, 3L));
+        when(pronunciationPracticeLogRepository.findPassedPhonemeIds(10L, List.of((short) 10, (short) 11), (short) 60))
+                .thenReturn(List.of((short) 10));
+        when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(10L, 3))
+                .thenReturn(List.of());
+
+        RoadmapProgressResponse result = service.compute(onboarding).progress();
+
+        assertThat(result.getCurrentWeek()).isEqualTo(1);
+        assertThat(result.getCurrentDay()).isEqualTo(2);
+        assertThat(result.getCurrentModuleKey()).isEqualTo("VOCABULARY:1");
+        RoadmapMilestone stage = result.getMilestones().getFirst();
+        assertThat(stage.getCurrentDay()).isEqualTo(2);
+        assertThat(stage.getDays()).extracting(RoadmapStageDay::getDayNumber, RoadmapStageDay::getDoneCount,
+                        RoadmapStageDay::getTotalCount, RoadmapStageDay::isCompleted)
+                .containsExactly(tuple(1, 3, 3, true), tuple(2, 1, 3, false));
+        assertThat(vocabulary.getDays().get(1).getDoneCount()).isEqualTo(1);
+        assertThat(vocabulary.getDays().get(1).getCompleted()).isFalse();
+        assertThat(vocabulary.getDays().get(1).getRemainingContentItemIds()).containsExactly(4L);
+    }
+
+    @Test
+    void aFinishedStageOpensTheNextStage() {
+        StudentOnboarding onboarding = twoStages();
+        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
+                .thenReturn(List.of(1L, 2L, 3L, 4L));
+
+        RoadmapProgressResponse result = service.compute(onboarding).progress();
+
+        assertThat(result.getMilestones().get(0).getCompleted()).isTrue();
+        assertThat(result.getMilestones().get(1).getAccessible()).isTrue();
+        assertThat(result.getMilestones().get(1).getUnlockCondition()).isNull();
+        assertThat(result.getCurrentWeek()).isEqualTo(2);
+    }
+
+    @Test
+    void aStageStillBeingLearnedKeepsTheNextStageLocked() {
+        StudentOnboarding onboarding = twoStages();
+        when(vocabularyProgressRepository.findLearnedVocabularyIds(10L, List.of(1L, 2L, 3L, 4L), (short) 1))
+                .thenReturn(List.of(1L));
+
+        RoadmapProgressResponse result = service.compute(onboarding).progress();
+
+        assertThat(result.getMilestones().get(1).getAccessible()).isFalse();
+        assertThat(result.getMilestones().get(1).getUnlockCondition().getReasonCode())
+                .isEqualTo(RoadmapUnlockReason.PREVIOUS_WEEK_REQUIRED);
+        assertThat(result.getMilestones().get(1).getUnlockCondition().getPrerequisiteWeek()).isEqualTo(1);
+        assertThat(result.getCurrentWeek()).isEqualTo(1);
+    }
+
+    private StudentOnboarding twoStages() {
+        RoadmapModule vocabulary = module("VOCABULARY", "VOCABULARY:1", List.of(1L, 2L, 3L, 4L));
+        RoadmapModule speaking = module("SPEAKING", "SPEAKING:2", List.of(5L, 6L));
+        RoadmapResponse roadmap = roadmap(List.of(
+                RoadmapMilestone.builder().weekNumber(1).modules(List.of(vocabulary)).build(),
+                RoadmapMilestone.builder().weekNumber(2).modules(List.of(speaking)).build()));
+        StudentOnboarding onboarding = onboarding(roadmap, 3);
+        when(contentResolver.resolve(onboarding)).thenReturn(roadmap);
+        lenient().when(progressRepository.findByStudentIdAndRoadmapVersionOrderByWeekNumberAscModuleIndexAsc(10L, 3))
+                .thenReturn(List.of());
+        return onboarding;
+    }
+
+    private static RoadmapModuleDay day(int dayNumber, Long... ids) {
+        return RoadmapModuleDay.builder().dayNumber(dayNumber).contentItemIds(List.of(ids)).build();
     }
 
     private RoadmapResponse roadmap(List<RoadmapMilestone> milestones) {

@@ -110,6 +110,10 @@ public final class TeacherDashboardResponses {
             long reviewsDueSoon, List<AgendaItem> liveToday, List<AgendaItem> upcoming) {
     }
 
+    /** Live sessions of published weeks (cancelled ones included) and deadlines from {@code from} to {@code to}, by time. */
+    public record WeekSchedule(LocalDate from, LocalDate to, List<AgendaItem> items) {
+    }
+
     /**
      * How one course is going. Rates are whole percents, null when there is nothing to measure: on time = submissions
      * by the deadline over what was due in 30 days; week plan = submitted activities of the current week that have

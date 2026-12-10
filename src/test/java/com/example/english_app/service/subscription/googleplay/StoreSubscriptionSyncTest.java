@@ -4,6 +4,7 @@ import com.example.english_app.entity.enums.BillingStore;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.StoreOrderKind;
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.StoreOrder;
@@ -246,6 +247,69 @@ class StoreSubscriptionSyncTest {
 
         assertThat(savedStoreSubscription().getUserSubscription().getStatus())
                 .isEqualTo(SubscriptionStatus.CANCELLED);
+    }
+
+    @Test
+    void googlePromoCodeInitialOrderRecordsZeroAmount() {
+        Instant expiry = Instant.now().plus(30, ChronoUnit.DAYS);
+        GooglePlaySubscription promoPurchase = new GooglePlaySubscription(
+                "SUBSCRIPTION_STATE_ACTIVE",
+                "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                null,
+                "GPA.PROMO-1",
+                false,
+                null,
+                Instant.now(),
+                List.of(new GooglePlaySubscription.LineItem("pro_max", expiry, true, true)),
+                new ObjectMapper().createObjectNode());
+
+        sync.applyGoogle(1L, TOKEN, promoPurchase, false);
+
+        StoreOrder order = savedOrder();
+        assertThat(order.getAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(order.getOfferType()).isEqualTo(StoreOrderOfferType.PROMO_CODE);
+    }
+
+    @Test
+    void googleFreeTrialInitialOrderRecordsZeroAmountAndFreeTrialOfferType() {
+        Instant expiry = Instant.now().plus(7, ChronoUnit.DAYS);
+        GooglePlaySubscription trialPurchase = new GooglePlaySubscription(
+                "SUBSCRIPTION_STATE_ACTIVE",
+                "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                null,
+                "GPA.TRIAL-1",
+                false,
+                null,
+                Instant.now(),
+                List.of(new GooglePlaySubscription.LineItem("pro_max", expiry, true, false, true)),
+                new ObjectMapper().createObjectNode());
+
+        sync.applyGoogle(1L, TOKEN, trialPurchase, false);
+
+        StoreOrder order = savedOrder();
+        assertThat(order.getAmount()).isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(order.getOfferType()).isEqualTo(StoreOrderOfferType.FREE_TRIAL);
+    }
+
+    @Test
+    void googleRenewalAfterPromoCodeRecordsRegularPlanPrice() {
+        Instant expiry = Instant.now().plus(30, ChronoUnit.DAYS);
+        GooglePlaySubscription renewal = new GooglePlaySubscription(
+                "SUBSCRIPTION_STATE_ACTIVE",
+                "ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED",
+                null,
+                "GPA.PROMO-1..0",
+                false,
+                null,
+                Instant.now(),
+                List.of(new GooglePlaySubscription.LineItem("pro_max", expiry, true, true, true)),
+                new ObjectMapper().createObjectNode());
+
+        sync.applyGoogle(1L, TOKEN, renewal, false);
+
+        StoreOrder order = savedOrder();
+        assertThat(order.getAmount()).isEqualByComparingTo(proMax.getPrice());
+        assertThat(order.getOfferType()).isEqualTo(StoreOrderOfferType.REGULAR);
     }
 
     private StoreSubscription savedStoreSubscription() {

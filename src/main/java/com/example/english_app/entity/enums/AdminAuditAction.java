@@ -35,6 +35,11 @@ public enum AdminAuditAction {
     VOCABULARY_CREATED(AdminAuditTarget.VOCABULARY),
     VOCABULARY_UPDATED(AdminAuditTarget.VOCABULARY),
     VOCABULARY_DELETED(AdminAuditTarget.VOCABULARY),
+    VOCABULARY_APPROVED(AdminAuditTarget.VOCABULARY),
+    VOCABULARY_REJECTED(AdminAuditTarget.VOCABULARY),
+    VOCABULARY_BULK_REVIEWED(AdminAuditTarget.VOCABULARY),
+    VOCABULARY_IMPORT_STARTED(AdminAuditTarget.VOCABULARY_IMPORT),
+    VOCABULARY_IMPORT_RETRIED(AdminAuditTarget.VOCABULARY_IMPORT),
     TOPIC_CREATED(AdminAuditTarget.TOPIC),
     TOPIC_UPDATED(AdminAuditTarget.TOPIC),
     TOPIC_DELETED(AdminAuditTarget.TOPIC),
@@ -72,7 +77,11 @@ public enum AdminAuditAction {
     SPEAKING_SCENARIO_REJECTED(AdminAuditTarget.SPEAKING_SCENARIO),
 
     // Announcements
-    ANNOUNCEMENT_SENT(AdminAuditTarget.ANNOUNCEMENT);
+    ANNOUNCEMENT_SENT(AdminAuditTarget.ANNOUNCEMENT),
+
+    // Leaderboard
+    LEADERBOARD_EXCLUDED(AdminAuditTarget.LEADERBOARD),
+    LEADERBOARD_INCLUDED(AdminAuditTarget.LEADERBOARD);
 
     private final AdminAuditTarget target;
 

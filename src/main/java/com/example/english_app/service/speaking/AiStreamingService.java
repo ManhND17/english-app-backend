@@ -56,7 +56,6 @@ public class AiStreamingService {
                 Map<Long, String> sent = new HashMap<>();
                 Set<Long> textFinalSent = new HashSet<>();
                 Map<Long, String> audioSent = new HashMap<>();
-                Map<Long, Integer> segmentsSent = new HashMap<>();
                 boolean doneSent = false;
                 String sessionSignature = null;
                 long nextHeartbeat = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
@@ -83,20 +82,11 @@ public class AiStreamingService {
                                 && textFinalSent.add(turn.getId())) {
                             emitter.send(SseEmitter.event().name("text-final").data(turn));
                         }
-                        // Sentences read so far, each once and in order, so the app can start playing the reply early.
-                        int segments = snapshot.audioSegments().getOrDefault(turn.getId(), 0);
-                        for (int index = segmentsSent.getOrDefault(turn.getId(), 0); index < segments; index++) {
-                            emitter.send(SseEmitter.event().name("audio-segment").data(Map.of(
-                                    "turnId", turn.getId(), "segmentIndex", index,
-                                    "audioUrl", segmentUrl(id, turn.getId(), index))));
-                            segmentsSent.put(turn.getId(), index + 1);
-                        }
                         if ("COMPLETED".equals(turn.getStatus()) && turn.getAudioUrl() != null
                                 && turn.getSpeaker() == SpeakerRole.AI
                                 && !turn.getAudioUrl().equals(audioSent.put(turn.getId(), turn.getAudioUrl()))) {
-                            // segmentCount: how many audio-segment events make up this reply (0 = read in one go).
                             emitter.send(SseEmitter.event().name("audio").data(
-                                    Map.of("turnId", turn.getId(), "audioUrl", turn.getAudioUrl(), "segmentCount", segments)));
+                                    Map.of("turnId", turn.getId(), "audioUrl", turn.getAudioUrl())));
                         }
                     }
 
@@ -151,10 +141,6 @@ public class AiStreamingService {
         });
 
         return emitter;
-    }
-
-    private static String segmentUrl(Long sessionId, Long turnId, int index) {
-        return "/api/v1/speaking-session/" + sessionId + "/turns/" + turnId + "/audio/segments/" + index;
     }
 
     @PreDestroy

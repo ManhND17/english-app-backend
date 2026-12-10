@@ -16,14 +16,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Consumer;
 
 @Component
 @RequiredArgsConstructor
@@ -44,10 +40,6 @@ public class SpeakingWorker {
 
     @Value("${speaking.worker.pool-size:4}")
     private int poolSize;
-
-    /** Read the reply aloud sentence by sentence while it is written (needs an app that plays audio-segment). */
-    @Value("${speaking.segmented-audio:false}")
-    private boolean segmentedAudio;
 
     /**
      * Upload the partner's voice to Cloudinary, so audioUrl is a public link (what current app builds play). Off, the
@@ -138,11 +130,6 @@ public class SpeakingWorker {
                 // Persisted text is reusable if a previous attempt only failed in TTS.
                 String text = turn.getTranscriptText();
 
-                if (segmentedAudio && !turn.isResponseTextReady()) {
-                    replySentenceBySentence(job, scenario, turn);
-                    return;
-                }
-
                 if (!turn.isResponseTextReady()) {
                     List<SpeakingTurn> history = previousTurns(job, turn);
 
@@ -157,10 +144,6 @@ public class SpeakingWorker {
                 byte[] audio = speak(text);
                 if (audio == null || audio.length == 0) {
                     throw new IllegalStateException("Empty TTS audio");
-                }
-                if (segmentedAudio) {
-                    // A failed sentence-by-sentence attempt may have left sentences behind; this reply is read in one go.
-                    store.clearSegments(job);
                 }
                 store.responseDone(job, text, audio, uploadIfEnabled(job, turn.getId(), audio));
             }
@@ -257,65 +240,6 @@ public class SpeakingWorker {
         return SpeakingStore.spoken(store.historyWithoutAudio(job.sessionId())).stream()
                 .filter(t -> t.getTurnIndex() < turn.getTurnIndex())
                 .toList();
-    }
-
-    /**
-     * speaking.segmented-audio: every sentence of the reply is read aloud as soon as the model has written it, while
-     * the model writes the next one, and stored as a segment the app can play right away (SSE {@code audio-segment}).
-     * Sentences are read one after another on a single thread, so they stay in order. When all are read, they are
-     * joined into the turn's usual single MP3. A failed sentence fails the job;
-     * the retry finds the text ready and reads the whole reply in one go (the ordinary path).
-     */
-    private void replySentenceBySentence(SpeakingStore.Job job, JsonNode scenario, SpeakingTurn turn) throws Exception {
-        List<SpeakingTurn> history = previousTurns(job, turn);
-        store.clearSegments(job);
-
-        ReplySentences sentences = new ReplySentences();
-        List<Future<?>> reading = new CopyOnWriteArrayList<>();
-        int[] nextIndex = {0};
-        ExecutorService reader = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory());
-        Consumer<String> readAloud = sentence -> {
-            String speakable = SpeakingAiClient.spokenText(sentence);
-            if (speakable.isBlank()) return;
-            reading.add(reader.submit(() -> {
-                byte[] audio = speak(speakable);
-                if (audio == null || audio.length == 0) {
-                    throw new IllegalStateException("Empty TTS audio");
-                }
-                if (!store.segmentReady(job, nextIndex[0]++, audio)) {
-                    throw new IllegalStateException("Lease lost");
-                }
-                return null;
-            }));
-        };
-
-        String text;
-        try {
-            text = ai.reply(scenario, history, partial -> {
-                if (!store.progress(job, partial)) {
-                    throw new IllegalStateException("Lease lost");
-                }
-                sentences.completed(partial).forEach(readAloud);
-            });
-            if (!store.textReady(job, text)) return;
-            readAloud.accept(sentences.rest(text));
-            for (Future<?> sentence : reading) {
-                try {
-                    sentence.get();
-                } catch (ExecutionException failure) {
-                    // Keep the provider's error code (e.g. SPEAKING_TTS_UNAVAILABLE) for the job's failure handling.
-                    throw failure.getCause() instanceof Exception cause ? cause : failure;
-                }
-            }
-        } finally {
-            reader.shutdownNow();
-        }
-
-        byte[] audio = store.joinedSegments(turn.getId());
-        if (audio.length == 0) {
-            throw new IllegalStateException("Empty TTS audio");
-        }
-        store.responseDone(job, text, audio, uploadIfEnabled(job, turn.getId(), audio));
     }
 
     /** Cloudinary link of the reply when speaking.ai-audio-upload is on; null serves the DB copy instead. */

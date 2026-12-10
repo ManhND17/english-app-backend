@@ -2,8 +2,10 @@ package com.example.english_app.service.subscription.googleplay;
 
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.entity.enums.BillingStore;
+import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.StoreEnvironment;
 import com.example.english_app.entity.enums.StoreOrderKind;
+import com.example.english_app.entity.enums.StoreOrderOfferType;
 import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
 import com.example.english_app.entity.subscription.StoreNotification;
@@ -20,11 +22,14 @@ import com.example.english_app.repository.subscription.StoreSubscriptionReposito
 import com.example.english_app.repository.subscription.SubscriptionPlanRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import com.example.english_app.repository.user.UserRepository;
+import com.example.english_app.service.subscription.appstore.AppStoreSubscriptionUpdate;
+import com.example.english_app.service.subscription.appstore.AppStoreTransaction;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -121,21 +126,85 @@ public class StoreSubscriptionSync {
         if (state == StoreSubscriptionState.REVOKED) {
             markLatestOrderRefunded(saved);
         } else if (state != StoreSubscriptionState.PENDING) {
-            recordOrder(saved, previousOrderId, replacedPlan);
+            StoreOrderOfferType offerType = googleOfferType(purchase, previousOrderId);
+            BigDecimal amount = offerType == StoreOrderOfferType.REGULAR ? plan.getPrice() : BigDecimal.ZERO;
+            recordOrder(saved, previousOrderId, replacedPlan, amount, offerType);
         }
-        UserSubscription entitlement = saved.getUserSubscription();
-        if (entitlement != null) {
-            if (entitlement.getStatus() == SubscriptionStatus.ACTIVE
-                    && (!wasTokenActive || previousTokenPlan != saved.getPlan().getName())) {
-                enrollmentLifecycleService.notifyAdminsPlanActivated(
-                        user,
-                        saved.getPlan().getName(),
-                        "google:" + entitlement.getId() + ":" + entitlement.getStartDate());
-            } else if (entitlement.getStatus() != SubscriptionStatus.ACTIVE) {
-                enrollmentLifecycleService.cancelIneligiblePendingForStudent(userId);
-            }
-        }
+        afterEntitlementChange(saved, wasTokenActive, previousTokenPlan, "google:");
         log.info("Google Play subscription synced: userId={}, product={}, state={}, expiresAt={}",
+                userId, saved.getProductId(), saved.getState(), saved.getExpiresAt());
+        return StoreSubscriptionSnapshot.of(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Long> findAppleOwner(String originalTransactionId) {
+        return storeSubscriptionRepository
+                .findByStoreAndStoreReference(BillingStore.APPLE, originalTransactionId)
+                .map(subscription -> subscription.getUser().getId());
+    }
+
+    /**
+     * Binds the original transaction to the user on first sight, then mirrors what the App Store reports. Apple keeps
+     * one originalTransactionId for the whole subscription, so upgrades and downgrades update the same row.
+     */
+    @Transactional
+    public StoreSubscriptionSnapshot applyApple(Long userId, AppStoreSubscriptionUpdate update) {
+        AppStoreTransaction transaction = update.transaction();
+        SubscriptionPlan plan = planRepository.findByAppleProductId(transaction.productId())
+                .orElseThrow(() -> new AppException(ErrorCode.PLAN_NOT_FOUND));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        StoreSubscription subscription = storeSubscriptionRepository
+                .findByStoreAndStoreReferenceForUpdate(BillingStore.APPLE, transaction.originalTransactionId())
+                .orElse(null);
+        if (subscription != null && !subscription.getUser().getId().equals(userId)) {
+            throw new AppException(ErrorCode.IAP_PURCHASE_OWNED_BY_ANOTHER_ACCOUNT);
+        }
+        if (subscription == null) {
+            subscription = StoreSubscription.builder()
+                    .user(user)
+                    .store(BillingStore.APPLE)
+                    .storeReference(transaction.originalTransactionId())
+                    .build();
+        } else if (isOlderThanStored(subscription, update)) {
+            return StoreSubscriptionSnapshot.of(subscription);
+        }
+
+        boolean wasTokenActive = subscription.getUserSubscription() != null
+                && subscription.getUserSubscription().getStatus() == SubscriptionStatus.ACTIVE;
+        SubscriptionPlan previousPlan = subscription.getPlan();
+        String previousOrderId = subscription.getLatestOrderId();
+
+        boolean autoRenewing = update.autoRenewing() != null
+                ? update.autoRenewing()
+                : !Boolean.FALSE.equals(subscription.getAutoRenewing());
+        StoreSubscriptionState state = update.state() == StoreSubscriptionState.ACTIVE && !autoRenewing
+                ? StoreSubscriptionState.CANCELED
+                : update.state();
+        subscription.setPlan(plan);
+        subscription.setProductId(transaction.productId());
+        subscription.setLatestOrderId(transaction.transactionId());
+        subscription.setState(state);
+        subscription.setAutoRenewing(autoRenewing);
+        subscription.setExpiresAt(update.expiresAt());
+        subscription.setEnvironment(update.environment());
+        subscription.setAcknowledged(true);
+        subscription.setRawPayload(transaction.raw());
+        syncEntitlement(subscription, toLocal(transaction.purchaseDate()));
+
+        StoreSubscription saved = storeSubscriptionRepository.save(subscription);
+        BigDecimal appleAmount = transaction.paidAmountInVnd(plan.getPrice());
+        StoreOrderOfferType appleOfferType = transaction.offerType(plan.getPrice());
+        if (state == StoreSubscriptionState.REVOKED) {
+            markLatestOrderRefunded(saved);
+        } else if (previousPlan != null && !previousPlan.getId().equals(plan.getId())) {
+            recordOrder(saved, null, previousPlan, appleAmount, appleOfferType);
+        } else {
+            recordOrder(saved, previousOrderId, null, appleAmount, appleOfferType);
+        }
+        afterEntitlementChange(saved, wasTokenActive, previousPlan != null ? previousPlan.getName() : null, "apple:");
+        log.info("App Store subscription synced: userId={}, product={}, state={}, expiresAt={}",
                 userId, saved.getProductId(), saved.getState(), saved.getExpiresAt());
         return StoreSubscriptionSnapshot.of(saved);
     }
@@ -174,6 +243,32 @@ public class StoreSubscriptionSync {
         }
     }
 
+    /** A restore can send an old transaction; it must not undo a renewal already stored. */
+    private static boolean isOlderThanStored(StoreSubscription subscription, AppStoreSubscriptionUpdate update) {
+        return !update.authoritative()
+                && update.state() != StoreSubscriptionState.REVOKED
+                && subscription.getExpiresAt() != null
+                && update.expiresAt() != null
+                && update.expiresAt().isBefore(subscription.getExpiresAt());
+    }
+
+    private void afterEntitlementChange(StoreSubscription saved, boolean wasTokenActive, PlanName previousTokenPlan,
+                                        String eventKeyPrefix) {
+        UserSubscription entitlement = saved.getUserSubscription();
+        if (entitlement == null) {
+            return;
+        }
+        if (entitlement.getStatus() == SubscriptionStatus.ACTIVE
+                && (!wasTokenActive || previousTokenPlan != saved.getPlan().getName())) {
+            enrollmentLifecycleService.notifyAdminsPlanActivated(
+                    saved.getUser(),
+                    saved.getPlan().getName(),
+                    eventKeyPrefix + entitlement.getId() + ":" + entitlement.getStartDate());
+        } else if (entitlement.getStatus() != SubscriptionStatus.ACTIVE) {
+            enrollmentLifecycleService.cancelIneligiblePendingForStudent(saved.getUser().getId());
+        }
+    }
+
     /** Marks the token this purchase replaces as REPLACED and returns its plan, or null when there is none. */
     private SubscriptionPlan replaceLinkedToken(Long userId, String linkedPurchaseToken) {
         if (linkedPurchaseToken == null) {
@@ -198,7 +293,8 @@ public class StoreSubscriptionSync {
     }
 
     /** One row per paid order id; the same purchase is synced many times (verify, notifications, reconcile). */
-    private void recordOrder(StoreSubscription subscription, String previousOrderId, SubscriptionPlan replacedPlan) {
+    private void recordOrder(StoreSubscription subscription, String previousOrderId, SubscriptionPlan replacedPlan,
+                             BigDecimal amount, StoreOrderOfferType offerType) {
         String orderId = subscription.getLatestOrderId();
         if (orderId == null || storeOrderRepository.existsByOrderId(orderId)) {
             return;
@@ -209,10 +305,27 @@ public class StoreSubscriptionSync {
                 .plan(subscription.getPlan())
                 .orderId(orderId)
                 .kind(orderKind(subscription.getPlan(), previousOrderId, replacedPlan))
-                .amount(subscription.getPlan().getPrice())
+                .offerType(offerType != null ? offerType : StoreOrderOfferType.REGULAR)
+                .amount(amount != null ? amount : subscription.getPlan().getPrice())
                 .environment(subscription.getEnvironment())
                 .purchasedAt(LocalDateTime.now())
                 .build());
+    }
+
+    /**
+     * Google Play promo codes (signupPromotion) and free trials (offerPhase.freeTrial) grant the initial cycle at
+     * 0 VND; subsequent renewals carry ".." in the order id (e.g. GPA.1234..0) and charge the regular plan price.
+     */
+    static StoreOrderOfferType googleOfferType(GooglePlaySubscription purchase, String previousOrderId) {
+        String orderId = purchase.latestOrderId();
+        boolean isRenewal = previousOrderId != null || (orderId != null && orderId.contains(".."));
+        if (!isRenewal && purchase.hasSignupPromotion()) {
+            return StoreOrderOfferType.PROMO_CODE;
+        }
+        if (!isRenewal && purchase.hasFreeTrial()) {
+            return StoreOrderOfferType.FREE_TRIAL;
+        }
+        return StoreOrderOfferType.REGULAR;
     }
 
     static StoreOrderKind orderKind(SubscriptionPlan plan, String previousOrderId, SubscriptionPlan replacedPlan) {

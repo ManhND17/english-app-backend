@@ -75,6 +75,7 @@ public class CourseWeekService {
     private final TeachingMaterialRepository teachingMaterialRepository;
     private final AssignmentExtensionRepository assignmentExtensionRepository;
     private final CourseLiveAttendanceRepository courseLiveAttendanceRepository;
+    private final LiveSessionConflictGuard liveSessionConflictGuard;
 
     @Transactional(readOnly = true)
     public List<CourseWeekResponse> getWeeks(Long courseId, Long actorId) {
@@ -239,11 +240,34 @@ public class CourseWeekService {
 
         CourseWeek week = findWeekOrThrow(weekId, courseId);
         courseAccessService.requirePlanOwner(actorId, course, ownerOf(week));
+        boolean dateChanged = !Objects.equals(week.getStartDate(), request.getStartDate());
         week.setStartDate(request.getStartDate());
         week.setTitle(request.getTitle());
         week.setGoal(request.getGoal());
+        CourseWeek saved = courseWeekRepository.save(week);
 
-        return mapToResponse(courseWeekRepository.save(week));
+        if (dateChanged) {
+            liveSessionConflictGuard.lockSchedule(course);
+            List<CourseWeekActivity> liveSessions = courseWeekActivityRepository
+                    .findByWeekIdOrderByDayOfWeekAscSortOrderAsc(week.getId()).stream()
+                    .filter(this::isLiveSessionWithTime)
+                    .toList();
+            liveSessions.forEach(activity -> rescheduleLiveSession(activity, request.getStartDate()));
+            courseWeekActivityRepository.saveAllAndFlush(liveSessions);
+            liveSessionConflictGuard.requireNoConflicts(course, liveSessions);
+        }
+        return mapToResponse(saved);
+    }
+
+    private boolean isLiveSessionWithTime(CourseWeekActivity activity) {
+        return activity.getActivityType() == CourseActivityType.LIVE_SESSION && activity.getLiveStartsAt() != null;
+    }
+
+    private void rescheduleLiveSession(CourseWeekActivity activity, LocalDate weekStart) {
+        LocalDateTime startsAt = weekStart.plusDays(activity.getDayOfWeek() - 1L).atTime(activity.getLiveStartsAt());
+        int duration = activity.getLiveDurationMinutes() != null ? activity.getLiveDurationMinutes() : 60;
+        activity.setExactStartsAt(startsAt);
+        activity.setExactEndsAt(startsAt.plusMinutes(duration));
     }
 
     /**
@@ -302,6 +326,8 @@ public class CourseWeekService {
             oldNumbers.put(week.getId(), week.getWeekNumber());
         }
 
+        liveSessionConflictGuard.lockSchedule(course);
+        List<CourseWeekActivity> movedLiveSessions = new ArrayList<>();
         List<CourseWeek> movedWeeks = movedIndices.stream().map(reordered::get).toList();
         for (int k = 0; k < movedWeeks.size(); k++) {
             movedWeeks.get(k).setWeekNumber((short) -(k + 1));
@@ -326,17 +352,15 @@ public class CourseWeekService {
                     assignment.setDeadlineAt(newStartDate.plusDays(6).atTime(23, 59, 59));
                     assignmentRepository.save(assignment);
                 }
-                if (activity.getActivityType() == CourseActivityType.LIVE_SESSION && activity.getLiveStartsAt() != null) {
-                    LocalDate sessionDate = newStartDate.plusDays(activity.getDayOfWeek() - 1);
-                    LocalDateTime startsAt = sessionDate.atTime(activity.getLiveStartsAt());
-                    activity.setExactStartsAt(startsAt);
-                    int duration = activity.getLiveDurationMinutes() != null ? activity.getLiveDurationMinutes() : 60;
-                    activity.setExactEndsAt(startsAt.plusMinutes(duration));
+                if (isLiveSessionWithTime(activity)) {
+                    rescheduleLiveSession(activity, newStartDate);
                     courseWeekActivityRepository.save(activity);
+                    movedLiveSessions.add(activity);
                 }
             }
         }
         courseWeekRepository.saveAllAndFlush(movedWeeks);
+        liveSessionConflictGuard.requireNoConflicts(course, movedLiveSessions);
 
         return reordered.stream().map(this::mapToResponse).collect(Collectors.toList());
     }
@@ -613,7 +637,9 @@ public class CourseWeekService {
             copiedActivities.add(ca);
         }
 
-        List<CourseWeekActivity> savedCopies = courseWeekActivityRepository.saveAll(copiedActivities);
+        liveSessionConflictGuard.lockSchedule(targetCourse);
+        List<CourseWeekActivity> savedCopies = courseWeekActivityRepository.saveAllAndFlush(copiedActivities);
+        liveSessionConflictGuard.requireNoConflicts(targetCourse, savedCopies);
 
         boolean maskLive = shouldMaskLiveMeetingUrl(targetCourse, actorId);
         return CourseWeekDetailResponse.builder()

@@ -1,5 +1,6 @@
 package com.example.english_app.service.course;
 
+import com.example.english_app.dto.response.course.TeacherDashboardResponses.WeekSchedule;
 import com.example.english_app.dto.request.course.ApplyLiveScheduleRequest;
 import com.example.english_app.dto.request.course.UpdateLiveAttendanceRequest;
 import com.example.english_app.dto.response.course.*;
@@ -43,6 +44,8 @@ class CourseLiveScheduleServiceTest {
     @Mock private CourseWeekService courseWeekService;
     @Mock private CourseActivityService courseActivityService;
     @Mock private StudentDailyActivityRepository studentDailyActivityRepository;
+    @Mock private LiveSessionConflictGuard liveSessionConflictGuard;
+    @Mock private TeacherAgendaService teacherAgendaService;
 
     @InjectMocks private CourseLiveScheduleService liveScheduleService;
 
@@ -346,5 +349,27 @@ class CourseLiveScheduleServiceTest {
 
         assertEquals(LiveAttendanceStatus.EXCUSED, dto.getStatus());
         assertEquals("Bận thi học kỳ có phép", dto.getNote());
+    }
+
+    @Test
+    void plannerSeesTheCourseTeachersSessionsInAllTheirCourses() {
+        Course other = Course.builder().id(11L).teacher(teacher).build();
+        LocalDate monday = LocalDate.of(2026, 11, 30);
+        WeekSchedule week = new WeekSchedule(monday, monday.plusDays(6), List.of());
+        when(courseRepository.findById(course.getId())).thenReturn(Optional.of(course));
+        when(courseRepository.findByTeacherIdOrderByIdAsc(teacher.getId())).thenReturn(List.of(course, other));
+        when(teacherAgendaService.liveSchedule(List.of(course.getId(), 11L), monday)).thenReturn(week);
+
+        assertSame(week, liveScheduleService.getTeacherWeek(course.getId(), monday, 99L));
+        verify(courseAccessService).requireWeekPlanner(99L, course);
+    }
+
+    @Test
+    void someoneWhoCannotPlanTheCourseCannotSeeTheTeachersWeek() {
+        when(courseRepository.findById(course.getId())).thenReturn(Optional.of(course));
+        when(courseAccessService.requireWeekPlanner(99L, course)).thenThrow(ErrorCode.COURSE_ACCESS_DENIED.toException());
+
+        assertThrows(AppException.class, () -> liveScheduleService.getTeacherWeek(course.getId(), null, 99L));
+        verifyNoInteractions(teacherAgendaService);
     }
 }

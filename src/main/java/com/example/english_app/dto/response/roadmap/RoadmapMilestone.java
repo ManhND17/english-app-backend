@@ -44,4 +44,10 @@ public class RoadmapMilestone {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private RoadmapUnlockCondition unlockCondition;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer currentDay;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private List<RoadmapStageDay> days;
 }

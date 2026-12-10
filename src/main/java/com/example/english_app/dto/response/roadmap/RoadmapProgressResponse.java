@@ -1,6 +1,7 @@
 package com.example.english_app.dto.response.roadmap;
 
 import com.example.english_app.entity.enums.RoadmapItemStatus;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -28,6 +29,8 @@ public class RoadmapProgressResponse implements Serializable {
     private int totalWeeks;
     private int completedWeeks;
     private Integer currentWeek;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer currentDay;
     private int totalModules;
     private int completedModules;
     private double percentCompleted;

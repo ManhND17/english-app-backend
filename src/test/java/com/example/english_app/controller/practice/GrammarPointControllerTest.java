@@ -1,5 +1,6 @@
 package com.example.english_app.controller.practice;
 
+import com.example.english_app.dto.response.practice.GrammarPointReferenceResponse;
 import com.example.english_app.dto.response.practice.GrammarPointResponse;
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.service.practice.GrammarPointService;
@@ -33,7 +34,10 @@ class GrammarPointControllerTest {
     void listsActiveGrammarPointsFilteredByCefr() throws Exception {
         when(grammarPoints.activeGrammarPoints(CefrLevel.A2)).thenReturn(List.of(
                 new GrammarPointResponse((short) 9, "PAST_SIMPLE", "Thì quá khứ đơn", "Past simple",
-                        CefrLevel.A2, "Việc đã kết thúc trong quá khứ.", (short) 10)));
+                        CefrLevel.A2, "Việc đã kết thúc trong quá khứ.", (short) 10,
+                        new GrammarPointReferenceResponse("CEFRJ_GRAMMAR", List.of(new GrammarPointReferenceResponse.Item(
+                                "65", "TA.PAST.do.AFF", "TENSE/ASPECT: PAST (lexical verbs)", "AFF. DEC.", "A1.3",
+                                "A1-C1", "A1-C1")), null))));
 
         mvc.perform(get("/api/v1/grammar-points").queryParam("cefr", "A2"))
                 .andExpect(status().isOk())
@@ -41,7 +45,12 @@ class GrammarPointControllerTest {
                 .andExpect(jsonPath("$.data[0].id").value(9))
                 .andExpect(jsonPath("$.data[0].code").value("PAST_SIMPLE"))
                 .andExpect(jsonPath("$.data[0].cefrLevel").value("A2"))
-                .andExpect(jsonPath("$.data[0].sortOrder").value(10));
+                .andExpect(jsonPath("$.data[0].sortOrder").value(10))
+                .andExpect(jsonPath("$.data[0].reference.sourceCode").value("CEFRJ_GRAMMAR"))
+                .andExpect(jsonPath("$.data[0].reference.items[0].code").value("TA.PAST.do.AFF"))
+                .andExpect(jsonPath("$.data[0].reference.items[0].cefrj").value("A1.3"))
+                .andExpect(jsonPath("$.data[0].reference.items[0].coreInventory").value("A1-C1"))
+                .andExpect(jsonPath("$.data[0].reference.items[0].egp").value("A1-C1"));
 
         verify(grammarPoints).activeGrammarPoints(CefrLevel.A2);
     }
