@@ -297,3 +297,19 @@ class AnswersFileTest(unittest.TestCase):
         self.assertNotIn("exampleTranslations", record.attribution)
         self.assertIn("AI_GENERATED", record.flags)
         self.assertEqual(record.topic_id, 2)
+
+
+class SampleTest(unittest.TestCase):
+    def test_seeded_sample_is_repeatable_and_spread_over_the_alphabet(self):
+        from vocab_pipeline.__main__ import load_words
+        nl = chr(10)
+        with tempfile.TemporaryDirectory() as directory:
+            rows = "".join(f"{chr(97 + i % 26)}{chr(97 + i // 26)}word,noun,B1" + nl for i in range(260))
+            write(directory, "cefrj-vocabulary-profile-1.5.csv", "headword,pos,CEFR" + nl + rows)
+            write(directory, "octanove-vocabulary-profile-c1c2-1.0.csv", "headword,pos,CEFR" + nl)
+            first = load_words(Path(directory), {"B1"}, set(), 26, seed=5)
+            again = load_words(Path(directory), {"B1"}, set(), 26, seed=5)
+            plain = load_words(Path(directory), {"B1"}, set(), 26)
+        self.assertEqual([e.headword for e in first], [e.headword for e in again])
+        self.assertEqual(len(first), 26)
+        self.assertGreater(len({e.headword[0] for e in first}), len({e.headword[0] for e in plain}))

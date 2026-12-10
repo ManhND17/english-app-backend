@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -22,6 +23,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--existing-words", type=Path,
                         help="Text file, one word per line, already in the app: they are left out")
     parser.add_argument("--limit", type=int, help="Stop after this many words (trial runs)")
+    parser.add_argument("--sample-seed", type=int,
+                        help="With --limit: pick that many words at random (repeatable) instead of the first ones")
     parser.add_argument("--out", type=Path, default=Path("out"))
     parser.add_argument("--cache", type=Path, default=Path("cache"))
     parser.add_argument("--no-llm", action="store_true",
@@ -37,13 +40,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def load_words(cache: Path, levels: set[str], existing: set[str], limit: int | None) -> list[sources.WordEntry]:
+def load_words(cache: Path, levels: set[str], existing: set[str], limit: int | None,
+               seed: int | None = None) -> list[sources.WordEntry]:
     words = sources.load_word_list(sources.download(sources.CEFRJ_URL, cache / "cefrj-vocabulary-profile-1.5.csv"),
                                    "CEFR_J")
     sources.load_word_list(sources.download(sources.OCTANOVE_URL, cache / "octanove-vocabulary-profile-c1c2-1.0.csv"),
                            "OCTANOVE", words)
     selected = [entry for key, entry in words.items() if entry.level in levels and key not in existing]
     selected.sort(key=lambda entry: (sources.LEVELS.index(entry.level), entry.headword.lower()))
+    if limit and seed is not None and len(selected) > limit:
+        chosen = set(random.Random(seed).sample(range(len(selected)), limit))
+        return [entry for index, entry in enumerate(selected) if index in chosen]
     return selected[:limit] if limit else selected
 
 
@@ -176,7 +183,7 @@ def main(argv: list[str] | None = None) -> int:
                     if line.strip()}
     topics = sources.load_topics(args.topics)
 
-    words = load_words(args.cache, levels, existing, args.limit)
+    words = load_words(args.cache, levels, existing, args.limit, args.sample_seed)
     print(f"{len(words)} words selected ({', '.join(sorted(levels))})", file=sys.stderr)
     records = build_records(words, args.cache, args.workers)
     if args.export_needs:
