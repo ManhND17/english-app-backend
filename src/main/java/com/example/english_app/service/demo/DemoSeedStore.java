@@ -439,6 +439,57 @@ class DemoSeedStore {
      * Removes the given seeded users and everything they own with the account-deletion statements, set-based.
      * Billing rows go too: they are simulated, and keeping them would leave anonymised users behind on every reseed.
      */
+    Long seededUserIdByEmail(String email) {
+        return jdbc.query("""
+                SELECT u.id FROM users u JOIN demo_seed_accounts d ON d.user_id = u.id WHERE lower(u.email) = lower(?)
+                """, rs -> rs.next() ? rs.getLong(1) : null, email);
+    }
+
+    boolean emailTaken(String email) {
+        Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE lower(email) = lower(?)", Integer.class,
+                email);
+        return found != null && found > 0;
+    }
+
+    void saveGoalSurvey(long studentId, String goalSurveyJson) {
+        jdbc.update("UPDATE student_onboarding SET goal_survey_json = CAST(? AS jsonb) WHERE student_id = ?",
+                goalSurveyJson, studentId);
+    }
+
+    /** Makes the roadmap the student's current one and marks the versions before it as replaced. */
+    void activateRoadmap(long studentId, int version, String roadmapJson, CefrLevel level, LocalDateTime at) {
+        Timestamp when = timestamp(at);
+        jdbc.update("UPDATE roadmap_versions SET superseded_at = ? WHERE student_id = ? AND version < ? "
+                + "AND superseded_at IS NULL", when, studentId, version);
+        jdbc.update("""
+                INSERT INTO roadmap_versions (student_id, version, roadmap_json, cefr_level, generated_at)
+                VALUES (?, ?, CAST(? AS jsonb), ?, ?)
+                """, studentId, version, roadmapJson, level.name(), when);
+        jdbc.update("""
+                UPDATE student_onboarding SET roadmap_json = CAST(? AS jsonb), roadmap_status = 'READY',
+                    roadmap_generation_version = ?, roadmap_generation_attempts = 1, roadmap_updated_at = ?
+                WHERE student_id = ?
+                """, roadmapJson, version, when, studentId);
+    }
+
+    /**
+     * The roadmap progress service stamps real time on the modules it updates; moves the rows touched since the
+     * replay started back to the simulated moment they were done.
+     */
+    void dateRoadmapProgress(long studentId, int version, LocalDateTime since, LocalDateTime at) {
+        jdbc.update("""
+                UPDATE roadmap_module_progress
+                SET completed_at = CASE WHEN status = 'COMPLETED' AND completed_at >= ? THEN ? ELSE completed_at END,
+                    updated_at = ?
+                WHERE student_id = ? AND roadmap_version = ? AND updated_at >= ?
+                """, timestamp(since), timestamp(at), timestamp(at), studentId, version, timestamp(since));
+        // The consumer's own completion events and the milestones they produced carry real time too.
+        jdbc.update("UPDATE learning_events SET occurred_at = ? WHERE student_id = ? AND status = 'PENDING' "
+                + "AND occurred_at >= ?", timestamp(at), studentId, timestamp(since));
+        jdbc.update("UPDATE learner_milestones SET achieved_at = ? WHERE student_id = ? AND achieved_at >= ?",
+                timestamp(at), studentId, timestamp(since));
+    }
+
     int purgeUsers(List<Long> userIds) {
         if (userIds.isEmpty()) return 0;
         Long[] ids = userIds.toArray(Long[]::new);

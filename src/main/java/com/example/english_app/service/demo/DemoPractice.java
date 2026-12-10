@@ -84,7 +84,11 @@ final class DemoPractice {
     Outcome exercise(long studentId, CefrLevel level, LocalDateTime start, double skill, Random random) {
         List<Exercise> exercises = DemoCatalog.near(catalog.exercisesByLevel(), level);
         if (exercises.isEmpty()) return null;
-        Exercise exercise = exercises.get(random.nextInt(exercises.size()));
+        return exercise(studentId, exercises.get(random.nextInt(exercises.size())), start, skill, random);
+    }
+
+    /** Null when the exercise has no items to answer. */
+    Outcome exercise(long studentId, Exercise exercise, LocalDateTime start, double skill, Random random) {
         if (exercise.items().isEmpty()) return null;
         int attemptNo = attemptsByExercise.merge(exercise.id(), 1, Integer::sum);
         LocalDateTime previous = lastAttemptAt.put(exercise.id(), start);
@@ -128,7 +132,10 @@ final class DemoPractice {
         List<ExampleWord> words = catalog.exampleWords();
         if (words.isEmpty()) return null;
         ExampleWord word = words.get(random.nextInt(words.size()));
-        int overall = clamp((int) Math.round(skill * 100 + random.nextGaussian() * 9));
+        return pronunciation(studentId, word, clamp((int) Math.round(skill * 100 + random.nextGaussian() * 9)), at, random);
+    }
+
+    Outcome pronunciation(long studentId, ExampleWord word, int overall, LocalDateTime at, Random random) {
         int fluency = clamp(overall + random.nextInt(11) - 5);
         int completeness = clamp(overall + 5 + random.nextInt(8));
         long logId = ids.next(DemoIds.PRONUNCIATION_LOGS);
@@ -144,11 +151,16 @@ final class DemoPractice {
     Outcome speaking(long studentId, CefrLevel level, LocalDateTime start, double skill, Random random) {
         List<Scenario> scenarios = DemoCatalog.near(catalog.scenariosByLevel(), level);
         if (scenarios.isEmpty()) return null;
-        Scenario scenario = scenarios.get(random.nextInt(scenarios.size()));
+        return speaking(studentId, scenarios.get(random.nextInt(scenarios.size())), start, skill, false, random);
+    }
+
+    /** A learner who must complete the scenario reaches every goal, as one finishing a roadmap lesson would. */
+    Outcome speaking(long studentId, Scenario scenario, LocalDateTime start, double skill, boolean mustComplete,
+                     Random random) {
         long sessionId = ids.next(DemoIds.SPEAKING_SESSIONS);
         List<String> hints = new ArrayList<>(scenario.hints());
         if (hints.isEmpty()) hints.add("Hello, could you help me, please?");
-        boolean complete = random.nextDouble() < skill + 0.15;
+        boolean complete = mustComplete || random.nextDouble() < skill + 0.15;
         int spoken = complete ? hints.size() : Math.max(1, hints.size() - 1 - random.nextInt(Math.max(1, hints.size() - 1)));
         int hintsUsed = random.nextDouble() < 0.4 ? 1 + random.nextInt(2) : 0;
 

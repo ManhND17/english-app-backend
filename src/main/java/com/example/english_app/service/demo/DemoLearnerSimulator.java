@@ -134,12 +134,16 @@ class DemoLearnerSimulator {
         return activeDays;
     }
 
+    ReviewXpConfig reviewXp() {
+        return systemSettings.get(ReviewXpConfig.class);
+    }
+
     DemoPractice newPractice(DemoCatalog catalog, DemoIds ids, DemoRows rows) {
         return new DemoPractice(catalog, ids, rows, objectMapper, systemSettings.get(SpeakingXpConfig.class),
                 systemSettings.get(PronunciationXpConfig.class));
     }
 
-    private void writeDay(long studentId, LocalDate day, int xp, LocalDateTime at, List<StudentVocabularyProgress> touched,
+    void writeDay(long studentId, LocalDate day, int xp, LocalDateTime at, List<StudentVocabularyProgress> touched,
                           DemoRows rows) {
         transactions.executeWithoutResult(status -> {
             store.insertPractice(rows);
@@ -153,14 +157,14 @@ class DemoLearnerSimulator {
      * The milestone consumer measures the streak against the real today, so during a replay every past streak looks
      * broken; the day a threshold is reached is recorded here instead.
      */
-    private void recordStreakMilestone(long studentId, int streak, PendingEvent dayEvent) {
+    void recordStreakMilestone(long studentId, int streak, PendingEvent dayEvent) {
         if (MilestoneCatalog.STREAK_THRESHOLDS.contains(streak)) {
             milestoneStore.insertIfAbsent(studentId, MilestoneType.STREAK, Integer.toString(streak),
                     dayEvent.occurredAt(), "{\"streak\":" + streak + "}", null);
         }
     }
 
-    private void replay(List<PendingEvent> events) {
+    void replay(List<PendingEvent> events) {
         String correlationId = "demo-seed-" + UUID.randomUUID();
         transactions.executeWithoutResult(status -> store.insertClaimed(events, correlationId, LocalDateTime.now(clock)));
         for (PendingEvent event : events) {
@@ -168,7 +172,7 @@ class DemoLearnerSimulator {
         }
     }
 
-    private int review(StudentVocabularyProgress progress, LocalDateTime at, Random random, ReviewXpConfig reviewXp,
+    int review(StudentVocabularyProgress progress, LocalDateTime at, Random random, ReviewXpConfig reviewXp,
                        List<PendingEvent> events, long studentId) {
         ReviewRating rating = rate(progress, at, random);
         boolean correct = rating != ReviewRating.AGAIN && rating != ReviewRating.HARD;
@@ -199,7 +203,7 @@ class DemoLearnerSimulator {
         return sinceLast < persona.streakDays() || random.nextDouble() < persona.activeChance();
     }
 
-    private static List<StudentVocabularyProgress> dueWords(Map<Long, StudentVocabularyProgress> memory,
+    static List<StudentVocabularyProgress> dueWords(Map<Long, StudentVocabularyProgress> memory,
                                                             LocalDateTime at, int cap) {
         return memory.values().stream()
                 .filter(progress -> progress.getNextReviewAt() != null && !progress.getNextReviewAt().isAfter(at))
@@ -208,7 +212,7 @@ class DemoLearnerSimulator {
                 .toList();
     }
 
-    private static StudentVocabularyProgress newProgress(long vocabularyId) {
+    static StudentVocabularyProgress newProgress(long vocabularyId) {
         Vocabulary vocabulary = new Vocabulary();
         vocabulary.setId(vocabularyId);
         return StudentVocabularyProgress.builder().vocabulary(vocabulary).status(LearningStatus.NEW).build();
@@ -236,7 +240,7 @@ class DemoLearnerSimulator {
         return copy;
     }
 
-    private static PendingEvent finalTest(long studentId, CefrLevel level, LocalDateTime at, Random random) {
+    static PendingEvent finalTest(long studentId, CefrLevel level, LocalDateTime at, Random random) {
         StringBuilder skills = new StringBuilder();
         String[] names = {"VOCABULARY", "GRAMMAR", "READING", "LISTENING", "PRONUNCIATION"};
         for (int i = 0; i < TOTAL_SKILLS; i++) {
