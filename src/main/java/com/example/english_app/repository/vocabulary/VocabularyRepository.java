@@ -63,6 +63,8 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
         "(:importBatchId IS NULL OR v.importBatch.id = :importBatchId) AND " +
         "(:flagged IS NULL OR (:flagged = true AND v.qualityFlags IS NOT NULL) " +
         "OR (:flagged = false AND v.qualityFlags IS NULL)) AND " +
+        // jsonb renders a pair as "field": "CODE"; matching after the colon keeps a field name from counting as a source.
+        "(:sourceCode IS NULL OR CAST(v.attributionJson AS string) LIKE CONCAT('%\": \"', CAST(:sourceCode AS string), '\"%')) AND " +
         // Learners (activeTopicOnly) see words of active topics of the shared library only.
         "(:activeTopicOnly = false OR (v.topic.isActive = true AND v.topic.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM)) AND " +
         "(:wordSearch IS NULL OR LOWER(v.word) LIKE LOWER(CONCAT('%', CAST(:wordSearch AS string), '%')))")
@@ -73,6 +75,7 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
             @Param("cefrLevel") CefrLevel cefrLevel,
             @Param("importBatchId") Long importBatchId,
             @Param("flagged") Boolean flagged,
+            @Param("sourceCode") String sourceCode,
             @Param("activeTopicOnly") boolean activeTopicOnly,
             @Param("wordSearch") String wordSearch,
             Pageable pageable);

@@ -11,6 +11,7 @@ import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
 import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.vocabulary.Vocabulary;
+import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.vocabulary.StudentVocabularyProgressRepository;
 import com.example.english_app.repository.vocabulary.TopicRepository;
@@ -34,12 +35,15 @@ import org.springframework.stereotype.Service;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.course.CourseContentAccess;
 
 @Service
 @RequiredArgsConstructor
 public class VocabularyService {
+
+    private static final Pattern SOURCE_CODE_PATTERN = Pattern.compile("[A-Z_]{1,40}");
 
     private final VocabularyRepository vocabularyRepository;
     private final TopicRepository topicRepository;
@@ -72,6 +76,7 @@ public class VocabularyService {
             CefrLevel cefrLevel,
             Long importBatchId,
             Boolean flagged,
+            String sourceCode,
             String wordSearch,
             Pageable pageable) {
 
@@ -83,12 +88,16 @@ public class VocabularyService {
             status = VocabularyStatus.PUBLISHED;
             importBatchId = null;
             flagged = null;
+            sourceCode = null;
+        }
+        if (sourceCode != null && !SOURCE_CODE_PATTERN.matcher(sourceCode).matches()) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Mã nguồn không hợp lệ");
         }
 
         Long studentId = isStudent ? resolveCurrentStudentId() : null;
 
         Page<Vocabulary> vocabularies = vocabularyRepository.filterVocabularies(
-                topicId, createdById, status, cefrLevel, importBatchId, flagged, isStudent, wordSearch, pageable);
+                topicId, createdById, status, cefrLevel, importBatchId, flagged, sourceCode, isStudent, wordSearch, pageable);
 
         return PageResponse.of(vocabularies.map(v -> toResponse(v, studentId)));
     }
