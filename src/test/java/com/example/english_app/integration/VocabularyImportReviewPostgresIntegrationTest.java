@@ -108,6 +108,23 @@ class VocabularyImportReviewPostgresIntegrationTest {
     }
 
     @Test
+    void reviewQueueFiltersBySourceCodeRecordedInAttribution() {
+        VocabularyImportBatch batch = batches.saveAndFlush(batch());
+        Vocabulary wiktionary = word("it-src-wik", batch, EnumSet.noneOf(VocabularyQualityFlag.class));
+        wiktionary.setAttributionJson("{\"word\": \"CEFR_J\", \"definitionVi\": \"WIKTIONARY\"}");
+        Vocabulary ai = word("it-src-ai", batch, EnumSet.noneOf(VocabularyQualityFlag.class));
+        ai.setAttributionJson("{\"word\": \"CEFR_J\", \"definitionVi\": \"AI_ASSISTED\"}");
+        Vocabulary none = word("it-src-none", batch, EnumSet.noneOf(VocabularyQualityFlag.class));
+        vocabularies.saveAllAndFlush(List.of(wiktionary, ai, none));
+
+        assertThat(queueBySource(batch.getId(), "WIKTIONARY")).containsExactly(wiktionary.getId());
+        assertThat(queueBySource(batch.getId(), "CEFR_J")).containsExactlyInAnyOrder(wiktionary.getId(), ai.getId());
+        assertThat(queueBySource(batch.getId(), "AI_ASSISTED")).containsExactly(ai.getId());
+        assertThat(queueBySource(batch.getId(), "definitionVi")).isEmpty();
+        assertThat(queueBySource(batch.getId(), null)).hasSize(3);
+    }
+
+    @Test
     void importItemsAreCountedRequeuedAndTheSampleCounterIncrements() {
         VocabularyImportBatch batch = batches.saveAndFlush(batch());
         item(batch, 1, VocabularyImportItemStatus.CREATED);
@@ -143,9 +160,15 @@ class VocabularyImportReviewPostgresIntegrationTest {
                 .isNull();
     }
 
+    private List<Long> queueBySource(Long batchId, String sourceCode) {
+        return vocabularies.filterVocabularies(null, null, VocabularyStatus.PENDING_REVIEW, null, batchId, null,
+                        sourceCode, false, null, PageRequest.of(0, 20))
+                .map(Vocabulary::getId).getContent();
+    }
+
     private List<Long> queue(Long batchId, Boolean flagged) {
         return vocabularies.filterVocabularies(null, null, VocabularyStatus.PENDING_REVIEW, null, batchId, flagged,
-                        false, null, PageRequest.of(0, 20))
+                        null, false, null, PageRequest.of(0, 20))
                 .map(Vocabulary::getId).getContent();
     }
 
