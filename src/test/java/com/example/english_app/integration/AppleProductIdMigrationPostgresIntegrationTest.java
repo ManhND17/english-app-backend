@@ -50,7 +50,7 @@ class AppleProductIdMigrationPostgresIntegrationTest {
     }
 
     private static String migration() throws IOException {
-        return Files.readString(Path.of("src/main/resources/db/migration/V168__correct_apple_pro_max_product_id.sql"),
+        return Files.readString(Path.of("src/main/resources/db/migration/V169__correct_apple_pro_max_product_id.sql"),
                 StandardCharsets.UTF_8);
     }
 }
