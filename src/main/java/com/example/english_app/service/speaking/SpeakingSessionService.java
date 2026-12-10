@@ -75,6 +75,7 @@ public class SpeakingSessionService {
             byte[] data = file.getBytes();
             String mime = AudioMetricsService.detectMime(data);
             String inputHash = hash(data);
+            data = SpeakingTranscriber.prepareAudio(data, mime);
             SpeakingTurn turn = store.submit(id, userId, requestKey, inputHash, data, mime, null);
             if (turn.getAudioUrl() == null || turn.getAudioUrl().isBlank()) {
                 try {

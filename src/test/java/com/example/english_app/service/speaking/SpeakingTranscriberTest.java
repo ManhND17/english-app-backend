@@ -15,6 +15,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,6 +30,7 @@ class SpeakingTranscriberTest {
 
     private final SpeakingAiClient ai = mock(SpeakingAiClient.class);
     private final AtomicReference<String> contentType = new AtomicReference<>();
+    private final AtomicReference<byte[]> requestAudio = new AtomicReference<>();
     private HttpServer server;
     private SpeakingTranscriber transcriber;
 
@@ -48,7 +50,7 @@ class SpeakingTranscriberTest {
     private void azureAnswers(int status, String body) {
         server.createContext("/speech", exchange -> {
             contentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
-            exchange.getRequestBody().readAllBytes();
+            requestAudio.set(exchange.getRequestBody().readAllBytes());
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);
@@ -98,7 +100,6 @@ class SpeakingTranscriberTest {
     void recordingsAzureCannotReadGoToGemini() throws Exception {
         azureAnswers(200, "{\"RecognitionStatus\":\"Success\",\"DisplayText\":\"azure\"}");
 
-        assertThat(transcriber.transcribe(wav(44100, 1), "audio/wav").text()).isEqualTo("from gemini");
         byte[] m4a = new byte[64];
         System.arraycopy("....ftypM4A ".getBytes(), 0, m4a, 0, 12);
         assertThat(transcriber.transcribe(m4a, "audio/mp4").text()).isEqualTo("from gemini");
@@ -125,5 +126,53 @@ class SpeakingTranscriberTest {
 
         assertThat(SpeakingTranscriber.azureContentType(webm)).isEqualTo("audio/webm; codecs=opus");
         assertThat(SpeakingTranscriber.azureContentType(ogg)).isEqualTo("audio/ogg; codecs=opus");
+    }
+
+    @Test
+    void iosChunksAreRemovedWithoutChangingPcmAndAndroidBytesAreUnchanged() throws Exception {
+        azureAnswers(200, "{\"RecognitionStatus\":\"Success\",\"DisplayText\":\"azure\"}");
+        byte[] android = wav(16000, 1);
+        android[44] = 42;
+        byte[] ios = new byte[android.length + 14];
+        System.arraycopy(android, 0, ios, 0, 12);
+        ByteBuffer.wrap(ios).order(ByteOrder.LITTLE_ENDIAN).putInt(4, ios.length - 8);
+        ByteBuffer.wrap(ios, 12, 14).order(ByteOrder.LITTLE_ENDIAN)
+                .put("JUNK".getBytes(StandardCharsets.US_ASCII)).putInt(5).put(new byte[6]);
+        System.arraycopy(android, 12, ios, 26, android.length - 12);
+
+        assertThat(transcriber.transcribe(ios, "audio/wav").text()).isEqualTo("azure");
+        assertThat(requestAudio.get()).isEqualTo(android);
+        assertThat(SpeakingTranscriber.prepareAudio(android, "audio/wav")).isSameAs(android);
+        verify(ai, never()).transcribe(any(), anyString());
+    }
+
+    @Test
+    void nativeSampleRateIsNormalizedBeforeAzure() throws Exception {
+        azureAnswers(200, "{\"RecognitionStatus\":\"Success\",\"DisplayText\":\"azure\"}");
+        assertThat(transcriber.transcribe(wav(48000, 2), "audio/wav").text()).isEqualTo("azure");
+        assertThat(SpeakingTranscriber.azureContentType(requestAudio.get())).startsWith("audio/wav;");
+        verify(ai, never()).transcribe(any(), anyString());
+    }
+
+    @Test
+    void invalidFinalizationNeverCallsEitherProvider() throws Exception {
+        for (byte[] broken : new byte[][] {Arrays.copyOf(wav(16000, 1), 63), wav(16000, 1)}) {
+            if (broken.length == 64) ByteBuffer.wrap(broken).order(ByteOrder.LITTLE_ENDIAN).putInt(40, -1);
+            assertThatThrownBy(() -> transcriber.transcribe(broken, "audio/wav"))
+                    .isInstanceOfSatisfying(AppException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AUDIO_EMPTY_OR_CORRUPT));
+        }
+        verify(ai, never()).transcribe(any(), anyString());
+        assertThat(contentType.get()).isNull();
+    }
+
+    @Test
+    void fallbackReceivesTheSameNormalizedWav() throws Exception {
+        azureAnswers(503, "{}");
+        byte[] input = wav(48000, 2);
+        byte[] expected = SpeakingTranscriber.prepareAudio(input, "audio/wav");
+        assertThat(transcriber.transcribe(input, "audio/mp4").text()).isEqualTo("from gemini");
+        verify(ai).transcribe(org.mockito.AdditionalMatchers.aryEq(expected), org.mockito.ArgumentMatchers.eq("audio/wav"));
+        assertThat(requestAudio.get()).isEqualTo(expected);
     }
 }

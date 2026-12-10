@@ -545,8 +545,11 @@ public class SpeakingStore {
         int limit = jobs.maxAttempts(j.id());
         boolean noSpeech = failure instanceof AppException app
                 && app.getErrorCode() == ErrorCode.SPEAKING_AUDIO_NO_SPEECH;
-        if (noSpeech && "INPUT".equals(j.kind()) && j.turnId() != null) {
-            skipSilentTurn(j);
+        boolean invalidAudio = failure instanceof AppException app
+                && (app.getErrorCode() == ErrorCode.AUDIO_EMPTY_OR_CORRUPT
+                || app.getErrorCode() == ErrorCode.UNSUPPORTED_AUDIO_FORMAT);
+        if ((noSpeech || invalidAudio) && "INPUT".equals(j.kind()) && j.turnId() != null) {
+            skipUnusableRecording(j, ((AppException) failure).getErrorCode());
             return;
         }
         boolean terminal = noSpeech || j.attempts() >= limit;
@@ -578,16 +581,17 @@ public class SpeakingStore {
     }
 
     /**
-     * A recording without speech is not a processing failure: the turn is set aside (SKIPPED) so the learner can
+     * A silent or permanently invalid recording is set aside (SKIPPED) so the learner can
      * speak again and the session can still be evaluated. The job is closed, not failed, so a session retry does not
      * transcribe the same silence again.
      */
-    private void skipSilentTurn(Job j) {
+    private void skipUnusableRecording(Job j, ErrorCode error) {
         SpeakingTurn t = turn(j.turnId());
         t.setStatus(SKIPPED);
-        t.setErrorCode(ErrorCode.SPEAKING_AUDIO_NO_SPEECH.name());
+        t.setErrorCode(error.name());
         t.setTranscriptText("");
-        t.setAudioAnalysisStatus("INSUFFICIENT_DATA");
+        t.setAudioAnalysisStatus(error == ErrorCode.SPEAKING_AUDIO_NO_SPEECH
+                ? "INSUFFICIENT_DATA" : "UNSUPPORTED_OR_CORRUPT_AUDIO");
         t.setEvaluationStatus("NOT_APPLICABLE");
         jobs.complete(j.id());
     }
