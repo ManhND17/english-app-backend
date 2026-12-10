@@ -1,0 +1,106 @@
+# Giao bài tập và chấm bài
+
+Giáo viên phụ trách giao bài trên `AssignmentManagementPage` của Web và chấm trên `SubmissionGradingPage`. Học viên làm bài bằng Mobile trong phiên riêng. Ba lần ghi dữ liệu chính là tạo bài, nộp bài và chấm thủ công. Mỗi lần có một giao dịch Backend riêng. Trong các bảng, `T` là `/api/v1/teacher/courses/{courseId}/assignments` và `S` là `/api/v1/student/courses/{courseId}/assignments`. [W1] [W3] [B1] [B2] [B4] [B5]
+
+Đối chiếu mã nguồn tại Backend `009d4e95`, Mobile `705b2b8e` và Web `ce6d99e2`. Ký hiệu `alt` chỉ nhánh thay thế, `opt` chỉ bước có điều kiện và `loop` chỉ bước lặp. Mã nguồn của từng thông điệp được liên kết ngay trong bảng.
+
+## Giáo viên giao bài
+
+| Step | Sender | Receiver | Method/Message | Return value | Condition |
+|---|---|---|---|---|---|
+| 1 | Giáo viên → AssignmentManagementPage | assignmentService → TeacherAssignmentController | `loadAssignments()` gọi song song `list(courseId, {page, size, keyword})` và `summary(courseId)`. GET T và GET T/summary [W1] [W2] [B1] | Trang Assignment và số liệu tổng hợp của khóa | TEACHER. Loop phân trang/tìm kiếm |
+| 2 | TeacherAssignmentController | AssignmentService → CourseRepository, CourseAccessService, AssignmentRepository, CourseStudentRepository | `getAssigmnet → getAssignmentsForTeacher` kiểm tra giáo viên của khóa, gọi `findAllByCourseIdWithKeyword`, đếm học viên ACTIVE và tổng hợp bài nộp. `getSummary → summaryForTeacher` [B1] [B4] [B6] | `PageResponse<AssignmentResponse>` và AssignmentSummaryResponse | Giao dịch đọc. Tên getAssigmnet giữ theo mã nguồn |
+| 3 | Giáo viên → AssignmentFormModal | assignmentService → TeacherAssignmentController | `submit(event) → create(courseId, payload)` gửi POST T với title, description, moduleType, refId, deadlineAt [W4] [W2] [B1] [V1] | Đợi AssignmentResponse | Nhánh tạo mới, đã chọn nội dung đích. Title bắt buộc, description và deadlineAt tùy chọn |
+| 4 | TeacherAssignmentController | UserRepository → AssignmentService → CourseAccessService | `getCurrentTeacher()` tra email. `createAssignment(teacherId, courseId, request)` đọc CourseRepository.findById và `requireCourseTeacher(teacherId, course)` [B1] [B4] [B6] | Course và giáo viên hiện phụ trách | Bắt đầu giao dịch tạo. Không tìm thấy khóa hoặc sai người phụ trách → COURSE_NOT_FOUND/COURSE_ACCESS_DENIED |
+| 5 | AssignmentService | AssignmentReferenceService → repository nội dung | `validateTarget(moduleType, refId)`. Phát âm tra IpaExampleWordRepository.existsById. Từ vựng tra TopicRepository.existsById. Nói tra SpeakingScenarioRepository.existsByIdAndOwnerIdIsNullAndReviewStatus. Kỹ năng tra SkillExerciseRepository.findById [B4] [B7] | Xác nhận nội dung đích hợp lệ hoặc INVALID_REQUEST | alt · nói cần kịch bản chung APPROVED. READING/LISTENING/GRAMMAR cần PUBLISHED đúng kỹ năng. RefId dương |
+| 6 | AssignmentService | VocabularyAssignmentService → VocabularyRepository. AssignmentRepository | `fixWords(assignment)` lọc từ PUBLISHED đủ dữ liệu chơi qua `findByTopicIdAndStatusOrderById`. `save(assignment)` lưu tiêu đề, nội dung, giáo viên, refId, mốc cập nhật và hạn [B4] [B8] [E1] | Assignment có id. Với VOCABULARY lưu cố định vocabularyIds | opt · dưới bốn từ chơi được → TOPIC_NOT_PLAYABLE, dừng trước save |
+| 7 | AssignmentService | CourseStudentRepository, PlanAccessService → NotificationOutboxService | `findByCourseIdAndStatus(courseId, ACTIVE)`, `canAttend(studentIds, requiredPlan)`, `enqueue(..., ASSIGNMENT, …)`. `CourseMapper.toAssignmentResponse` [B4] [W4] [N1] | HTTP 200 với bài mới, Web gọi onSaved(saved, true) | loop · từng học viên ACTIVE còn quyền theo gói. Ghi outbox trong giao dịch tạo |
+
+## Học viên mở và nộp bài
+
+| Step | Sender | Receiver | Method/Message | Return value | Condition |
+|---|---|---|---|---|---|
+| 8 | Học viên → AssignmentEntryPage | MinigameRepositoryImpl → MinigameApi → StudentAssignmentListController | `_read()` dùng bài có sẵn đúng cặp id hoặc `assignments(page: page)` qua GET /api/v1/student/assignments. `getMyAssignments → AssignmentService.getStudentAssignments` [M1] [M2] [M3] [B2] [B3] [B4] | WordAssignment hoặc lỗi khi hết danh sách mà chưa tìm thấy | loop · lật trang cho đến khi khớp assignmentId và courseId. Danh sách theo lớp dùng GET S → getAssignmentsForStudent → findOpenByCourseIdWithKeyword |
+| 9a | Học viên → RoundWordsPage | RoundWordsCubit → MinigameRepositoryImpl → MinigameApi | `load() → assignmentWords(courseId, assignmentId)`, GET S/{assignmentId}/vocabulary-progress. `StudentAssignmentController.getVocabularyProgress → VocabularyAssignmentService.studentProgress` [M1] [M2] [M3] [M4] [M5] [B2] [B8] | WordListResponse có tiến độ và canSubmit. Khi người học chọn nộp, `submit() → submitAssignment(courseId, assignmentId)` | alt VOCABULARY · nộp cả danh sách, không gửi resultRefId. CanSubmit phụ thuộc nội dung, đủ từ và trạng thái chấm |
+| 9b | Học viên → ExercisePageView | ExerciseCubit → SkillExerciseRepositoryImpl → MinigameRepositoryImpl | `linkAssignment()` kiểm tra assignmentSubmitted và khi phù hợp đọc firstAssignmentResult, gọi `linkAssignment(a, result.attemptId) → submitAssignment(courseId, assignmentId, attemptId)` [M6] [M7] [M8] [M9] [M2] | `Result<void>` liên kết lượt làm với bài giao | alt READING/LISTENING/GRAMMAR · nộp lượt làm ở dịch vụ kỹ năng và liên kết lượt làm với bài giao là hai yêu cầu riêng |
+| 9c | Học viên → IpaPracticeScreen | IpaPracticeBloc → callback của router → MinigameRepositoryImpl | Listener trạng thái result nhận practiceId và gọi `onAssignmentResult(resultId)`. `_assignmentResultCallback` chuyển sang `submitAssignment(..., resultRefId)` [M9] [M10] [M11] [M2] | `Future<Result<void>>` và thông báo khi nộp lỗi | alt PRONUNCIATION · có ngữ cảnh bài giao, kết quả mới và id hợp lệ. Gọi bất đồng bộ từ listener |
+| 9d | Học viên → SpeakingPage | SpeakingEntry → MinigameRepositoryImpl | `_onSession(state) → _submitAssignmentResult(completed.id)` gọi `onAssignmentCompleted` do SpeakingEntry gắn khi mở bài nói. Callback chuyển sessionId sang `submitAssignment(..., resultRefId)` [M9] [M12] [M13] [M2] | Kết quả nộp. Trang nói xử lý lỗi nếu có | alt SPEAKING · đã ở SpeakingPhase.report, có báo cáo sinh xong và callback, id không thuộc tập bị loại và chưa gửi |
+| 10 | MinigameRepositoryImpl → MinigameApi | StudentAssignmentController → AssignmentSubmissionService | POST S/{assignmentId}/submit, body {} hoặc {resultRefId}. `submitAssignment(studentId, courseId, assignmentId, request)` [M2] [M3] [B2] [B5] | Đợi AssignmentSubmissionResponse | STUDENT. StudentId lấy từ tài khoản xác thực. Giao dịch nộp bắt đầu tại service |
+| 11 | AssignmentSubmissionService | AssignmentRepository, AssignmentExtensionRepository, UserRepository, CourseAccessService | `findByIdForUpdate(assignmentId)`. Đối chiếu courseId. Với ENDED tra `findByAssignmentIdAndStudentIdAndStatus(..., APPROVED)`. Tra học viên, `requireAlumniViewer`, kiểm tra `assignment.isOpenAt(now)` [B5] [B6] [E1] | Bài đã khóa và quyền truy cập hợp lệ | alt · sai lớp/chưa mở → ASSIGNMENT_NOT_FOUND. Khóa ENDED thiếu gia hạn còn hiệu lực → COURSE_CLOSED. Khóa đang học cần thành viên ACTIVE và gói đủ, khóa ENDED cần tư cách ACTIVE đã lưu |
+| 12 | AssignmentSubmissionService | AssignmentReferenceService → AssignmentSubmissionRepository và repository kết quả | `validateResult(assignment, studentId, resultRefId)`: kiểm tra id, chủ sở hữu, nội dung đích, thời điểm và việc dùng lại kết quả ở bài khác cùng loại [B5] [B7] | Kết quả nguồn hợp lệ hoặc INVALID_REQUEST/ASSIGNMENT_RESULT_NOT_FIRST_ATTEMPT | alt ngoài VOCABULARY · phát âm cần WORD/IPA_PHONEME đúng refId. Nói cần COMPLETED đúng scenario. Ba kỹ năng cần lượt SUBMITTED đầu tiên sau lần giao/cập nhật nội dung |
+| 13 | AssignmentSubmissionService | AssignmentSubmissionRepository, VocabularyAssignmentService | `findByAssignmentIdAndStudentId` lấy bản hiện có hoặc chuẩn bị bản mới. Với từ vựng gọi `snapshot(assignment, studentId, submittedAt)`: `MinigameRoundRepository.findCompletedAfter` và `MinigameRoundQuestionRepository.findByRoundIdIn` [B5] [B8] [E2] | Từ vựng lưu resultSnapshot, resultRefId=null. Module khác lưu resultRefId | alt · đã GRADED → INVALID_REQUEST. Nội dung từ vựng mất hiệu lực → ASSIGNMENT_CONTENT_UNAVAILABLE. Thiếu từ → VOCABULARY_ASSIGNMENT_INCOMPLETE kèm missingVocabularyIds |
+| 14 | AssignmentSubmissionService | AssignmentExtensionRepository, CourseStudentRepository → AssignmentDeadlines | Đọc gia hạn APPROVED và joinedAt. `effective(assignment, extension)`, `isLate(submittedAt, effectiveDeadline, availableFrom, joinedAt)` [B5] [B9] | Hạn cá nhân hiệu lực, cờ late và điều kiện quá hạn thực tế | opt · gia hạn đã duyệt ưu tiên hơn deadlineAt. Xem phân biệt cờ và trạng thái bên dưới |
+| 15 | AssignmentSubmissionService | SkillExerciseAttemptRepository, PronunciationPracticeLogRepository hoặc SpeakingSessionRepository | `calculateAutoScore(assignment, resultRefId, vocabSnapshot)`: findById rồi lấy score của lượt kỹ năng, overallScore của lượt phát âm, hoặc trung bình các điểm nói hiện có [B5] [B7] [B8] | autoScore hoặc null. Các thành phần nói là taskCompletionScore, fluencyScore, intonationScore. Làm tròn hai chữ số thập phân | alt · từ vựng và bài nói thiếu cả ba điểm → null. Điểm trung bình trong snapshot từ vựng chỉ là bằng chứng thực hiện |
+| 16 | AssignmentSubmissionService | AssignmentSubmissionRepository, LearningActivityEvents, NotificationOutboxService | `save(submission)`. Có autoScore thì tăng gradingRevision, đặt gradedAt và gọi `assignmentGraded(saved)`. Enqueue thông báo bài nộp cho giáo viên hiện phụ trách, trả DTO qua CourseMapper [B5] [B10] [M2] | HTTP 200 và WordSubmission. Có autoScore → GRADED. Thiếu autoScore → LATE nếu quá hạn hiệu lực, ngược lại SUBMITTED | opt · chỉ gửi thông báo nếu có giáo viên. Bài đã chấm không được nộp lại |
+
+## Giáo viên chấm và học viên nhận kết quả
+
+| Step | Sender | Receiver | Method/Message | Return value | Condition |
+|---|---|---|---|---|---|
+| 17 | Giáo viên → SubmissionGradingPage | assignmentService → TeacherAssignmentController | `listSubmissions(courseId, assignmentId, {page, size, status})` gửi GET T/{assignmentId}/submissions. Controller `getSubmissions → getSubmissionsByAssignment` kiểm tra quyền rồi gọi `AssignmentSubmissionRepository.findOfActiveStudents` [W3] [W2] [B1] [B5] [B8] | `PageResponse<AssignmentSubmissionResponse>` của các học viên đang thuộc lớp | loop · phân trang và lọc trạng thái. Opt với VOCABULARY, GET T/{assignmentId}/vocabulary-progress → teacherProgress |
+| 18 | Giáo viên → GradeSubmissionModal | assignmentService → TeacherAssignmentController → AssignmentSubmissionService | `getSubmission(courseId, assignmentId, submissionId)` gửi GET T/{assignmentId}/submissions/{submissionId}. `getSubmissionDetail` tra findById, đối chiếu cặp bài/lớp và quyền, gọi `AssignmentReferenceService.describeResult(submission)` [W5] [W2] [B1] [B5] [B7] | AssignmentSubmissionDetailResponse gồm submission và result, có thể thiếu result khi dữ liệu nguồn đã mất | Mở phiếu chấm, kể cả bài đã tự chấm để xem hoặc điều chỉnh |
+| 19 | Giáo viên → GradeSubmissionModal | assignmentService → AudioUploadController → AudioUploadService → CloudinaryService | `submit(event)` kiểm tra điểm. Nếu có audio mới gọi `uploadAudioComment(blob, fileName)` qua POST /api/v1/teacher/upload-audio, multipart file. `uploadAudio(file) → uploadFile(bytes, "video", …)` [W5] [W6] [W2] [B12] [B13] | HTTP 200, AudioUploadResponse.url. URL dùng trong yêu cầu chấm kế tiếp | opt · ghi âm/tải tệp mới. Audio có sẵn dùng lại URL. Upload lỗi dừng trước khi ghi điểm, upload và chấm là hai yêu cầu riêng |
+| 20 | GradeSubmissionModal → assignmentService | TeacherAssignmentController → AssignmentSubmissionService | `grade(courseId, assignmentId, submissionId, payload)` gửi PUT T/{assignmentId}/submissions/{submissionId}/grade. `gradeSubmission(teacherId, courseId, assignmentId, submissionId, request)` [W5] [W2] [B1] [B5] [V2] | Đợi AssignmentSubmissionResponse | TEACHER. Web yêu cầu điểm 0–100, tối đa hai chữ số thập phân. Gửi status=GRADED, có thể kèm teacherCommentText và teacherAudioCommentUrl |
+| 21 | AssignmentSubmissionService | AssignmentRepository, AssignmentSubmissionRepository, CourseAccessService | `findByIdForUpdate(assignmentId)` rồi `findByIdForUpdate(submissionId)`. So khớp bài, lớp, `requireCourseTeacher`. Kiểm tra điểm, `unchanged(submission, request)` [B5] [B6] | Nếu đã GRADED và cùng điểm, nội dung chữ, URL thì trả bản hiện có | Giao dịch chấm. Sai quan hệ → SUBMISSION_NOT_FOUND. Sai giáo viên → COURSE_ACCESS_DENIED. Gửi lại dữ liệu giống nhau theo Web → không tăng phiên bản |
+| 22 | AssignmentSubmissionService | UserRepository, AssignmentSubmissionRepository | `findById(teacherId)`. Điểm nhập thay đổi thì đặt score, scoreOverriddenBy, scoreOverriddenAt. Tăng gradingRevision, lưu nhận xét, commentedAt, gradedAt, GRADED rồi `save(submission)` [B5] [E2] | Bài chấm mới. AutoScore còn lưu riêng | SUBMITTED/LATE → GRADED. GRADED có thay đổi → GRADED với phiên bản mới. Chỉ sửa nhận xét vẫn tạo phiên bản |
+| 23 | AssignmentSubmissionService | LearningActivityEvents → LearningEventOutboxService. NotificationOutboxService | `assignmentGraded(savedSubmission) → saveOutbox(...)` với sourceReference ghép id và gradingRevision. `enqueue` thông báo GRADE với khóa submission-graded theo id và phiên bản [B5] [B10] [B11] [W5] | HTTP 200, bản chấm qua CourseMapper. Web gọi onGraded(graded) | Cùng giao dịch bước 21–23. Ghi sự kiện học tập bằng insertIfAbsent. Nhánh tự chấm ở bước 16 cũng ghi sự kiện học tập |
+| 24 | NotificationOutboxScheduler | NotificationOutboxService, NotificationService, NotificationPushDeliveryService | `triggerOnNewJob` sau commit hoặc `dispatchPendingNotifications` theo lịch. `claimBatch → sendFromOutbox → deliver → markSent` hoặc markFailure [N1] [N2] | Cập nhật trạng thái phát thông báo | Bất đồng bộ. Độc lập với phản hồi chấm và lần học viên mở kết quả |
+| 25 | Học viên → WordSubmissionPage | RoundReadCubit → MinigameRepositoryImpl → StudentAssignmentController | `submission(courseId, assignmentId)` qua MinigameApi, GET S/{assignmentId}/my-submission. `getMySubmission → AssignmentSubmissionService.getMySubmission` tra bài, quyền, `findByAssignmentIdAndStudentId` và `describeResult` [M14] [M2] [M3] [B2] [B5] [B7] | Chi tiết bài của chính học viên. Trước GRADED các trường score, teacherCommentText, teacherAudioCommentUrl, commentedAt trả null | Phiên đọc riêng. Chưa có bản nộp → SUBMISSION_NOT_FOUND. Phần result nguồn được trả riêng khi có |
+
+**Cách hiểu hạn nộp.** Khi quá hạn hiệu lực, `late=true`. Khi chưa quá hạn, bài theo lịch vẫn có thể mang cờ muộn nếu nộp sau ngày mở. Có ngoại lệ đối với nội dung mở trước ngày học viên vào lớp và khoảng bảy ngày dành cho người vào lớp từ thứ Sáu đến Chủ nhật. Một bài có thể đồng thời `GRADED` và `late=true`. Việc quá hạn, tự nó, không chặn nộp khi khóa còn hoạt động. [B5] [B9]
+
+**Nhánh gia hạn.** Học viên gửi POST `S/{assignmentId}/extension` với requestedDeadline và reason qua `StudentAssignmentController.requestExtension`. Giáo viên có thể duyệt hoặc từ chối qua POST `/api/v1/teacher/courses/{courseId}/extensions/{extensionId}/approve` hoặc `/reject`, hoặc cấp trực tiếp qua PUT `T/{assignmentId}/extensions/{studentId}`. Các lệnh gọi `AssignmentExtensionService.requestExtension`, `approveExtension`, `rejectExtension` hoặc `grantExtensionByTeacher` trả `AssignmentExtensionResponse`. Chỉ gia hạn APPROVED được dùng ở bước 11 và 14. [B2] [B14] [B15] [B9] [W2]
+
+**Ràng buộc của yêu cầu chấm.** DTO cho phép thiếu score, giới hạn nhận xét chữ 5.000 ký tự và URL âm thanh HTTPS 500 ký tự. Web luôn yêu cầu nhập điểm. Riêng trường hợp gọi API trực tiếp, nếu bài đã GRADED và có điểm, hàm `unchanged` so sánh với `request.getScore()` mà thiếu kiểm tra null. Do đó chỉ có thể khẳng định nhánh gửi lại an toàn ở bước 21 cho yêu cầu có điểm như Web gửi. [V2] [W5] [B5]
+
+**Dữ liệu.** `Assignment/assignments` giữ nội dung giao. `AssignmentSubmission/assignment_submissions` có ràng buộc duy nhất theo bài và học viên. `AssignmentExtension/assignment_extensions` giữ hạn cá nhân. Quyền dựa trên `User/users`, `Course/courses`, `CourseStudent/course_students` và gói học viên. Các nguồn điểm là `SkillExerciseAttempt/skill_exercise_attempts`, `PronunciationPracticeLog/pronunciation_practice_logs`, `SpeakingSession/speaking_sessions`. Kết quả từ vựng sử dụng `MinigameRound/minigame_rounds` và `MinigameRoundQuestion/minigame_round_questions`. Hai loại sự kiện được lưu riêng vào `learning_events` và `notification_outbox`. [E1] [E2] [E3] [B6] [E4] [E5] [E6] [E7] [E8] [E9] [E10]
+
+[W1]: ../../../../english-app-frontend/src/pages/AssignmentManagementPage.tsx
+[W2]: ../../../../english-app-frontend/src/services/assignmentService.ts
+[W3]: ../../../../english-app-frontend/src/pages/SubmissionGradingPage.tsx
+[W4]: ../../../../english-app-frontend/src/components/assignments/AssignmentFormModal.tsx
+[W5]: ../../../../english-app-frontend/src/components/assignments/GradeSubmissionModal.tsx
+[W6]: ../../../../english-app-frontend/src/components/assignments/AudioCommentInput.tsx
+[B1]: ../../../src/main/java/com/example/english_app/controller/course/TeacherAssignmentController.java
+[B2]: ../../../src/main/java/com/example/english_app/controller/course/StudentAssignmentController.java
+[B3]: ../../../src/main/java/com/example/english_app/controller/course/StudentAssignmentListController.java
+[B4]: ../../../src/main/java/com/example/english_app/service/course/AssignmentService.java
+[B5]: ../../../src/main/java/com/example/english_app/service/course/AssignmentSubmissionService.java
+[B6]: ../../../src/main/java/com/example/english_app/service/course/CourseAccessService.java
+[B7]: ../../../src/main/java/com/example/english_app/service/course/AssignmentReferenceService.java
+[B8]: ../../../src/main/java/com/example/english_app/service/course/VocabularyAssignmentService.java
+[B9]: ../../../src/main/java/com/example/english_app/service/course/AssignmentDeadlines.java
+[B10]: ../../../src/main/java/com/example/english_app/service/adaptive/event/LearningActivityEvents.java#L187
+[B11]: ../../../src/main/java/com/example/english_app/service/adaptive/event/LearningEventOutboxService.java
+[B12]: ../../../src/main/java/com/example/english_app/controller/storage/AudioUploadController.java
+[B13]: ../../../src/main/java/com/example/english_app/service/storage/AudioUploadService.java
+[B14]: ../../../src/main/java/com/example/english_app/controller/course/TeacherAssignmentExtensionController.java
+[B15]: ../../../src/main/java/com/example/english_app/service/course/AssignmentExtensionService.java
+[M1]: ../../../../nexlingo/lib/features/vocabulary/presentation/pages/assignment_entry_page.dart
+[M2]: ../../../../nexlingo/lib/features/vocabulary/data/repositories/minigame_repository_impl.dart
+[M3]: ../../../../nexlingo/lib/features/vocabulary/data/api/minigame_api.dart
+[M4]: ../../../../nexlingo/lib/features/vocabulary/presentation/pages/round_words_page.dart
+[M5]: ../../../../nexlingo/lib/features/vocabulary/presentation/bloc/round_words_cubit.dart
+[M6]: ../../../../nexlingo/lib/features/skill_practice/presentation/exercise_page.dart
+[M7]: ../../../../nexlingo/lib/features/skill_practice/presentation/exercise_cubit.dart
+[M8]: ../../../../nexlingo/lib/features/skill_practice/data/skill_exercise_repository_impl.dart
+[M9]: ../../../../nexlingo/lib/features/vocabulary/presentation/navigation/assignment_navigation.dart
+[M10]: ../../../../nexlingo/lib/features/pronunciation/presentation/screens/ipa_practice_screen.dart
+[M11]: ../../../../nexlingo/lib/app/router/app_router.dart
+[M12]: ../../../../nexlingo/lib/features/speaking/presentation/pages/speaking_page.dart
+[M13]: ../../../../nexlingo/lib/features/speaking/presentation/speaking_entry.dart
+[M14]: ../../../../nexlingo/lib/features/vocabulary/presentation/pages/word_submission_page.dart
+[V1]: ../../../src/main/java/com/example/english_app/dto/request/course/AssignmentRequest.java
+[V2]: ../../../src/main/java/com/example/english_app/dto/request/course/GradeSubmissionRequest.java
+[N1]: ../../../src/main/java/com/example/english_app/service/notification/NotificationOutboxService.java
+[N2]: ../../../src/main/java/com/example/english_app/scheduler/NotificationOutboxScheduler.java
+[E1]: ../../../src/main/java/com/example/english_app/entity/course/Assignment.java
+[E2]: ../../../src/main/java/com/example/english_app/entity/course/AssignmentSubmission.java
+[E3]: ../../../src/main/java/com/example/english_app/entity/course/AssignmentExtension.java
+[E4]: ../../../src/main/java/com/example/english_app/entity/practice/SkillExerciseAttempt.java
+[E5]: ../../../src/main/java/com/example/english_app/entity/ipa/PronunciationPracticeLog.java
+[E6]: ../../../src/main/java/com/example/english_app/entity/speaking/SpeakingSession.java
+[E7]: ../../../src/main/java/com/example/english_app/entity/vocabulary/MinigameRound.java
+[E8]: ../../../src/main/java/com/example/english_app/entity/vocabulary/MinigameRoundQuestion.java
+[E9]: ../../../src/main/java/com/example/english_app/entity/adaptive/LearningEvent.java
+[E10]: ../../../src/main/java/com/example/english_app/entity/notification/NotificationOutboxEvent.java

@@ -1,0 +1,7 @@
+{
+  "datasetVersion" : "1",
+  "answerModel" : "Qwen2.5-0.5B-Instruct-Q4_K_M",
+  "embeddingModel" : "openai:MiniLM-local:768",
+  "startedAt" : "2026-12-03T08:54:42.862195600",
+  "note" : ""
+}

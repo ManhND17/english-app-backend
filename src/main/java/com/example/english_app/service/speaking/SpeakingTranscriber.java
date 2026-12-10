@@ -3,6 +3,7 @@ package com.example.english_app.service.speaking;
 import com.example.english_app.config.AzureSpeechConfig;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
+import com.example.english_app.service.audio.AzureAudioAnalysisService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -53,6 +54,9 @@ public class SpeakingTranscriber {
     }
 
     public SpeakingAiClient.Transcription transcribe(byte[] audio, String mime) throws Exception {
+        if (audio == null) throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+        mime = AudioMetricsService.detectMime(audio);
+        audio = prepareAudio(audio, mime);
         boolean azureOn = AZURE.equalsIgnoreCase(provider) && configured();
         String contentType = azureOn ? azureContentType(audio) : null;
         if (azureOn && contentType == null) {
@@ -68,6 +72,10 @@ public class SpeakingTranscriber {
                         && app.getErrorCode() == ErrorCode.SPEAKING_AUDIO_NO_SPEECH) {
                     throw failure;
                 }
+                if (failure instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                    throw failure;
+                }
                 log.warn("Azure speech-to-text failed ({}); falling back to Gemini", failure.getClass().getSimpleName());
             }
         }
@@ -79,13 +87,55 @@ public class SpeakingTranscriber {
                 && azure.region() != null && !azure.region().isBlank();
     }
 
+    /** Validate finalized RIFF chunks before calling providers; AVAudioRecorder may insert JUNK/LIST chunks. */
+    static byte[] prepareAudio(byte[] audio, String mime) {
+        if (!"audio/wav".equals(mime)) return audio;
+        if (audio.length < 44 || !fourcc(audio, 0, "RIFF") || !fourcc(audio, 8, "WAVE")) {
+            throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+        }
+        long end = Integer.toUnsignedLong(le32(audio, 4)) + 8;
+        if (end != audio.length) throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+        int format = -1, channels = 0, rate = 0, byteRate = 0, align = 0, bits = 0, dataSize = 0;
+        for (int pos = 12; pos < end;) {
+            if (pos + 8 > end) throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+            long size = Integer.toUnsignedLong(le32(audio, pos + 4));
+            long next = pos + 8L + size + (size & 1);
+            if (next > end) throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+            if (fourcc(audio, pos, "fmt ")) {
+                if (format != -1 || size < 16) throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+                format = le16(audio, pos + 8);
+                channels = le16(audio, pos + 10);
+                rate = le32(audio, pos + 12);
+                byteRate = le32(audio, pos + 16);
+                align = le16(audio, pos + 20);
+                bits = le16(audio, pos + 22);
+            } else if (fourcc(audio, pos, "data")) {
+                if (dataSize != 0 || size == 0) throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+                dataSize = (int) size;
+            }
+            pos = (int) next;
+        }
+        if (format < 0 || channels <= 0 || rate <= 0 || align <= 0 || dataSize <= 0
+                || (format == 1 && (bits <= 0 || bits % 8 != 0
+                || align != channels * (bits / 8) || byteRate != (long) rate * align || dataSize % align != 0))) {
+            throw ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException();
+        }
+        return AzureAudioAnalysisService.normalizeWavTo16kMonoPcm(audio);
+    }
+
+    private static boolean fourcc(byte[] audio, int at, String value) {
+        for (int i = 0; i < 4; i++) if (audio[at + i] != value.charAt(i)) return false;
+        return true;
+    }
+
     /** The Content-Type Azure needs for this recording, or null when Azure cannot read it. */
     static String azureContentType(byte[] audio) {
         if (audio == null || audio.length < 44) return null;
         byte[] magic = Arrays.copyOf(audio, 4);
         if (Arrays.equals(magic, WEBM_MAGIC)) return "audio/webm; codecs=opus";
         if (Arrays.equals(magic, OGG_MAGIC)) return "audio/ogg; codecs=opus";
-        if (!Arrays.equals(magic, WAV_MAGIC)) return null;
+        if (!Arrays.equals(magic, WAV_MAGIC) || !fourcc(audio, 8, "WAVE")
+                || !fourcc(audio, 12, "fmt ")) return null;
         // The short-audio API reads 16 kHz 16-bit mono PCM only; other WAVs go to Gemini.
         int format = le16(audio, 20);
         int channels = le16(audio, 22);

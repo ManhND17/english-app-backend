@@ -394,7 +394,7 @@ public class AzureAudioAnalysisService implements AudioAssessmentPort {
     }
 
     // Azure short-audio REST endpoint expects 16 kHz 16-bit mono PCM; mobile recorders often emit 44.1/48 kHz or JUNK chunks.
-    byte[] normalizeWavTo16kMonoPcm(byte[] audioBytes) {
+    public static byte[] normalizeWavTo16kMonoPcm(byte[] audioBytes) {
         if (audioBytes == null || audioBytes.length < 44) {
             return audioBytes;
         }

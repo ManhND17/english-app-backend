@@ -224,6 +224,26 @@ class SpeakingStoreTest {
         verify(turns, never()).save(any());
     }
 
+    @Test void corruptInputIsTerminalWithoutRetryOrEvaluationAndSessionCanEnd() {
+        var job = new SpeakingStore.Job(11L, 1L, 3L, "INPUT", 1, "lease-token");
+        var turn = SpeakingTurn.builder().id(3L).speaker(SpeakerRole.STUDENT).status("PENDING").build();
+        when(jobs.findCurrentForUpdate(11L, "lease-token")).thenReturn(Optional.of(11L));
+        when(turns.findById(3L)).thenReturn(Optional.of(turn));
+
+        store.failed(job, ErrorCode.AUDIO_EMPTY_OR_CORRUPT.toException());
+
+        assertThat(turn.getStatus()).isEqualTo(SpeakingStore.SKIPPED);
+        assertThat(turn.getErrorCode()).isEqualTo("AUDIO_EMPTY_OR_CORRUPT");
+        assertThat(turn.getAudioAnalysisStatus()).isEqualTo("UNSUPPORTED_OR_CORRUPT_AUDIO");
+        assertThat(turn.getEvaluationStatus()).isEqualTo("NOT_APPLICABLE");
+        verify(jobs).complete(11L);
+        verify(jobs, never()).updateFailure(anyLong(), anyString(), anyInt());
+        when(turns.findSummariesBySessionId(1L)).thenReturn(List.of(
+                summary(SpeakerRole.AI, "COMPLETED"), summary(SpeakerRole.STUDENT, SpeakingStore.SKIPPED)));
+        assertThat(store.end(1L, 7L).getStatus()).isEqualTo("CANCELLED");
+        verify(jobs, never()).enqueue(anyLong(), any(), anyString());
+    }
+
     @Test void turnAcceptedBeforeEndIsGradedWithoutAReply() {
         session.setStatus("EVALUATING");
         var job = new SpeakingStore.Job(12L, 1L, 3L, "INPUT", 1, "lease-token");

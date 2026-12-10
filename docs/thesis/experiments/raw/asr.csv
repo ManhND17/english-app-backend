@@ -1,0 +1,49 @@
+id,voice,condition,reference,hypothesis,errors,words,milliseconds
+David-1,Microsoft David Desktop,clean,Could I have a cup of tea please,Could I have a cup of tea please?,0,8,1407
+David-1,Microsoft David Desktop,snr5,Could I have a cup of tea please,Could I have a cup of tea please?,0,8,1267
+David-2,Microsoft David Desktop,clean,I would like a return ticket,I would like a return ticket.,0,6,1246
+David-2,Microsoft David Desktop,snr5,I would like a return ticket,I would like to return ticket.,1,6,1130
+David-3,Microsoft David Desktop,clean,The train leaves at nine tomorrow,The train leaves at 9 tomorrow.,1,6,969
+David-3,Microsoft David Desktop,snr5,The train leaves at nine tomorrow,the train leads at night tomorrow.,2,6,997
+David-4,Microsoft David Desktop,clean,She has lived here for three years,She has lived here for three years.,0,7,1015
+David-4,Microsoft David Desktop,snr5,She has lived here for three years,She has lived here for three years.,0,7,986
+David-5,Microsoft David Desktop,clean,My brother works at a small school,My brother works at a small school.,0,7,1049
+David-5,Microsoft David Desktop,snr5,My brother works at a small school,My brother works at a small school.,0,7,1026
+David-6,Microsoft David Desktop,clean,We visited the museum last weekend,We visited the museum last weekend.,0,6,1291
+David-6,Microsoft David Desktop,snr5,We visited the museum last weekend,We visited the museum last weekend.,0,6,1206
+David-7,Microsoft David Desktop,clean,How much does this jacket cost,How much does this jacket cost?,0,6,1175
+David-7,Microsoft David Desktop,snr5,How much does this jacket cost,How much does this jacket cost?,0,6,1452
+David-8,Microsoft David Desktop,clean,Turn left at the next traffic light,Turn left at the next traffic light.,0,7,1809
+David-8,Microsoft David Desktop,snr5,Turn left at the next traffic light,turn left at the next traffic light.,0,7,1419
+David-9,Microsoft David Desktop,clean,I am looking for the science library,I am looking for the science library.,0,7,1304
+David-9,Microsoft David Desktop,snr5,I am looking for the science library,I am looking for the science library.,0,7,1102
+David-10,Microsoft David Desktop,clean,There are two chairs in the kitchen,There are two chairs in the kitchen.,0,7,1683
+David-10,Microsoft David Desktop,snr5,There are two chairs in the kitchen,There are two chairs in the kitchen.,0,7,1346
+David-11,Microsoft David Desktop,clean,The weather was cold and rainy,The weather was cold and raining.,1,6,1249
+David-11,Microsoft David Desktop,snr5,The weather was cold and rainy,the weather was cold and raining.,1,6,2385
+David-12,Microsoft David Desktop,clean,Please speak a little more slowly,Please speak a little more slowly.,0,6,1118
+David-12,Microsoft David Desktop,snr5,Please speak a little more slowly,Please speak a little more slowly.,0,6,1070
+Zira-1,Microsoft Zira Desktop,clean,Could I have a cup of tea please,Could I have a cup of tea please?,0,8,1182
+Zira-1,Microsoft Zira Desktop,snr5,Could I have a cup of tea please,Could I have a cup of tea please?,0,8,1433
+Zira-2,Microsoft Zira Desktop,clean,I would like a return ticket,I would like a return ticket.,0,6,1004
+Zira-2,Microsoft Zira Desktop,snr5,I would like a return ticket,I would like a return ticket.,0,6,1168
+Zira-3,Microsoft Zira Desktop,clean,The train leaves at nine tomorrow,The train leaves at 9 tomorrow.,1,6,1156
+Zira-3,Microsoft Zira Desktop,snr5,The train leaves at nine tomorrow,The train leads with 9 tomorrow.,3,6,1100
+Zira-4,Microsoft Zira Desktop,clean,She has lived here for three years,She has lived here for three years.,0,7,1247
+Zira-4,Microsoft Zira Desktop,snr5,She has lived here for three years,She has lived here for three years.,0,7,1071
+Zira-5,Microsoft Zira Desktop,clean,My brother works at a small school,My brother works at a small school.,0,7,1006
+Zira-5,Microsoft Zira Desktop,snr5,My brother works at a small school,My brother works at a small school.,0,7,1060
+Zira-6,Microsoft Zira Desktop,clean,We visited the museum last weekend,We visited the museum last weekend.,0,6,959
+Zira-6,Microsoft Zira Desktop,snr5,We visited the museum last weekend,We visited the museum last weekend.,0,6,924
+Zira-7,Microsoft Zira Desktop,clean,How much does this jacket cost,How much does this jacket cost?,0,6,987
+Zira-7,Microsoft Zira Desktop,snr5,How much does this jacket cost,How much does this jacket cost?,0,6,1018
+Zira-8,Microsoft Zira Desktop,clean,Turn left at the next traffic light,Turn left at the next traffic light.,0,7,1105
+Zira-8,Microsoft Zira Desktop,snr5,Turn left at the next traffic light,turn left as the next traffic light.,1,7,1037
+Zira-9,Microsoft Zira Desktop,clean,I am looking for the science library,I am looking for the Science Library.,0,7,971
+Zira-9,Microsoft Zira Desktop,snr5,I am looking for the science library,I am looking for the science library.,0,7,1040
+Zira-10,Microsoft Zira Desktop,clean,There are two chairs in the kitchen,There are two chairs in the kitchen.,0,7,1042
+Zira-10,Microsoft Zira Desktop,snr5,There are two chairs in the kitchen,There are two chairs in the kitchen.,0,7,1004
+Zira-11,Microsoft Zira Desktop,clean,The weather was cold and rainy,The weather was cold and rainy.,0,6,958
+Zira-11,Microsoft Zira Desktop,snr5,The weather was cold and rainy,The weather was cold and rainy.,0,6,963
+Zira-12,Microsoft Zira Desktop,clean,Please speak a little more slowly,Please speak a little more slowly.,0,6,1028
+Zira-12,Microsoft Zira Desktop,snr5,Please speak a little more slowly,Please speak a little more slowly.,0,6,946

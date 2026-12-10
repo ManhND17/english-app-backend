@@ -76,6 +76,18 @@ class SpeakingSessionServiceContractTest {
         verify(store).submit(eq(1L), eq(7L), eq("logical-key"), anyString(), eq(audio), eq("audio/mpeg"), isNull());
     }
 
+    @Test void truncatedWavIsRejectedBeforeCreatingInputJob() {
+        byte[] audio = new byte[48];
+        java.nio.ByteBuffer.wrap(audio).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                .put("RIFF".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(100)
+                .put("WAVE".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        var file = new MockMultipartFile("file", "recording.wav", "audio/wav", audio);
+        assertThatThrownBy(() -> service.processUserAudio(1L, "logical-key", file))
+                .isInstanceOfSatisfying(AppException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.AUDIO_EMPTY_OR_CORRUPT));
+        verify(store, never()).submit(any(), any(), any(), any(), any(), any(), any());
+    }
+
     @Test void finalTextSnapshotIsConsistentAndHasDbAudioFallback() {
         when(store.historySummaries(1L)).thenReturn(List.of(aiTurn(false)));
         var snapshot = service.streamingSnapshot(1L, 7L);

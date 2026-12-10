@@ -1,0 +1,9 @@
+﻿step,label,total,passed,failed,errors,skipped,incomplete,seconds,exit
+backend-verify,Backend · Maven verify,1801,1790,1,8,2,0,782.657,1
+backend-tutor-live,Backend · bộ gia sư cục bộ,1,1,0,0,0,0,2125.0,0
+backend-tutor-grade,Backend · xuất phiếu chấm,1,1,0,0,0,0,30.968,0
+mobile-tests,Flutter · lượt đầu,3654,3645,0,9,0,0,992.344,1
+mobile-full-rerun,Flutter · chạy lại đầy đủ,3654,3654,0,0,0,0,545.375,0
+backend-failure-replay,Backend · tái hiện lỗi,10,1,1,8,0,0,94.75,1
+web-lint,Web · ESLint,,,,,,,40.937,0
+web-build,Web · bản production,,,,,,,105.344,0

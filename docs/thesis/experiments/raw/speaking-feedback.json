@@ -1,0 +1,236 @@
+[ {
+  "id" : 1,
+  "task" : "goal",
+  "text" : "Could I have a cup of tea please?",
+  "goal" : "Request a drink",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "HttpTimeoutException",
+  "ms" : 90207
+}, {
+  "id" : 1,
+  "task" : "turn",
+  "text" : "Could I have a cup of tea please?",
+  "goal" : "Request a drink",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 65512
+}, {
+  "id" : 2,
+  "task" : "goal",
+  "text" : "What time is the train?",
+  "goal" : "Request a drink",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 48791
+}, {
+  "id" : 2,
+  "task" : "turn",
+  "text" : "What time is the train?",
+  "goal" : "Request a drink",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 29959
+}, {
+  "id" : 3,
+  "task" : "goal",
+  "text" : "I would like to buy a ticket.",
+  "goal" : "Ask to buy a ticket",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 32261
+}, {
+  "id" : 3,
+  "task" : "turn",
+  "text" : "I would like to buy a ticket.",
+  "goal" : "Ask to buy a ticket",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 77555
+}, {
+  "id" : 4,
+  "task" : "goal",
+  "text" : "It is raining.",
+  "goal" : "Ask to buy a ticket",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 28534
+}, {
+  "id" : 4,
+  "task" : "turn",
+  "text" : "It is raining.",
+  "goal" : "Ask to buy a ticket",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 15943
+}, {
+  "id" : 5,
+  "task" : "goal",
+  "text" : "How much is this jacket?",
+  "goal" : "Ask the price of clothing",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 16204
+}, {
+  "id" : 5,
+  "task" : "turn",
+  "text" : "How much is this jacket?",
+  "goal" : "Ask the price of clothing",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 15038
+}, {
+  "id" : 6,
+  "task" : "goal",
+  "text" : "I like museums.",
+  "goal" : "Ask the price of clothing",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 17106
+}, {
+  "id" : 6,
+  "task" : "turn",
+  "text" : "I like museums.",
+  "goal" : "Ask the price of clothing",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 12801
+}, {
+  "id" : 7,
+  "task" : "goal",
+  "text" : "She works here.",
+  "goal" : "Describe where someone works",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 14951
+}, {
+  "id" : 7,
+  "task" : "turn",
+  "text" : "She works here.",
+  "goal" : "Describe where someone works",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 19884
+}, {
+  "id" : 8,
+  "task" : "goal",
+  "text" : "She work here.",
+  "goal" : "Describe where someone works",
+  "expected_goal" : 1,
+  "injected_grammar" : true,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 24337
+}, {
+  "id" : 8,
+  "task" : "turn",
+  "text" : "She work here.",
+  "goal" : "Describe where someone works",
+  "expected_goal" : 1,
+  "injected_grammar" : true,
+  "validated" : {
+    "grammar_errors" : [ {
+      "original" : "She work here.",
+      "correction" : "She works here.",
+      "explanation" : "The phrase should be in the past tense."
+    }, {
+      "original" : "She work here.",
+      "correction" : "She works here.",
+      "explanation" : "The phrase should be in the past tense."
+    } ],
+    "vocabulary_suggestions" : [ {
+      "original" : "She work here.",
+      "suggestion" : "She works here.",
+      "reason" : "The phrase should be in the past tense."
+    }, {
+      "original" : "She work here.",
+      "suggestion" : "She works here.",
+      "reason" : "The phrase should be in the past tense."
+    } ]
+  },
+  "ms" : 17638
+}, {
+  "id" : 9,
+  "task" : "goal",
+  "text" : "Where is the library?",
+  "goal" : "Ask for directions",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 22462
+}, {
+  "id" : 9,
+  "task" : "turn",
+  "text" : "Where is the library?",
+  "goal" : "Ask for directions",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 23031
+}, {
+  "id" : 10,
+  "task" : "goal",
+  "text" : "I had lunch at home.",
+  "goal" : "Ask for directions",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 31608
+}, {
+  "id" : 10,
+  "task" : "turn",
+  "text" : "I had lunch at home.",
+  "goal" : "Ask for directions",
+  "expected_goal" : 0,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 34659
+}, {
+  "id" : 11,
+  "task" : "goal",
+  "text" : "I visited Paris yesterday.",
+  "goal" : "Describe a past trip",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 18026
+}, {
+  "id" : 11,
+  "task" : "turn",
+  "text" : "I visited Paris yesterday.",
+  "goal" : "Describe a past trip",
+  "expected_goal" : 1,
+  "injected_grammar" : false,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 26337
+}, {
+  "id" : 12,
+  "task" : "goal",
+  "text" : "I visit Paris yesterday.",
+  "goal" : "Describe a past trip",
+  "expected_goal" : 1,
+  "injected_grammar" : true,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 10903
+}, {
+  "id" : 12,
+  "task" : "turn",
+  "text" : "I visit Paris yesterday.",
+  "goal" : "Describe a past trip",
+  "expected_goal" : 1,
+  "injected_grammar" : true,
+  "rejected" : "IllegalArgumentException",
+  "ms" : 16960
+} ]
