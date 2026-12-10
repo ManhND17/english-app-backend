@@ -87,7 +87,9 @@ public class VocabularyModerationService {
         requirePending(words);
         LocalDateTime now = AppTimeZone.now();
         if (request.action() == VocabularyReviewAction.APPROVE) {
-            requireUnflagged(words);
+            if (!properties.getReview().isBulkApproveFlagged()) {
+                requireUnflagged(words);
+            }
             requireDistinctApprover(reviewer, words);
             requireSampleReviewed(words);
             words.forEach(word -> publish(word, reviewer, null, now));
