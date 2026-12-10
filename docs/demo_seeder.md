@@ -42,6 +42,22 @@ Tài khoản mô phỏng mang địa chỉ Gmail trông thật. Vì vậy chức
 - Không tạo lộ trình học; không đụng `item_difficulties` và `today_plans`.
 - Cùng `randomSeed` cho cùng lịch sử, nên kịch bản demo không đổi giữa các lần tạo lại.
 
+## Tài khoản demo đầy đủ
+
+Thêm đúng một học viên đã dùng mọi phần của ứng dụng, **không đụng tới tài khoản hay dữ liệu khác** (khác với tạo lại toàn bộ ở trên). Cần `DEMO_SEEDER_ENABLED=true`; không cần `DEMO_SEEDER_PASSWORD` vì mật khẩu nằm trong yêu cầu.
+
+`POST /api/v1/admin/demo-seed/showcase` (ADMIN), chạy nền và trả về ngay (202); xem kết quả bằng `GET /api/v1/admin/demo-seed/showcase`.
+
+```json
+{"email": "demo2004@gmail.com", "fullName": "Nguyễn Văn Nam", "password": "..."}
+```
+
+- Lộ trình đầu (A2, mục tiêu giao tiếp) học xong hết các chặng; lộ trình mới (B1 lên B2) được tạo bằng bộ sinh lộ trình thật, đang học dở khoảng 35%.
+- Mỗi ngày học làm đúng nội dung của một ngày trong chặng (từ vựng, bài đọc, nghe, ngữ pháp, phát âm, luyện nói) qua cùng sự kiện học và consumer như người dùng thật, nên tiến độ lộ trình do chính hệ thống tính. Thêm luyện tập ngoài lộ trình, chuỗi 24 ngày học tới hôm nay và gói trả phí còn hạn.
+- Gọi lại sẽ thay đúng tài khoản này (tìm theo e-mail trong `demo_seed_accounts`); e-mail của tài khoản thật thì bị từ chối.
+- Tài khoản mang kiểu `PERSONA`, nên lần tạo lại toàn bộ ở trên sẽ xóa nó; gọi lại endpoint này để thêm lại.
+- Không tạo khóa học, giải đấu, báo cáo bài kiểm tra cuối kỳ cho tài khoản này.
+
 ## Tắt sau khi tạo
 
 Sau khi dữ liệu đã tạo xong, có thể đặt lại `DEMO_SEEDER_ENABLED=false`: dữ liệu vẫn còn, chỉ endpoint tạo lại biến mất. Muốn làm mới (vì lịch sử tính theo "hôm nay"), bật lại rồi gọi `POST /api/v1/admin/demo-seed`.

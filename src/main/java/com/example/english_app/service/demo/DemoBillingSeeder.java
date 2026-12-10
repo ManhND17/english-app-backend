@@ -42,12 +42,27 @@ class DemoBillingSeeder {
     private final TransactionTemplate transactions;
     private final Clock clock;
 
-    Result seed(List<Buyer> buyers, Random random) {
-        List<Plan> plans = jdbc.query("""
+    private List<Plan> paidPlans() {
+        return jdbc.query("""
                 SELECT id, name, price, duration_days, COALESCE(google_product_id, lower(name)) AS product_id
                 FROM subscription_plans WHERE price > 0 ORDER BY price
                 """, (rs, i) -> new Plan(rs.getLong("id"), rs.getString("name"), rs.getBigDecimal("price"),
                 rs.getInt("duration_days"), rs.getString("product_id")));
+    }
+
+    /** One subscriber on the top plan who is paying today: renewed every period, never refunded or cancelled. */
+    Result seedActive(Buyer buyer, Random random) {
+        List<Plan> plans = paidPlans();
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDateTime start = buyer.from().atTime(LocalTime.of(9, 30));
+        if (plans.isEmpty() || !start.isBefore(now)) return new Result(0, 0);
+        int orders = transactions.execute(status -> subscribe(buyer.userId(), plans.getLast(), start, "REGULAR",
+                orderId(random), false, now, random, true));
+        return new Result(1, orders);
+    }
+
+    Result seed(List<Buyer> buyers, Random random) {
+        List<Plan> plans = paidPlans();
         if (plans.isEmpty()) return new Result(0, 0);
         LocalDateTime now = LocalDateTime.now(clock);
         int orders = 0;
@@ -62,14 +77,14 @@ class DemoBillingSeeder {
             String baseOrderId = orderId(random);
             boolean grace = !graceShown && random.nextDouble() < 0.05;
             orders += transactions.execute(status -> subscribe(buyer.userId(), plan, start, offer, baseOrderId, grace, now,
-                    random));
+                    random, false));
             graceShown |= grace;
         }
         return new Result(buyers.size(), orders);
     }
 
     private int subscribe(long userId, Plan plan, LocalDateTime start, String offer, String baseOrderId, boolean grace,
-                          LocalDateTime now, Random random) {
+                          LocalDateTime now, Random random, boolean keepActive) {
         Long storeSubscriptionId = jdbc.queryForObject("""
                 INSERT INTO store_subscriptions (user_id, plan_id, store, product_id, store_reference, state,
                     auto_renewing, environment, acknowledged, created_at, updated_at)
@@ -85,7 +100,7 @@ class DemoBillingSeeder {
             LocalDateTime periodEnd = periodStart.plusDays(plan.durationDays());
             lastOrderId = period == 0 ? baseOrderId : baseOrderId + ".." + (period - 1);
             BigDecimal amount = period == 0 ? firstAmount(plan.price(), offer) : plan.price();
-            boolean refunded = amount.signum() > 0 && random.nextDouble() < REFUND_RATE;
+            boolean refunded = !keepActive && amount.signum() > 0 && random.nextDouble() < REFUND_RATE;
             jdbc.update("""
                     INSERT INTO store_orders (store_subscription_id, user_id, plan_id, order_id, kind, amount, environment,
                         purchased_at, refunded_at, offer_type)
@@ -96,11 +111,11 @@ class DemoBillingSeeder {
                     period == 0 ? offer : "REGULAR");
             period++;
             if (refunded || periodEnd.isAfter(now)) {
-                cancelled = refunded || random.nextDouble() < MONTHLY_CHURN / 2;
+                cancelled = !keepActive && (refunded || random.nextDouble() < MONTHLY_CHURN / 2);
                 return finish(userId, plan, storeSubscriptionId, start, refunded ? periodStart : periodEnd, lastOrderId,
                         cancelled, grace && !cancelled, now, period);
             }
-            if (random.nextDouble() < MONTHLY_CHURN) {
+            if (!keepActive && random.nextDouble() < MONTHLY_CHURN) {
                 return finish(userId, plan, storeSubscriptionId, start, periodEnd, lastOrderId, true, false, now, period);
             }
             periodStart = periodEnd;
