@@ -50,6 +50,8 @@ Tuỳ chọn khác: `--existing-words words.txt` (mỗi dòng một từ đã c�
 
 Khi Gemini trả lỗi 429 hoặc 503 (vượt hạn mức, quá tải), pipeline chờ đúng thời gian Google yêu cầu rồi thử lại, tối đa 6 lần. Nếu phải chờ hơn 10 phút (thường là hết hạn mức ngày) thì dừng và báo lỗi; các lô đã nhận được vẫn nằm trong cache, chạy lại cùng lệnh sau đó để làm tiếp. Gói miễn phí có hạn mức theo ngày không đảm bảo, nên chạy theo đợt nhỏ bằng `--limit`.
 
+Mặc định `--limit` lấy các từ đầu danh sách (theo thứ tự chữ cái). Thêm `--sample-seed <số>` để bốc ngẫu nhiên từ cả danh sách của mức đó; cùng seed và cùng danh sách thì luôn ra cùng bộ từ, nên chạy lại vẫn tái hiện được.
+
 Dữ liệu tải về và câu trả lời của Gemini được cache trong `cache/`, nên chạy lại không tải lại hay tốn thêm lượt gọi. Xoá `cache/gemini` nếu muốn sinh lại.
 
 ## Cờ chất lượng
