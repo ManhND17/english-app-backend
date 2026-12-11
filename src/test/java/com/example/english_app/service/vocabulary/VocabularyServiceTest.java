@@ -2,6 +2,7 @@ package com.example.english_app.service.vocabulary;
 
 import com.example.english_app.dto.request.VocabularyRequest;
 import com.example.english_app.dto.response.VocabularyResponse;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.user.User;
@@ -203,6 +204,25 @@ class VocabularyServiceTest {
                 () -> service.update(8L, request(VocabularyStatus.DRAFT)));
 
         assertThat(error.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED);
+    }
+
+    @Test
+    void editingSetsPartsOfSpeechInOrderAndClearsTheMissingFlag() {
+        signIn("ROLE_ADMIN");
+        when(authorAccess.currentUser()).thenReturn(User.builder().id(1L).role(Role.ADMIN).build());
+        Vocabulary stored = word().status(VocabularyStatus.PENDING_REVIEW)
+                .qualityFlags(java.util.EnumSet.of(com.example.english_app.entity.enums.VocabularyQualityFlag.POS_MISSING))
+                .build();
+        when(vocabularyRepository.findById(8L)).thenReturn(Optional.of(stored));
+        when(topicRepository.findById((short) 2)).thenReturn(Optional.of(Topic.builder().id((short) 2).build()));
+        when(vocabularyRepository.save(stored)).thenReturn(stored);
+        VocabularyRequest request = request(VocabularyStatus.PENDING_REVIEW);
+        request.setPartsOfSpeech(List.of(PartOfSpeech.VERB, PartOfSpeech.NOUN, PartOfSpeech.VERB));
+
+        VocabularyResponse response = service.update(8L, request);
+
+        assertThat(response.getPartsOfSpeech()).containsExactly("VERB", "NOUN");
+        assertThat(stored.getQualityFlags()).doesNotContain(com.example.english_app.entity.enums.VocabularyQualityFlag.POS_MISSING);
     }
 
     private static VocabularyRequest request(VocabularyStatus status) {

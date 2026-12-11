@@ -6,6 +6,8 @@ import com.example.english_app.dto.request.VocabularyRequest;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.PartOfSpeech;
+import com.example.english_app.entity.enums.VocabularyQualityFlag;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
@@ -32,7 +34,10 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -75,6 +80,8 @@ public class VocabularyService {
             VocabularyStatus status,
             CefrLevel cefrLevel,
             Long importBatchId,
+            PartOfSpeech partOfSpeech,
+            Boolean posMissing,
             Boolean flagged,
             String sourceCode,
             String wordSearch,
@@ -87,6 +94,7 @@ public class VocabularyService {
         if (isStudent) {
             status = VocabularyStatus.PUBLISHED;
             importBatchId = null;
+            posMissing = null;
             flagged = null;
             sourceCode = null;
         }
@@ -97,7 +105,8 @@ public class VocabularyService {
         Long studentId = isStudent ? resolveCurrentStudentId() : null;
 
         Page<Vocabulary> vocabularies = vocabularyRepository.filterVocabularies(
-                topicId, createdById, status, cefrLevel, importBatchId, flagged, sourceCode, isStudent, wordSearch, pageable);
+                topicId, createdById, status, cefrLevel, importBatchId, partOfSpeech == null ? null : partOfSpeech.name(),
+                posMissing, flagged, sourceCode, isStudent, wordSearch, pageable);
 
         return PageResponse.of(vocabularies.map(v -> toResponse(v, studentId)));
     }
@@ -131,7 +140,7 @@ public class VocabularyService {
                 .nuanceNote(request.getNuanceNote())
                 .exampleSentencesJson(request.getExampleSentencesJson())
                 .dialogueJson(request.getDialogueJson())
-                .partOfSpeech(request.getPartOfSpeech())
+                .partsOfSpeech(distinctInOrder(request.getPartsOfSpeech()))
                 .status(status)
                 .createdBy(createdBy)
                 .updatedBy(actor)
@@ -175,7 +184,8 @@ public class VocabularyService {
         vocabulary.setNuanceNote(request.getNuanceNote());
         vocabulary.setExampleSentencesJson(request.getExampleSentencesJson());
         vocabulary.setDialogueJson(request.getDialogueJson());
-        vocabulary.setPartOfSpeech(request.getPartOfSpeech());
+        vocabulary.setPartsOfSpeech(distinctInOrder(request.getPartsOfSpeech()));
+        clearPartOfSpeechFlag(vocabulary);
         vocabulary.setStatus(status);
         vocabulary.setCreatedBy(createdBy);
         vocabulary.setUpdatedBy(actor);
@@ -206,6 +216,20 @@ public class VocabularyService {
     }
 
     // ─── Private helpers ──────────────────────────────────────────────────────
+
+    private static List<PartOfSpeech> distinctInOrder(List<PartOfSpeech> parts) {
+        return parts == null ? new ArrayList<>() : new ArrayList<>(new LinkedHashSet<>(parts));
+    }
+
+    private static void clearPartOfSpeechFlag(Vocabulary vocabulary) {
+        if (vocabulary.getPartsOfSpeech().isEmpty()
+                || !vocabulary.getQualityFlags().contains(VocabularyQualityFlag.POS_MISSING)) {
+            return;
+        }
+        EnumSet<VocabularyQualityFlag> flags = EnumSet.copyOf(vocabulary.getQualityFlags());
+        flags.remove(VocabularyQualityFlag.POS_MISSING);
+        vocabulary.setQualityFlags(flags);
+    }
 
     /**
      * A teacher changes only their own words, and only before they are published to students. Imported words have no
@@ -375,7 +399,8 @@ public class VocabularyService {
                 .userProgress(progressBrief)
                 .playable(missingForGames.isEmpty())
                 .missingForGames(missingForGames)
-                .partOfSpeech(vocabulary.getPartOfSpeech())
+                .partsOfSpeech(vocabulary.getPartsOfSpeech() == null ? List.of()
+                        : vocabulary.getPartsOfSpeech().stream().map(Enum::name).toList())
                 .build();
     }
 }

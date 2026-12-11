@@ -5,6 +5,7 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.PageResponse;
 import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.service.vocabulary.VocabularyService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -54,6 +55,10 @@ public class VocabularyController {
             @RequestParam(required = false) CefrLevel cefrLevel,
             @Parameter(description = "Lọc theo đợt nhập dữ liệu (chỉ ADMIN/TEACHER)")
             @RequestParam(required = false) Long importBatchId,
+            @Parameter(description = "Lọc theo loại từ, ví dụ NOUN hoặc VERB")
+            @RequestParam(required = false) PartOfSpeech partOfSpeech,
+            @Parameter(description = "true: chỉ từ chưa có loại từ; false: chỉ từ đã có (chỉ ADMIN/TEACHER)")
+            @RequestParam(required = false) Boolean posMissing,
             @Parameter(description = "true: chỉ từ có cờ cần kiểm tra riêng; false: chỉ từ không có cờ (chỉ ADMIN/TEACHER)")
             @RequestParam(required = false) Boolean flagged,
             @Parameter(description = "Lọc theo mã nguồn dữ liệu đã ghi cho từ, ví dụ WIKTIONARY hoặc AI_ASSISTED (chỉ ADMIN/TEACHER)")
@@ -63,7 +68,8 @@ public class VocabularyController {
             @PageableDefault(size = 10, page = 0) Pageable pageable
     ) {
         PageResponse<VocabularyResponse> response = vocabularyService.filterVocabularies(
-                topicId, createdById, status, cefrLevel, importBatchId, flagged, sourceCode, wordSearch, pageable);
+                topicId, createdById, status, cefrLevel, importBatchId, partOfSpeech, posMissing, flagged, sourceCode, wordSearch,
+                pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 

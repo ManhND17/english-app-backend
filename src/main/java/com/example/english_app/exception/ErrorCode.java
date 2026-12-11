@@ -139,6 +139,7 @@ public enum ErrorCode {
     VOCABULARY_BULK_REVIEW_SAMPLE_REQUIRED(8024, "Cần duyệt tay đủ số từ mẫu của đợt nhập trước khi duyệt hàng loạt", HttpStatus.CONFLICT),
     VOCABULARY_IMPORT_FILE_INVALID(8025, "Tệp nhập không hợp lệ; cần tệp .jsonl, mỗi dòng là một từ vựng", HttpStatus.BAD_REQUEST),
     VOCABULARY_IMPORT_TOO_LARGE(8026, "Tệp nhập vượt quá giới hạn dung lượng hoặc số dòng", HttpStatus.BAD_REQUEST),
+    VOCABULARY_PART_OF_SPEECH_REQUIRED(8029, "Từ chưa có loại từ; hãy bổ sung loại từ trước khi duyệt", HttpStatus.CONFLICT),
     VOCABULARY_IMPORT_BATCH_NOT_FOUND(8027, "Đợt nhập dữ liệu không tồn tại", HttpStatus.NOT_FOUND),
     VOCABULARY_IMPORT_BATCH_RUNNING(8028, "Đợt nhập dữ liệu đang được xử lý", HttpStatus.CONFLICT),
 

@@ -1,6 +1,7 @@
 package com.example.english_app.integration;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import com.example.english_app.entity.enums.VocabularyImportBatchStatus;
 import com.example.english_app.entity.enums.VocabularyImportItemStatus;
 import com.example.english_app.entity.enums.VocabularyQualityFlag;
@@ -161,14 +162,40 @@ class VocabularyImportReviewPostgresIntegrationTest {
     }
 
     private List<Long> queueBySource(Long batchId, String sourceCode) {
-        return vocabularies.filterVocabularies(null, null, VocabularyStatus.PENDING_REVIEW, null, batchId, null,
+        return vocabularies.filterVocabularies(null, null, VocabularyStatus.PENDING_REVIEW, null, batchId, null, null, null,
                         sourceCode, false, null, PageRequest.of(0, 20))
                 .map(Vocabulary::getId).getContent();
     }
 
     private List<Long> queue(Long batchId, Boolean flagged) {
-        return vocabularies.filterVocabularies(null, null, VocabularyStatus.PENDING_REVIEW, null, batchId, flagged,
+        return vocabularies.filterVocabularies(null, null, VocabularyStatus.PENDING_REVIEW, null, batchId, null, null, flagged,
                         null, false, null, PageRequest.of(0, 20))
+                .map(Vocabulary::getId).getContent();
+    }
+
+    @Test
+    void partOfSpeechFilterMatchesWholeCodesAndKeepsOrder() {
+        VocabularyImportBatch batch = batches.saveAndFlush(batch());
+        Vocabulary verb = word("it-pos-verb", batch, EnumSet.noneOf(VocabularyQualityFlag.class));
+        verb.setPartsOfSpeech(new java.util.ArrayList<>(List.of(PartOfSpeech.VERB, PartOfSpeech.NOUN)));
+        Vocabulary phrasal = word("it-pos-phrasal", batch, EnumSet.noneOf(VocabularyQualityFlag.class));
+        phrasal.setPartsOfSpeech(new java.util.ArrayList<>(List.of(PartOfSpeech.PHRASAL_VERB)));
+        Vocabulary none = word("it-pos-none", batch, EnumSet.noneOf(VocabularyQualityFlag.class));
+        vocabularies.saveAllAndFlush(List.of(verb, phrasal, none));
+        entityManager.clear();
+
+        assertThat(posQueue(batch.getId(), PartOfSpeech.VERB, null)).containsExactly(verb.getId());
+        assertThat(posQueue(batch.getId(), PartOfSpeech.PHRASAL_VERB, null)).containsExactly(phrasal.getId());
+        assertThat(posQueue(batch.getId(), null, true)).containsExactly(none.getId());
+        assertThat(jdbc.queryForObject("SELECT part_of_speech FROM vocabulary WHERE id = ?", String.class, verb.getId()))
+                .isEqualTo("VERB,NOUN");
+        assertThat(vocabularies.findById(verb.getId()).orElseThrow().getPartsOfSpeech())
+                .containsExactly(PartOfSpeech.VERB, PartOfSpeech.NOUN);
+    }
+
+    private List<Long> posQueue(Long batchId, PartOfSpeech partOfSpeech, Boolean posMissing) {
+        return vocabularies.filterVocabularies(null, null, VocabularyStatus.PENDING_REVIEW, null, batchId,
+                        partOfSpeech == null ? null : partOfSpeech.name(), posMissing, null, null, false, null, PageRequest.of(0, 20))
                 .map(Vocabulary::getId).getContent();
     }
 

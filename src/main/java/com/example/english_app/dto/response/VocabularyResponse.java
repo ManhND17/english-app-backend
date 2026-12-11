@@ -49,7 +49,8 @@ public class VocabularyResponse {
      */
     private UserProgressBrief userProgress;
 
-    private String partOfSpeech;
+    /** Main part of speech first; empty when none has been set. */
+    private List<String> partsOfSpeech;
 
     /** Review and provenance fields below are filled for admins and teachers only; students get null. */
     private String source;

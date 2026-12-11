@@ -1,6 +1,7 @@
 package com.example.english_app.entity.vocabulary;
 
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import com.example.english_app.entity.enums.VocabularyQualityFlag;
 import com.example.english_app.entity.enums.VocabularySource;
 import com.example.english_app.entity.enums.VocabularyStatus;
@@ -12,7 +13,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -81,8 +84,15 @@ public class Vocabulary {
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
 
+    /** Replace the list instead of mutating it: Hibernate compares converted values to detect a change. */
+    @Convert(converter = PartOfSpeechConverter.class)
     @Column(name = "part_of_speech", length = 100)
-    private String partOfSpeech;
+    @Builder.Default
+    private List<PartOfSpeech> partsOfSpeech = new ArrayList<>();
+
+    /** Read-only view of the same column for JPQL, which cannot test a converted list. */
+    @Column(name = "part_of_speech", insertable = false, updatable = false)
+    private String partOfSpeechCodes;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

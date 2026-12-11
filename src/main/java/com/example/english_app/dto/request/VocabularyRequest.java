@@ -2,7 +2,9 @@ package com.example.english_app.dto.request;
 
 import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.VocabularyStatus;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -10,6 +12,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Data
 @NoArgsConstructor
@@ -40,8 +43,9 @@ public class VocabularyRequest {
 
     private String audioUkUrl;
 
-    @Size(max = 100, message = "Từ loại tối đa 100 ký tự")
-    private String partOfSpeech;
+    @NotEmpty(message = "Vui lòng chọn ít nhất một loại từ")
+    @Size(max = 4, message = "Chọn tối đa 4 loại từ")
+    private List<@NotNull(message = "Loại từ không hợp lệ") PartOfSpeech> partsOfSpeech;
     private String collocationJson;
     private String nuanceNote;
     private String exampleSentencesJson;

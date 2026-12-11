@@ -2,6 +2,7 @@ package com.example.english_app.service.vocabulary.importing;
 
 import com.example.english_app.config.AppTimeZone;
 import com.example.english_app.dto.request.vocabulary.VocabularyImportRow;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import com.example.english_app.entity.enums.VocabularyImportItemStatus;
 import com.example.english_app.entity.enums.VocabularyQualityFlag;
 import com.example.english_app.entity.enums.VocabularySource;
@@ -101,10 +102,14 @@ public class VocabularyImportStore {
         EnumSet<VocabularyQualityFlag> flags = row.qualityFlags() == null || row.qualityFlags().isEmpty()
                 ? EnumSet.noneOf(VocabularyQualityFlag.class)
                 : EnumSet.copyOf(row.qualityFlags());
+        List<PartOfSpeech> partsOfSpeech = PartOfSpeech.parseList(row.partOfSpeech());
+        if (partsOfSpeech.isEmpty()) {
+            flags.add(VocabularyQualityFlag.POS_MISSING);
+        }
         return Vocabulary.builder()
                 .word(row.word().strip())
                 .topic(topic)
-                .partOfSpeech(row.partOfSpeech())
+                .partsOfSpeech(partsOfSpeech)
                 .cefrLevel(row.cefrLevel())
                 .ipaTranscription(row.ipaTranscription())
                 .definitionVi(row.definitionVi())
