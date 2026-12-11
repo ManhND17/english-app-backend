@@ -1,6 +1,8 @@
 package com.example.english_app.service.vocabulary;
 
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.Optional;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import com.example.english_app.dto.response.AiVocabularyResponse;
 import com.example.english_app.dto.response.VocabularyResponse;
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import com.example.english_app.entity.enums.VocabularyQualityFlag;
 import com.example.english_app.entity.enums.VocabularySource;
 import com.example.english_app.entity.enums.VocabularyStatus;
@@ -101,6 +104,13 @@ public class VocabularyGenerationService {
             CloudinaryService.UploadedFile image, CloudinaryService.UploadedFile audioUs,
             CloudinaryService.UploadedFile audioUk) {
         try {
+            List<PartOfSpeech> partsOfSpeech = textData.getPartsOfSpeech() == null ? List.of()
+                    : textData.getPartsOfSpeech().stream()
+                            .map(PartOfSpeech::fromAlias).flatMap(Optional::stream).distinct().toList();
+            EnumSet<VocabularyQualityFlag> flags = EnumSet.of(VocabularyQualityFlag.AI_GENERATED);
+            if (partsOfSpeech.isEmpty()) {
+                flags.add(VocabularyQualityFlag.POS_MISSING);
+            }
             return Vocabulary.builder()
                     .word(word)
                     .topic(topic)
@@ -108,6 +118,7 @@ public class VocabularyGenerationService {
                     .ipaTranscription(textData.getIpaTranscription())
                     .definitionVi(textData.getDefinitionVi())
                     .nuanceNote(textData.getNuanceNote())
+                    .partsOfSpeech(new ArrayList<>(partsOfSpeech))
                     .exampleSentencesJson(objectMapper.writeValueAsString(textData.getExampleSentencesJson()))
                     .collocationJson(objectMapper.writeValueAsString(textData.getCollocationJson()))
                     .dialogueJson(objectMapper.writeValueAsString(textData.getDialogueJson()))
@@ -116,7 +127,7 @@ public class VocabularyGenerationService {
                     .audioUkUrl(audioUk.url())
                     .status(VocabularyStatus.DRAFT)
                     .source(VocabularySource.AI_GENERATED)
-                    .qualityFlags(EnumSet.of(VocabularyQualityFlag.AI_GENERATED))
+                    .qualityFlags(flags)
                     .build();
         } catch (Exception e) {
             throw ErrorCode.VOCABULARY_GENERATION_FAILED.toException();

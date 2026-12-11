@@ -55,6 +55,7 @@ public class VocabularyModerationService {
         Vocabulary vocabulary = vocabularyRepository.findForReview(vocabularyId)
                 .orElseThrow(ErrorCode.VOCABULARY_NOT_FOUND::toException);
         requirePending(List.of(vocabulary));
+        requirePartOfSpeech(List.of(vocabulary));
         requireDistinctApprover(reviewer, List.of(vocabulary));
         publish(vocabulary, reviewer, note, AppTimeZone.now());
         countManualReview(vocabulary);
@@ -90,6 +91,7 @@ public class VocabularyModerationService {
             if (!properties.getReview().isBulkApproveFlagged()) {
                 requireUnflagged(words);
             }
+            requirePartOfSpeech(words);
             requireDistinctApprover(reviewer, words);
             requireSampleReviewed(words);
             words.forEach(word -> publish(word, reviewer, null, now));
@@ -115,6 +117,16 @@ public class VocabularyModerationService {
                 .toList();
         if (!notPending.isEmpty()) {
             throw new AppException(ErrorCode.VOCABULARY_NOT_PENDING_REVIEW, Map.of("ids", notPending));
+        }
+    }
+
+    private static void requirePartOfSpeech(Collection<Vocabulary> words) {
+        List<Long> missing = words.stream()
+                .filter(word -> word.getPartsOfSpeech() == null || word.getPartsOfSpeech().isEmpty())
+                .map(Vocabulary::getId)
+                .toList();
+        if (!missing.isEmpty()) {
+            throw new AppException(ErrorCode.VOCABULARY_PART_OF_SPEECH_REQUIRED, Map.of("ids", missing));
         }
     }
 

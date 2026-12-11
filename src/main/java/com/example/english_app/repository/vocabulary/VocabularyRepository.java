@@ -61,6 +61,10 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
         "(:status IS NULL OR v.status = :status) AND " +
         "(:cefrLevel IS NULL OR v.cefrLevel = :cefrLevel) AND " +
         "(:importBatchId IS NULL OR v.importBatch.id = :importBatchId) AND " +
+        // Codes are comma-separated; matching between commas keeps VERB from also matching PHRASAL_VERB and MODAL_VERB.
+        "(:partOfSpeech IS NULL OR CONCAT(',', v.partOfSpeechCodes, ',') LIKE CONCAT('%,', CAST(:partOfSpeech AS string), ',%')) AND " +
+        "(:posMissing IS NULL OR (:posMissing = true AND v.partOfSpeechCodes IS NULL) " +
+        "OR (:posMissing = false AND v.partOfSpeechCodes IS NOT NULL)) AND " +
         "(:flagged IS NULL OR (:flagged = true AND v.qualityFlags IS NOT NULL) " +
         "OR (:flagged = false AND v.qualityFlags IS NULL)) AND " +
         // jsonb renders a pair as "field": "CODE"; matching after the colon keeps a field name from counting as a source.
@@ -74,6 +78,8 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
             @Param("status") VocabularyStatus status,
             @Param("cefrLevel") CefrLevel cefrLevel,
             @Param("importBatchId") Long importBatchId,
+            @Param("partOfSpeech") String partOfSpeech,
+            @Param("posMissing") Boolean posMissing,
             @Param("flagged") Boolean flagged,
             @Param("sourceCode") String sourceCode,
             @Param("activeTopicOnly") boolean activeTopicOnly,

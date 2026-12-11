@@ -8,5 +8,6 @@ public enum VocabularyQualityFlag {
     MEANING_MISSING,
     EXAMPLE_MISSING,
     TOPIC_UNCERTAIN,
-    LEVEL_MISMATCH
+    LEVEL_MISMATCH,
+    POS_MISSING
 }

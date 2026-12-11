@@ -2,9 +2,13 @@ package com.example.english_app.service.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
+import com.example.english_app.entity.enums.PartOfSpeech;
+
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -49,8 +53,11 @@ public class AiTextService {
     public AiVocabularyResponse generateVocabularyData(String word, String topic, String cefr) {
         String prompt = String.format(
                 "Generate JSON for the English word '%s' in topic '%s', CEFR '%s'. " +
+                        "partsOfSpeech lists, main one first, only the parts of speech of the sense given in definitionVi, each one of: " +
+                        Arrays.stream(PartOfSpeech.values()).map(Enum::name).collect(Collectors.joining(", ")) + ". " +
                         "JSON must exactly follow this schema and contain ONLY JSON (no markdown tags): " +
                         "{ \"ipaTranscription\": \"...\", \"definitionVi\": \"...\", \"nuanceNote\": \"...\", " +
+                        "\"partsOfSpeech\": [\"NOUN\"], " +
                         "\"exampleSentencesJson\": [ {\"en\": \"...\", \"vi\": \"...\"} ], " +
                         "\"collocationJson\": [ {\"collocation\": \"...\", \"vi\": \"...\"} ], " +
                         "\"dialogueJson\": [ {\"speaker\": \"A\", \"en\": \"...\", \"vi\": \"...\"} ] }",

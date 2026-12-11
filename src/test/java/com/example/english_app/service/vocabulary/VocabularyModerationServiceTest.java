@@ -7,6 +7,7 @@ import com.example.english_app.entity.enums.Role;
 import com.example.english_app.entity.enums.VocabularyImportItemStatus;
 import com.example.english_app.entity.enums.VocabularyQualityFlag;
 import com.example.english_app.entity.enums.VocabularyReviewAction;
+import com.example.english_app.entity.enums.PartOfSpeech;
 import com.example.english_app.entity.enums.VocabularyStatus;
 import com.example.english_app.entity.user.User;
 import com.example.english_app.entity.vocabulary.Vocabulary;
@@ -221,8 +222,20 @@ class VocabularyModerationServiceTest {
         assertThat(VocabularyModerationService.requiredSample(0, 5, 20)).isZero();
     }
 
+    @Test
+    void approvalRefusesAWordWithoutPartOfSpeech() {
+        Vocabulary word = pending(10L).partsOfSpeech(new java.util.ArrayList<>()).build();
+        when(vocabularyRepository.findForReview(10L)).thenReturn(Optional.of(word));
+
+        AppException error = assertThrows(AppException.class, () -> service.approve(10L, null));
+
+        assertThat(error.getErrorCode()).isEqualTo(ErrorCode.VOCABULARY_PART_OF_SPEECH_REQUIRED);
+        assertThat(word.getStatus()).isEqualTo(VocabularyStatus.PENDING_REVIEW);
+    }
+
     private Vocabulary.VocabularyBuilder pending(Long id) {
         return Vocabulary.builder().id(id).word("word" + id).status(VocabularyStatus.PENDING_REVIEW)
+                .partsOfSpeech(new java.util.ArrayList<>(List.of(PartOfSpeech.NOUN)))
                 .createdBy(teacher).updatedBy(teacher);
     }
 
