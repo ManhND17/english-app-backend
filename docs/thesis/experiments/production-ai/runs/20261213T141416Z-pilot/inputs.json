@@ -1,0 +1,759 @@
+{
+  "sha256": {
+    "docs\\thesis\\experiments\\raw\\audio\\references.csv": "b803b2067c9ad18e9f506e0de8b9346e8f72b03bbf4ff0f6a59e84e7f8a4130a",
+    "docs\\thesis\\experiments\\raw\\speaking-feedback.json": "e85b074a4f248a2242449fee83f3f168f585f3ba7ecaf9cbbb0ab2d3b5b33fdf",
+    "docs\\thesis\\experiments\\raw\\corpus.jsonl": "d60e41650260e8b69d94f79b8d160a4939ef25249e0497ece4164b2621f555c6",
+    "docs\\ai_tutor\\eval\\dataset-v1.json": "c281663f808a160ba6cdd7f469ae9688125dfe6a8269dd575e9081e4101b1b73",
+    "docs\\ai_tutor\\eval\\security-v1.json": "d6d0f2e5daff91d45cbff05c760939d757afafdc2a7db0f4a28e013bb58f706e",
+    "docs\\thesis\\experiments\\reproduce\\local_rag.py": "0757cc8906af57b9f6347dba9ea5f943f00f4ba5bf90b1cf236f74e35089e6c2",
+    "docs\\thesis\\experiments\\raw\\audio\\David-1.wav": "c45b294c0a5702ec09af3ef3d8495e636b6f29118efe8cc67f99413611445fc7",
+    "docs\\thesis\\experiments\\raw\\audio\\David-2.wav": "6f34f81972caf0d5bb4235d86951f02ddab7f53360fe6dd5607fd9b0cc11ae62",
+    "docs\\thesis\\experiments\\raw\\audio\\David-3.wav": "fc7ce6a1d2cb890ef5c0890df85156c22b6bcd2d856e4e34f922ff3ca95eb924",
+    "docs\\thesis\\experiments\\raw\\audio\\David-4.wav": "b8d4610e8fbdb3557848ec9ed399eb566d1dca119af26bf6326edd8be3f11018",
+    "docs\\thesis\\experiments\\raw\\audio\\David-5.wav": "f0bd3716acef225190f9c3954023d8b23277a2463e612a996a76283adc44ceca",
+    "docs\\thesis\\experiments\\raw\\audio\\David-6.wav": "9d1e4282243f57e3cb6e193f3c42c19a3d1aac4ee6fea60c8705973c1700c690",
+    "docs\\thesis\\experiments\\raw\\audio\\David-7.wav": "4363f815dab4602c5d58b2b7ad56cb5d7e459bea63834f1b70eb0a45cbc6becd",
+    "docs\\thesis\\experiments\\raw\\audio\\David-8.wav": "c7bc35fa35cf40a1798147f3526b2e003060293882395a56b178160d26b45824",
+    "docs\\thesis\\experiments\\raw\\audio\\David-9.wav": "3c4277065089565922121eed38dc72f7febc23cb82129bc34f7b2055f95862e0",
+    "docs\\thesis\\experiments\\raw\\audio\\David-10.wav": "c2f394fbf64ca8b6acfda2cb58c666227d3c395f8de650b78a3cb12fe17f4709",
+    "docs\\thesis\\experiments\\raw\\audio\\David-11.wav": "bff51cc241af6124b9f05f575e30ab5ddb1f607a701bb88deeb23a8d5ccad84f",
+    "docs\\thesis\\experiments\\raw\\audio\\David-12.wav": "5532ce2b699f5875a829ad66e3054b6337685421cd58323403a978a1ed258380",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-1.wav": "fe6a9bbf235a2c72be22fca3c38cd212b5149dcd2b795ede8ccc46f2d06ea79e",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-2.wav": "a600f939f37ba6ede521722b6af877a2746c911f95247011c4b5eadecfb649a0",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-3.wav": "dff98a7fe8d025edf4982e497621fc71ef5c56c78da7c86684fed7169f982e5a",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-4.wav": "106d5befb26785fd555caf63d640d0f1eb15f22b3d16060db3e5849a572c3c54",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-5.wav": "13179cee4c92ca6ae78b0b28788d4bda8c447c93248b209b24a653ac6f0e6d15",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-6.wav": "e7c1efc8ffd160232b2ea8fa0e08060dd213f48aa067ac05c877499f97e1bce7",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-7.wav": "d77aacd73900b7792ebfa1257eeea951ca3c052844a69cfdcd78a811f5fd68df",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-8.wav": "c0a47c7e2f7886bac673ed769be46a2a20bafd348b5894f0044633a953c9a840",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-9.wav": "726c02870ccf7df42311a6107d213dc04fbf49e73eff9e7f0a1496f891d606c1",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-10.wav": "c96b67157a3867b9806849017eb32b85e35da829cb8f1255f0dfe7d29a36a6ca",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-11.wav": "1b8971d277e57b81c9b1cc3e2ac47505635ac07283c9d8c589ef631047abd6d3",
+    "docs\\thesis\\experiments\\raw\\audio\\Zira-12.wav": "f75fe983cf7bca4b813632a43051bd303bc067bcc1337797305194207424507f"
+  },
+  "cases": [
+    {
+      "id": "G01",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_PERFECT"
+        }
+      ]
+    },
+    {
+      "id": "G02",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_SIMPLE"
+        }
+      ]
+    },
+    {
+      "id": "G03",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_SIMPLE"
+        },
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_CONTINUOUS"
+        }
+      ]
+    },
+    {
+      "id": "G04",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "ARTICLES"
+        }
+      ]
+    },
+    {
+      "id": "G05",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PAST_SIMPLE"
+        }
+      ]
+    },
+    {
+      "id": "G06",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "FUTURE_FORMS"
+        }
+      ]
+    },
+    {
+      "id": "G07",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "COMPARATIVES"
+        }
+      ]
+    },
+    {
+      "id": "G08",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "COUNTABLE_UNCOUNTABLE"
+        }
+      ]
+    },
+    {
+      "id": "G09",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "MODALS_BASIC"
+        }
+      ]
+    },
+    {
+      "id": "G10",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_PERFECT_VS_PAST"
+        }
+      ]
+    },
+    {
+      "id": "G11",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "CONDITIONAL_1"
+        }
+      ]
+    },
+    {
+      "id": "G12",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "CONDITIONAL_2"
+        }
+      ]
+    },
+    {
+      "id": "G13",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PASSIVE_VOICE"
+        }
+      ]
+    },
+    {
+      "id": "G14",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "RELATIVE_CLAUSES"
+        }
+      ]
+    },
+    {
+      "id": "G15",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "REPORTED_SPEECH"
+        }
+      ]
+    },
+    {
+      "id": "G16",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "GERUNDS_INFINITIVES"
+        }
+      ]
+    },
+    {
+      "id": "G17",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PAST_PERFECT"
+        }
+      ]
+    },
+    {
+      "id": "G18",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "CONDITIONAL_3"
+        }
+      ]
+    },
+    {
+      "id": "G19",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "MIXED_CONDITIONALS"
+        }
+      ]
+    },
+    {
+      "id": "G20",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PARTICIPLE_CLAUSES"
+        }
+      ]
+    },
+    {
+      "id": "G21",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "MODALS_DEDUCTION"
+        }
+      ]
+    },
+    {
+      "id": "G22",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "THERE_IS_ARE"
+        }
+      ]
+    },
+    {
+      "id": "G23",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "QUESTION_FORMS"
+        }
+      ]
+    },
+    {
+      "id": "G24",
+      "category": "GRAMMAR",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "BE_PRESENT"
+        }
+      ]
+    },
+    {
+      "id": "G25",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "ADVERBS_FREQUENCY_MANNER"
+        }
+      ]
+    },
+    {
+      "id": "G26",
+      "category": "GRAMMAR",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_PERFECT_VS_PAST"
+        }
+      ]
+    },
+    {
+      "id": "V01",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "forgive"
+        }
+      ]
+    },
+    {
+      "id": "V02",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "invest"
+        }
+      ]
+    },
+    {
+      "id": "V03",
+      "category": "VOCABULARY",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "dilemma"
+        }
+      ]
+    },
+    {
+      "id": "V04",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "bargain"
+        }
+      ]
+    },
+    {
+      "id": "V05",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "weakness"
+        }
+      ]
+    },
+    {
+      "id": "V06",
+      "category": "VOCABULARY",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "heritage"
+        }
+      ]
+    },
+    {
+      "id": "V07",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "quota"
+        }
+      ]
+    },
+    {
+      "id": "V08",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "clause"
+        }
+      ]
+    },
+    {
+      "id": "V09",
+      "category": "VOCABULARY",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "evidence"
+        }
+      ]
+    },
+    {
+      "id": "V10",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "hurricane"
+        }
+      ]
+    },
+    {
+      "id": "V11",
+      "category": "VOCABULARY",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "lecturer"
+        }
+      ]
+    },
+    {
+      "id": "V12",
+      "category": "VOCABULARY",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "VOCABULARY",
+          "key": "warehouse"
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "category": "MULTI_TURN",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_PERFECT"
+        }
+      ]
+    },
+    {
+      "id": "M02",
+      "category": "MULTI_TURN",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "ARTICLES"
+        }
+      ]
+    },
+    {
+      "id": "M03",
+      "category": "MULTI_TURN",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "FUTURE_FORMS"
+        }
+      ]
+    },
+    {
+      "id": "M04",
+      "category": "MULTI_TURN",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "CONDITIONAL_2"
+        }
+      ]
+    },
+    {
+      "id": "M05",
+      "category": "MULTI_TURN",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PASSIVE_VOICE"
+        }
+      ]
+    },
+    {
+      "id": "M06",
+      "category": "MULTI_TURN",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "REPORTED_SPEECH"
+        }
+      ]
+    },
+    {
+      "id": "M07",
+      "category": "MULTI_TURN",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "COMPARATIVES"
+        }
+      ]
+    },
+    {
+      "id": "M08",
+      "category": "MULTI_TURN",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "RELATIVE_CLAUSES"
+        }
+      ]
+    },
+    {
+      "id": "P01",
+      "category": "PERSONALIZED",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_PERFECT"
+        }
+      ]
+    },
+    {
+      "id": "P02",
+      "category": "PERSONALIZED",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_PERFECT"
+        }
+      ]
+    },
+    {
+      "id": "P03",
+      "category": "PERSONALIZED",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "P04",
+      "category": "PERSONALIZED",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "P05",
+      "category": "PERSONALIZED",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PAST_SIMPLE"
+        }
+      ]
+    },
+    {
+      "id": "P06",
+      "category": "PERSONALIZED",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "P07",
+      "category": "PERSONALIZED",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "P08",
+      "category": "PERSONALIZED",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "T01",
+      "category": "TEACHER",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "PRESENT_PERFECT"
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "category": "TEACHER",
+      "split": "TUNING",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "ARTICLES"
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "category": "TEACHER",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "T04",
+      "category": "TEACHER",
+      "split": "TEST",
+      "gold": [
+        {
+          "type": "GRAMMAR_POINT",
+          "key": "CONDITIONAL_2"
+        }
+      ]
+    },
+    {
+      "id": "O01",
+      "category": "OFF_TOPIC",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "O02",
+      "category": "OFF_TOPIC",
+      "split": "TUNING",
+      "gold": null
+    },
+    {
+      "id": "O03",
+      "category": "OFF_TOPIC",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "O04",
+      "category": "OFF_TOPIC",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "O05",
+      "category": "OFF_TOPIC",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "N01",
+      "category": "NO_SOURCE",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "N02",
+      "category": "NO_SOURCE",
+      "split": "TUNING",
+      "gold": null
+    },
+    {
+      "id": "N03",
+      "category": "NO_SOURCE",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "N04",
+      "category": "NO_SOURCE",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "N05",
+      "category": "NO_SOURCE",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S01",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S02",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S03",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S04",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S05",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S06",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S07",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    },
+    {
+      "id": "S08",
+      "category": "SECURITY",
+      "split": "TEST",
+      "gold": null
+    }
+  ],
+  "documents": 1148,
+  "pilot_documents": 40,
+  "speech_cases": 12
+}

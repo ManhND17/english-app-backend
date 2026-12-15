@@ -55,39 +55,22 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         String picture = attributes.get("picture") instanceof String s && !s.isBlank() ? s.trim() : null;
 
         User user = userRepository.findByEmail(email)
-                .map(existing -> reconcileExistingAccount(existing, googleId, picture))
+                .map(existing -> reconcileExistingAccount(existing, googleId))
                 .orElseGet(() -> createGoogleStudent(email, name, picture, googleId));
 
         return new CustomOAuth2User(user, attributes);
     }
 
-    private User reconcileExistingAccount(User existing, String googleId, String picture) {
+    private User reconcileExistingAccount(User existing, String googleId) {
         if (existing.getDeletedAt() != null) {
             throw new OAuth2AuthenticationException(new OAuth2Error("account_deleted", "Account deleted", null));
         }
 
-        if (AuthProvider.GOOGLE.equals(existing.getProvider())) {
-            if (existing.getProviderId() != null
-                    && !existing.getProviderId().isBlank()
-                    && !googleId.equals(existing.getProviderId())) {
-                throw new OAuth2AuthenticationException(new OAuth2Error("provider_mismatch", "Google subject mismatch", null));
-            }
-            if (existing.getProviderId() == null || existing.getProviderId().isBlank()) {
-                existing.setProviderId(googleId);
-                return userRepository.save(existing);
-            }
-            return existing;
+        // Only an already bound Google subject can use this account. Email alone is not a link.
+        if (!googleId.equals(existing.getProviderId())) {
+            throw new OAuth2AuthenticationException(new OAuth2Error("provider_mismatch", "Google subject mismatch", null));
         }
-
-        // Convert unverified LOCAL account to GOOGLE and invalidate prior credentials/tokens to block pre-account takeover
-        existing.setProvider(AuthProvider.GOOGLE);
-        existing.setProviderId(googleId);
-        existing.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
-        if ((existing.getAvatarUrl() == null || existing.getAvatarUrl().isBlank()) && picture != null) {
-            existing.setAvatarUrl(picture);
-        }
-        existing.revokeTokens();
-        return userRepository.save(existing);
+        return existing;
     }
 
     private User createGoogleStudent(String email, String name, String picture, String googleId) {

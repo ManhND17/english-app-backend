@@ -75,9 +75,10 @@ public class AppStoreBillingService {
             throw new AppException(ErrorCode.IAP_INVALID_PURCHASE);
         }
         // The app passes appAccountToken (from /products) when it buys. Without it anyone holding the signed
-        // transaction could claim the purchase first; only sandbox purchases may lack it.
+        // transaction could claim the purchase first; legacy sandbox receipts may only restore an existing binding.
         String token = transaction.appAccountToken();
-        if (token == null && environment != StoreEnvironment.SANDBOX) {
+        if (token == null && (environment != StoreEnvironment.SANDBOX
+                || sync.findAppleOwner(transaction.originalTransactionId()).filter(userId::equals).isEmpty())) {
             throw new AppException(ErrorCode.IAP_INVALID_PURCHASE);
         }
         if (token != null && !token.equalsIgnoreCase(appAccountToken(userId))) {
@@ -110,9 +111,9 @@ public class AppStoreBillingService {
         String type = AppStoreJson.text(payload, "notificationType");
         JsonNode data = payload.path("data");
         if (!isForThisApp(data)) {
-            log.warn("App Store notification {} ({}) for another app or environment; ignored", notificationId, type);
+            log.warn("App Store notification ({}) for another app or environment; ignored", type);
         } else if ("TEST".equals(type)) {
-            log.info("App Store test notification received: {}", notificationId);
+            log.info("App Store test notification received");
         } else if (data.hasNonNull("signedTransactionInfo")) {
             onSubscriptionNotification(type, AppStoreJson.text(payload, "subtype"), data);
         }
@@ -137,7 +138,8 @@ public class AppStoreBillingService {
         AppStoreTransaction transaction = AppStoreTransaction.from(
                 verifier.verify(AppStoreJson.text(data, "signedTransactionInfo")));
         StoreEnvironment environment = acceptedEnvironment(transaction);
-        if (environment == null || !isOwnSubscription(transaction)) {
+        if (environment == null || !isOwnSubscription(transaction)
+                || !transaction.environment().equals(AppStoreJson.text(data, "environment"))) {
             log.warn("App Store notification {} carries a transaction of another app or kind; ignored", type);
             return;
         }
@@ -145,6 +147,10 @@ public class AppStoreBillingService {
         if (owner.isEmpty()) {
             // Purchases are bound to a user only through verify, which carries the user's appAccountToken check.
             log.info("App Store notification {} for a subscription not yet verified by the app; waiting", type);
+            return;
+        }
+        if (transaction.appAccountToken() != null
+                && !transaction.appAccountToken().equalsIgnoreCase(appAccountToken(owner.get()))) {
             return;
         }
         String signedRenewal = AppStoreJson.text(data, "signedRenewalInfo");
@@ -215,12 +221,16 @@ public class AppStoreBillingService {
         if (AppStoreTransaction.SANDBOX.equals(environment)) {
             return properties.isAllowSandbox();
         }
+        if (!AppStoreTransaction.PRODUCTION.equals(environment)) {
+            return false;
+        }
         Long appAppleId = properties.getAppAppleId();
         return appAppleId == null || appAppleId == data.path("appAppleId").asLong();
     }
 
     private void requireEnabled() {
-        if (!properties.isEnabled()) {
+        if (!properties.isEnabled() || properties.getAccountTokenSalt() == null
+                || properties.getAccountTokenSalt().isBlank()) {
             throw new AppException(ErrorCode.IAP_STORE_UNAVAILABLE);
         }
     }

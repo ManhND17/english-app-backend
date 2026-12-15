@@ -1,0 +1,15 @@
+﻿task,total,skip,blocked,attempted,valid,invalid,exception,valid_rate,error_rate,p50_ms,p95_ms,recall_n,recall5,citation_n,citation_correct,citation_precision,goal_n,goal_accuracy,recognized_ref_words,word_errors,wer,keyword_fallback,stt_fallback
+index,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+M1,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+M2,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,1,0
+M3,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,1,0
+M4,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,1,0
+M5,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,1,0
+M6,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,1,0
+pronunciation,2,0,2,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+asr,2,0,2,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+reply,2,0,2,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+goal,2,0,2,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+feedback,2,0,2,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+asr_clean,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0
+asr_snr5,1,0,1,0,0,0,0,,,,,0,,0,,,0,,0,,,0,0

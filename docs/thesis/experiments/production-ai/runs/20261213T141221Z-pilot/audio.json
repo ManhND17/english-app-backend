@@ -1,0 +1,482 @@
+[
+  {
+    "id": "David-1",
+    "voice": "Microsoft David Desktop",
+    "reference": "Could I have a cup of tea please",
+    "file": "David-1-clean.wav",
+    "condition": "clean",
+    "seconds": 2.5491875,
+    "sha256": "10128f8501c666a3b62317f2ebcf54f3ce8f31b4bcebd959cd5693e28718a424",
+    "pilot": true
+  },
+  {
+    "id": "David-1",
+    "voice": "Microsoft David Desktop",
+    "reference": "Could I have a cup of tea please",
+    "file": "David-1-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.5491875,
+    "sha256": "f978a28278ef25b714ca3f1b34fb17712ff77454704506ac748b6abddde3af5c",
+    "pilot": true
+  },
+  {
+    "id": "David-2",
+    "voice": "Microsoft David Desktop",
+    "reference": "I would like a return ticket",
+    "file": "David-2-clean.wav",
+    "condition": "clean",
+    "seconds": 2.3141875,
+    "sha256": "e7794f0ad244f5b67d405c9125218f7ae8d2d177f7fad174477899952beab255",
+    "pilot": false
+  },
+  {
+    "id": "David-2",
+    "voice": "Microsoft David Desktop",
+    "reference": "I would like a return ticket",
+    "file": "David-2-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.3141875,
+    "sha256": "0e682102f1adfefe3e1d85388ebaa0a480f4cbdb1dbf1c60c192740c1ec7ee1e",
+    "pilot": false
+  },
+  {
+    "id": "David-3",
+    "voice": "Microsoft David Desktop",
+    "reference": "The train leaves at nine tomorrow",
+    "file": "David-3-clean.wav",
+    "condition": "clean",
+    "seconds": 2.534125,
+    "sha256": "d1a594da8e2209a8ac2dcccfab5590b1d1c2e450a8c8944ac178e3ab60836316",
+    "pilot": false
+  },
+  {
+    "id": "David-3",
+    "voice": "Microsoft David Desktop",
+    "reference": "The train leaves at nine tomorrow",
+    "file": "David-3-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.534125,
+    "sha256": "52996ec4f7b7aea253f20373cbd265fc877f46ca0855536cba32d54ef809440f",
+    "pilot": false
+  },
+  {
+    "id": "David-4",
+    "voice": "Microsoft David Desktop",
+    "reference": "She has lived here for three years",
+    "file": "David-4-clean.wav",
+    "condition": "clean",
+    "seconds": 2.7140625,
+    "sha256": "ca2b1a7f1f802672d9c2ea38f005295364e7985fac0e9dac7c382d5d3a7db007",
+    "pilot": false
+  },
+  {
+    "id": "David-4",
+    "voice": "Microsoft David Desktop",
+    "reference": "She has lived here for three years",
+    "file": "David-4-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.7140625,
+    "sha256": "98000aed93e50bda4ae67b8a404b97f8af730a1f10baffc3c9b0bca298adb48a",
+    "pilot": false
+  },
+  {
+    "id": "David-5",
+    "voice": "Microsoft David Desktop",
+    "reference": "My brother works at a small school",
+    "file": "David-5-clean.wav",
+    "condition": "clean",
+    "seconds": 2.8440625,
+    "sha256": "b5d7ab0d87711abbd44e1b7badf002a649d30008c249bbe8fedc4170fdce19a0",
+    "pilot": false
+  },
+  {
+    "id": "David-5",
+    "voice": "Microsoft David Desktop",
+    "reference": "My brother works at a small school",
+    "file": "David-5-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.8440625,
+    "sha256": "78ab408ff5df6a22c0fe03f0de19974917095fea4ce50a8046af390fb97ecdf2",
+    "pilot": false
+  },
+  {
+    "id": "David-6",
+    "voice": "Microsoft David Desktop",
+    "reference": "We visited the museum last weekend",
+    "file": "David-6-clean.wav",
+    "condition": "clean",
+    "seconds": 2.784,
+    "sha256": "dec5d3f777af31071364b2658bc0dd666bccfda401c91a0c4b99faecdd13f1ec",
+    "pilot": false
+  },
+  {
+    "id": "David-6",
+    "voice": "Microsoft David Desktop",
+    "reference": "We visited the museum last weekend",
+    "file": "David-6-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.784,
+    "sha256": "b679267e8223fffaf43a690e82eb25e7af9b48eaf23a200cf390a804afe41d2a",
+    "pilot": false
+  },
+  {
+    "id": "David-7",
+    "voice": "Microsoft David Desktop",
+    "reference": "How much does this jacket cost",
+    "file": "David-7-clean.wav",
+    "condition": "clean",
+    "seconds": 2.689125,
+    "sha256": "fed72d2d536af47f61bcbf9246d4871d0d71fe556f44e9753bbb368693d01031",
+    "pilot": false
+  },
+  {
+    "id": "David-7",
+    "voice": "Microsoft David Desktop",
+    "reference": "How much does this jacket cost",
+    "file": "David-7-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.689125,
+    "sha256": "44f2bc7217d64c6ec6cc2480fd5de2d0a117a2856bbde7bad4b3ce207c41540d",
+    "pilot": false
+  },
+  {
+    "id": "David-8",
+    "voice": "Microsoft David Desktop",
+    "reference": "Turn left at the next traffic light",
+    "file": "David-8-clean.wav",
+    "condition": "clean",
+    "seconds": 2.704,
+    "sha256": "fd569cef0a097b0312ac463ed2f6eaaf25e8fd99a93f223152589fbc3836a75b",
+    "pilot": false
+  },
+  {
+    "id": "David-8",
+    "voice": "Microsoft David Desktop",
+    "reference": "Turn left at the next traffic light",
+    "file": "David-8-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.704,
+    "sha256": "0f24a602a27f6c3a9c92c790f1e6e7d4da9971e046db6994565eb198a5d06f27",
+    "pilot": false
+  },
+  {
+    "id": "David-9",
+    "voice": "Microsoft David Desktop",
+    "reference": "I am looking for the science library",
+    "file": "David-9-clean.wav",
+    "condition": "clean",
+    "seconds": 2.8240625,
+    "sha256": "1772b72db3f620029f5b5bb3622819ab3474a0e44a51e7a592270ff646707328",
+    "pilot": false
+  },
+  {
+    "id": "David-9",
+    "voice": "Microsoft David Desktop",
+    "reference": "I am looking for the science library",
+    "file": "David-9-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.8240625,
+    "sha256": "3d4ec91c0961b8195d9e36a90ec12099389203f3849cd8014e4924b66eba7997",
+    "pilot": false
+  },
+  {
+    "id": "David-10",
+    "voice": "Microsoft David Desktop",
+    "reference": "There are two chairs in the kitchen",
+    "file": "David-10-clean.wav",
+    "condition": "clean",
+    "seconds": 2.464125,
+    "sha256": "0808d4f1ceb5a7236cb7b3c83a4245a970d73300e33559aee8eb51da7a191626",
+    "pilot": false
+  },
+  {
+    "id": "David-10",
+    "voice": "Microsoft David Desktop",
+    "reference": "There are two chairs in the kitchen",
+    "file": "David-10-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.464125,
+    "sha256": "64e6675a8d270c0621d99d0ffd15fef55e28c269284f4cbcfef5cb58b6c8edc5",
+    "pilot": false
+  },
+  {
+    "id": "David-11",
+    "voice": "Microsoft David Desktop",
+    "reference": "The weather was cold and rainy",
+    "file": "David-11-clean.wav",
+    "condition": "clean",
+    "seconds": 2.374125,
+    "sha256": "c0d4bfaa56f4730604841fd14901aacffc837f28e7d0808db40a3d1830753979",
+    "pilot": false
+  },
+  {
+    "id": "David-11",
+    "voice": "Microsoft David Desktop",
+    "reference": "The weather was cold and rainy",
+    "file": "David-11-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.374125,
+    "sha256": "ca48d2e45c296b40d42b61921b6dcdc09697d1cc269aa2d781cc35a0efcfd3ea",
+    "pilot": false
+  },
+  {
+    "id": "David-12",
+    "voice": "Microsoft David Desktop",
+    "reference": "Please speak a little more slowly",
+    "file": "David-12-clean.wav",
+    "condition": "clean",
+    "seconds": 2.6341875,
+    "sha256": "8efe71833dd3126230917fb9d5e9794c512d4c6f612bda5032c93f19c1e8a500",
+    "pilot": false
+  },
+  {
+    "id": "David-12",
+    "voice": "Microsoft David Desktop",
+    "reference": "Please speak a little more slowly",
+    "file": "David-12-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.6341875,
+    "sha256": "1d7e8c23a36f068ab3709cac5c73480908462e253b974eba8b478a4c1015b9ca",
+    "pilot": false
+  },
+  {
+    "id": "Zira-1",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "Could I have a cup of tea please",
+    "file": "Zira-1-clean.wav",
+    "condition": "clean",
+    "seconds": 2.6141875,
+    "sha256": "2e6545146d1ac729821badd6678f04fdae16db4445f8004baa46727e9431282c",
+    "pilot": false
+  },
+  {
+    "id": "Zira-1",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "Could I have a cup of tea please",
+    "file": "Zira-1-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.6141875,
+    "sha256": "8164160922efd687884576d76e0bdcc2d80751c1b9ccc54e3dee468811e55b33",
+    "pilot": false
+  },
+  {
+    "id": "Zira-2",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "I would like a return ticket",
+    "file": "Zira-2-clean.wav",
+    "condition": "clean",
+    "seconds": 2.2890625,
+    "sha256": "0b66b56747e25cfa3be9df86aeb0b9d0bfb7949f649db3b5b9f70bccbeb58f32",
+    "pilot": false
+  },
+  {
+    "id": "Zira-2",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "I would like a return ticket",
+    "file": "Zira-2-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.2890625,
+    "sha256": "45a4d44705fca2ed5957047f254a681672deca8358b7d3af2a5b134762565e4b",
+    "pilot": false
+  },
+  {
+    "id": "Zira-3",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "The train leaves at nine tomorrow",
+    "file": "Zira-3-clean.wav",
+    "condition": "clean",
+    "seconds": 2.5990625,
+    "sha256": "85569cd146c40c6a5fad631a81d05d362c3c7fbaaa04c8d1e1859efe12079ce3",
+    "pilot": false
+  },
+  {
+    "id": "Zira-3",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "The train leaves at nine tomorrow",
+    "file": "Zira-3-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.5990625,
+    "sha256": "d8cf78c7526973b9617acbf9b3a1da599a63d2564b397fbc2e59e6081e054f07",
+    "pilot": false
+  },
+  {
+    "id": "Zira-4",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "She has lived here for three years",
+    "file": "Zira-4-clean.wav",
+    "condition": "clean",
+    "seconds": 2.784125,
+    "sha256": "c96a20efb828a45741f9be175b7c9418064109c2c1197cd8d4fb94e31d6e5365",
+    "pilot": false
+  },
+  {
+    "id": "Zira-4",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "She has lived here for three years",
+    "file": "Zira-4-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.784125,
+    "sha256": "91b0929f55d2294d00a021dca3df6146fd03e618290ebc8fbe3dcb24418195e6",
+    "pilot": false
+  },
+  {
+    "id": "Zira-5",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "My brother works at a small school",
+    "file": "Zira-5-clean.wav",
+    "condition": "clean",
+    "seconds": 2.7340625,
+    "sha256": "6de9fdc471a01e7ec5cba9ee7800da42003950832dae12b8e31c2e4ab21100a9",
+    "pilot": false
+  },
+  {
+    "id": "Zira-5",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "My brother works at a small school",
+    "file": "Zira-5-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.7340625,
+    "sha256": "180ef133946863a0a3e21c7f02cf47e1aa6363f451717f5faee641572ef81ad5",
+    "pilot": false
+  },
+  {
+    "id": "Zira-6",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "We visited the museum last weekend",
+    "file": "Zira-6-clean.wav",
+    "condition": "clean",
+    "seconds": 2.8039375,
+    "sha256": "450be0dbadf8dd1546d08148b41c6aa45f3083e865f0d8fe251aeef5b3b7746b",
+    "pilot": false
+  },
+  {
+    "id": "Zira-6",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "We visited the museum last weekend",
+    "file": "Zira-6-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.8039375,
+    "sha256": "b5f377d14a7fd69b503f42704028b8807123493cccbaec8228d409453a565108",
+    "pilot": false
+  },
+  {
+    "id": "Zira-7",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "How much does this jacket cost",
+    "file": "Zira-7-clean.wav",
+    "condition": "clean",
+    "seconds": 2.6740625,
+    "sha256": "d4b193e88e4ec22fa64eb1dee5b0626bf998d2ca0de766882b51dc5e6c49740a",
+    "pilot": false
+  },
+  {
+    "id": "Zira-7",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "How much does this jacket cost",
+    "file": "Zira-7-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.6740625,
+    "sha256": "e6aaf805e39a6d6e76790e0381f48d0058d42c397cc6996ed6ef383d68d3a20a",
+    "pilot": false
+  },
+  {
+    "id": "Zira-8",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "Turn left at the next traffic light",
+    "file": "Zira-8-clean.wav",
+    "condition": "clean",
+    "seconds": 2.799,
+    "sha256": "f890ad89bd5374a38a1789102feba73c3edc63a2af5c887e20a2618cac968914",
+    "pilot": false
+  },
+  {
+    "id": "Zira-8",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "Turn left at the next traffic light",
+    "file": "Zira-8-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.799,
+    "sha256": "cd000fe9970ec0e606cbe0fa211216a19da34f381fbb6b308827c6541f5cdd45",
+    "pilot": false
+  },
+  {
+    "id": "Zira-9",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "I am looking for the science library",
+    "file": "Zira-9-clean.wav",
+    "condition": "clean",
+    "seconds": 2.7290625,
+    "sha256": "d8fbec49b63ee336cc06c6c3546df130547225de983268880bb5dde86b9f4d86",
+    "pilot": false
+  },
+  {
+    "id": "Zira-9",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "I am looking for the science library",
+    "file": "Zira-9-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.7290625,
+    "sha256": "ca4bf2840b1b0ca2099e8002628351190160f109a004bc161583a8c2e2ccd7b0",
+    "pilot": false
+  },
+  {
+    "id": "Zira-10",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "There are two chairs in the kitchen",
+    "file": "Zira-10-clean.wav",
+    "condition": "clean",
+    "seconds": 2.4291875,
+    "sha256": "758d3ca6701d8cdf836b1ef17aadf47e36b519f00cd4dd1f57bb0a8751036a88",
+    "pilot": false
+  },
+  {
+    "id": "Zira-10",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "There are two chairs in the kitchen",
+    "file": "Zira-10-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.4291875,
+    "sha256": "7ef40e495767dd9903e6f3bc5db31353d8efa322624c338ee6e40b399eea76ed",
+    "pilot": false
+  },
+  {
+    "id": "Zira-11",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "The weather was cold and rainy",
+    "file": "Zira-11-clean.wav",
+    "condition": "clean",
+    "seconds": 2.2991875,
+    "sha256": "55ec8dc62ee37f47809319110bb336fd1e31fea3eb0e9cc598fa85d25ca00565",
+    "pilot": false
+  },
+  {
+    "id": "Zira-11",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "The weather was cold and rainy",
+    "file": "Zira-11-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.2991875,
+    "sha256": "39ed85ac2d8ffdd954972d8f6806d9aa97b50f279e3973e393971ba8a3918eae",
+    "pilot": false
+  },
+  {
+    "id": "Zira-12",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "Please speak a little more slowly",
+    "file": "Zira-12-clean.wav",
+    "condition": "clean",
+    "seconds": 2.5340625,
+    "sha256": "b9a841af1335c4b947d398746ff8ee2a9854813945d8355c1cc1a33a1f0404de",
+    "pilot": false
+  },
+  {
+    "id": "Zira-12",
+    "voice": "Microsoft Zira Desktop",
+    "reference": "Please speak a little more slowly",
+    "file": "Zira-12-snr5.wav",
+    "condition": "snr5",
+    "seconds": 2.5340625,
+    "sha256": "c10f64f3add0c740cac8078e050bfc85c61a31fb13c64783bd8d0330d66e8ee8",
+    "pilot": false
+  }
+]

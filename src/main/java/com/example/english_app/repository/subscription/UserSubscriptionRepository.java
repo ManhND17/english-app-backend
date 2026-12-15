@@ -131,9 +131,14 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
             + "AND us.status <> com.example.english_app.entity.enums.SubscriptionStatus.PENDING_PAYMENT")
     boolean existsTakenWithPlans(@Param("userId") Long userId, @Param("plans") Collection<PlanName> plans);
 
+    // Older builds mirrored Apple test subscriptions into user_subscriptions.
+    String EXCLUDE_APPLE_SANDBOX = " AND NOT EXISTS (SELECT s.id FROM StoreSubscription s "
+            + "WHERE s.userSubscription = us AND s.store = com.example.english_app.entity.enums.BillingStore.APPLE "
+            + "AND s.environment = com.example.english_app.entity.enums.StoreEnvironment.SANDBOX)";
+
     /** Plans of the user's subscriptions in this status that have not ended yet. */
     @Query("SELECT DISTINCT us.plan.name FROM UserSubscription us " +
-            "WHERE us.user.id = :userId AND us.status = :status AND us.endDate > :now")
+            "WHERE us.user.id = :userId AND us.status = :status AND us.endDate > :now" + EXCLUDE_APPLE_SANDBOX)
     List<PlanName> findActivePlanNames(@Param("userId") Long userId,
                                        @Param("status") SubscriptionStatus status,
                                        @Param("now") LocalDateTime now);
@@ -145,7 +150,7 @@ public interface UserSubscriptionRepository extends JpaRepository<UserSubscripti
     /** Same, for many users at once: one row per (user, plan) still running. */
     @Query("SELECT DISTINCT new com.example.english_app.repository.subscription.UserSubscriptionRepository$UserPlan("
             + "us.user.id, us.plan.name) FROM UserSubscription us "
-            + "WHERE us.user.id IN :userIds AND us.status = :status AND us.endDate > :now")
+            + "WHERE us.user.id IN :userIds AND us.status = :status AND us.endDate > :now" + EXCLUDE_APPLE_SANDBOX)
     List<UserPlan> findActivePlans(@Param("userIds") java.util.Collection<Long> userIds,
                                    @Param("status") SubscriptionStatus status,
                                    @Param("now") LocalDateTime now);
