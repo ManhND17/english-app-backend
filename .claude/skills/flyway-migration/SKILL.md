@@ -22,7 +22,7 @@ Nếu đang làm song song nhánh khác, kiểm tra `git fetch && git ls-tree -r
 - Enum lưu dạng `VARCHAR(n)`; nếu có `CHECK` constraint liệt kê giá trị thì cập nhật khi thêm giá trị enum.
 - Khóa ngoại có `ON DELETE` rõ ràng; index cho mọi cột FK và cột lọc thường xuyên.
 - Thời gian: `TIMESTAMP` (không time zone) — wall-clock `Asia/Ho_Chi_Minh`, nhất quán với `AppTimeZone`.
-- Cú pháp PostgreSQL 15. Cẩn thận phép toán ngày giờ (`now() - interval '7 days'`, không trừ số trực tiếp vào timestamp).
+- Cú pháp PostgreSQL 17 (cùng bản với Supabase production). Cẩn thận phép toán ngày giờ (`now() - interval '7 days'`, không trừ số trực tiếp vào timestamp).
 - Seed dữ liệu lớn: tách migration riêng (`V<n>__seed_...`), dùng `ON CONFLICT DO NOTHING`.
 - Bảng lớn: tránh lock dài — `CREATE INDEX CONCURRENTLY` không chạy được trong transaction của Flyway; nếu cần, ghi chú và tách migration với `-- flyway:executeInTransaction=false`.
 

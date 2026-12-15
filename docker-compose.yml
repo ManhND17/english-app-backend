@@ -1,8 +1,10 @@
 services:
   # ======================== PostgreSQL ========================
   postgres:
-    # pgvector for the AI tutor knowledge base (migration V137); same PostgreSQL major version as before.
-    image: pgvector/pgvector:pg15
+    # pgvector for the AI tutor knowledge base (migration V137); same PostgreSQL major version as
+    # Supabase production and CI (17). The data volume is versioned because a PostgreSQL 17 server
+    # cannot open a data directory created by 15; the old postgres_data volume is left untouched.
+    image: pgvector/pgvector:pg17
     container_name: english_app_postgres
     environment:
       POSTGRES_USER: postgres
@@ -11,7 +13,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres17_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d english_app_db"]
       interval: 5s
@@ -51,5 +53,5 @@ services:
     restart: unless-stopped
 
 volumes:
-  postgres_data:
+  postgres17_data:
   redis_data:
