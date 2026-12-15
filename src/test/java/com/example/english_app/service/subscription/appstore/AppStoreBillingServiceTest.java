@@ -147,9 +147,11 @@ class AppStoreBillingServiceTest {
     }
 
     @Test
-    void verifyAcceptsASandboxPurchaseWithoutAccountTokenWhenSandboxIsAllowed() {
+    void sandboxWithoutAccountTokenCanOnlyRestoreAnExistingBinding() {
         properties.setAllowSandbox(true);
         givenTransaction(transaction("Sandbox", null, NOW.plus(Duration.ofDays(30))));
+        assertError(() -> service.verify(1L, request("pro_max")), ErrorCode.IAP_INVALID_PURCHASE);
+        when(sync.findAppleOwner(any())).thenReturn(java.util.Optional.of(1L));
         when(sync.applyApple(eq(1L), any())).thenReturn(snapshot());
 
         service.verify(1L, request("pro_max"));
@@ -182,6 +184,12 @@ class AppStoreBillingServiceTest {
         givenTransaction(consumable);
         assertError(() -> service.verify(1L, request("pro_max")), ErrorCode.IAP_INVALID_PURCHASE);
         verify(sync, never()).applyApple(anyLong(), any());
+    }
+
+    @Test
+    void blankSaltCannotIssuePredictableAccountTokens() {
+        properties.setAccountTokenSalt(" ");
+        assertError(() -> service.products(1L), ErrorCode.IAP_STORE_UNAVAILABLE);
     }
 
     @Test

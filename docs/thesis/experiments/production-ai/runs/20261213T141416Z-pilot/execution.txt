@@ -1,0 +1,16 @@
+2026-12-13T14:14:16.712482+00:00 Backend d3b3c27fde69f1f62f183f1bca99f43b11c898bd pilot G03
+2026-12-13T14:14:17.237266+00:00 git archive exit=0
+2026-12-13T14:14:19.015144+00:00 Validated 76 tutor fixtures, 1148 passages, 48 audio conditions, 12 scenarios
+2026-12-13T14:14:25.230212+00:00 initdb.exe -D exit=0
+2026-12-13T14:14:25.528212+00:00 pg_ctl.exe -D exit=0
+2026-12-13T14:14:25.744426+00:00 Verified private loopback PostgreSQL 16.14 pgvector 0.8.3
+2026-12-13T14:15:22.857191+00:00 mvn.cmd -o exit=0
+2026-12-13T14:15:22.858139+00:00 [INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.157 s -- in com.example.english_app.service.tutor.eval.EvalChecksTest
+2026-12-13T14:15:22.858139+00:00 [INFO] Tests run: 9, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.669 s -- in com.example.english_app.service.tutor.eval.EvalDatasetTest
+2026-12-13T14:15:22.859139+00:00 [INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.050 s -- in com.example.english_app.service.tutor.eval.EvalMetricsTest
+2026-12-13T14:15:22.860141+00:00 [INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.617 s -- in com.example.english_app.service.tutor.eval.ProviderPilotTest
+2026-12-13T14:15:22.860141+00:00 [INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0
+2026-12-13T14:15:22.861143+00:00 [INFO] BUILD SUCCESS
+2026-12-13T14:15:22.861143+00:00 [INFO] Total time:  55.140 s
+2026-12-13T14:15:23.320179+00:00 pg_ctl.exe -D exit=0
+2026-12-13T14:15:24.805936+00:00 Temporary cluster and build removed

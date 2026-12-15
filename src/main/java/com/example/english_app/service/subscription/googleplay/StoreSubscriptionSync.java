@@ -131,8 +131,8 @@ public class StoreSubscriptionSync {
             recordOrder(saved, previousOrderId, replacedPlan, amount, offerType);
         }
         afterEntitlementChange(saved, wasTokenActive, previousTokenPlan, "google:");
-        log.info("Google Play subscription synced: userId={}, product={}, state={}, expiresAt={}",
-                userId, saved.getProductId(), saved.getState(), saved.getExpiresAt());
+        log.info("Google Play subscription synced: product={}, state={}",
+                saved.getProductId(), saved.getState());
         return StoreSubscriptionSnapshot.of(saved);
     }
 
@@ -158,6 +158,9 @@ public class StoreSubscriptionSync {
         StoreSubscription subscription = storeSubscriptionRepository
                 .findByStoreAndStoreReferenceForUpdate(BillingStore.APPLE, transaction.originalTransactionId())
                 .orElse(null);
+        if (subscription != null && subscription.getEnvironment() != update.environment()) {
+            throw new AppException(ErrorCode.IAP_INVALID_PURCHASE);
+        }
         if (subscription != null && !subscription.getUser().getId().equals(userId)) {
             throw new AppException(ErrorCode.IAP_PURCHASE_OWNED_BY_ANOTHER_ACCOUNT);
         }
@@ -191,6 +194,10 @@ public class StoreSubscriptionSync {
         subscription.setEnvironment(update.environment());
         subscription.setAcknowledged(true);
         subscription.setRawPayload(transaction.raw());
+        // Keep verified sandbox state on the store row without granting a production plan.
+        if (update.environment() == StoreEnvironment.SANDBOX) {
+            return StoreSubscriptionSnapshot.of(storeSubscriptionRepository.save(subscription));
+        }
         syncEntitlement(subscription, toLocal(transaction.purchaseDate()));
 
         StoreSubscription saved = storeSubscriptionRepository.save(subscription);
@@ -204,8 +211,8 @@ public class StoreSubscriptionSync {
             recordOrder(saved, previousOrderId, null, appleAmount, appleOfferType);
         }
         afterEntitlementChange(saved, wasTokenActive, previousPlan != null ? previousPlan.getName() : null, "apple:");
-        log.info("App Store subscription synced: userId={}, product={}, state={}, expiresAt={}",
-                userId, saved.getProductId(), saved.getState(), saved.getExpiresAt());
+        log.info("App Store subscription synced: product={}, state={}",
+                saved.getProductId(), saved.getState());
         return StoreSubscriptionSnapshot.of(saved);
     }
 
@@ -219,8 +226,7 @@ public class StoreSubscriptionSync {
             syncEntitlement(subscription, null);
             markLatestOrderRefunded(subscription);
             enrollmentLifecycleService.cancelIneligiblePendingForStudent(subscription.getUser().getId());
-            log.info("Google Play subscription revoked: userId={}, product={}",
-                    subscription.getUser().getId(), subscription.getProductId());
+            log.info("Google Play subscription revoked: product={}", subscription.getProductId());
         });
         return found.isPresent();
     }
@@ -245,6 +251,10 @@ public class StoreSubscriptionSync {
 
     /** A restore can send an old transaction; it must not undo a renewal already stored. */
     private static boolean isOlderThanStored(StoreSubscription subscription, AppStoreSubscriptionUpdate update) {
+        if (!update.authoritative() && subscription.getState() == StoreSubscriptionState.REVOKED
+                && java.util.Objects.equals(subscription.getLatestOrderId(), update.transaction().transactionId())) {
+            return true;
+        }
         return !update.authoritative()
                 && update.state() != StoreSubscriptionState.REVOKED
                 && subscription.getExpiresAt() != null
@@ -281,8 +291,7 @@ public class StoreSubscriptionSync {
             return null;
         }
         if (!old.getUser().getId().equals(userId)) {
-            log.warn("Linked purchase token belongs to another user; not replaced: oldUserId={}, userId={}",
-                    old.getUser().getId(), userId);
+            log.warn("Linked purchase token belongs to another user; not replaced");
             return null;
         }
         if (old.getState() != StoreSubscriptionState.REPLACED) {

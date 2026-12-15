@@ -93,6 +93,23 @@ class StoreSubscriptionSyncAppleTest {
     }
 
     @Test
+    void sandboxCannotOverwriteProductionOrActivateARealPlan() {
+        AppStoreTransaction tx = new AppStoreTransaction("2001", ORIGINAL_ID, "com.nexlingo.app", "premium",
+                AppStoreTransaction.AUTO_RENEWABLE, "token", AppStoreTransaction.SANDBOX, null, null, null, null);
+        AppStoreSubscriptionUpdate sandbox = new AppStoreSubscriptionUpdate(tx, StoreSubscriptionState.ACTIVE,
+                LocalDateTime.now().plusMinutes(10), true, StoreEnvironment.SANDBOX, false);
+        StoreSubscriptionSnapshot result = sync.applyApple(1L, sandbox);
+        assertThat(result.environment()).isEqualTo(StoreEnvironment.SANDBOX);
+        assertThat(result.state()).isEqualTo(StoreSubscriptionState.ACTIVE);
+        verify(userSubscriptionRepository, never()).save(any());
+        verify(storeOrderRepository, never()).save(any());
+        StoreSubscription prod = givenStored(proMax, "2000", LocalDateTime.now().plusDays(1));
+        assertThatThrownBy(() -> sync.applyApple(1L, sandbox)).isInstanceOf(AppException.class);
+        assertThat(prod.getEnvironment()).isEqualTo(StoreEnvironment.PRODUCTION);
+        assertThat(prod.getLatestOrderId()).isEqualTo("2000");
+    }
+
+    @Test
     void firstPurchaseBindsTheOriginalTransactionAndGrantsThePlan() {
         StoreSubscriptionSnapshot snapshot = sync.applyApple(1L,
                 update("pro_max", "2000", StoreSubscriptionState.ACTIVE, LocalDateTime.now().plusDays(30), false));
@@ -146,6 +163,19 @@ class StoreSubscriptionSyncAppleTest {
                 update("pro_max", "2000", StoreSubscriptionState.EXPIRED, LocalDateTime.now().minusDays(1), false));
 
         assertThat(stored.getLatestOrderId()).isEqualTo("2001");
+        verify(storeSubscriptionRepository, never()).save(any());
+    }
+
+    @Test
+    void replayCannotReactivateARefundedTransaction() {
+        LocalDateTime expiry = LocalDateTime.now().plusDays(20);
+        StoreSubscription stored = givenStored(proMax, "2000", expiry);
+        stored.setState(StoreSubscriptionState.REVOKED);
+
+        StoreSubscriptionSnapshot result = sync.applyApple(1L,
+                update("pro_max", "2000", StoreSubscriptionState.ACTIVE, expiry, false));
+
+        assertThat(result.toResponse().isEntitled()).isFalse();
         verify(storeSubscriptionRepository, never()).save(any());
     }
 

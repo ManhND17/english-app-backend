@@ -1,0 +1,18 @@
+﻿task,id,documents,status,reason,elapsed_ms,utc,keywordFallback,reference,firstProvider,sttFallback
+index,fixture,40,blocked,NO_KEY,0,2026-12-13T14:15:21.335932400Z,,,,
+M1,G03,,blocked,NO_KEY,7,2026-12-13T14:15:21.430936300Z,False,,,
+M2,G03,,blocked,NO_KEY,13,2026-12-13T14:15:21.444933100Z,True,,,
+M3,G03,,blocked,NO_KEY,423,2026-12-13T14:15:21.868933500Z,True,,,
+M4,G03,,blocked,NO_KEY,69,2026-12-13T14:15:21.939934300Z,True,,,
+M5,G03,,blocked,NO_KEY,85,2026-12-13T14:15:22.026934600Z,True,,,
+M6,G03,,blocked,NO_KEY,71,2026-12-13T14:15:22.098935700Z,True,,,
+pronunciation,David-1-clean.wav,,blocked,NO_AZURE_KEY,,2026-12-13T14:15:22.137972400Z,,Could I have a cup of tea please,,
+asr,David-1-clean.wav,,blocked,NO_KEY,20,2026-12-13T14:15:22.159932200Z,,Could I have a cup of tea please,gemini,False
+pronunciation,David-1-snr5.wav,,blocked,NO_AZURE_KEY,,2026-12-13T14:15:22.160934500Z,,Could I have a cup of tea please,,
+asr,David-1-snr5.wav,,blocked,NO_KEY,5,2026-12-13T14:15:22.166930900Z,,Could I have a cup of tea please,gemini,False
+reply,2,,blocked,NO_KEY,2,2026-12-13T14:15:22.173937100Z,,,,False
+goal,2,,blocked,NO_KEY,6,2026-12-13T14:15:22.180997600Z,,,,False
+feedback,2,,blocked,NO_KEY,0,2026-12-13T14:15:22.182963200Z,,,,False
+reply,8,,blocked,NO_KEY,0,2026-12-13T14:15:22.183933600Z,,,,False
+goal,8,,blocked,NO_KEY,0,2026-12-13T14:15:22.183933600Z,,,,False
+feedback,8,,blocked,NO_KEY,0,2026-12-13T14:15:22.184961400Z,,,,False

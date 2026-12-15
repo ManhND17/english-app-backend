@@ -76,7 +76,7 @@ class CustomOAuth2UserServiceTest {
     }
 
     @Test
-    void verifiedEmailConvertsExistingLocalAccountToGoogleAndRotatesCredentials() {
+    void verifiedEmailAloneCannotLinkAnExistingAccount() {
         User existingUser = User.builder()
                 .id(10L)
                 .email("student@example.com")
@@ -89,9 +89,6 @@ class CustomOAuth2UserServiceTest {
                 .build();
 
         when(userRepository.findByEmail("student@example.com")).thenReturn(Optional.of(existingUser));
-        when(passwordEncoder.encode(anyString())).thenReturn("rotated-hash");
-        when(userRepository.save(existingUser)).thenReturn(existingUser);
-
         Map<String, Object> attributes = Map.of(
                 "sub", "google-123",
                 "email", "  Student@Example.Com  ",
@@ -100,15 +97,14 @@ class CustomOAuth2UserServiceTest {
                 "picture", "https://avatar.test/google.png"
         );
 
-        CustomOAuth2User result = userService.processOAuth2User(attributes);
-
-        assertThat(result.getUser()).isSameAs(existingUser);
-        assertThat(existingUser.getProvider()).isEqualTo(AuthProvider.GOOGLE);
-        assertThat(existingUser.getProviderId()).isEqualTo("google-123");
-        assertThat(existingUser.getPassword()).isEqualTo("rotated-hash");
-        assertThat(existingUser.getAvatarUrl()).isEqualTo("https://avatar.test/google.png");
-        assertThat(existingUser.getTokenVersion()).isEqualTo(1);
-        verify(userRepository).save(existingUser);
+        assertThatThrownBy(() -> userService.processOAuth2User(attributes))
+                .isInstanceOf(OAuth2AuthenticationException.class);
+        assertThat(existingUser.getProvider()).isEqualTo(AuthProvider.LOCAL);
+        assertThat(existingUser.getPassword()).isEqualTo("attacker-known-hash");
+        existingUser.setProviderId("google-123");
+        assertThat(userService.processOAuth2User(attributes).getUser()).isSameAs(existingUser);
+        assertThat(existingUser.getProvider()).isEqualTo(AuthProvider.LOCAL);
+        verify(userRepository, never()).save(any());
         verify(notificationService, never()).sendWelcome(any());
     }
 

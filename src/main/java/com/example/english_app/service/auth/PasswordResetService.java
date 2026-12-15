@@ -41,7 +41,7 @@ public class PasswordResetService {
 
     /**
      * Same answer whether or not the email has an account (or is a Google account), so the endpoint cannot be used
-     * to find out who is registered: the resend limits apply to every email, but only a local account gets a code.
+     * to find out who is registered: the resend limits apply to every email, including requests for a Google account.
      * A new code replaces the previous one.
      */
     public void forgotPassword(String rawEmail) {
@@ -49,50 +49,52 @@ public class PasswordResetService {
         otpService.checkSendLimits(Purpose.PASSWORD_RESET, email);
 
         User user = userRepository.findByEmail(email)
-                .filter(found -> found.getDeletedAt() == null && !AuthProvider.GOOGLE.equals(found.getProvider()))
+                .filter(found -> found.getDeletedAt() == null)
                 .orElse(null);
         // Simulated accounts carry realistic Gmail addresses: whoever really owns one must not get a code for it.
         if (user == null || userRepository.isDemoSeeded(user.getId())) {
             return;
         }
 
-        String otp = otpService.issue(Purpose.PASSWORD_RESET, email, Map.of());
+        // Bind recovery to the account that actually received the email challenge.
+        String otp = otpService.issue(Purpose.PASSWORD_RESET, email, Map.of("userId", user.getId().toString()));
         emailService.sendResetPasswordOtpEmail(user.getEmail(), otp, otpService.ttl().toMinutes());
     }
 
     /** Checks the code and, if right, uses it up and returns the token for {@link #resetPassword}. */
     public VerifyResetOtpResponse verifyOtp(String rawEmail, String otp) {
         String email = normalize(rawEmail);
-        otpService.verify(Purpose.PASSWORD_RESET, email, otp);
+        String userId = otpService.verify(Purpose.PASSWORD_RESET, email, otp).get("userId");
+        if (userId == null) {
+            throw ErrorCode.INVALID_OTP.toException();
+        }
 
         String resetToken = UUID.randomUUID().toString();
         Duration ttl = properties.getResetTokenTtl();
-        redisTemplate.opsForValue().set(TOKEN_KEY + resetToken, email, ttl);
+        redisTemplate.opsForValue().set(TOKEN_KEY + resetToken, userId + ":" + email, ttl);
         return new VerifyResetOtpResponse(resetToken, ttl.toSeconds());
     }
 
     @Transactional
     public void resetPassword(String resetToken, String newPassword) {
-        String email = redisTemplate.opsForValue().get(TOKEN_KEY + resetToken);
-        if (email == null) {
+        String binding = redisTemplate.opsForValue().getAndDelete(TOKEN_KEY + resetToken);
+        if (binding == null || !binding.matches("[0-9]+:.+")) {
             throw ErrorCode.INVALID_RESET_LINK.toException();
         }
+        String[] parts = binding.split(":", 2);
+        User user = userRepository.findByIdForUpdate(Long.valueOf(parts[0]))
+                .filter(found -> found.getDeletedAt() == null && parts[1].equals(EmailUtils.normalize(found.getEmail())))
+                .filter(found -> !userRepository.isDemoSeeded(found.getId()))
+                .orElseThrow(() -> ErrorCode.INVALID_RESET_LINK.toException());
 
-        User user = userRepository.findByEmail(EmailUtils.normalize(email))
-                .filter(found -> found.getDeletedAt() == null)
-                .orElseThrow(() -> ErrorCode.USER_NOT_FOUND.toException());
-
+        // OTP proof enables password login on the same row. Keep the existing Google subject.
         if (AuthProvider.GOOGLE.equals(user.getProvider())) {
-            redisTemplate.delete(TOKEN_KEY + resetToken);
-            throw ErrorCode.GOOGLE_LOGIN_RESTRICTED.toException();
+            user.setProvider(AuthProvider.LOCAL);
         }
-
         user.setPassword(passwordEncoder.encode(newPassword));
         // Whoever holds an old token (possibly the person the password was reset against) is signed out.
         user.revokeTokens();
         userRepository.save(user);
-
-        redisTemplate.delete(TOKEN_KEY + resetToken);
     }
 
     private static String normalize(String email) {

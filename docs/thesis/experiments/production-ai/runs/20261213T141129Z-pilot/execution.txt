@@ -1,0 +1,7 @@
+2026-12-13T14:11:29.280701+00:00 Backend d3b3c27fde69f1f62f183f1bca99f43b11c898bd pilot G03
+2026-12-13T14:11:29.812912+00:00 git archive exit=0
+2026-12-13T14:11:32.222473+00:00 Validated 76 tutor fixtures, 1148 passages, 48 audio conditions, 12 scenarios
+2026-12-13T14:11:39.361135+00:00 initdb.exe -D exit=0
+2026-12-13T14:12:17.026203+00:00 pg_ctl.exe -D exit=0
+2026-12-13T14:14:27.164503+00:00 pg_ctl.exe -D exit=1
+2026-12-13T14:14:27.981509+00:00 STOP RuntimeError

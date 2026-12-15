@@ -60,7 +60,7 @@ class PasswordResetServiceTest {
     @Test
     void forgotPasswordEmailsACodeToALocalAccount() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(student(AuthProvider.LOCAL)));
-        when(otpService.issue(Purpose.PASSWORD_RESET, EMAIL, Map.of())).thenReturn("042917");
+        when(otpService.issue(Purpose.PASSWORD_RESET, EMAIL, Map.of("userId", "10"))).thenReturn("042917");
 
         service.forgotPassword(" Student@Example.com ");
 
@@ -69,12 +69,17 @@ class PasswordResetServiceTest {
     }
 
     @Test
-    void forgotPasswordAnswersTheSameForUnknownAndGoogleEmails() {
-        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+    void googleRecoveryUsesAccountBoundEmailProof() {
         when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(student(AuthProvider.GOOGLE)));
-
-        service.forgotPassword("nobody@example.com");
+        when(otpService.issue(Purpose.PASSWORD_RESET, EMAIL, Map.of("userId", "10"))).thenReturn("042917");
         service.forgotPassword(EMAIL);
+        verify(emailService).sendResetPasswordOtpEmail(EMAIL, "042917", 10L);
+    }
+
+    @Test
+    void unknownEmailDoesNotGetACode() {
+        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+        service.forgotPassword("nobody@example.com");
 
         // The limits still apply, so the answer (and timing of a refusal) is the same for every email.
         verify(otpService).checkSendLimits(Purpose.PASSWORD_RESET, "nobody@example.com");
@@ -84,12 +89,13 @@ class PasswordResetServiceTest {
 
     @Test
     void aRightCodeIsSwappedForAResetToken() {
+        when(otpService.verify(Purpose.PASSWORD_RESET, EMAIL, "123456")).thenReturn(Map.of("userId", "10"));
         VerifyResetOtpResponse response = service.verifyOtp("Student@Example.com", "123456");
 
         verify(otpService).verify(Purpose.PASSWORD_RESET, EMAIL, "123456");
         assertThat(response.resetToken()).isNotBlank();
         assertThat(response.expiresInSeconds()).isEqualTo(600);
-        verify(values).set(PasswordResetService.TOKEN_KEY + response.resetToken(), EMAIL, Duration.ofMinutes(10));
+        verify(values).set(PasswordResetService.TOKEN_KEY + response.resetToken(), "10:" + EMAIL, Duration.ofMinutes(10));
     }
 
     @Test
@@ -104,26 +110,38 @@ class PasswordResetServiceTest {
     @Test
     void resettingThePasswordRevokesOldTokens() {
         User user = student(AuthProvider.LOCAL);
-        when(values.get("reset_password:tok")).thenReturn(EMAIL);
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(user));
+        when(values.getAndDelete("reset_password:tok")).thenReturn("10:" + EMAIL);
+        when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(user));
         when(passwordEncoder.encode("New@1234")).thenReturn("encoded-new");
 
         service.resetPassword("tok", "New@1234");
 
         assertThat(user.getPassword()).isEqualTo("encoded-new");
         assertThat(user.getTokenVersion()).isEqualTo(1);
-        verify(redisTemplate).delete("reset_password:tok");
+        verify(values).getAndDelete("reset_password:tok");
     }
 
     @Test
-    void resetPasswordRejectsGoogleAccountAndDeletesToken() {
-        when(values.get("reset_password:tok")).thenReturn(EMAIL);
-        when(userRepository.findByEmail(EMAIL)).thenReturn(Optional.of(student(AuthProvider.GOOGLE)));
+    void recoveryPreservesTheBoundGoogleSubjectAndRevokesSessions() {
+        User google = student(AuthProvider.GOOGLE);
+        google.setProviderId("original-subject");
+        when(values.getAndDelete("reset_password:tok")).thenReturn("10:" + EMAIL, (String) null);
+        when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(google));
+        when(passwordEncoder.encode("New@1234")).thenReturn("encoded-new");
+        service.resetPassword("tok", "New@1234");
+        assertThat(google.getProvider()).isEqualTo(AuthProvider.LOCAL);
+        assertThat(google.getProviderId()).isEqualTo("original-subject");
+        assertThat(google.getPassword()).isEqualTo("encoded-new");
+        assertThat(google.getTokenVersion()).isEqualTo(1);
+        assertThatThrownBy(() -> service.resetPassword("tok", "again")).isInstanceOf(AppException.class);
+        verify(userRepository).save(google);
+    }
 
-        assertThatThrownBy(() -> service.resetPassword("tok", "New@1234"))
-                .isInstanceOfSatisfying(AppException.class,
-                        e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.GOOGLE_LOGIN_RESTRICTED));
-        verify(redisTemplate).delete("reset_password:tok");
+    @Test
+    void aChangedEmailCannotUseAnOldReset() {
+        when(values.getAndDelete("reset_password:tok")).thenReturn("10:previous@example.com");
+        when(userRepository.findByIdForUpdate(10L)).thenReturn(Optional.of(student(AuthProvider.LOCAL)));
+        assertThatThrownBy(() -> service.resetPassword("tok", "New@1234")).isInstanceOf(AppException.class);
         verify(userRepository, never()).save(any());
     }
 

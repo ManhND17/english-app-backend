@@ -1,0 +1,14 @@
+{
+  "enabled" : "false",
+  "answer" : "gpt-4.1-mini",
+  "answerProvider" : "OPENAI",
+  "embedding" : "openai:text-embedding-3-small:768",
+  "speech" : "gemini",
+  "speechModel" : "gemini-3.5-flash",
+  "stt" : "azure",
+  "region" : "japaneast",
+  "answerKey" : false,
+  "embeddingKey" : false,
+  "speechKey" : false,
+  "azureKey" : false
+}
