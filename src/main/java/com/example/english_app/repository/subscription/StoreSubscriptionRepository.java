@@ -27,6 +27,14 @@ public interface StoreSubscriptionRepository extends JpaRepository<StoreSubscrip
 
     boolean existsByUserId(Long userId);
 
+    /** Verified test access only. Never create a production entitlement or order for a sandbox purchase. */
+    @Query("SELECT DISTINCT s.plan.name FROM StoreSubscription s WHERE s.user.id = :userId "
+            + "AND s.store = com.example.english_app.entity.enums.BillingStore.APPLE "
+            + "AND s.environment = com.example.english_app.entity.enums.StoreEnvironment.SANDBOX "
+            + "AND s.acknowledged = true AND s.expiresAt > :now AND s.state IN :states")
+    List<PlanName> findAppleTestPlans(@Param("userId") Long userId, @Param("now") LocalDateTime now,
+                                      @Param("states") Collection<StoreSubscriptionState> states);
+
     boolean existsByUserSubscriptionId(Long userSubscriptionId);
 
     /** The store side of an entitlement in the admin list. */

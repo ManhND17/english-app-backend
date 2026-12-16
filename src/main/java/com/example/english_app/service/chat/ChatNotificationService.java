@@ -47,6 +47,10 @@ public class ChatNotificationService {
         target.put("conversationId", conversationId);
 
         for (UserDeviceToken deviceToken : tokens) {
+            // Peer messaging is unavailable on iOS. APNs could display a push even when the app is closed.
+            if ("IOS".equalsIgnoreCase(deviceToken.getDeviceType())) {
+                continue;
+            }
             try {
                 boolean valid = fcmService.sendToken(
                         deviceToken.getToken(),
