@@ -1,11 +1,19 @@
 package com.example.english_app.service.subscription;
 
+import com.example.english_app.config.AppStoreProperties;
 import com.example.english_app.entity.enums.PlanName;
+import com.example.english_app.entity.enums.StoreSubscriptionState;
 import com.example.english_app.entity.enums.SubscriptionStatus;
+import com.example.english_app.repository.subscription.StoreSubscriptionRepository;
 import com.example.english_app.repository.subscription.UserSubscriptionRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -24,14 +32,37 @@ import java.util.stream.Collectors;
 public class PlanAccessService {
 
     private final UserSubscriptionRepository userSubscriptionRepository;
+    private final StoreSubscriptionRepository storeSubscriptions;
+    private final AppStoreProperties appStore;
+    private static final List<StoreSubscriptionState> ENTITLED_STATES = Arrays.stream(StoreSubscriptionState.values())
+            .filter(StoreSubscriptionState::grantsAccess).toList();
 
     /** Highest plan among the user's active, unexpired subscriptions; BASIC when there is none. */
     @Transactional(readOnly = true)
     public PlanName currentPlan(Long userId) {
-        return userSubscriptionRepository
-                .findActivePlanNames(userId, SubscriptionStatus.ACTIVE, LocalDateTime.now()).stream()
+        LocalDateTime now = LocalDateTime.now();
+        PlanName paid = userSubscriptionRepository
+                .findActivePlanNames(userId, SubscriptionStatus.ACTIVE, now).stream()
                 .max(Comparator.naturalOrder())
                 .orElse(PlanName.BASIC);
+        if (paid == PlanName.PRO_MAX || !isAppleTestRequest(userId)) {
+            return paid;
+        }
+        return storeSubscriptions.findAppleTestPlans(userId, now, ENTITLED_STATES).stream()
+                .reduce(paid, (a, b) -> a.covers(b) ? a : b);
+    }
+
+    // The client can request the test environment, never a plan. Check the signed-in owner
+    // and the server-verified Apple record on every request, excluding jobs and bulk access.
+    private boolean isAppleTestRequest(Long userId) {
+        if (!appStore.isEnabled() || !appStore.isAllowSandbox()
+                || !(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)
+                || !"SANDBOX".equals(attributes.getRequest().getHeader("X-NexLingo-Apple-Environment"))) {
+            return false;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof Jwt jwt
+                && jwt.getClaim("userId") instanceof Number id && Long.valueOf(id.longValue()).equals(userId);
     }
 
     /** Whether the user's current plan covers a course requiring {@code required}; BASIC needs no lookup. */
