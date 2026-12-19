@@ -7,6 +7,7 @@ public record DemoRoadmapCompletionResponse(
         int studyDays,
         int calendarDays,
         int percentCompleted,
+        int replacedContent,
         int missingContent,
         long durationMs) {
 }

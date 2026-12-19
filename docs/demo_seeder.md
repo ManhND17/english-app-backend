@@ -64,6 +64,7 @@ Dùng khi cần một tài khoản thật (đã làm bài xếp lớp, đã có 
 
 `POST /api/v1/admin/demo-seed/complete-roadmap` với `{"email": "..."}` (ADMIN), chạy nền; xem kết quả bằng `GET /api/v1/admin/demo-seed/complete-roadmap`.
 
+- Nội dung trong lộ trình đã bị xóa hoặc gỡ xuất bản sau khi tạo lộ trình (bài đó không bao giờ hoàn thành được, nên lộ trình không bao giờ xong) được thay bằng nội dung cùng loại, cùng cấp chưa có trong lộ trình; số bài bị thay nằm ở `replacedContent`. Phát âm không thay.
 - Chỉ làm các bài **chưa xong** của lộ trình hiện tại; dữ liệu đã có được giữ nguyên, nên gọi lại không làm thêm gì.
 - Bài học rải từ ngày tạo lộ trình đến **hôm qua** (lộ trình mới tạo thì nhiều ngày học dồn vào một ngày), qua cùng sự kiện học và consumer như người dùng thật; hôm nay để trống để học viên tự học tiếp chuỗi ngày.
 - Không phát sự kiện bài kiểm tra cuối khóa và không tạo lộ trình mới.
