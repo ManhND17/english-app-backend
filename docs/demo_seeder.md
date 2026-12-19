@@ -58,6 +58,17 @@ Thêm đúng một học viên đã dùng mọi phần của ứng dụng, **kh�
 - Tài khoản mang kiểu `PERSONA`, nên lần tạo lại toàn bộ ở trên sẽ xóa nó; gọi lại endpoint này để thêm lại.
 - Không tạo khóa học, giải đấu, báo cáo bài kiểm tra cuối kỳ cho tài khoản này.
 
+Hai trường tùy chọn:
+
+- `level` (mặc định `A2`): cấp của lộ trình đầu; lộ trình sau lên một cấp.
+- `readyForFinalTest` (mặc định `false`): `true` thì học viên dừng khi vừa học xong lộ trình đầu, **chưa làm bài đánh giá cuối lộ trình** (để tự demo phần đó), không có lộ trình thứ hai. Vẫn có chuỗi ngày học, ôn từ vựng theo lịch FSRS, luyện tập ngoài lộ trình và gói trả phí.
+
+```json
+{"email": "...", "fullName": "...", "password": "...", "level": "B1", "readyForFinalTest": true}
+```
+
+Mỗi e-mail có lịch sử học riêng (bộ sinh ngẫu nhiên lấy hạt giống theo e-mail), nên tạo nhiều tài khoản không bị trùng nhịp học.
+
 ## Hoàn thành lộ trình của một học viên có sẵn
 
 Dùng khi cần một tài khoản thật (đã làm bài xếp lớp, đã có lộ trình) ở trạng thái "học xong lộ trình, chưa làm bài kiểm tra cuối khóa" để tự demo phần kiểm tra. Cần `DEMO_SEEDER_ENABLED=true`.

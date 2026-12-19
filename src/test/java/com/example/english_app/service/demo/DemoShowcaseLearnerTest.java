@@ -23,6 +23,19 @@ class DemoShowcaseLearnerTest {
     }
 
     @Test
+    void withoutASecondRoadmapOnlyTheFirstRoadmapIsStudied() {
+        RoadmapResponse first = RoadmapResponse.builder().milestones(List.of(
+                RoadmapMilestone.builder().weekNumber(1).modules(List.of(
+                        module("VOCABULARY", List.of(1L, 2L), List.of(day(1, 1L), day(2, 2L))))).build())).build();
+        RoadmapResponse second = RoadmapResponse.builder().milestones(List.of(
+                RoadmapMilestone.builder().weekNumber(1).modules(List.of(
+                        module("READING", List.of(5L), List.of(day(1, 5L))))).build())).build();
+
+        assertThat(DemoShowcaseLearner.studyDayCount(first, null, 0.35)).isEqualTo(2);
+        assertThat(DemoShowcaseLearner.studyDayCount(first, second, 0.35)).isEqualTo(3);
+    }
+
+    @Test
     void studyDaysFollowStagesInOrderAndGroupModulesByTheirPlannedDay() {
         RoadmapResponse roadmap = RoadmapResponse.builder().milestones(List.of(
                 RoadmapMilestone.builder().weekNumber(1).modules(List.of(
