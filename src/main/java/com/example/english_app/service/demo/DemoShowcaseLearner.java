@@ -162,51 +162,11 @@ class DemoShowcaseLearner {
                 if (!touched.contains(progress)) touched.add(progress);
                 time = time.plusSeconds(25);
             }
-            for (Item item : study.items()) {
-                switch (item.type()) {
-                    case RoadmapContentSnapshotService.VOCABULARY -> {
-                        StudentVocabularyProgress progress = memory.computeIfAbsent(item.id(),
-                                DemoLearnerSimulator::newProgress);
-                        for (int attempt = 0; attempt < RETRIES_FOR_CORRECT_ANSWER && progress.getCorrectCount() < 1;
-                             attempt++) {
-                            xp += simulator.review(progress, time, random, simulator.reviewXp(), events, studentId);
-                            time = time.plusSeconds(25);
-                            if (!touched.contains(progress)) touched.add(progress);
-                        }
-                    }
-                    case RoadmapContentSnapshotService.READING, RoadmapContentSnapshotService.LISTENING,
-                         RoadmapContentSnapshotService.GRAMMAR -> {
-                        Exercise exercise = lookup.exercises.get(item.id());
-                        DemoPractice.Outcome done = exercise == null ? null
-                                : practice.exercise(studentId, exercise, time, skill, random);
-                        if (done == null) missing++;
-                        else time = done.endedAt().plusMinutes(1);
-                    }
-                    case RoadmapContentSnapshotService.IPA_PRONUNCIATION -> {
-                        List<ExampleWord> words = lookup.wordsByPhoneme.getOrDefault((int) item.id(), List.of());
-                        if (words.isEmpty()) {
-                            missing++;
-                            break;
-                        }
-                        int score = PRONUNCIATION_PASS_SCORE + random.nextInt(24);
-                        DemoPractice.Outcome done = practice.pronunciation(studentId,
-                                words.get(random.nextInt(words.size())), score, time, random);
-                        xp += done.xp();
-                        time = done.endedAt();
-                    }
-                    case RoadmapContentSnapshotService.SPEAKING -> {
-                        Scenario scenario = lookup.scenarios.get((int) item.id());
-                        if (scenario == null) {
-                            missing++;
-                            break;
-                        }
-                        DemoPractice.Outcome done = practice.speaking(studentId, scenario, time, skill, true, random);
-                        xp += done.xp();
-                        time = done.endedAt();
-                    }
-                    default -> missing++;
-                }
-            }
+            Studied studied = studyItems(studentId, study.items(), lookup, practice, memory, touched, events, time,
+                    skill, random);
+            xp += studied.xp();
+            time = studied.endedAt();
+            missing += studied.missing();
             int[] extraXp = {0};
             time = extraPractice(studentId, study.version() == 1 ? CefrLevel.A2 : CefrLevel.B1, lookup, practice, time,
                     skill, random, extraXp);
@@ -222,6 +182,63 @@ class DemoShowcaseLearner {
         }
         store.recordStudyMinutes(studentId);
         return new Result(activeDays, firstDays.size(), secondCount, missing);
+    }
+
+    record Studied(int xp, LocalDateTime endedAt, int missing) {
+    }
+
+    /** Does each roadmap item the way that counts it as done; words are retried until answered right. */
+    Studied studyItems(long studentId, List<Item> items, Lookup lookup, DemoPractice practice,
+                       Map<Long, StudentVocabularyProgress> memory, List<StudentVocabularyProgress> touched,
+                       List<PendingEvent> events, LocalDateTime time, double skill, Random random) {
+        int xp = 0;
+        int missing = 0;
+        for (Item item : items) {
+            switch (item.type()) {
+                case RoadmapContentSnapshotService.VOCABULARY -> {
+                    StudentVocabularyProgress progress = memory.computeIfAbsent(item.id(),
+                            DemoLearnerSimulator::newProgress);
+                    for (int attempt = 0; attempt < RETRIES_FOR_CORRECT_ANSWER && progress.getCorrectCount() < 1;
+                         attempt++) {
+                        xp += simulator.review(progress, time, random, simulator.reviewXp(), events, studentId);
+                        time = time.plusSeconds(25);
+                        if (!touched.contains(progress)) touched.add(progress);
+                    }
+                }
+                case RoadmapContentSnapshotService.READING, RoadmapContentSnapshotService.LISTENING,
+                     RoadmapContentSnapshotService.GRAMMAR -> {
+                    Exercise exercise = lookup.exercises.get(item.id());
+                    DemoPractice.Outcome done = exercise == null ? null
+                            : practice.exercise(studentId, exercise, time, skill, random);
+                    if (done == null) missing++;
+                    else time = done.endedAt().plusMinutes(1);
+                }
+                case RoadmapContentSnapshotService.IPA_PRONUNCIATION -> {
+                    List<ExampleWord> words = lookup.wordsByPhoneme.getOrDefault((int) item.id(), List.of());
+                    if (words.isEmpty()) {
+                        missing++;
+                        break;
+                    }
+                    int score = PRONUNCIATION_PASS_SCORE + random.nextInt(24);
+                    DemoPractice.Outcome done = practice.pronunciation(studentId,
+                            words.get(random.nextInt(words.size())), score, time, random);
+                    xp += done.xp();
+                    time = done.endedAt();
+                }
+                case RoadmapContentSnapshotService.SPEAKING -> {
+                    Scenario scenario = lookup.scenarios.get((int) item.id());
+                    if (scenario == null) {
+                        missing++;
+                        break;
+                    }
+                    DemoPractice.Outcome done = practice.speaking(studentId, scenario, time, skill, true, random);
+                    xp += done.xp();
+                    time = done.endedAt();
+                }
+                default -> missing++;
+            }
+        }
+        return new Studied(xp, time, missing);
     }
 
     /**
@@ -256,7 +273,7 @@ class DemoShowcaseLearner {
         return time;
     }
 
-    private static final class Lookup {
+    static final class Lookup {
         final Map<Long, Exercise> exercises = new HashMap<>();
         final Map<Integer, List<ExampleWord>> wordsByPhoneme;
         final Map<Integer, Scenario> scenarios = new HashMap<>();

@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -449,6 +450,30 @@ class DemoSeedStore {
         Integer found = jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE lower(email) = lower(?)", Integer.class,
                 email);
         return found != null && found > 0;
+    }
+
+    record CurrentRoadmap(long studentId, int version, boolean ready, LocalDateTime generatedAt) {
+    }
+
+    /** Null when no student has this e-mail. */
+    CurrentRoadmap currentRoadmap(String email) {
+        return jdbc.query("""
+                SELECT u.id, COALESCE(o.roadmap_generation_version, 0) AS version,
+                       o.roadmap_status = 'READY' AND o.roadmap_json IS NOT NULL AS ready,
+                       COALESCE(o.roadmap_updated_at, o.placement_completed_at, u.created_at) AS generated_at
+                FROM users u LEFT JOIN student_onboarding o ON o.student_id = u.id
+                WHERE lower(u.email) = lower(?) AND u.role = 'STUDENT'
+                """, rs -> rs.next() ? new CurrentRoadmap(rs.getLong("id"), rs.getInt("version"),
+                rs.getBoolean("ready"), rs.getTimestamp("generated_at").toLocalDateTime()) : null, email);
+    }
+
+    Map<Long, Integer> lastAttemptNumbers(long studentId) {
+        Map<Long, Integer> numbers = new HashMap<>();
+        jdbc.query("SELECT exercise_id, MAX(attempt_no) AS last_no FROM skill_exercise_attempts WHERE student_id = ? "
+                + "GROUP BY exercise_id", rs -> {
+                    numbers.put(rs.getLong("exercise_id"), rs.getInt("last_no"));
+                }, studentId);
+        return numbers;
     }
 
     void saveGoalSurvey(long studentId, String goalSurveyJson) {
