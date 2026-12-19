@@ -467,6 +467,18 @@ class DemoSeedStore {
                 rs.getBoolean("ready"), rs.getTimestamp("generated_at").toLocalDateTime()) : null, email);
     }
 
+    String roadmapJson(long studentId) {
+        return jdbc.queryForObject("SELECT roadmap_json::text FROM student_onboarding WHERE student_id = ?",
+                String.class, studentId);
+    }
+
+    void replaceRoadmapJson(long studentId, int version, String json) {
+        jdbc.update("UPDATE student_onboarding SET roadmap_json = CAST(? AS jsonb) WHERE student_id = ?", json,
+                studentId);
+        jdbc.update("UPDATE roadmap_versions SET roadmap_json = CAST(? AS jsonb) WHERE student_id = ? AND version = ?",
+                json, studentId, version);
+    }
+
     Map<Long, Integer> lastAttemptNumbers(long studentId) {
         Map<Long, Integer> numbers = new HashMap<>();
         jdbc.query("SELECT exercise_id, MAX(attempt_no) AS last_no FROM skill_exercise_attempts WHERE student_id = ? "

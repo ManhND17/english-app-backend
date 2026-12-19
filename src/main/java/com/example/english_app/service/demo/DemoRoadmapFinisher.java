@@ -2,6 +2,7 @@ package com.example.english_app.service.demo;
 
 import com.example.english_app.dto.response.demo.DemoRoadmapCompletionResponse;
 import com.example.english_app.dto.response.demo.DemoRoadmapCompletionStatusResponse;
+import com.example.english_app.dto.response.roadmap.RoadmapModule;
 import com.example.english_app.dto.response.roadmap.RoadmapResponse;
 import com.example.english_app.entity.vocabulary.StudentVocabularyProgress;
 import com.example.english_app.exception.ErrorCode;
@@ -11,6 +12,8 @@ import com.example.english_app.service.adaptive.roadmap.RoadmapContentSnapshotSe
 import com.example.english_app.service.adaptive.roadmap.RoadmapProgressService;
 import com.example.english_app.service.demo.DemoShowcaseLearner.Item;
 import com.example.english_app.service.demo.DemoShowcaseLearner.StudyDay;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,6 +26,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,8 +36,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
- * Finishes the current roadmap of an existing student, for a demo: every lesson not yet done is done through the same
- * learning events the app records, spread over the days since the roadmap was made. The final test is left for the
+ * Finishes the current roadmap of an existing student, for a demo: content deleted since the roadmap was made is
+ * swapped for available content first, then every lesson not yet done is done through the same learning events the
+ * app records, spread over the days since the roadmap was made. The final test is left for the
  * student to take. The account is not registered as seeded, so a reseed never deletes it.
  */
 @Slf4j
@@ -53,6 +58,8 @@ public class DemoRoadmapFinisher {
     private final RoadmapProgressService roadmapProgress;
     private final RoadmapContentCompletion completion;
     private final StudentVocabularyProgressRepository vocabularyProgress;
+    private final RoadmapContentSnapshotService snapshots;
+    private final ObjectMapper objectMapper;
     private final Clock clock;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private volatile DemoRoadmapCompletionStatusResponse status =
@@ -98,6 +105,9 @@ public class DemoRoadmapFinisher {
     DemoRoadmapCompletionResponse run(String email, DemoSeedStore.CurrentRoadmap current, LocalDateTime startedAt) {
         long started = System.currentTimeMillis();
         long studentId = current.studentId();
+        roadmapProgress.compute(studentId);
+        DemoCatalog catalog = store.loadCatalog();
+        int replaced = replaceUnavailableContent(studentId, current.version(), catalog);
         RoadmapResponse roadmap = roadmapProgress.compute(studentId).roadmap();
         List<StudyDay> allDays = DemoShowcaseLearner.studyDays(current.version(), roadmap);
         List<StudyDay> remaining = remainingDays(studentId, allDays);
@@ -105,7 +115,6 @@ public class DemoRoadmapFinisher {
 
         LocalDate today = LocalDate.now(clock);
         List<LocalDate> dates = schedule(remaining.size(), current.generatedAt().toLocalDate(), today);
-        DemoCatalog catalog = store.loadCatalog();
         DemoShowcaseLearner.Lookup lookup = new DemoShowcaseLearner.Lookup(catalog, allDays);
         DemoRows rows = new DemoRows();
         DemoPractice practice = simulator.newPractice(catalog, new DemoIds(store), rows);
@@ -139,7 +148,40 @@ public class DemoRoadmapFinisher {
         int calendarDays = (int) dates.stream().distinct().count();
         log.info("Demo roadmap finished: {} items over {} days, {}%", items, calendarDays, percent);
         return new DemoRoadmapCompletionResponse(email, current.version(), items, remaining.size(), calendarDays,
-                percent, missing, System.currentTimeMillis() - started);
+                percent, replaced, missing, System.currentTimeMillis() - started);
+    }
+
+    /** Runs after a first compute, which stores any upgrade of a legacy roadmap, so this edits the final shape. */
+    private int replaceUnavailableContent(long studentId, int version, DemoCatalog catalog) {
+        RoadmapResponse stored = read(store.roadmapJson(studentId));
+        Map<RoadmapModule, List<Long>> before = new IdentityHashMap<>();
+        stored.getMilestones().forEach(stage -> stage.getModules().forEach(module ->
+                before.put(module, module.getContentItemIds())));
+        List<RoadmapModule> changed = DemoRoadmapRepair.replaceUnavailable(stored, catalog);
+        if (changed.isEmpty()) return 0;
+        int replaced = 0;
+        for (RoadmapModule module : changed) {
+            List<Long> old = before.get(module);
+            for (int i = 0; i < old.size(); i++) {
+                if (!old.get(i).equals(module.getContentItemIds().get(i))) replaced++;
+            }
+            module.setContentVersion(snapshots.contentVersion(module.getContentItemIds()));
+        }
+        try {
+            store.replaceRoadmapJson(studentId, version, objectMapper.writeValueAsString(stored));
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot serialize roadmap", exception);
+        }
+        log.info("Replaced {} unavailable roadmap items for the demo roadmap", replaced);
+        return replaced;
+    }
+
+    private RoadmapResponse read(String json) {
+        try {
+            return objectMapper.readValue(json, RoadmapResponse.class);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot parse roadmap JSON", exception);
+        }
     }
 
     /** Study days with only the lessons the student has not done yet; days left empty are dropped. */
