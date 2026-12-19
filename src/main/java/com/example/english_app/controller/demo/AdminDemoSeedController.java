@@ -1,9 +1,12 @@
 package com.example.english_app.controller.demo;
 
+import com.example.english_app.dto.request.demo.DemoRoadmapCompletionRequest;
 import com.example.english_app.dto.request.demo.DemoShowcaseRequest;
 import com.example.english_app.dto.response.ApiResponse;
+import com.example.english_app.dto.response.demo.DemoRoadmapCompletionStatusResponse;
 import com.example.english_app.dto.response.demo.DemoSeedStatusResponse;
 import com.example.english_app.dto.response.demo.DemoShowcaseStatusResponse;
+import com.example.english_app.service.demo.DemoRoadmapFinisher;
 import com.example.english_app.service.demo.DemoShowcaseSeeder;
 import com.example.english_app.service.demo.DemoStudentSeeder;
 import jakarta.validation.Valid;
@@ -31,6 +34,7 @@ public class AdminDemoSeedController {
 
     private final DemoStudentSeeder seeder;
     private final DemoShowcaseSeeder showcaseSeeder;
+    private final DemoRoadmapFinisher roadmapFinisher;
 
     @Operation(summary = "Xóa và tạo lại toàn bộ tài khoản demo", description = """
             Xóa mọi tài khoản thuộc tên miền demo rồi tạo lại học viên mẫu, học viên phụ và lịch sử giải đấu. \
@@ -58,5 +62,22 @@ public class AdminDemoSeedController {
     @GetMapping("/showcase")
     public ResponseEntity<ApiResponse<DemoShowcaseStatusResponse>> showcaseStatus() {
         return ResponseEntity.ok(ApiResponse.success(showcaseSeeder.status()));
+    }
+
+    @Operation(summary = "Hoàn thành lộ trình hiện tại của một học viên có sẵn", description = """
+            Làm nốt mọi bài còn lại trong lộ trình hiện tại của học viên (theo email), rải từ ngày tạo lộ trình đến \
+            hôm qua; không làm bài kiểm tra cuối khóa. Không xóa hay thay dữ liệu đã có. Chạy nền; xem kết quả bằng \
+            GET /complete-roadmap.""")
+    @PostMapping("/complete-roadmap")
+    public ResponseEntity<ApiResponse<DemoRoadmapCompletionStatusResponse>> completeRoadmap(
+            @Valid @RequestBody DemoRoadmapCompletionRequest request) {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
+                roadmapFinisher.start(request.email())));
+    }
+
+    @Operation(summary = "Trạng thái và kết quả lần hoàn thành lộ trình gần nhất")
+    @GetMapping("/complete-roadmap")
+    public ResponseEntity<ApiResponse<DemoRoadmapCompletionStatusResponse>> completeRoadmapStatus() {
+        return ResponseEntity.ok(ApiResponse.success(roadmapFinisher.status()));
     }
 }

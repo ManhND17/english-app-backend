@@ -58,6 +58,18 @@ Thêm đúng một học viên đã dùng mọi phần của ứng dụng, **kh�
 - Tài khoản mang kiểu `PERSONA`, nên lần tạo lại toàn bộ ở trên sẽ xóa nó; gọi lại endpoint này để thêm lại.
 - Không tạo khóa học, giải đấu, báo cáo bài kiểm tra cuối kỳ cho tài khoản này.
 
+## Hoàn thành lộ trình của một học viên có sẵn
+
+Dùng khi cần một tài khoản thật (đã làm bài xếp lớp, đã có lộ trình) ở trạng thái "học xong lộ trình, chưa làm bài kiểm tra cuối khóa" để tự demo phần kiểm tra. Cần `DEMO_SEEDER_ENABLED=true`.
+
+`POST /api/v1/admin/demo-seed/complete-roadmap` với `{"email": "..."}` (ADMIN), chạy nền; xem kết quả bằng `GET /api/v1/admin/demo-seed/complete-roadmap`.
+
+- Chỉ làm các bài **chưa xong** của lộ trình hiện tại; dữ liệu đã có được giữ nguyên, nên gọi lại không làm thêm gì.
+- Bài học rải từ ngày tạo lộ trình đến **hôm qua** (lộ trình mới tạo thì nhiều ngày học dồn vào một ngày), qua cùng sự kiện học và consumer như người dùng thật; hôm nay để trống để học viên tự học tiếp chuỗi ngày.
+- Không phát sự kiện bài kiểm tra cuối khóa và không tạo lộ trình mới.
+- Tài khoản **không** được ghi vào `demo_seed_accounts`, nên lần tạo lại toàn bộ không xóa nó.
+- Không nên dùng app bằng tài khoản đó trong lúc chạy (vài phút): sự kiện phát sinh trong khoảng này cũng bị lùi ngày.
+
 ## Tắt sau khi tạo
 
 Sau khi dữ liệu đã tạo xong, có thể đặt lại `DEMO_SEEDER_ENABLED=false`: dữ liệu vẫn còn, chỉ endpoint tạo lại biến mất. Muốn làm mới (vì lịch sử tính theo "hôm nay"), bật lại rồi gọi `POST /api/v1/admin/demo-seed`.

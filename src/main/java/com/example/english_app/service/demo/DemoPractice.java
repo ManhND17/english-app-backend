@@ -80,6 +80,11 @@ final class DemoPractice {
         this.pronunciationXp = pronunciationXp;
     }
 
+    /** Numbers the next attempts after those a real learner already made. */
+    void continueAttempts(Map<Long, Integer> lastAttemptNoByExercise) {
+        attemptsByExercise.putAll(lastAttemptNoByExercise);
+    }
+
     /** Null when no published exercise exists near the level. Skill exercises earn no XP in the app. */
     Outcome exercise(long studentId, CefrLevel level, LocalDateTime start, double skill, Random random) {
         List<Exercise> exercises = DemoCatalog.near(catalog.exercisesByLevel(), level);
