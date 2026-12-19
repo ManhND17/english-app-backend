@@ -102,8 +102,10 @@ class DemoShowcaseLearner {
         return active;
     }
 
+    /** Without a second roadmap the learner stops once the first is done, just before its final test. */
     static int studyDayCount(RoadmapResponse first, RoadmapResponse second, double secondShare) {
-        return studyDays(1, first).size() + secondStageDays(studyDays(2, second).size(), secondShare);
+        int firstDays = studyDays(1, first).size();
+        return second == null ? firstDays : firstDays + secondStageDays(studyDays(2, second).size(), secondShare);
     }
 
     static int secondStageDays(int total, double share) {
@@ -114,11 +116,13 @@ class DemoShowcaseLearner {
         return (int) Math.ceil(studyDays / ACTIVE_SHARE) + 2;
     }
 
-    Result simulate(long studentId, RoadmapResponse first, RoadmapResponse second, String secondJson, double secondShare,
-                    DemoCatalog catalog, DemoIds ids, LocalDate today, Random random, LocalDateTime seedStartedAt) {
+    Result simulate(long studentId, CefrLevel firstLevel, RoadmapResponse first, RoadmapResponse second,
+                    String secondJson, double secondShare, DemoCatalog catalog, DemoIds ids, LocalDate today,
+                    Random random, LocalDateTime seedStartedAt) {
+        CefrLevel secondLevel = CefrLevel.values()[Math.min(firstLevel.ordinal() + 1, CefrLevel.values().length - 1)];
         List<StudyDay> firstDays = studyDays(1, first);
-        List<StudyDay> secondAll = studyDays(2, second);
-        int secondCount = secondStageDays(secondAll.size(), secondShare);
+        List<StudyDay> secondAll = second == null ? List.of() : studyDays(2, second);
+        int secondCount = second == null ? 0 : secondStageDays(secondAll.size(), secondShare);
         List<StudyDay> plan = new ArrayList<>(firstDays);
         plan.addAll(secondAll.subList(0, secondCount));
 
@@ -151,9 +155,9 @@ class DemoShowcaseLearner {
 
             if (study.version() == 2 && !secondStarted) {
                 secondStarted = true;
-                events.add(DemoLearnerSimulator.finalTest(studentId, CefrLevel.B1, time, random));
+                events.add(DemoLearnerSimulator.finalTest(studentId, secondLevel, time, random));
                 time = time.plusMinutes(25);
-                store.activateRoadmap(studentId, 2, secondJson, CefrLevel.B1, time);
+                store.activateRoadmap(studentId, 2, secondJson, secondLevel, time);
             }
 
             double skill = 0.6 + 0.3 * cursor / plan.size();
@@ -168,7 +172,7 @@ class DemoShowcaseLearner {
             time = studied.endedAt();
             missing += studied.missing();
             int[] extraXp = {0};
-            time = extraPractice(studentId, study.version() == 1 ? CefrLevel.A2 : CefrLevel.B1, lookup, practice, time,
+            time = extraPractice(studentId, study.version() == 1 ? firstLevel : secondLevel, lookup, practice, time,
                     skill, random, extraXp);
             xp += extraXp[0];
             if (events.isEmpty()) continue;

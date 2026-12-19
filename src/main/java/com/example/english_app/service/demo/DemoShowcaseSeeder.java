@@ -64,7 +64,8 @@ public class DemoShowcaseSeeder {
     }
 
     /** Runs on its own thread for the reason {@link DemoStudentSeeder#startReseed()} does. */
-    public DemoShowcaseStatusResponse start(String email, String fullName, String password) {
+    public DemoShowcaseStatusResponse start(String email, String fullName, String password, CefrLevel level,
+                                            boolean readyForFinalTest) {
         if (reseeder.status().running() || !running.compareAndSet(false, true)) {
             throw ErrorCode.DEMO_SEEDER_RUNNING.toException();
         }
@@ -78,7 +79,7 @@ public class DemoShowcaseSeeder {
             DemoShowcaseResponse result = null;
             String error = null;
             try {
-                result = run(email, fullName, password, startedAt);
+                result = run(email, fullName, password, level, readyForFinalTest, startedAt);
             } catch (Exception exception) {
                 log.error("Showcase account seeding failed", exception);
                 error = exception.getMessage();
@@ -90,19 +91,24 @@ public class DemoShowcaseSeeder {
         return status;
     }
 
-    DemoShowcaseResponse run(String email, String fullName, String password, LocalDateTime startedAt) {
+    /**
+     * With readyForFinalTest the learner stops once the first roadmap is done, so the final test is left to take live;
+     * otherwise they take it and are part-way through the next roadmap.
+     */
+    DemoShowcaseResponse run(String email, String fullName, String password, CefrLevel level, boolean readyForFinalTest,
+                             LocalDateTime startedAt) {
         long started = System.currentTimeMillis();
         DemoCatalog catalog = store.loadCatalog();
         if (catalog.vocabularyByLevel().isEmpty()) {
             throw ErrorCode.DEMO_SEEDER_NO_VOCABULARY.toException();
         }
         LocalDate today = LocalDate.now(clock);
-        Random random = new Random(properties.getRandomSeed() + 1);
+        Random random = new Random(properties.getRandomSeed() + email.toLowerCase().hashCode());
 
-        RoadmapResponse first = roadmapGeneration.generateRoadmap(CefrLevel.A2, SURVEY);
-        Set<Long> firstExercises = exerciseIds(first);
-        RoadmapResponse second = roadmapGeneration.generateRoadmap(CefrLevel.B1, SURVEY,
-                new RoadmapOptions(CefrLevel.B2, Map.of(), firstExercises));
+        CefrLevel secondLevel = next(level);
+        RoadmapResponse first = roadmapGeneration.generateRoadmap(level, SURVEY);
+        RoadmapResponse second = readyForFinalTest ? null : roadmapGeneration.generateRoadmap(secondLevel, SURVEY,
+                new RoadmapOptions(next(secondLevel), Map.of(), exerciseIds(first)));
         int span = DemoShowcaseLearner.calendarSpan(DemoShowcaseLearner.studyDayCount(first, second,
                 SECOND_ROADMAP_SHARE));
         LocalDateTime joined = today.minusDays(span).atTime(LocalTime.of(19, 0));
@@ -115,25 +121,30 @@ public class DemoShowcaseSeeder {
         long studentId = transactions.execute(s -> {
             long id = store.createUser(new DemoSeedStore.NewUser(email, fullName, passwordHash, "STUDENT", "LOCAL", null,
                     true, joined), DemoStudentSeeder.PERSONA);
-            store.createOnboarding(new DemoSeedStore.Onboarding(id, CefrLevel.A2, false, 62, DAILY_GOAL_XP,
+            store.createOnboarding(new DemoSeedStore.Onboarding(id, level, false, 62, DAILY_GOAL_XP,
                     joined.plusMinutes(20)));
             store.saveGoalSurvey(id, SURVEY);
-            store.activateRoadmap(id, 1, json(first), CefrLevel.A2, joined.plusMinutes(30));
+            store.activateRoadmap(id, 1, json(first), level, joined.plusMinutes(30));
             return id;
         });
 
-        DemoShowcaseLearner.Result learned = learner.simulate(studentId, first, second, json(second),
-                SECOND_ROADMAP_SHARE, catalog, new DemoIds(store), today, random, startedAt);
+        DemoShowcaseLearner.Result learned = learner.simulate(studentId, level, first, second,
+                second == null ? null : json(second), SECOND_ROADMAP_SHARE, catalog, new DemoIds(store), today, random,
+                startedAt);
 
         LocalDate subscribedFrom = today.minusDays(Math.min(45, span - 5L));
         DemoBillingSeeder.Result billing = billingSeeder.seedActive(
-                new DemoBillingSeeder.Buyer(studentId, subscribedFrom, CefrLevel.B1), random);
+                new DemoBillingSeeder.Buyer(studentId, subscribedFrom, readyForFinalTest ? level : secondLevel), random);
 
         int percent = (int) Math.round(roadmapProgress.compute(studentId).progress().getPercentCompleted());
         log.info("Showcase account seeded: {} study days, second roadmap {}%", learned.activeDays(), percent);
         return new DemoShowcaseResponse(email, fullName, learned.activeDays(), learned.firstStageDays(),
                 learned.secondStageDays(), percent, learned.missingContent(), billing.subscriptions() > 0,
                 System.currentTimeMillis() - started);
+    }
+
+    private static CefrLevel next(CefrLevel level) {
+        return CefrLevel.values()[Math.min(level.ordinal() + 1, CefrLevel.values().length - 1)];
     }
 
     /** Skill exercises a roadmap hands out; the next roadmap avoids them unless nothing else is left. */

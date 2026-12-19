@@ -6,6 +6,7 @@ import com.example.english_app.dto.response.ApiResponse;
 import com.example.english_app.dto.response.demo.DemoRoadmapCompletionStatusResponse;
 import com.example.english_app.dto.response.demo.DemoSeedStatusResponse;
 import com.example.english_app.dto.response.demo.DemoShowcaseStatusResponse;
+import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.service.demo.DemoRoadmapFinisher;
 import com.example.english_app.service.demo.DemoShowcaseSeeder;
 import com.example.english_app.service.demo.DemoStudentSeeder;
@@ -51,11 +52,16 @@ public class AdminDemoSeedController {
     }
 
     @Operation(summary = "Thêm một tài khoản demo đã dùng đủ mọi phần của ứng dụng", description = """
-            Tạo (hoặc thay thế) đúng một học viên: đã hoàn thành một lộ trình, đang học dở lộ trình mới, có chuỗi ngày học,             lịch sử luyện tập và gói trả phí còn hạn. Không động tới tài khoản hay dữ liệu khác. Chạy nền; xem kết quả             bằng GET /showcase.""")
+            Tạo (hoặc thay thế) đúng một học viên có chuỗi ngày học, ôn từ vựng, lịch sử luyện tập và gói trả phí \
+            còn hạn. Mặc định: đã hoàn thành một lộ trình và đang học dở lộ trình mới. readyForFinalTest=true: học \
+            xong lộ trình đầu, chưa làm bài đánh giá cuối lộ trình. level: cấp của lộ trình đầu (mặc định A2). \
+            Không động tới tài khoản hay dữ liệu khác. Chạy nền; xem kết quả bằng GET /showcase.""")
     @PostMapping("/showcase")
     public ResponseEntity<ApiResponse<DemoShowcaseStatusResponse>> showcase(@Valid @RequestBody DemoShowcaseRequest request) {
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(
-                showcaseSeeder.start(request.email(), request.fullName(), request.password())));
+                showcaseSeeder.start(request.email(), request.fullName(), request.password(),
+                        request.level() == null ? CefrLevel.A2 : request.level(),
+                        Boolean.TRUE.equals(request.readyForFinalTest()))));
     }
 
     @Operation(summary = "Trạng thái và kết quả lần tạo tài khoản demo đầy đủ gần nhất")
