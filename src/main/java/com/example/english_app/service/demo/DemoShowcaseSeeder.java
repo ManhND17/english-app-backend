@@ -11,6 +11,7 @@ import com.example.english_app.service.adaptive.roadmap.RoadmapContentSnapshotSe
 import com.example.english_app.service.adaptive.roadmap.RoadmapProgressService;
 import com.example.english_app.service.onboarding.RoadmapGenerationService;
 import com.example.english_app.service.onboarding.RoadmapOptions;
+import com.example.english_app.util.EmailUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -64,8 +65,10 @@ public class DemoShowcaseSeeder {
     }
 
     /** Runs on its own thread for the reason {@link DemoStudentSeeder#startReseed()} does. */
-    public DemoShowcaseStatusResponse start(String email, String fullName, String password, CefrLevel level,
+    public DemoShowcaseStatusResponse start(String rawEmail, String fullName, String password, CefrLevel level,
                                             boolean readyForFinalTest) {
+        // Login looks the account up by the lower-cased e-mail, so one stored with capitals could never sign in.
+        String email = EmailUtils.normalize(rawEmail);
         if (reseeder.status().running() || !running.compareAndSet(false, true)) {
             throw ErrorCode.DEMO_SEEDER_RUNNING.toException();
         }
