@@ -157,9 +157,11 @@ Nguồn hoàn thành module:
 
 | Module | Nguồn dữ liệu |
 |---|---|
-| `VOCABULARY` | Vocabulary có `correctCount ≥ 1` (`adaptive.roadmap.min-correct-answers`) |
-| `SPEAKING` | Có speaking session hoàn tất |
-| `IPA_PRONUNCIATION` | Có pronunciation practice log đạt `overallScore ≥ 60` (`adaptive.roadmap.min-pronunciation-score`) |
+| `VOCABULARY` | Từ lúc tạo lộ trình, từ được trả lời đúng ít nhất 1 lần (`adaptive.roadmap.min-correct-answers`) |
+| `SPEAKING` | Từ lúc tạo lộ trình, có speaking session hoàn tất |
+| `IPA_PRONUNCIATION` | Từ lúc tạo lộ trình, có pronunciation practice log đạt `overallScore ≥ 60` (`adaptive.roadmap.min-pronunciation-score`) |
+
+Mỗi lộ trình chỉ tính hoạt động kể từ khi nó được tạo (chi tiết: `docs/adaptive_learning/adaptive_learning_design.md` mục 2.4).
 
 Read API vẫn đối chiếu source tables để bảo đảm đúng khi event worker bị trễ.
 

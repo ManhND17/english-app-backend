@@ -89,7 +89,7 @@ public class RoadmapProgressService {
         if (milestones.isEmpty()) {
             throw new IllegalStateException("Roadmap has no milestones");
         }
-        CompletionIndex completionIndex = loadCompletionIndex(studentId, milestones);
+        CompletionIndex completionIndex = loadCompletionIndex(studentId, roadmapVersion, milestones);
 
         List<RoadmapProgressBatchWriter.ProgressUpdate> updates = new ArrayList<>();
         Map<String, RoadmapModuleProgress> byModuleKey = new HashMap<>();
@@ -185,7 +185,7 @@ public class RoadmapProgressService {
         return summarize(roadmap, roadmapVersion, byModuleKey, completionIndex);
     }
 
-    private CompletionIndex loadCompletionIndex(Long studentId, List<RoadmapMilestone> milestones) {
+    private CompletionIndex loadCompletionIndex(Long studentId, int roadmapVersion, List<RoadmapMilestone> milestones) {
         Set<Long> vocabularyIds = new LinkedHashSet<>();
         Set<Long> speakingIds = new LinkedHashSet<>();
         Set<Long> pronunciationIds = new LinkedHashSet<>();
@@ -207,12 +207,15 @@ public class RoadmapProgressService {
             }
         }
 
+        LocalDateTime startedAt = contentCompletion.roadmapStartedAt(studentId, roadmapVersion);
         return new CompletionIndex(
-                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.VOCABULARY, vocabularyIds),
-                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.SPEAKING, speakingIds),
+                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.VOCABULARY, vocabularyIds,
+                        startedAt),
+                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.SPEAKING, speakingIds, startedAt),
                 contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.IPA_PRONUNCIATION,
-                        pronunciationIds),
-                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.READING, skillExerciseIds));
+                        pronunciationIds, startedAt),
+                contentCompletion.doneIds(studentId, RoadmapContentSnapshotService.READING, skillExerciseIds,
+                        startedAt));
     }
 
     private RoadmapProgressResult summarize(

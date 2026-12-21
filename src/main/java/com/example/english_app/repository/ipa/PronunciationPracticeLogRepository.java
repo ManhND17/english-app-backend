@@ -126,6 +126,17 @@ public interface PronunciationPracticeLogRepository extends JpaRepository<Pronun
             @Param("phonemeIds") List<Short> phonemeIds,
             @Param("minScore") short minScore);
 
+    @Query("SELECT DISTINCT w.phoneme.id " +
+           "FROM PronunciationPracticeLog l " +
+           "JOIN IpaExampleWord w ON l.refId = w.id " +
+           "WHERE l.student.id = :studentId AND l.practiceType = 'IPA_PHONEME' " +
+           "AND w.phoneme.id IN :phonemeIds AND l.overallScore >= :minScore AND l.practicedAt >= :since")
+    List<Short> findPassedPhonemeIdsSince(
+            @Param("studentId") Long studentId,
+            @Param("phonemeIds") List<Short> phonemeIds,
+            @Param("minScore") short minScore,
+            @Param("since") LocalDateTime since);
+
     @Query("SELECT COUNT(l.id) FROM PronunciationPracticeLog l " +
            "JOIN IpaExampleWord w ON l.refId = w.id " +
            "WHERE l.student.id = :studentId AND l.practiceType = 'IPA_PHONEME' " +

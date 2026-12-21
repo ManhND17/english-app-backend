@@ -1,5 +1,7 @@
 package com.example.english_app.service.adaptive.roadmap;
 
+import com.example.english_app.repository.adaptive.RoadmapVersionRepository;
+import com.example.english_app.repository.adaptive.LearningEventRepository;
 import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.dto.response.roadmap.RoadmapMilestone;
 import com.example.english_app.dto.response.roadmap.RoadmapModule;
@@ -47,6 +49,8 @@ class RoadmapProgressServiceTest {
     @Mock private SpeakingSessionRepository speakingSessionRepository;
     @Mock private PronunciationPracticeLogRepository pronunciationPracticeLogRepository;
     @Mock private com.example.english_app.repository.practice.SkillExerciseAttemptRepository skillExerciseAttemptRepository;
+    @Mock private LearningEventRepository learningEventRepository;
+    @Mock private RoadmapVersionRepository roadmapVersionRepository;
     private final AdaptiveRoadmapProperties properties = new AdaptiveRoadmapProperties();
 
     private RoadmapProgressService service;
@@ -58,8 +62,9 @@ class RoadmapProgressServiceTest {
                 contentResolver,
                 progressRepository,
                 progressBatchWriter,
-                new RoadmapContentCompletion(vocabularyProgressRepository, speakingSessionRepository,
-                        pronunciationPracticeLogRepository, skillExerciseAttemptRepository, properties));
+                new RoadmapContentCompletion(vocabularyProgressRepository, learningEventRepository,
+                        speakingSessionRepository, pronunciationPracticeLogRepository, skillExerciseAttemptRepository,
+                        onboardingRepository, roadmapVersionRepository, properties));
     }
 
     @Test

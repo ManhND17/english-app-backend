@@ -255,6 +255,8 @@ Không nên để giáo viên viết toàn bộ: học viên tự học sẽ kh�
 | Trọng số điểm yếu | Điểm yếu và kỹ năng thường đều 1 bài / tuần | Chấp nhận được; có thể tăng sau |
 | Kho bài | Chọn bài theo chủ đề, không có thì lấy bài bất kỳ cùng bậc; hết bài thì tuần đó không có module | **Rủi ro:** dữ liệu mẫu (V92) chỉ có 7 bài (Đọc A1–B1, Nghe A2, Ngữ pháp A1–B1), mỗi ô kỹ năng × bậc 1 bài, nên chỉ tuần đầu có module. Cần kiểm tra số bài đã xuất bản trên production |
 
+**Tiến độ lộ trình mới bắt đầu từ 0%:** từ vựng, âm IPA và tình huống nói có thể lặp lại giữa hai lộ trình (bộ âm cố định; lộ trình cùng bậc chọn lại cùng chủ đề), nên tiến độ chỉ tính hoạt động kể từ lúc tạo lộ trình hiện tại; bài Đọc / Nghe / Ngữ pháp vẫn tính mọi lúc vì không lặp (điểm 2 dưới đây). Chi tiết: `docs/adaptive_learning/adaptive_learning_design.md` mục 2.4.
+
 Việc làm cùng chức năng này (thêm khoảng 0,5 ngày vào bước 4 ở mục 13):
 
 1. **Bậc theo kỹ năng:** module Đọc / Nghe / Ngữ pháp lấy CEFR của chính kỹ năng đó từ bài cuối khóa (thấp hơn CEFR tổng thì dùng bậc của kỹ năng), không dùng CEFR tổng.
