@@ -1,5 +1,8 @@
 package com.example.english_app.service.adaptive.recommendation;
 
+import com.example.english_app.repository.adaptive.RoadmapVersionRepository;
+import com.example.english_app.repository.onboarding.OnboardingRepository;
+import com.example.english_app.repository.adaptive.LearningEventRepository;
 import com.example.english_app.config.AdaptiveRoadmapProperties;
 import com.example.english_app.entity.adaptive.TodayPlanItem;
 import com.example.english_app.entity.enums.ExerciseAttemptStatus;
@@ -34,6 +37,9 @@ class TodayPlanCompletionServiceTest {
     @Mock private SpeakingSessionRepository speakingRepository;
     @Mock private AssignmentSubmissionRepository assignmentRepository;
     @Mock private SkillExerciseAttemptRepository skillExerciseAttemptRepository;
+    @Mock private LearningEventRepository learningEventRepository;
+    @Mock private OnboardingRepository onboardingRepository;
+    @Mock private RoadmapVersionRepository roadmapVersionRepository;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
     private TodayPlanCompletionService service;
@@ -46,8 +52,9 @@ class TodayPlanCompletionServiceTest {
                 speakingRepository,
                 assignmentRepository,
                 skillExerciseAttemptRepository,
-                new RoadmapContentCompletion(vocabularyRepository, speakingRepository, pronunciationRepository,
-                        skillExerciseAttemptRepository, new AdaptiveRoadmapProperties()));
+                new RoadmapContentCompletion(vocabularyRepository, learningEventRepository, speakingRepository,
+                        pronunciationRepository, skillExerciseAttemptRepository, onboardingRepository,
+                        roadmapVersionRepository, new AdaptiveRoadmapProperties()));
     }
 
     @Test

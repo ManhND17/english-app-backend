@@ -202,8 +202,10 @@ class DemoShowcaseLearner {
                 case RoadmapContentSnapshotService.VOCABULARY -> {
                     StudentVocabularyProgress progress = memory.computeIfAbsent(item.id(),
                             DemoLearnerSimulator::newProgress);
-                    for (int attempt = 0; attempt < RETRIES_FOR_CORRECT_ANSWER && progress.getCorrectCount() < 1;
-                         attempt++) {
+                    // A roadmap counts only answers given since it was made, so a word known before is answered again.
+                    int correctBefore = progress.getCorrectCount();
+                    for (int attempt = 0; attempt < RETRIES_FOR_CORRECT_ANSWER
+                            && progress.getCorrectCount() == correctBefore; attempt++) {
                         xp += simulator.review(progress, time, random, simulator.reviewXp(), events, studentId);
                         time = time.plusSeconds(25);
                         if (!touched.contains(progress)) touched.add(progress);

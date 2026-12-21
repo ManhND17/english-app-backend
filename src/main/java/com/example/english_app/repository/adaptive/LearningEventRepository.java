@@ -125,4 +125,30 @@ public interface LearningEventRepository extends JpaRepository<LearningEvent, UU
     Page<LearningEvent> findLog(@Param("studentIds") Collection<Long> studentIds,
             @Param("types") Collection<LearningEventType> types,
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to, Pageable pageable);
+
+    /**
+     * Words answered right at least minCorrect times since a moment: a flashcard or review-session word rated FAIR,
+     * GOOD or EASY counts one (as in summarizeVocabularyRecall), a mini-game round counts its right answers, as it does
+     * on student_vocabulary_progress.correct_count. A round's entity is its topic, so its word comes from the payload.
+     */
+    @Query(value = """
+            SELECT word_id
+            FROM (SELECT CASE WHEN event_type = 'VOCAB_REVIEWED' THEN entity_id
+                              ELSE (payload ->> 'vocabularyId')::bigint END AS word_id,
+                         CASE WHEN event_type = 'VOCAB_REVIEWED'
+                              THEN CASE WHEN payload ->> 'rating' IN ('FAIR', 'GOOD', 'EASY') THEN 1 ELSE 0 END
+                              ELSE COALESCE((payload ->> 'correctCount')::int, 0) END AS correct
+                  FROM learning_events
+                  WHERE student_id = :studentId
+                    AND event_type IN ('VOCAB_REVIEWED', 'VOCAB_ROUND_COMPLETED')
+                    AND occurred_at >= :since) answers
+            WHERE word_id IN (:vocabularyIds)
+            GROUP BY word_id
+            HAVING SUM(correct) >= :minCorrect
+            """, nativeQuery = true)
+    List<Long> findVocabularyRememberedSince(
+            @Param("studentId") Long studentId,
+            @Param("vocabularyIds") Collection<Long> vocabularyIds,
+            @Param("minCorrect") int minCorrect,
+            @Param("since") LocalDateTime since);
 }

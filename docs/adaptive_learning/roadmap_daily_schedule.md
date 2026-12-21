@@ -64,9 +64,9 @@ Một nguồn duy nhất cho tiến độ lộ trình và mục Today Plan:
 
 | Loại | Điều kiện | Tham số |
 |---|---|---|
-| Từ vựng | `student_vocabulary_progress.correct_count ≥ 1` | `adaptive.roadmap.min-correct-answers` |
-| Phát âm | Có lần luyện âm đó với `overall_score ≥ 60` | `adaptive.roadmap.min-pronunciation-score` |
-| Giao tiếp | Có phiên nói `COMPLETED` của kịch bản | — |
+| Từ vựng | Từ lúc tạo lộ trình, trả lời đúng ít nhất 1 lần (flashcard/phiên ôn đạt FAIR trở lên, hoặc câu đúng trong vòng minigame) | `adaptive.roadmap.min-correct-answers` |
+| Phát âm | Từ lúc tạo lộ trình, có lần luyện âm đó với `overall_score ≥ 60` | `adaptive.roadmap.min-pronunciation-score` |
+| Giao tiếp | Từ lúc tạo lộ trình, có phiên nói `COMPLETED` của kịch bản | — |
 | Đọc / Nghe / Ngữ pháp | Đã nộp bài (theo bài gốc, tính cả bản sinh lại) | — |
 
 Học phần đã ghi `COMPLETED` trong `roadmap_module_progress` vẫn giữ trạng thái xong; điều kiện mới chỉ áp cho bài

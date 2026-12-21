@@ -53,6 +53,15 @@ public interface SpeakingSessionRepository extends JpaRepository<SpeakingSession
             @Param("studentId") Long studentId,
             @Param("scenarioIds") List<Integer> scenarioIds);
 
+    @Query("SELECT DISTINCT s.scenario.id FROM SpeakingSession s " +
+           "WHERE s.student.id = :studentId " +
+           "AND s.status = 'COMPLETED' " +
+           "AND s.scenario.id IN :scenarioIds AND s.endedAt >= :since")
+    List<Integer> findCompletedScenarioIdsSince(
+            @Param("studentId") Long studentId,
+            @Param("scenarioIds") List<Integer> scenarioIds,
+            @Param("since") LocalDateTime since);
+
     @Query("SELECT COUNT(s.id) FROM SpeakingSession s " +
            "WHERE s.student.id = :studentId AND s.status = 'COMPLETED' " +
            "AND s.scenario.id = :scenarioId AND s.endedAt >= :since")

@@ -81,9 +81,12 @@ Thêm vào `RoadmapModule` (chỉ thêm trường, JSON cũ vẫn đọc đượ
 
 | Loại | Một mục "đã làm" khi | Truy vấn đếm |
 |---|---|---|
-| `VOCABULARY` | Có dòng `student_vocabulary_progress` với `correct_count ≥ adaptive.roadmap.min-correct-answers` (1) | Đếm `vocabulary_id ∈ contentItemIds` |
-| `SPEAKING` | Có `speaking_sessions` trạng thái `COMPLETED` | Đếm `scenario_id ∈ contentItemIds` (distinct) |
-| `IPA_PRONUNCIATION` (mỗi nhóm âm) | Có `pronunciation_practice_logs` của từ ví dụ thuộc âm với `overall_score ≥ adaptive.roadmap.min-pronunciation-score` (60) | Đếm distinct `phoneme_id ∈ contentItemIds` qua `ipa_example_words` |
+| `VOCABULARY` | **Kể từ lúc tạo lộ trình**, từ có ít nhất `adaptive.roadmap.min-correct-answers` (1) câu trả lời đúng: mỗi `VOCAB_REVIEWED` (flashcard, phiên ôn) với `rating` FAIR/GOOD/EASY tính 1, mỗi `VOCAB_ROUND_COMPLETED` (vòng minigame) tính `payload.correctCount` | Đếm từ ∈ `contentItemIds` trên `learning_events` |
+| `SPEAKING` | Có `speaking_sessions` trạng thái `COMPLETED`, `ended_at` **kể từ lúc tạo lộ trình** | Đếm `scenario_id ∈ contentItemIds` (distinct) |
+| `IPA_PRONUNCIATION` (mỗi nhóm âm) | Có `pronunciation_practice_logs` của từ ví dụ thuộc âm với `overall_score ≥ adaptive.roadmap.min-pronunciation-score` (60), `practiced_at` **kể từ lúc tạo lộ trình** | Đếm distinct `phoneme_id ∈ contentItemIds` qua `ipa_example_words` |
+| `READING` / `LISTENING` / `GRAMMAR` | Đã nộp bài (theo bài gốc, tính cả bản sinh lại), **bất kể thời điểm** | Bộ sinh lộ trình đã tránh chọn lại bài đã làm |
+
+- **Mỗi lộ trình chỉ tính những gì học viên làm trong lộ trình đó**: mốc là `roadmap_versions.generated_at` của phiên bản hiện tại, nên lộ trình mới (sau bài cuối khóa hoặc làm lại xếp lớp) luôn bắt đầu từ 0% kể cả khi lặp lại từ, âm hay tình huống cũ. Lộ trình cũ không có dòng `roadmap_versions` thì tính toàn bộ lịch sử. V179 xóa các dòng tiến độ đã bị tính từ lộ trình trước (lộ trình hiện tại chưa xong, không phải lộ trình đầu) để dựng lại theo quy tắc này.
 
 - `progressPercent = done_count × 100 / total_count`; `status = COMPLETED` khi `done_count = total_count`, `IN_PROGRESS` khi `0 < done_count`, còn lại `NOT_STARTED`.
 - "Đã làm" chỉ tăng, nên `COMPLETED` không quay lại.
