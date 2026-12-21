@@ -107,6 +107,27 @@ final class DemoCourseCatalog {
             "Khóa học đã đủ học viên, em đăng ký khóa sau nhé.",
             "Trình độ hiện tại của em chưa phù hợp, em nên học khóa thấp hơn trước.");
 
+    static final List<String> EXTENSION_REASONS = List.of(
+            "Tuần này em đi công tác, xin cô cho em nộp muộn vài ngày ạ.",
+            "Em bị ốm mấy hôm nay, mong cô gia hạn giúp em.",
+            "Em đang thi giữa kỳ ở trường, xin thêm thời gian làm bài ạ.",
+            "Nhà em mất mạng mấy hôm, em xin nộp bù ạ.",
+            "Em chưa hiểu phần này, xin thêm thời gian ôn lại trước khi làm.");
+    static final List<String> STRONG_REVIEWS = List.of(
+            "Em học rất đều, nộp bài đầy đủ và điểm cao. Tuần tới em thử luyện nói nhiều hơn để cân bằng kỹ năng.",
+            "Tiến bộ rõ rệt, đặc biệt ở phần đọc hiểu. Cô mong em giữ nhịp học như hiện tại.",
+            "Em nắm chắc kiến thức, tham gia buổi học trực tuyến tích cực. Rất tốt!");
+    static final List<String> STEADY_REVIEWS = List.of(
+            "Em học khá đều, điểm ổn định. Cần chú ý thêm ngữ pháp và đọc kỹ đề trước khi làm.",
+            "Kết quả tương đối tốt. Em nên ôn lại từ vựng của chủ đề trước khi làm bài tuần sau.",
+            "Em có cố gắng, một vài bài nộp muộn. Cô mong em sắp xếp thời gian hợp lý hơn.");
+    static final List<String> WEAK_REVIEWS = List.of(
+            "Em còn thiếu nhiều bài và điểm chưa cao. Buổi tới em ở lại sau giờ để cô chữa bài nhé.",
+            "Em cần dành thêm thời gian cho khóa học, ưu tiên hoàn thành bài tập đúng hạn.",
+            "Phần nghe và ngữ pháp còn yếu, em xem lại bài giảng và làm lại các bài sai.");
+    static final List<String> REVIEW_SKILLS = List.of("VOCABULARY", "SPEAKING", "PRONUNCIATION", "READING",
+            "LISTENING", "GRAMMAR");
+
     private DemoCourseCatalog() {
     }
 }

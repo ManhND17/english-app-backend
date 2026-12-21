@@ -4,6 +4,7 @@ import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.PracticeSkill;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Date;
@@ -15,9 +16,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Repository
 @RequiredArgsConstructor
@@ -91,6 +95,33 @@ class DemoCourseStore {
     }
 
     record AttendanceRow(long activityId, long studentId, LocalDateTime joinedAt, String status, int studyMinutes) {
+    }
+
+    record ExtensionRow(long assignmentId, long studentId, LocalDateTime requestedDeadline, String reason,
+                        String status, Long decidedBy, LocalDateTime decidedAt, LocalDateTime createdAt) {
+    }
+
+    record ReviewRow(long courseId, long studentId, String periodType, int periodIndex, LocalDate periodStart,
+                     LocalDate periodEnd, LocalDateTime dueAt, String status, Integer overallRating,
+                     String skillRatingsJson, String comment, String statsJson, Long reviewerId,
+                     LocalDateTime publishedAt, LocalDateTime overdueNotifiedAt, LocalDateTime createdAt,
+                     LocalDateTime updatedAt) {
+    }
+
+    /** cefr is null when the course has no target level. */
+    record ExistingCourse(long id, long teacherId, CefrLevel cefr, String plan, int maxStudents, String status,
+                          LocalDate enrollmentOpenAt, LocalDate startDate, LocalDate endDate,
+                          LocalDateTime createdAt) {
+    }
+
+    record ExistingAssignment(long id, long courseId, String moduleType, long refId, String vocabularyIdsJson,
+                              LocalDateTime availableFrom, LocalDateTime deadlineAt, LocalDateTime createdAt) {
+    }
+
+    record ExistingLive(long activityId, long courseId, LocalDateTime startsAt) {
+    }
+
+    record ExistingWeek(long courseId, int weekNumber, LocalDate startDate, boolean published) {
     }
 
     private final JdbcTemplate jdbc;
@@ -417,6 +448,177 @@ class DemoCourseStore {
             ps.setTimestamp(6, timestamp(row.joinedAt()));
             ps.setTimestamp(7, timestamp(row.joinedAt()));
         });
+    }
+
+    /** Courses of teachers the seeder did not create, so a reseed never deletes what this fills in. */
+    List<ExistingCourse> realCourses() {
+        return jdbc.query("""
+                SELECT c.id, c.teacher_id, c.cefr_target, c.required_plan, c.max_students, c.status,
+                    c.enrollment_open_at, c.start_date, c.end_date, c.created_at
+                FROM courses c
+                WHERE c.is_active AND c.start_date IS NOT NULL AND c.end_date IS NOT NULL AND c.status <> 'DRAFT'
+                  AND NOT EXISTS (SELECT 1 FROM demo_seed_accounts d WHERE d.user_id = c.teacher_id)
+                ORDER BY c.id
+                """, (rs, i) -> new ExistingCourse(rs.getLong("id"), rs.getLong("teacher_id"),
+                rs.getString("cefr_target") == null ? null : CefrLevel.valueOf(rs.getString("cefr_target")),
+                rs.getString("required_plan"), rs.getInt("max_students"), rs.getString("status"),
+                localDate(rs.getDate("enrollment_open_at")), localDate(rs.getDate("start_date")),
+                localDate(rs.getDate("end_date")), rs.getTimestamp("created_at").toLocalDateTime()));
+    }
+
+    List<ExistingWeek> weeks(List<Long> courseIds) {
+        return queryByIds("""
+                SELECT course_id, week_number, start_date, status FROM course_weeks WHERE course_id = ANY(?)
+                ORDER BY course_id, week_number
+                """, courseIds, (rs, i) -> new ExistingWeek(rs.getLong("course_id"), rs.getInt("week_number"),
+                localDate(rs.getDate("start_date")), "PUBLISHED".equals(rs.getString("status"))));
+    }
+
+    List<ExistingAssignment> assignments(List<Long> courseIds) {
+        return queryByIds("""
+                SELECT id, course_id, module_type, ref_id, vocabulary_ids::text AS vocabulary_ids, available_from,
+                    deadline_at, created_at
+                FROM assignments WHERE course_id = ANY(?) ORDER BY course_id, id
+                """, courseIds, (rs, i) -> new ExistingAssignment(rs.getLong("id"), rs.getLong("course_id"),
+                rs.getString("module_type"), rs.getLong("ref_id"), rs.getString("vocabulary_ids"),
+                localDateTime(rs.getTimestamp("available_from")), localDateTime(rs.getTimestamp("deadline_at")),
+                rs.getTimestamp("created_at").toLocalDateTime()));
+    }
+
+    List<ExistingLive> finishedLiveSessions(List<Long> courseIds) {
+        return queryByIds("""
+                SELECT a.id, w.course_id, a.exact_starts_at
+                FROM course_week_activities a JOIN course_weeks w ON w.id = a.week_id
+                WHERE w.course_id = ANY(?) AND a.activity_type = 'LIVE_SESSION' AND a.live_status = 'COMPLETED'
+                  AND a.exact_starts_at IS NOT NULL
+                ORDER BY a.id
+                """, courseIds, (rs, i) -> new ExistingLive(rs.getLong("id"), rs.getLong("course_id"),
+                rs.getTimestamp("exact_starts_at").toLocalDateTime()));
+    }
+
+    /** Student ids per course that already have an enrollment or any request, so a rerun adds nobody twice. */
+    Map<Long, Set<Long>> takenStudents(List<Long> courseIds) {
+        Map<Long, Set<Long>> taken = new LinkedHashMap<>();
+        queryByIds("""
+                SELECT course_id, student_id FROM course_students WHERE course_id = ANY(?)
+                UNION SELECT course_id, student_id FROM enrollment_requests WHERE course_id = ANY(?)
+                """, courseIds, (rs, i) -> {
+            taken.computeIfAbsent(rs.getLong("course_id"), id -> new HashSet<>()).add(rs.getLong("student_id"));
+            return null;
+        });
+        return taken;
+    }
+
+    Map<Long, Integer> activeEnrollmentCounts() {
+        Map<Long, Integer> counts = new LinkedHashMap<>();
+        jdbc.query("SELECT student_id, COUNT(*) AS n FROM course_students WHERE status = 'ACTIVE' GROUP BY student_id",
+                rs -> {
+                    counts.put(rs.getLong("student_id"), rs.getInt("n"));
+                });
+        return counts;
+    }
+
+    /** The seeder's simulated learners, with their placement level and last study day. */
+    List<DemoStudent> seededLearners() {
+        return jdbc.query("""
+                SELECT u.id, u.created_at, o.placement_cefr_level, s.last_activity_date
+                FROM demo_seed_accounts d
+                JOIN users u ON u.id = d.user_id AND u.is_active
+                LEFT JOIN student_onboarding o ON o.student_id = u.id
+                LEFT JOIN student_stats s ON s.student_id = u.id
+                WHERE d.kind IN ('LEARNER', 'PERSONA') AND u.role = 'STUDENT'
+                ORDER BY u.created_at, u.id
+                """, (rs, i) -> new DemoStudent(rs.getLong("id"), rs.getTimestamp("created_at").toLocalDateTime(),
+                rs.getString("placement_cefr_level") == null ? CefrLevel.A1
+                        : CefrLevel.valueOf(rs.getString("placement_cefr_level")),
+                localDate(rs.getDate("last_activity_date"))));
+    }
+
+    Map<Long, String> words(List<Long> vocabularyIds) {
+        Map<Long, String> words = new LinkedHashMap<>();
+        queryByIds("SELECT id, word FROM vocabulary WHERE id = ANY(?)", vocabularyIds, (rs, i) -> {
+            words.put(rs.getLong("id"), rs.getString("word"));
+            return null;
+        });
+        return words;
+    }
+
+    void insertExtensions(List<ExtensionRow> rows) {
+        jdbc.batchUpdate("""
+                INSERT INTO assignment_extensions (assignment_id, student_id, requested_deadline, reason, status,
+                    decided_by, decided_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (assignment_id, student_id) DO NOTHING
+                """, rows, BATCH_SIZE, (ps, row) -> {
+            ps.setLong(1, row.assignmentId());
+            ps.setLong(2, row.studentId());
+            ps.setTimestamp(3, timestamp(row.requestedDeadline()));
+            ps.setString(4, row.reason());
+            ps.setString(5, row.status());
+            ps.setObject(6, row.decidedBy(), Types.BIGINT);
+            ps.setTimestamp(7, timestamp(row.decidedAt()));
+            ps.setTimestamp(8, timestamp(row.createdAt()));
+            ps.setTimestamp(9, timestamp(row.decidedAt() != null ? row.decidedAt() : row.createdAt()));
+        });
+    }
+
+    /** Returns how many were new: a review that already exists for the period is left as it is. */
+    int insertReviews(List<ReviewRow> rows) {
+        int[][] counts = jdbc.batchUpdate("""
+                INSERT INTO course_reviews (course_id, student_id, period_type, period_index, period_start,
+                    period_end, due_at, status, overall_rating, skill_ratings, comment_text, stats_snapshot, ai_draft,
+                    reviewer_id, published_at, overdue_notified_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), ?, CAST(? AS jsonb), FALSE, ?, ?, ?, ?, ?)
+                ON CONFLICT (course_id, student_id, period_type, period_index) DO NOTHING
+                """, rows, BATCH_SIZE, (ps, row) -> {
+            ps.setLong(1, row.courseId());
+            ps.setLong(2, row.studentId());
+            ps.setString(3, row.periodType());
+            ps.setShort(4, (short) row.periodIndex());
+            ps.setDate(5, date(row.periodStart()));
+            ps.setDate(6, date(row.periodEnd()));
+            ps.setTimestamp(7, timestamp(row.dueAt()));
+            ps.setString(8, row.status());
+            ps.setObject(9, row.overallRating(), Types.SMALLINT);
+            ps.setString(10, row.skillRatingsJson());
+            ps.setString(11, row.comment());
+            ps.setString(12, row.statsJson());
+            ps.setObject(13, row.reviewerId(), Types.BIGINT);
+            ps.setTimestamp(14, timestamp(row.publishedAt()));
+            ps.setTimestamp(15, timestamp(row.overdueNotifiedAt()));
+            ps.setTimestamp(16, timestamp(row.createdAt()));
+            ps.setTimestamp(17, timestamp(row.updatedAt()));
+        });
+        return Arrays.stream(counts).flatMapToInt(Arrays::stream).map(n -> Math.max(n, 0)).sum();
+    }
+
+    Map<Long, LocalDateTime> activeMembers(long courseId) {
+        Map<Long, LocalDateTime> members = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT student_id, COALESCE(joined_at, updated_at) AS joined_at FROM course_students
+                WHERE course_id = ? AND status = 'ACTIVE'
+                """, rs -> {
+                    members.put(rs.getLong("student_id"), rs.getTimestamp("joined_at").toLocalDateTime());
+                }, courseId);
+        return members;
+    }
+
+    private <T> List<T> queryByIds(String sql, List<Long> ids, RowMapper<T> mapper) {
+        if (ids.isEmpty()) return List.of();
+        long placeholders = sql.chars().filter(c -> c == '?').count();
+        return jdbc.query(con -> {
+            PreparedStatement ps = con.prepareStatement(sql);
+            for (int i = 1; i <= placeholders; i++) ps.setArray(i, con.createArrayOf("bigint", ids.toArray()));
+            return ps;
+        }, mapper);
+    }
+
+    private static LocalDate localDate(Date value) {
+        return value == null ? null : value.toLocalDate();
+    }
+
+    private static LocalDateTime localDateTime(Timestamp value) {
+        return value == null ? null : value.toLocalDateTime();
     }
 
     private static Date date(LocalDate value) {
