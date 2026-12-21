@@ -3,10 +3,12 @@ package com.example.english_app.controller.demo;
 import com.example.english_app.dto.request.demo.DemoRoadmapCompletionRequest;
 import com.example.english_app.dto.request.demo.DemoShowcaseRequest;
 import com.example.english_app.dto.response.ApiResponse;
+import com.example.english_app.dto.response.demo.DemoCourseFillStatusResponse;
 import com.example.english_app.dto.response.demo.DemoRoadmapCompletionStatusResponse;
 import com.example.english_app.dto.response.demo.DemoSeedStatusResponse;
 import com.example.english_app.dto.response.demo.DemoShowcaseStatusResponse;
 import com.example.english_app.entity.enums.CefrLevel;
+import com.example.english_app.service.demo.DemoCourseFiller;
 import com.example.english_app.service.demo.DemoRoadmapFinisher;
 import com.example.english_app.service.demo.DemoShowcaseSeeder;
 import com.example.english_app.service.demo.DemoStudentSeeder;
@@ -36,6 +38,7 @@ public class AdminDemoSeedController {
     private final DemoStudentSeeder seeder;
     private final DemoShowcaseSeeder showcaseSeeder;
     private final DemoRoadmapFinisher roadmapFinisher;
+    private final DemoCourseFiller courseFiller;
 
     @Operation(summary = "Xóa và tạo lại toàn bộ tài khoản demo", description = """
             Xóa mọi tài khoản thuộc tên miền demo rồi tạo lại học viên mẫu, học viên phụ và lịch sử giải đấu. \
@@ -85,5 +88,22 @@ public class AdminDemoSeedController {
     @GetMapping("/complete-roadmap")
     public ResponseEntity<ApiResponse<DemoRoadmapCompletionStatusResponse>> completeRoadmapStatus() {
         return ResponseEntity.ok(ApiResponse.success(roadmapFinisher.status()));
+    }
+
+    @Operation(summary = "Nạp học viên mô phỏng vào các khóa học của giáo viên thật", description = """
+            Với mọi khóa không do bộ tạo dữ liệu demo sinh ra (trừ khóa nháp): thêm các tuần còn thiếu kèm bài tập \
+            trên nội dung đã xuất bản, ghi danh học viên mô phỏng có gói phù hợp, yêu cầu tham gia (đã duyệt, từ \
+            chối, đang chờ), bài nộp đã chấm hoặc chờ nhận xét, nộp muộn, xin gia hạn, điểm danh buổi trực tuyến và \
+            nhận xét định kỳ (khóa Pro Max). Không sửa tuần, bài tập hay học viên đã có; chạy lại chỉ bổ sung phần \
+            còn thiếu. Chạy nền; xem kết quả bằng GET /courses.""")
+    @PostMapping("/courses")
+    public ResponseEntity<ApiResponse<DemoCourseFillStatusResponse>> fillCourses() {
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.success(courseFiller.start()));
+    }
+
+    @Operation(summary = "Trạng thái và kết quả lần nạp dữ liệu khóa học gần nhất")
+    @GetMapping("/courses")
+    public ResponseEntity<ApiResponse<DemoCourseFillStatusResponse>> fillCoursesStatus() {
+        return ResponseEntity.ok(ApiResponse.success(courseFiller.status()));
     }
 }
