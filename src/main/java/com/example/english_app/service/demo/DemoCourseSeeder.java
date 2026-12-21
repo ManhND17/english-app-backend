@@ -140,6 +140,7 @@ class DemoCourseSeeder {
 
         Build build = new Build(LocalDate.now(clock), LocalDateTime.now(clock), random, loadContent(),
                 store.seededLearners(), store.activeEnrollmentCounts(), FILL_COURSES_PER_STUDENT);
+        build.keepStudying = true;
         for (ExistingCourse course : targets) {
             build.existing(course, weeks.getOrDefault(course.id(), List.of()),
                     assignments.getOrDefault(course.id(), List.of()), lives.getOrDefault(course.id(), List.of()),
@@ -247,6 +248,11 @@ class DemoCourseSeeder {
         private final Map<Long, PlanName> plans;
         private final Map<Long, Integer> coursesPerStudent;
         private final int maxCoursesPerStudent;
+        /**
+         * Filling real courses after the reseed: members of a course still running keep doing its work up to today,
+         * though their own practice history stops on the day of the reseed.
+         */
+        private boolean keepStudying;
         private final IdPool courseIds = new IdPool("courses");
         private final IdPool weekIds = new IdPool("course_weeks");
         private final IdPool activityIds = new IdPool("course_week_activities");
@@ -422,12 +428,13 @@ class DemoCourseSeeder {
                                     LocalDate openAt, CefrLevel cefr, PlanName plan, int maxStudents,
                                     Set<Long> taken) {
             boolean enrolling = status == CourseStatus.ENROLLING;
+            int recentDays = keepStudying ? 30 : 14;
             boolean checkPlan = status != CourseStatus.ENDED && plan != PlanName.BASIC;
             LocalDate joinBefore = enrolling ? today : start.plusDays(7);
             List<DemoStudent> candidates = students.stream()
                     .filter(s -> s.lastActiveDay() != null)
                     .filter(s -> s.joinedAt().toLocalDate().isBefore(joinBefore))
-                    .filter(s -> enrolling ? !s.lastActiveDay().isBefore(today.minusDays(14))
+                    .filter(s -> enrolling ? !s.lastActiveDay().isBefore(today.minusDays(recentDays))
                             : !s.lastActiveDay().isBefore(start))
                     .filter(s -> cefr == null || Math.abs(s.level().ordinal() - cefr.ordinal()) <= 1)
                     .filter(s -> coursesPerStudent.getOrDefault(s.id(), 0) < maxCoursesPerStudent)
@@ -458,7 +465,8 @@ class DemoCourseSeeder {
                         joinedAt.minusMinutes(60 + random.nextInt(30 * 60)));
                 requests.add(new RequestRow(courseId, student.id(), "APPROVED", message(), null, teacherId,
                         requestedAt, joinedAt));
-                LocalDate activeThrough = student.lastActiveDay();
+                LocalDate activeThrough = keepStudying && status != CourseStatus.ENDED ? today
+                        : student.lastActiveDay();
                 String enrollmentStatus = "ACTIVE";
                 LocalDateTime updatedAt = joinedAt;
                 if (status == CourseStatus.IN_PROGRESS && random.nextDouble() < 0.08) {
