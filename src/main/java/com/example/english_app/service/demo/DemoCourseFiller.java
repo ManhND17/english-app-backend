@@ -44,7 +44,10 @@ public class DemoCourseFiller {
             throw ErrorCode.DEMO_SEEDER_RUNNING.toException();
         }
         LocalDateTime startedAt = LocalDateTime.now(clock);
-        status = new DemoCourseFillStatusResponse(true, startedAt, null, status.lastResult(), status.lastError());
+        // The run may end before this method returns, so the caller gets this snapshot rather than the live status.
+        DemoCourseFillStatusResponse started = new DemoCourseFillStatusResponse(
+                true, startedAt, null, status.lastResult(), status.lastError());
+        status = started;
         Thread.ofVirtual().name("demo-course-filler").start(() -> {
             DemoCourseFillResponse result = null;
             String error = null;
@@ -58,6 +61,6 @@ public class DemoCourseFiller {
                 running.set(false);
             }
         });
-        return status;
+        return started;
     }
 }

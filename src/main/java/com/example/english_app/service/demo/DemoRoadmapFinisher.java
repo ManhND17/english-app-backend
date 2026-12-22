@@ -84,7 +84,10 @@ public class DemoRoadmapFinisher {
             throw exception;
         }
         LocalDateTime startedAt = LocalDateTime.now(clock);
-        status = new DemoRoadmapCompletionStatusResponse(true, startedAt, null, status.lastResult(), status.lastError());
+        // The run may end before this method returns, so the caller gets this snapshot rather than the live status.
+        DemoRoadmapCompletionStatusResponse started = new DemoRoadmapCompletionStatusResponse(
+                true, startedAt, null, status.lastResult(), status.lastError());
+        status = started;
         Thread.ofVirtual().name("demo-roadmap-finisher").start(() -> {
             DemoRoadmapCompletionResponse result = null;
             String error = null;
@@ -99,7 +102,7 @@ public class DemoRoadmapFinisher {
                 running.set(false);
             }
         });
-        return status;
+        return started;
     }
 
     DemoRoadmapCompletionResponse run(String email, DemoSeedStore.CurrentRoadmap current, LocalDateTime startedAt) {
