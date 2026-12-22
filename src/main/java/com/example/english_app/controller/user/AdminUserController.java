@@ -41,7 +41,7 @@ public class AdminUserController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Role role,
             @RequestParam(required = false) Boolean isActive,
-            @PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(
                 ApiResponse.success(adminUserService.getUsers(keyword, role, isActive, pageable)));
     }

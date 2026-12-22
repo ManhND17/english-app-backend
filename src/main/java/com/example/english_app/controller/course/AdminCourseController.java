@@ -39,7 +39,7 @@ public class AdminCourseController {
     @Operation(summary = "Lấy danh sách khóa học")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<CourseResponse>>> getAllCourses(
-            @PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(
                 ApiResponse.success(courseService.getAllCourses(pageable)));
     }
@@ -48,7 +48,7 @@ public class AdminCourseController {
     @GetMapping("/teacher/{teacherId}")
     public ResponseEntity<ApiResponse<PageResponse<CourseResponse>>> getCoursesByTeacher(
             @PathVariable Long teacherId,
-            @PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(
                 ApiResponse.success(courseService.getCoursesByTeacher(teacherId, pageable)));
     }

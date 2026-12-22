@@ -10,7 +10,15 @@ import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.vocabulary.VocabularyRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -18,8 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import com.example.english_app.repository.course.AssignmentRepository;
 import com.example.english_app.service.course.CourseContentAccess;
@@ -63,6 +73,32 @@ class TopicServiceTest {
         AppException error = assertThrows(AppException.class, () -> service.delete((short) 3));
 
         assertEquals(ErrorCode.TOPIC_IN_USE, error.getErrorCode());
+    }
+
+    @Test
+    void staffSeeTheNewestTopicFirstUnlessTheyAskForAnotherOrder() {
+        when(topicRepository.filterTopics(any(), any(), anyBoolean(), any())).thenReturn(Page.empty());
+        Pageable byName = PageRequest.of(0, 10, Sort.by("nameEn"));
+
+        service.filterTopics(null, null, PageRequest.of(2, 10));
+        service.filterTopics(null, null, byName);
+
+        verify(topicRepository).filterTopics(null, null, false, PageRequest.of(2, 10, Sort.by(Sort.Direction.DESC, "id")));
+        verify(topicRepository).filterTopics(null, null, false, byName);
+    }
+
+    @Test
+    void learnersKeepTheExistingTopicOrder() {
+        when(topicRepository.filterTopics(any(), any(), anyBoolean(), any())).thenReturn(Page.empty());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "student@example.com", null, List.of(new SimpleGrantedAuthority("ROLE_STUDENT"))));
+        try {
+            service.filterTopics(null, null, PageRequest.of(0, 10));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        verify(topicRepository).filterTopics(null, true, true, PageRequest.of(0, 10));
     }
 
     private static Topic topic(boolean active) {

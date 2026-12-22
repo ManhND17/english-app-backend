@@ -43,6 +43,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.course.CourseContentAccess;
+import com.example.english_app.util.NewestFirst;
 
 @Service
 @RequiredArgsConstructor
@@ -106,7 +107,8 @@ public class VocabularyService {
 
         Page<Vocabulary> vocabularies = vocabularyRepository.filterVocabularies(
                 topicId, createdById, status, cefrLevel, importBatchId, partOfSpeech == null ? null : partOfSpeech.name(),
-                posMissing, flagged, sourceCode, isStudent, wordSearch, pageable);
+                posMissing, flagged, sourceCode, isStudent, wordSearch,
+                isStudent ? pageable : NewestFirst.unlessSorted(pageable));
 
         return PageResponse.of(vocabularies.map(v -> toResponse(v, studentId)));
     }
