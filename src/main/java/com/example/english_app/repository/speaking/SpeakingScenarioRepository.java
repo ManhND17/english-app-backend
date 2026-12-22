@@ -53,6 +53,22 @@ public interface SpeakingScenarioRepository extends JpaRepository<SpeakingScenar
             @Param("excludedIds") Collection<Integer> excludedIds,
             Pageable pageable);
 
+    /** Approved shared scenarios at a level outside {@code usedIds} (never empty), those on the preferred topic first. */
+    @Query("SELECT s FROM SpeakingScenario s " +
+           "WHERE s.cefrLevel = :cefrLevel " +
+           "AND s.isActive = true " +
+           "AND s.ownerId IS NULL " +
+           "AND s.deletedAt IS NULL " +
+           "AND s.reviewStatus = com.example.english_app.entity.enums.ScenarioReviewStatus.APPROVED " +
+           "AND s.contentScope = com.example.english_app.entity.enums.ContentScope.SYSTEM " +
+           "AND s.id NOT IN :usedIds " +
+           "ORDER BY CASE WHEN s.topic.id = :preferredTopicId THEN 0 ELSE 1 END, s.id")
+    List<SpeakingScenario> findUnusedSystemScenarios(
+            @Param("cefrLevel") CefrLevel cefrLevel,
+            @Param("preferredTopicId") Short preferredTopicId,
+            @Param("usedIds") Collection<Integer> usedIds,
+            Pageable pageable);
+
     boolean existsByIdAndOwnerIdIsNullAndReviewStatus(Integer id, ScenarioReviewStatus reviewStatus);
 
     boolean existsByTitleViAndOwnerIdIsNull(String titleVi);

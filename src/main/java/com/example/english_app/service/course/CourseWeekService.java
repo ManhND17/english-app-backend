@@ -14,8 +14,6 @@ import com.example.english_app.repository.course.AssignmentExtensionRepository;
 import com.example.english_app.entity.course.Course;
 import com.example.english_app.entity.course.CourseWeek;
 import com.example.english_app.entity.course.CourseWeekActivity;
-import com.example.english_app.entity.course.TeachingMaterial;
-import com.example.english_app.entity.enums.CefrLevel;
 import com.example.english_app.entity.enums.CourseStudentStatus;
 import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.CourseLiveStatus;
@@ -25,9 +23,7 @@ import com.example.english_app.entity.enums.LiveAttendanceStatus;
 import com.example.english_app.repository.course.CourseLiveAttendanceRepository;
 import com.example.english_app.entity.enums.PlanName;
 import com.example.english_app.entity.enums.Role;
-import com.example.english_app.entity.practice.GrammarPoint;
 import com.example.english_app.entity.user.User;
-import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.exception.AppException;
 import com.example.english_app.exception.ErrorCode;
 import com.example.english_app.repository.course.AssignmentRepository;
@@ -36,10 +32,7 @@ import com.example.english_app.repository.course.CourseRepository;
 import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.course.CourseWeekActivityRepository;
 import com.example.english_app.repository.course.CourseWeekRepository;
-import com.example.english_app.repository.course.TeachingMaterialRepository;
-import com.example.english_app.repository.practice.GrammarPointRepository;
 import com.example.english_app.repository.user.UserRepository;
-import com.example.english_app.repository.vocabulary.TopicRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -70,12 +63,10 @@ public class CourseWeekService {
     private final CourseAccessService courseAccessService;
     private final UserRepository userRepository;
     private final CourseStudentRepository courseStudentRepository;
-    private final TopicRepository topicRepository;
-    private final GrammarPointRepository grammarPointRepository;
-    private final TeachingMaterialRepository teachingMaterialRepository;
     private final AssignmentExtensionRepository assignmentExtensionRepository;
     private final CourseLiveAttendanceRepository courseLiveAttendanceRepository;
     private final LiveSessionConflictGuard liveSessionConflictGuard;
+    private final WeekSuggestionService weekSuggestionService;
 
     @Transactional(readOnly = true)
     public List<CourseWeekResponse> getWeeks(Long courseId, Long actorId) {
@@ -433,122 +424,8 @@ public class CourseWeekService {
         List<CourseWeekActivity> existingActs = weekIds.isEmpty() ? List.of() :
                 courseWeekActivityRepository.findByWeekIdInOrderByDayOfWeekAscSortOrderAscIdAsc(weekIds);
 
-        Set<Long> usedTopicIds = existingActs.stream()
-                .filter(a -> a.getActivityType() == CourseActivityType.VOCABULARY && a.getRefId() != null)
-                .map(CourseWeekActivity::getRefId)
-                .collect(Collectors.toSet());
-        Set<Long> usedGrammarIds = existingActs.stream()
-                .filter(a -> a.getActivityType() == CourseActivityType.GRAMMAR && a.getRefId() != null)
-                .map(CourseWeekActivity::getRefId)
-                .collect(Collectors.toSet());
-
-        CefrLevel cefr = course.getCefrTarget() != null ? course.getCefrTarget() : CefrLevel.B1;
-        List<CourseWeekActivity> suggestedActivities = new ArrayList<>();
-
-        // Day 1 (Monday): VOCABULARY
-        Topic topic = null;
-        if (request.getTopicId() != null) {
-            topic = topicRepository.findById(request.getTopicId().shortValue()).orElse(null);
-        }
-        if (topic == null) {
-            topic = topicRepository.findAll().stream()
-                    .filter(t -> Boolean.TRUE.equals(t.getIsActive()) && !usedTopicIds.contains((long) t.getId()))
-                    .filter(t -> t.getCefrLevel() == cefr)
-                    .findFirst()
-                    .orElse(topicRepository.findAll().stream()
-                            .filter(t -> Boolean.TRUE.equals(t.getIsActive()) && !usedTopicIds.contains((long) t.getId()))
-                            .findFirst()
-                            .orElse(null));
-        }
-
-        if (topic != null) {
-            suggestedActivities.add(CourseWeekActivity.builder()
-                    .week(week)
-                    .dayOfWeek((short) 1)
-                    .activityType(CourseActivityType.VOCABULARY)
-                    .refId((long) topic.getId())
-                    .title("Từ vựng: " + (topic.getNameVi() != null ? topic.getNameVi() : topic.getNameEn()))
-                    .note("Học và ghi nhớ toàn bộ từ vựng chủ đề " + topic.getNameEn())
-                    .sortOrder((short) 0)
-                    .createdBy(actor)
-                    .build());
-        }
-
-        // Day 2 (Tuesday): GRAMMAR
-        GrammarPoint grammar = grammarPointRepository.findAllByIsActiveTrueAndCefrLevelOrderBySortOrderAscIdAsc(cefr).stream()
-                .filter(g -> !usedGrammarIds.contains((long) g.getId()))
-                .findFirst()
-                .orElse(grammarPointRepository.findAllByIsActiveTrueOrderByCefrLevelAscSortOrderAscIdAsc().stream()
-                        .filter(g -> !usedGrammarIds.contains((long) g.getId()))
-                        .findFirst()
-                        .orElse(null));
-
-        if (grammar != null) {
-            String grammarTitle = grammar.getNameVi() != null && !grammar.getNameVi().isBlank()
-                    ? grammar.getNameVi()
-                    : grammar.getNameEn();
-            suggestedActivities.add(CourseWeekActivity.builder()
-                    .week(week)
-                    .dayOfWeek((short) 2)
-                    .activityType(CourseActivityType.GRAMMAR)
-                    .refId((long) grammar.getId())
-                    .grammarPointId((long) grammar.getId())
-                    .title("Ngữ pháp: " + grammarTitle)
-                    .note("Nắm vững cấu trúc và hoàn thành bài tập áp dụng")
-                    .sortOrder((short) 0)
-                    .createdBy(actor)
-                    .build());
-        }
-
-        // Day 3 (Wednesday): PRONUNCIATION
-        suggestedActivities.add(CourseWeekActivity.builder()
-                .week(week)
-                .dayOfWeek((short) 3)
-                .activityType(CourseActivityType.PRONUNCIATION)
-                .title("Luyện phát âm & Ngữ điệu câu")
-                .note("Luyện đọc các cặp âm chuẩn xác và ghi âm để AI chấm điểm")
-                .sortOrder((short) 0)
-                .createdBy(actor)
-                .build());
-
-        // Day 4 (Thursday): READING
-        suggestedActivities.add(CourseWeekActivity.builder()
-                .week(week)
-                .dayOfWeek((short) 4)
-                .activityType(CourseActivityType.READING)
-                .title("Đọc hiểu & Mở rộng vốn từ")
-                .note("Đọc kỹ đoạn văn và trả lời các câu hỏi kiểm tra độ hiểu")
-                .sortOrder((short) 0)
-                .createdBy(actor)
-                .build());
-
-        // Day 5 (Friday): SPEAKING
-        suggestedActivities.add(CourseWeekActivity.builder()
-                .week(week)
-                .dayOfWeek((short) 5)
-                .activityType(CourseActivityType.SPEAKING)
-                .title("Thực hành Nói & Giao tiếp phản xạ")
-                .note("Hội thoại theo tình huống và hoàn thành các nhiệm vụ giao tiếp")
-                .sortOrder((short) 0)
-                .createdBy(actor)
-                .build());
-
-        // Day 6 (Saturday): MATERIAL or Revision
-        List<TeachingMaterial> materials = teachingMaterialRepository.findAllByCourseId(courseId);
-        if (!materials.isEmpty()) {
-            TeachingMaterial mat = materials.get(0);
-            suggestedActivities.add(CourseWeekActivity.builder()
-                    .week(week)
-                    .dayOfWeek((short) 6)
-                    .activityType(CourseActivityType.MATERIAL)
-                    .refId(mat.getId())
-                    .title("Tài liệu tự học: " + mat.getTitle())
-                    .note("Nghiên cứu tài liệu bổ trợ và tự ôn tập kiến thức trong tuần")
-                    .sortOrder((short) 0)
-                    .createdBy(actor)
-                    .build());
-        }
-
+        List<CourseWeekActivity> suggestedActivities = weekSuggestionService.suggest(
+                course, week, request.getTopicId(), existingActs, actor);
         List<CourseWeekActivity> savedActivities = courseWeekActivityRepository.saveAll(suggestedActivities);
 
         boolean maskLive = shouldMaskLiveMeetingUrl(course, actorId);

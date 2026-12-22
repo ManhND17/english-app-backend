@@ -66,15 +66,23 @@ public class VocabularyAssignmentService {
 
     /** Fixes the topic's playable published words on the assignment; a topic needs at least four to be assigned. */
     public void fixWords(Assignment assignment) {
-        List<Long> playable = vocabularyRepository
-                .findByTopicIdAndStatusOrderById(topicId(assignment), VocabularyStatus.PUBLISHED).stream()
-                .filter(word -> minigameQuestions.missingForGames(word).isEmpty())
-                .map(Vocabulary::getId)
-                .toList();
+        List<Long> playable = playableWordIds(topicId(assignment));
         if (playable.size() < OPTION_KEYS.size()) {
             throw ErrorCode.TOPIC_NOT_PLAYABLE.toException();
         }
         assignment.setVocabularyIds(playable);
+    }
+
+    /** Whether an assignment on the topic can be created, i.e. {@link #fixWords} would accept it. */
+    public boolean isPlayable(Short topicId) {
+        return playableWordIds(topicId).size() >= OPTION_KEYS.size();
+    }
+
+    private List<Long> playableWordIds(Short topicId) {
+        return vocabularyRepository.findByTopicIdAndStatusOrderById(topicId, VocabularyStatus.PUBLISHED).stream()
+                .filter(word -> minigameQuestions.missingForGames(word).isEmpty())
+                .map(Vocabulary::getId)
+                .toList();
     }
 
     /** The assignment's words with the student's status of each, and whether it can be submitted. */

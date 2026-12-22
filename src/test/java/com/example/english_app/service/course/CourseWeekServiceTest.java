@@ -14,9 +14,6 @@ import com.example.english_app.entity.course.Assignment;
 import com.example.english_app.entity.course.Course;
 import com.example.english_app.entity.course.CourseWeek;
 import com.example.english_app.entity.course.CourseWeekActivity;
-import com.example.english_app.entity.course.TeachingMaterial;
-import com.example.english_app.entity.practice.GrammarPoint;
-import com.example.english_app.entity.vocabulary.Topic;
 import com.example.english_app.entity.enums.CourseActivityType;
 import com.example.english_app.entity.enums.CourseStatus;
 import com.example.english_app.entity.enums.CourseWeekStatus;
@@ -30,9 +27,6 @@ import com.example.english_app.repository.course.CourseRepository;
 import com.example.english_app.repository.course.CourseStudentRepository;
 import com.example.english_app.repository.course.CourseWeekActivityRepository;
 import com.example.english_app.repository.course.CourseWeekRepository;
-import com.example.english_app.repository.course.TeachingMaterialRepository;
-import com.example.english_app.repository.practice.GrammarPointRepository;
-import com.example.english_app.repository.vocabulary.TopicRepository;
 import com.example.english_app.repository.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,11 +58,9 @@ class CourseWeekServiceTest {
     @Mock private CourseAccessService courseAccessService;
     @Mock private UserRepository userRepository;
     @Mock private CourseStudentRepository courseStudentRepository;
-    @Mock private TopicRepository topicRepository;
-    @Mock private GrammarPointRepository grammarPointRepository;
-    @Mock private TeachingMaterialRepository teachingMaterialRepository;
     @Mock private com.example.english_app.repository.course.AssignmentExtensionRepository assignmentExtensionRepository;
     @Mock private LiveSessionConflictGuard liveSessionConflictGuard;
+    @Mock private WeekSuggestionService weekSuggestionService;
 
     @InjectMocks private CourseWeekService courseWeekService;
 
@@ -325,16 +317,12 @@ class CourseWeekServiceTest {
                 .topicId(5L)
                 .build();
 
-        Topic topic = Topic.builder().id((short) 5).nameVi("Môi trường").nameEn("Environment").build();
-        GrammarPoint grammar = GrammarPoint.builder().id((short) 1).nameVi("Hiện tại hoàn thành").nameEn("Present Perfect").build();
-        TeachingMaterial mat = TeachingMaterial.builder().id(20L).title("Tài liệu bài đọc").build();
+        CourseWeekActivity suggested = CourseWeekActivity.builder()
+                .dayOfWeek((short) 1).activityType(CourseActivityType.VOCABULARY).refId(5L).title("Từ vựng: Môi trường").build();
 
         when(courseRepository.findById(10L)).thenReturn(Optional.of(course));
         when(courseAccessService.requireWeekPlanner(1L, course)).thenReturn(teacher);
         when(courseWeekRepository.existsByCourseIdAndWeekNumber(10L, (short) 2)).thenReturn(false);
-        when(topicRepository.findById((short) 5)).thenReturn(Optional.of(topic));
-        when(grammarPointRepository.findAllByIsActiveTrueAndCefrLevelOrderBySortOrderAscIdAsc(any())).thenReturn(List.of(grammar));
-        when(teachingMaterialRepository.findAllByCourseId(10L)).thenReturn(List.of(mat));
 
         CourseWeek savedWeek = CourseWeek.builder()
                 .id(50L)
@@ -349,18 +337,16 @@ class CourseWeekServiceTest {
         when(courseWeekRepository.save(any(CourseWeek.class))).thenReturn(savedWeek);
         when(courseWeekActivityRepository.saveAll(anyList())).thenAnswer(inv -> inv.getArgument(0));
 
+        suggested.setWeek(savedWeek);
+        when(weekSuggestionService.suggest(course, savedWeek, 5L, List.of(), teacher)).thenReturn(List.of(suggested));
+
         CourseWeekDetailResponse response = courseWeekService.suggestWeek(10L, req, 1L);
 
         assertNotNull(response);
         assertEquals(50L, response.getWeek().getId());
         assertEquals((short) 2, response.getWeek().getWeekNumber());
-        assertEquals(6, response.getActivities().size());
-        assertEquals(CourseActivityType.VOCABULARY, response.getActivities().get(0).getActivityType());
-        assertEquals(CourseActivityType.GRAMMAR, response.getActivities().get(1).getActivityType());
-        assertEquals(CourseActivityType.PRONUNCIATION, response.getActivities().get(2).getActivityType());
-        assertEquals(CourseActivityType.READING, response.getActivities().get(3).getActivityType());
-        assertEquals(CourseActivityType.SPEAKING, response.getActivities().get(4).getActivityType());
-        assertEquals(CourseActivityType.MATERIAL, response.getActivities().get(5).getActivityType());
+        assertEquals(1, response.getActivities().size());
+        assertEquals(5L, response.getActivities().get(0).getRefId());
     }
 
     @Test
