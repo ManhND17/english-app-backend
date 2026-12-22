@@ -77,7 +77,10 @@ public class DemoShowcaseSeeder {
             throw ErrorCode.EMAIL_ALREADY_EXISTS.toException();
         }
         LocalDateTime startedAt = LocalDateTime.now(clock);
-        status = new DemoShowcaseStatusResponse(true, startedAt, null, status.lastResult(), status.lastError());
+        // The run may end before this method returns, so the caller gets this snapshot rather than the live status.
+        DemoShowcaseStatusResponse started = new DemoShowcaseStatusResponse(
+                true, startedAt, null, status.lastResult(), status.lastError());
+        status = started;
         Thread.ofVirtual().name("demo-showcase").start(() -> {
             DemoShowcaseResponse result = null;
             String error = null;
@@ -91,7 +94,7 @@ public class DemoShowcaseSeeder {
                 running.set(false);
             }
         });
-        return status;
+        return started;
     }
 
     /**

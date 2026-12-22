@@ -79,7 +79,10 @@ public class DemoStudentSeeder {
             throw ErrorCode.DEMO_SEEDER_RUNNING.toException();
         }
         LocalDateTime startedAt = LocalDateTime.now(clock);
-        status = new DemoSeedStatusResponse(true, startedAt, null, status.lastResult(), status.lastError());
+        // The run may end before this method returns, so the caller gets this snapshot rather than the live status.
+        DemoSeedStatusResponse started = new DemoSeedStatusResponse(
+                true, startedAt, null, status.lastResult(), status.lastError());
+        status = started;
         Thread.ofVirtual().name("demo-seeder").start(() -> {
             DemoSeedResponse result = null;
             String error = null;
@@ -93,7 +96,7 @@ public class DemoStudentSeeder {
                 running.set(false);
             }
         });
-        return status;
+        return started;
     }
 
     private DemoSeedResponse run() {
