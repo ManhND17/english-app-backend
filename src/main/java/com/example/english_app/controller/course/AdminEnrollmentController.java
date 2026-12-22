@@ -51,7 +51,7 @@ public class AdminEnrollmentController {
     public ResponseEntity<ApiResponse<PageResponse<EnrollmentRequestResponse>>> listRequests(
             @RequestParam(required = false) EnrollmentRequestStatus status,
             @RequestParam(required = false) Long courseId,
-            @PageableDefault(sort = "createdAt", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
                 enrollmentQueryService.listRequestsForAdmin(status, courseId, pageable)));
     }

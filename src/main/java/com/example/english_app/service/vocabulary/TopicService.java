@@ -27,6 +27,7 @@ import java.util.Map;
 import com.example.english_app.entity.enums.ModuleType;
 import com.example.english_app.service.course.CourseContentAccess;
 import com.example.english_app.entity.enums.ContentScope;
+import com.example.english_app.util.NewestFirst;
 
 @Service
 @RequiredArgsConstructor
@@ -40,7 +41,8 @@ public class TopicService {
 
     public PageResponse<TopicResponse> filterTopics(String nameSearch, Boolean isActive, Pageable pageable) {
         if (isCurrentStudent()) isActive = Boolean.TRUE;
-        Page<Topic> topics = topicRepository.filterTopics(nameSearch, isActive, isCurrentStudent(), pageable);
+        Page<Topic> topics = topicRepository.filterTopics(nameSearch, isActive, isCurrentStudent(),
+                isCurrentStudent() ? pageable : NewestFirst.unlessSorted(pageable));
         List<Topic> topicList = topics.getContent();
 
         if (topicList.isEmpty()) {

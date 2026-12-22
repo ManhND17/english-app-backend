@@ -54,7 +54,7 @@ public class AdminSkillExerciseController {
             @RequestParam(required = false) Short topicId,
             @RequestParam(required = false) Short grammarPointId,
             @RequestParam(required = false) String keyword,
-            @PageableDefault(size = 20, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(adminService.list(
                 skill, cefrLevel, status, topicId, grammarPointId, keyword, pageable)));
     }

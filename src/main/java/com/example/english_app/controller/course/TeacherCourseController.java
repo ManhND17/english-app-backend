@@ -50,7 +50,7 @@ public class TeacherCourseController {
     @Operation(summary = "Lấy danh sách khóa học của giáo viên")
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<CourseResponse>>> getMyCourses(
-            @PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         User teacher = getCurrentTeacher();
         return ResponseEntity.ok(
                 ApiResponse.success(courseService.getCoursesByTeacher(teacher.getId(), pageable)));
@@ -68,7 +68,7 @@ public class TeacherCourseController {
             @PathVariable Long courseId,
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) CourseStudentStatus status,
-            @PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(
                         ApiResponse.success(
                         courseStudentService.getStudentsByCourseWithStats(getCurrentTeacher().getId(), courseId, keyword, status, pageable)));
@@ -105,7 +105,7 @@ public class TeacherCourseController {
     public ResponseEntity<ApiResponse<PageResponse<UserResponse>>> findStudentCandidates(
             @PathVariable Long courseId,
             @RequestParam(required = false) String keyword,
-            @PageableDefault(sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+            @PageableDefault(sort = "id", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(ApiResponse.success(
                 courseStudentService.findStudentCandidates(getCurrentTeacher().getId(), courseId, keyword, pageable)));
     }
